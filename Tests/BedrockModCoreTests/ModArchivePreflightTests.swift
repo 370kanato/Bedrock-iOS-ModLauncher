@@ -42,6 +42,26 @@ final class ModArchivePreflightTests: XCTestCase {
         XCTAssertThrowsError(try ModArchivePreflight.validate(collision))
     }
 
+    func testRejectsCaseInsensitiveImplicitParentCollision() {
+        let entries = [
+            ModArchiveEntryMetadata(path: "Frameworks/", kind: .directory, compressedSize: 0, uncompressedSize: 0),
+            ModArchiveEntryMetadata(path: "frameworks/Mod.framework/", kind: .directory, compressedSize: 0, uncompressedSize: 0)
+        ]
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries)) { error in
+            XCTAssertEqual(error as? ModArchivePreflightError, .caseInsensitivePathCollision("frameworks"))
+        }
+    }
+
+    func testRejectsCaseInsensitiveFileDirectoryCollision() {
+        let entries = [
+            ModArchiveEntryMetadata(path: "Frameworks", kind: .file, compressedSize: 1, uncompressedSize: 1),
+            ModArchiveEntryMetadata(path: "frameworks/Mod.framework", kind: .file, compressedSize: 1, uncompressedSize: 1)
+        ]
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries)) { error in
+            XCTAssertEqual(error as? ModArchivePreflightError, .fileDirectoryCollision("frameworks"))
+        }
+    }
+
     func testRejectsCompressionBombMetadata() {
         let bomb = [ModArchiveEntryMetadata(path: "huge.bin", kind: .file, compressedSize: 1, uncompressedSize: 10_000_000)]
         XCTAssertThrowsError(try ModArchivePreflight.validate(bomb))
