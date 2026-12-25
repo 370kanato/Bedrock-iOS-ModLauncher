@@ -161,3 +161,19 @@ Appleの現行Bundle資料とDeveloper Technical Supportの説明から、重要
 ### 判断
 
 現時点で最も具体性のある通常iOS向け候補は、**IPA注入でBootstrapをゲームプロセスへ組み込み、MODを同一Team IDのFrameworkとしてIPAに同梱し、ゲーム内から選択ロードする方式**。ただし、Bootstrap起動、Minecraft内部API、Xboxサインイン、実MODのロードは全て未検証。これを実証するまでは実現済み扱いにしない。
+
+
+## 2026-12-25追記: iOS Framework実行時ロード仕様をApple DTSに合わせて修正
+
+Apple DTS EngineerのDeveloper Forums回答（2026年）を確認し、Frameworkロードの手順を明確化した。iOSでは単独standalone `.dylib` をアプリbundleに置く方式はサポートされず、第三者コードはFramework bundleとして最上位 `Frameworks/` に置く。実行時ロードでは `Bundle.main.privateFrameworksURL` からFramework bundleを解決し、`Bundle(url:).executableURL` を得てロードする。Framework bundleにはInfo.plistが必要で、全実行コードはホストアプリと同じTeam IDで署名する。
+
+したがって、MODは `.iosmod` 内で正規Framework bundleとして配布し、Minecraft IPAの最上位Frameworksへ組み込む。DocumentsへFrameworkを展開して実行する案は採用しない。追加・削除はIPA再構築・再署名が必要、ON/OFFは同梱済みMODの有効リストで切り替える案とする。
+
+### HynisLoaderソースの読み直し
+
+HynisLoaderの `Tweak.x` は `%ctor` でfishhookを初期化し、`fopen` を再バインドする。Documents配下のGlobal Resource Packsを解析し、Minecraftが `data/renderer` を開く要求を検出してRendererファイルの参照先をResource Packへ変える。ゲーム内でコードが動く参考例ではあるが、任意C++ MODをロードするAPIやABIは実装していない。
+
+また、HynisLoaderのTheos tweakビルド成果物（standalone dylib）と、Appleが通常iOSアプリでサポートするFramework bundleを同一視しない。IPA注入のREADME説明だけで、iOS 27の署名・ロード互換性を証明したことにはならない。
+
+実装仕様: [BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)
+調査: [ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)
