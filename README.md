@@ -30,6 +30,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [iOSの制約](docs/IOS_LIMITATIONS.md)
 - [ネイティブMOD実現性と調査結果](docs/IOS_NATIVE_MOD_FEASIBILITY.md)
 - [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)
+- [iOSネイティブMOD manifest案](docs/MOD_MANIFEST_DRAFT.md)
 - [Android Preloader解析](docs/ANDROID_PRELOADER_ANALYSIS.md)
 - [Android実装のソース解析](docs/ANDROID_SOURCE_FINDINGS.md)
 - [MODパッケージ仕様](docs/MOD_FORMAT.md)
