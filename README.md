@@ -64,3 +64,5 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [IPA inspector tests](Tests/BedrockModCoreTests/IPAArchiveInspectorTests.swift)
 - [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift)
 - [native MOD ABI draft](include/BIModAPI.h)
+- [Bootstrap C loader source](Sources/BedrockBootstrap/Bootstrap.c)
+- [Bootstrap public API](Sources/BedrockBootstrap/include/BIBootstrap.h)
