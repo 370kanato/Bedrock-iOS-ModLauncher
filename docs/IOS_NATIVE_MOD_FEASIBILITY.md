@@ -1,33 +1,82 @@
-# iOS Native MOD 実現性の検証計画
+# iOS Native MOD 実現性の検証結果
 
-## 検証したい問い
-通常のiOS環境で、Minecraft Bedrock iOS版のゲームプロセス内に第三者のC/C++ネイティブMODをロードできる、公式かつ実証可能な経路が存在するか。
+最終確認日: 2026-12-25
 
-## 現在の仮説
-通常のiOSアプリは他アプリのプロセスやメモリへ自由にアクセスできません。Minecraft iOS版に第三者ネイティブMODローダー用の公式APIがあることも未確認です。そのため、Android版Preloaderと同じ方式は通常のiOS環境では大きな障壁があると考えます。
+## 結論（現時点）
 
-## 検証項目
-1. Minecraft iOS版の公式開発者向け資料にネイティブMOD / プラグインAPIがあるか。
-2. Microsoft / Minecraftが第三者コードのゲームプロセス内ロードを正式にサポートしているか。
-3. サポートがある場合、必要な署名、entitlement、配布条件、対応OS・ゲームバージョン。
-4. AppleのApp Sandbox / アプリ拡張の仕組みと両立するか。
-5. 公開された公式APIだけで最小のネイティブMODをロードできるか。
+**通常の非脱獄iOSで、SideStoreから導入した独立ランチャーが、別アプリであるMinecraft Bedrockのプロセス内へ任意のC/C++ネイティブMODをロードする、公開・公式・再現可能な方法は確認できていない。**
 
-## 成功条件
-- 公式に許可された連携経路が文書で確認できる。
-- iPhone実機でMinecraftを起動できる。
-- テスト用ネイティブMODがMinecraftプロセス内で実行されたことをログ等で確認できる。
-- MODを無効化した状態で同じゲームが通常起動する。
+したがって現段階では、Android版LeviLauncher/Preloaderの完全移植は「未成立・高リスク」。Minecraft内でMODを実行できることを確認する前に、ランチャーUIやMOD管理機能だけを完成品として作らない。
 
-## 失敗・保留条件
-- 公式APIが存在しない、または第三者ネイティブコードのロードを許可していない。
-- 必要な権限が一般のApp Store / SideStoreアプリでは得られない。
-- Minecraftアプリの改変や他アプリへのプロセス注入を必要とする。
+これは「iOSで絶対に不可能」と数学的に証明したという意味ではない。公開資料と確認できた実装から、通常のiOSアプリとして成立する公式経路が見つかっていない、という判定である。
 
-この場合は通常の非脱獄iOSでは実現不可または未解決と判定し、ランチャーUIだけを完成版と呼びません。
+## 根拠1: Minecraft BedrockのネイティブMOD方式
 
-## 参考資料
-- LeviLauncher Android Native Mod Quick Start: https://docs.levimc.org/LeviLauncher/android/guide/developer
-- How Mods Are Loaded: https://levimc.org/LeviLauncher/concepts/mod-loading
-- Apple App Sandbox: https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox
-- Apple Platform Security: https://support.apple.com/guide/security/security-of-runtime-process-sec15bfe098e/web
+LeviLauncher公式の「How Mods Are Loaded」は、Bedrockに組み込みのネイティブMOD機能はなく、MODはローダーがゲームプロセス起動時に注入するネイティブコードだと説明している。
+
+- Windows: ゲーム実行ファイルのimport tableにローダーDLLを組み込む方式。
+- Android: ゲームプロセス内で動く共有ライブラリ（.so）をロードする方式。
+- AndroidのMODは単なるパックではなく、ゲームプロセス内で実行されるネイティブライブラリ。
+
+参照: https://levimc.org/LeviLauncher/concepts/mod-loading
+
+## 根拠2: iOSのプロセス境界と署名
+
+AppleのApp Extensionは、ホストアプリと連携する場合でも別プロセスで実行される。Minecraft側が独自のExtension Point/APIを提供していない限り、ランチャーのExtensionをMinecraftのプロセス内MODとして使うことはできない。
+
+AppleはiOS系プラットフォームでコード署名を必須とし、任意の未承認コードや自己改変コードの実行を制限している。SideStoreでランチャー自身を署名・導入できることは、Minecraftのプロセスへアクセスする権限や、Minecraftが外部MODをロードする権限を付与しない。
+
+参照:
+- https://developer.apple.com/documentation/extensionfoundation/adding-support-for-app-extensions-to-your-app
+- https://support.apple.com/guide/security/app-code-signing-process-sec7c917bf14/web
+- https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox
+
+## 根拠3: iOS向けの既存プロジェクト HynisLoader
+
+公開プロジェクト HynisLoader はiOS版Minecraft向けの実例だが、LeviLauncher型の汎用ネイティブMODローダーではない。
+
+READMEの説明では、主な機能はMinecraftのfopen()をフックして、Global Resource Packs内のRenderDragon rendererフォルダを読み込ませるシェーダー関連の調整である。脱獄環境ではtweakとして導入し、非脱獄環境向けの説明ではMinecraft IPAへdylibを注入してから署名・導入する手順を示している。
+
+この例から分かること:
+- iOS上でMinecraftの挙動を変更する研究・実装例は存在する。
+- ただし、それはMinecraft IPA自体への改変・注入を伴う方式であり、独立ランチャーが別アプリのMinecraftへ自由にMODをロードする方式ではない。
+- HynisLoaderの目的はRenderDragonリソース読み込みの変更であり、任意のBedrock C++ MOD用ABI、MODライフサイクル、依存関係管理を提供するものではない。
+- したがって、このプロジェクトをそのまま「iOS版Preloader」として扱うことはできない。
+
+参照:
+- https://github.com/HynisDev/HynisLoader
+- https://github.com/HynisDev/HynisLoader/blob/main/README.md
+
+## 根拠4: 公式のBedrock Creator APIとの区別
+
+MicrosoftのBedrock Creator向け資料にはAdd-On、Resource Pack、Behavior Pack、Script API等の仕組みがある。しかし、これらはAndroid版Preloaderのように任意のC/C++ライブラリをMinecraftプロセスへロードする仕組みとは異なる。
+
+このプロジェクトではユーザー要件に従い、Add-OnやScript APIをネイティブMODの代替として扱わない。
+
+参照: https://learn.microsoft.com/en-us/minecraft/creator/
+
+## 現時点の判定
+
+| 項目 | 判定 |
+|---|---|
+| Android Preloaderのロード方式を理解する | 確認済み |
+| iOSにおけるApp Extensionの別プロセス制約 | Apple資料で確認 |
+| iOSのコード署名制約 | Apple資料で確認 |
+| Minecraft iOS公式の汎用ネイティブMOD API | 公開資料で未確認 |
+| SideStoreランチャーから別アプリMinecraftへ任意MODをロード | 成立する公式経路を未確認 |
+| HynisLoaderを汎用Preloaderとして再利用 | 不適合 |
+| 通常の非脱獄iOSでの完全移植 | 現状は実現性未確認・高リスク |
+
+## 次の技術判断
+
+1. Minecraft iOSの公式アプリを変更せず、別アプリのランチャーからネイティブMODをロードできる公開API/entitlementが存在するか、Microsoft/Appleの一次資料で追加確認する。
+2. 公式経路が見つからない場合、通常の非脱獄iOS向け「独立ランチャー＋任意ネイティブMOD」の実装は停止し、未解決として明記する。
+3. IPA改変・dylib注入・脱獄を採用する場合は、通常のSideStoreランチャーとは別の方式・別のリスクとして、ユーザーの明示的な選択が必要。
+4. いずれの場合も、アドオン管理アプリを完成品として提示しない。
+
+## 制約
+
+- GitHub Actionsは使用しない。
+- Privateリポジトリのまま維持する。
+- 実機でのMinecraft起動・MOD実行は未検証。
+- この文書は公開資料に基づく技術調査であり、Apple/Microsoftから個別に許可を得たことを意味しない。
