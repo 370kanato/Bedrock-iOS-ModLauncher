@@ -51,30 +51,51 @@ final class ModArchiveInstallerTests: XCTestCase {
     }
 
     private func makeMachO(name: String) -> Data {
-        let installName = "@rpath/\(name).framework/\(name)"
+        let installName = "@rpath/\\(name).framework/\\(name)"
         var string = Data(installName.utf8)
         string.append(0)
-        let commandSize = (24 + string.count + 7) & ~7
-        var command = Data()
-        appendLE32(0x0d, to: &command)
-        appendLE32(UInt32(commandSize), to: &command)
-        appendLE32(24, to: &command)
-        appendLE32(0, to: &command)
-        appendLE32(0, to: &command)
-        appendLE32(0, to: &command)
-        command.append(string)
-        while command.count < commandSize { command.append(0) }
+        let dylibCommandSize = (24 + string.count + 7) & ~7
+        var commands = Data()
+        appendLE32(0x0d, to: &commands)
+        appendLE32(UInt32(dylibCommandSize), to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        commands.append(string)
+        while commands.count < dylibCommandSize { commands.append(0) }
+        
+        let symbolOffset = UInt32(32 + commands.count + 24)
+        let stringsOffset = symbolOffset + 16
+        var symbol = Data()
+        appendLE32(1, to: &symbol)
+        symbol.append(0x0f)
+        symbol.append(1)
+        symbol.append(contentsOf: [0, 0])
+        appendLE32(0x1000, to: &symbol)
+        appendLE32(0, to: &symbol)
+        var symbolStrings = Data([0])
+        symbolStrings.append(Data("_BIModGetRegistration".utf8))
+        symbolStrings.append(0)
+        appendLE32(0x2, to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(symbolOffset, to: &commands)
+        appendLE32(1, to: &commands)
+        appendLE32(stringsOffset, to: &commands)
+        appendLE32(UInt32(symbolStrings.count), to: &commands)
 
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(0x0100000c, to: &data)
         appendLE32(0, to: &data)
         appendLE32(6, to: &data)
-        appendLE32(1, to: &data)
-        appendLE32(UInt32(command.count), to: &data)
+        appendLE32(UInt32(1 + 0 + 1), to: &data)
+        appendLE32(UInt32(commands.count), to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
-        data.append(command)
+        data.append(commands)
+        data.append(symbol)
+        data.append(symbolStrings)
         return data
     }
 
