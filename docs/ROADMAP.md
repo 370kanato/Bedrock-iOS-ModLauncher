@@ -18,6 +18,8 @@
 - [x] LeviLauncher AndroidのMODロード処理を解析
 - [x] Preloader Androidのロード処理をソースコードで解析
 - [x] MOD ABI、manifest、ライフサイクルの公開構造を整理
+- [x] Android Preloaderのmanifest検証・登録ABI・ライフサイクル・registryを詳細解析
+- [x] Android Preloaderに依存関係解決機能があるかソース確認（確認範囲ではmanifest parser / ModManagerに実装なし）
 - [ ] MOD依存関係の実装を詳細解析
 - [x] pl:: APIの公開面を確認（Minecraft内部依存部分は追加調査）
 - [x] Android固有コードと移植可能な設計を初期分類
