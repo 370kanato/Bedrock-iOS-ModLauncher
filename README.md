@@ -33,7 +33,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [検証ログ（実施済み／未実施）](docs/VALIDATION_LOG.md)
 - [Microsoft公式Bedrock拡張モデル調査](docs/MICROSOFT_OFFICIAL_EXTENSIBILITY.md)
 - [ネイティブMOD実現性と調査結果](docs/IOS_NATIVE_MOD_FEASIBILITY.md)
-- [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)
+- [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)\n- [iPhone上でのIPA加工・dylib注入調査](docs/ON_DEVICE_IPA_INJECTION_RESEARCH.md)
 - [iOSネイティブMOD manifest案](docs/MOD_MANIFEST_DRAFT.md)
 - [Android Preloader解析](docs/ANDROID_PRELOADER_ANALYSIS.md)
 - [Android MOD Runtime API詳細解析](docs/MOD_RUNTIME_API_ANALYSIS.md)
