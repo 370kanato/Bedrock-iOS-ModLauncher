@@ -17,6 +17,30 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertEqual(result.mainExecutable.architectures, ["arm64"])
     }
 
+    func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = root.appendingPathComponent("Payload/Minecraft.app", isDirectory: true)
+        let resources = app.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": "com.mojang.minecraftpe",
+            "CFBundleExecutable": "Minecraft"
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: app.appendingPathComponent("Info.plist"))
+        try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
+        for index in 0..<2_050 {
+            try Data([UInt8(index & 0xff)]).write(to: resources.appendingPathComponent("asset-\\(index).bin"))
+        }
+
+        let ipa = root.appendingPathComponent("large-entry-count.ipa")
+        try FileManager.default.zipItem(at: root.appendingPathComponent("Payload"), to: ipa, shouldKeepParent: true)
+        let result = try IPAArchiveInspector.inspect(ipaAt: ipa)
+        XCTAssertEqual(result.bundleIdentifier, "com.mojang.minecraftpe")
+    }
+
     func testRejectsDylibAsMainExecutable() throws {
         let ipa = makeIPA(executableName: "Minecraft", fileType: 6)
         defer { try? FileManager.default.removeItem(at: ipa.deletingLastPathComponent()) }
