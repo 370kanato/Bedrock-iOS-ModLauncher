@@ -49,4 +49,4 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 
 - [Swift MOD Coreの仕様とテスト範囲](docs/SWIFT_CORE.md)
 
-Swift Package: [Package.swift](Package.swift) · [MOD manifest model](Sources/BedrockModCore/ModManifest.swift) · [dependency resolver](Sources/BedrockModCore/DependencyResolver.swift) · [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift) · [unit tests](Tests/BedrockModCoreTests/DependencyResolverTests.swift)
+Swift Package: [Package.swift](Package.swift) · [MOD manifest model](Sources/BedrockModCore/ModManifest.swift) · [manifest validator](Sources/BedrockModCore/ModManifestValidator.swift) · [dependency resolver](Sources/BedrockModCore/DependencyResolver.swift) · [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift) · [unit tests](Tests/BedrockModCoreTests/DependencyResolverTests.swift)
