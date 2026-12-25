@@ -94,3 +94,8 @@ READMEは脱獄tweakまたはMinecraft IPAへのdylib注入を説明している
 ## まだ実装していないもの
 
 この文書は設計調査。iOSアプリ、Minecraft注入コード、ネイティブMODローダーをビルド・実機検証したものではない。
+
+
+## SideStoreとIPA改変の切り分け
+
+SideStoreはIPAのサイドロードと個人開発証明書による再署名の手段であり、Minecraft本体へのローダー注入ツールではない。B1方式は、SideStoreへ渡す前に別工程でホストアプリへローダーを組み込む必要がある。その工程の正規・再現可能な方法、iOS 27での署名結果、Minecraftの起動互換性は未確認。詳細は [SIDESTORE_ROLE_AND_IPA_PIPELINE.md](SIDESTORE_ROLE_AND_IPA_PIPELINE.md)。
