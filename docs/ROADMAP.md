@@ -9,6 +9,7 @@
 - [x] iOSのコード署名制約をApple資料で確認
 - [x] iOS向け既存例 HynisLoader のREADMEとソース（Tweak.x / ZipHandler.m / Makefile）を解析（汎用MODローダーではない）
 - [x] Minecraftの公式URLディープリンク仕様を調査（画面遷移の連携候補。MODロードAPIではない）
+- [x] Microsoft Creator公式資料で公開拡張モデルを確認（Script API / Add-On。C/C++ネイティブローダー契約は確認できず）
 - [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか、Microsoftの一次資料で最終確認
 - [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認
 
