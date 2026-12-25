@@ -45,8 +45,10 @@
 - [x] IPA ZIP構造・Info.plist・bundle ID・main executableの読み取り専用検査器を追加（テスト未実行）
 - [x] IPA main executableのMH_EXECUTE / arm64検査を追加
 - [x] IPA main executableのLC_LOAD_DYLIB / LC_RPATH / LC_CODE_SIGNATURE blob metadata検査
+- [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
+- [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team ID検査
