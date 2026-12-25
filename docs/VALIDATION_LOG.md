@@ -24,6 +24,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIPFoundationが暗号化エントリーをEntry sequenceから除外する挙動への対策として、raw central directoryを別途走査するZIPCentralDirectoryPreflightを追加。
 - raw ZIP検査で暗号化フラグ、圧縮方式（store/deflateのみ）、multi-disk、entry count、central-directory構造の整合性を確認。ZIP64は現時点で明示的に拒否。
 - ZIP central directoryのentry数とZIPFoundationの列挙件数を照合し、不一致を拒否。
+- ZIP central directoryと各local file headerの圧縮方式・暗号化フラグ・ファイル名を照合し、不一致を拒否。
 - ZIPファイル自体を最大640 MiBに制限し、Data mapping前にファイル属性で確認。
 - 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
 - raw ZIP検査の通常ZIP、暗号化フラグ、未対応圧縮方式、ZIP64 sentinelのテストソースを追加。
