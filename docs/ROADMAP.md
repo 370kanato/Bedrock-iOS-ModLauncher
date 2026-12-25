@@ -4,14 +4,17 @@
 - [x] Private GitHubリポジトリへの接続確認
 - [x] プロジェクトの主目的をネイティブMODに修正
 - [x] LeviLauncher Androidの公開仕様を確認
-- [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか調査
-- [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか確認
-- [ ] Appleの署名・サンドボックス条件と照合
+- [x] Android Preloaderのロード処理をソースコードで解析
+- [x] iOSのApp Extensionが別プロセスであることをApple資料で確認
+- [x] iOSのコード署名制約をApple資料で確認
+- [x] iOS向け既存例 HynisLoader を調査（汎用MODローダーではない）
+- [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか、Microsoftの一次資料で最終確認
+- [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認
 
-**判定基準：** 通常のiOS環境でMinecraftプロセス内にネイティブMODをロードできる公式かつ実証可能な経路が確認できること。確認できなければローダー実装に進まず、阻害要因を記録する。
+**現時点の判定：** 公開資料からは、通常の非脱獄iOSで独立ランチャーがMinecraftプロセス内に任意のネイティブMODをロードする公式・再現可能な経路を確認できていない。実装は保留。詳細は [IOS_NATIVE_MOD_FEASIBILITY.md](IOS_NATIVE_MOD_FEASIBILITY.md)。
 
 ## Phase 1 — Android実装解析
-- [ ] LeviLauncher Androidの起動・インスタンス管理を解析
+- [x] LeviLauncher AndroidのMODロード処理を解析
 - [x] Preloader Androidのロード処理をソースコードで解析
 - [x] MOD ABI、manifest、ライフサイクルの公開構造を整理
 - [ ] MOD依存関係の実装を詳細解析
@@ -39,6 +42,6 @@
 - アドオン（.mcpack / .mcaddon）をネイティブMODと混同しない。
 - Web試作はUI検証であり、ゲーム内MOD実行の証拠ではない。
 - SideStore署名は他アプリのプロセスアクセス権を与えない。
-- 脱獄や非公開APIを前提にしない。
+- 脱獄や非公開APIを前提にしない。方式変更にはユーザーの明示的な選択が必要。
 - 未検証機能を実装済みと表現しない。
 - GitHub Actionsは当面使わない。
