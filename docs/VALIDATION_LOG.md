@@ -29,6 +29,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - raw ZIP検査の通常ZIP、暗号化フラグ、未対応圧縮方式、ZIP64 sentinelのテストソースを追加。
 - case-folded parent collisionのテストソースを追加。
 - ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正し、拒否テストソースを追加。
+- ModPackageInspectorからFrameworkBundleInspectorを呼び、実際のarm64 Mach-O / install name / Framework Info.plistをパッケージ検査時に確認するよう統合。合成Mach-O fixtureを使うテストソースを追加。
 
 ## 未実施
 
