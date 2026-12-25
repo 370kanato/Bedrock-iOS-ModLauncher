@@ -38,10 +38,15 @@
 - [x] fat architecture tableとslice CPU typeの整合検査
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
 - [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
+- [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
+- [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
+- [x] BIModGetRegistrationのexport有無をFramework検査に統合
+- [x] symbol table / export trieの正常系・欠落系テストソースを追加（未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
-- [ ] 追加したfat/fat64・Framework inspectorテストを実行
+- [ ] 追加したMach-O / Framework inspectorテストを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [ ] SHA-256 manifest file hash検証
+- [ ] IPA構造・Info.plist・メイン実行ファイル検査器
 - [ ] iOSの実行モデルとローダー境界を確定
 - [ ] BootstrapをFramework形式にしてMinecraft内で起動実証
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
