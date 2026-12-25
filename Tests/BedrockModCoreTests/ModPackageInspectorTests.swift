@@ -24,8 +24,7 @@ final class ModPackageInspectorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
-        try Data("plist".utf8).write(to: framework.appendingPathComponent("Info.plist"))
-        try Data([0xCA, 0xFE]).write(to: framework.appendingPathComponent("Example"))
+        try writeValidFramework(at: framework, name: "Example")
         let json = """
         {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"}}
         """
@@ -73,6 +72,52 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: link)) { error in
             XCTAssertEqual(error as? ModPackageInspectionError, .symbolicLinkNotAllowed(link.path))
         }
+    }
+
+    private func writeValidFramework(at root: URL, name: String) throws {
+        let plist: [String: Any] = [
+            "CFBundlePackageType": "FMWK",
+            "CFBundleIdentifier": "org.example.\(name)",
+            "CFBundleExecutable": name
+        ]
+        let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+        try plistData.write(to: root.appendingPathComponent("Info.plist"))
+        try makeMachO(name: name).write(to: root.appendingPathComponent(name))
+    }
+
+    private func makeMachO(name: String) -> Data {
+        let installName = "@rpath/\(name).framework/\(name)"
+        var string = Data(installName.utf8)
+        string.append(0)
+        let commandSize = (24 + string.count + 7) & ~7
+        var command = Data()
+        appendLE32(0x0d, to: &command)
+        appendLE32(UInt32(commandSize), to: &command)
+        appendLE32(24, to: &command)
+        appendLE32(0, to: &command)
+        appendLE32(0, to: &command)
+        appendLE32(0, to: &command)
+        command.append(string)
+        while command.count < commandSize { command.append(0) }
+
+        var data = Data()
+        appendLE32(0xfeedfacf, to: &data)
+        appendLE32(0x0100000c, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(6, to: &data)
+        appendLE32(1, to: &data)
+        appendLE32(UInt32(command.count), to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        data.append(command)
+        return data
+    }
+
+    private func appendLE32(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8(value & 0xff))
+        data.append(UInt8((value >> 8) & 0xff))
+        data.append(UInt8((value >> 16) & 0xff))
+        data.append(UInt8((value >> 24) & 0xff))
     }
 
     private func makeTemporaryDirectory() -> URL {
