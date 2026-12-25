@@ -172,11 +172,6 @@ public enum ModPackageInspector {
         guard isRegularFile(infoURL) else { throw ModPackageInspectionError.frameworkInfoMissing }
         guard isRegularFile(executableURL) else { throw ModPackageInspectionError.frameworkExecutableMissing }
         do {
-            _ = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
-        } catch {
-            throw ModPackageInspectionError.invalidFramework(String(describing: error))
-        }
-        do {
             try ModPackageChecksumVerifier.verify(packageRoot: root, checksumFilePath: checksumFilePath)
         } catch let error as ModPackageChecksumError {
             if case .checksumMismatch(let path) = error {
@@ -185,6 +180,11 @@ public enum ModPackageInspector {
             throw ModPackageInspectionError.invalidChecksums(String(describing: error))
         } catch {
             throw ModPackageInspectionError.invalidChecksums(String(describing: error))
+        }
+        do {
+            _ = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
+        } catch {
+            throw ModPackageInspectionError.invalidFramework(String(describing: error))
         }
 
         return ModPackageInspection(manifest: manifest, frameworkURL: frameworkURL)
