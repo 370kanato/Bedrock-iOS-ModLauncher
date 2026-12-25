@@ -8,7 +8,7 @@
 
 | 対象 | 検証 | 結果 | 範囲 |
 |---|---|---|---|
-| Swift MOD Core | `swift test` | 10 tests passed / 0 failed | Linux上のSwift Package |
+| Swift MOD Core | `swift test` | 12 tests passed / 0 failed | Linux上のSwift Package |
 | C ABIヘッダー案 | Clang C11 syntax check | PASS | ホスト環境での構文確認 |
 | C ABIヘッダー案 | Clang C++17 syntax check | PASS | ホスト環境での構文確認 |
 | manifest schema/sample | JSON parseと主要patternの簡易確認 | PASS | JSON全体のJSON Schema validator実行ではない |
