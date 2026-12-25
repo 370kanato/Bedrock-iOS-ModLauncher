@@ -51,7 +51,7 @@ final class ModArchiveInstallerTests: XCTestCase {
     }
 
     private func makeMachO(name: String) -> Data {
-        let installName = "@rpath/\\(name).framework/\\(name)"
+        let installName = "@rpath/\(name).framework/\(name)"
         var string = Data(installName.utf8)
         string.append(0)
         let dylibCommandSize = (24 + string.count + 7) & ~7
