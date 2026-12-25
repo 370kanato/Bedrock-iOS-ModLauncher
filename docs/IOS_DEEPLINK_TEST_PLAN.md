@@ -38,7 +38,7 @@ func openMinecraftServersTab() {
     }
 
     UIApplication.shared.open(url, options: [:]) { accepted in
-        print("URL accepted by system: \\(accepted)")
+        print("URL accepted by system: \(accepted)")
     }
 }
 ```
