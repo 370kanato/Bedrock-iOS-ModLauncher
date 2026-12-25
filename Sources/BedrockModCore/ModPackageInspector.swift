@@ -12,6 +12,7 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
     case frameworkMissing(String)
     case frameworkInfoMissing
     case frameworkExecutableMissing
+    case invalidFramework(String)
 
     public var description: String {
         switch self {
@@ -26,6 +27,7 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
         case .frameworkMissing(let path): return "Framework directory is missing: \(path)"
         case .frameworkInfoMissing: return "Framework Info.plist is missing"
         case .frameworkExecutableMissing: return "Framework executable is missing"
+        case .invalidFramework(let reason): return "Framework validation failed: \(reason)"
         }
     }
 }
@@ -158,6 +160,11 @@ public enum ModPackageInspector {
         try rejectSymlinkComponents(from: root, to: executableURL)
         guard isRegularFile(infoURL) else { throw ModPackageInspectionError.frameworkInfoMissing }
         guard isRegularFile(executableURL) else { throw ModPackageInspectionError.frameworkExecutableMissing }
+        do {
+            _ = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
+        } catch {
+            throw ModPackageInspectionError.invalidFramework(String(describing: error))
+        }
 
         return ModPackageInspection(manifest: manifest, frameworkURL: frameworkURL)
     }
