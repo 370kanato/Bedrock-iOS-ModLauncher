@@ -86,6 +86,13 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertEqual(result.architectures, ["arm64"])
     }
 
+    func testReadsExecutableDependenciesRunPathsAndSignaturePresence() throws {
+        let result = try MachOFrameworkInspector.inspectExecutable(data: makeExecutableWithMetadata())
+        XCTAssertEqual(result.arm64Dependencies, ["@rpath/Example.framework/Example"])
+        XCTAssertEqual(result.arm64RunPaths, ["@executable_path/Frameworks"])
+        XCTAssertTrue(result.hasCodeSignature)
+    }
+
     func testRejectsDylibAsIPAExecutable() {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c, fileType: 6))) { error in
             XCTAssertEqual(error as? MachOInspectionError, .notExecutable)
@@ -104,6 +111,43 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x01000007))) { error in
             XCTAssertEqual(error as? MachOInspectionError, .arm64SliceMissing)
         }
+    }
+
+    private func makeExecutableWithMetadata() -> Data {
+        var commands = Data()
+        commands.append(dylibCommand(cmd: 0x0c, name: "@rpath/Example.framework/Example"))
+        commands.append(rpathCommand("@executable_path/Frameworks"))
+        let signatureOffset = UInt32(32 + commands.count + 16)
+        appendLE32(0x1d, to: &commands)
+        appendLE32(16, to: &commands)
+        appendLE32(signatureOffset, to: &commands)
+        appendLE32(4, to: &commands)
+
+        var data = Data()
+        appendLE32(0xfeedfacf, to: &data)
+        appendLE32(0x0100000c, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(2, to: &data)
+        appendLE32(3, to: &data)
+        appendLE32(UInt32(commands.count), to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        data.append(commands)
+        data.append(contentsOf: [1, 2, 3, 4])
+        return data
+    }
+
+    private func rpathCommand(_ path: String) -> Data {
+        var string = Data(path.utf8)
+        string.append(0)
+        let size = (12 + string.count + 7) & ~7
+        var data = Data()
+        appendLE32(0x8000001c, to: &data)
+        appendLE32(UInt32(size), to: &data)
+        appendLE32(12, to: &data)
+        data.append(string)
+        while data.count < size { data.append(0) }
+        return data
     }
 
     private func makeExecutable(cpu: UInt32, fileType: UInt32 = 2) -> Data {
