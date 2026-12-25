@@ -58,6 +58,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [ZIP archive installer](Sources/BedrockModCore/ModArchiveInstaller.swift)
 - [ZIP metadata preflight](Sources/BedrockModCore/ModArchivePreflight.swift)
 - [IPA read-only inspector](Sources/BedrockModCore/IPAArchiveInspector.swift)
+- [IPA inspection scope and limitations](docs/IPA_ARCHIVE_INSPECTION.md)
 - [IPA inspector tests](Tests/BedrockModCoreTests/IPAArchiveInspectorTests.swift)
 - [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift)
 - [native MOD ABI draft](include/BIModAPI.h)
