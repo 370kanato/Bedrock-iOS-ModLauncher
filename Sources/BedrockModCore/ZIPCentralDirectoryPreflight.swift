@@ -2,6 +2,7 @@ import Foundation
 
 public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringConvertible {
     case malformedEndRecord
+    case archiveFileTooLarge
     case multiDiskArchive
     case zip64NotSupported
     case tooManyEntries
@@ -12,6 +13,7 @@ public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringCon
     public var description: String {
         switch self {
         case .malformedEndRecord: return "ZIP end-of-central-directory record is malformed"
+        case .archiveFileTooLarge: return "Compressed ZIP archive exceeds the file-size limit"
         case .multiDiskArchive: return "Multi-disk ZIP archives are not supported"
         case .zip64NotSupported: return "ZIP64 archives are not supported by the current MOD package format"
         case .tooManyEntries: return "ZIP archive contains too many entries"
@@ -31,8 +33,15 @@ public enum ZIPCentralDirectoryPreflight {
     private static let maxCommentLength = 65_535
     private static let fixedEOCDLength = 22
     private static let fixedCentralLength = 46
+    public static let maximumArchiveFileBytes: UInt64 = 640 * 1_024 * 1_024
 
     public static func validate(archiveAt url: URL) throws -> Int {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let fileSize = attributes[.size] as? NSNumber,
+              fileSize.uint64Value <= maximumArchiveFileBytes else {
+            throw ZIPCentralDirectoryPreflightError.archiveFileTooLarge
+        }
         let data: Data
         do {
             data = try Data(contentsOf: url, options: [.mappedIfSafe])
