@@ -29,6 +29,29 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         }
     }
 
+    func testRejectsParentTraversalExecutableName() throws {
+        let root = makeFramework(executableName: "..")
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        XCTAssertThrowsError(try FrameworkBundleInspector.inspect(frameworkAt: root)) { error in
+            XCTAssertEqual(error as? FrameworkBundleInspectionError, .invalidExecutableName)
+        }
+    }
+
+    func testRejectsNestedSymbolicLink() throws {
+        let root = makeFramework()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let nested = root.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+        let outside = root.deletingLastPathComponent().appendingPathComponent("outside.txt")
+        try Data("outside".utf8).write(to: outside)
+        try FileManager.default.createSymbolicLink(at: nested.appendingPathComponent("escape"), withDestinationURL: outside)
+        XCTAssertThrowsError(try FrameworkBundleInspector.inspect(frameworkAt: root)) { error in
+            guard case FrameworkBundleInspectionError.symbolicLinkNotAllowed = error else {
+                return XCTFail("Unexpected error: \\(error)")
+            }
+        }
+    }
+
     func testRejectsNonFrameworkPlist() throws {
         let root = makeFramework(packageType: "BNDL")
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
@@ -40,7 +63,8 @@ final class FrameworkBundleInspectorTests: XCTestCase {
     private func makeFramework(
         installName: String = "@rpath/Sample.framework/Sample",
         dependencies: [String] = [],
-        packageType: String = "FMWK"
+        packageType: String = "FMWK",
+        executableName: String = "Sample"
     ) -> URL {
         let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         let root = parent.appendingPathComponent("Sample.framework", isDirectory: true)
@@ -48,11 +72,13 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         let plist: [String: Any] = [
             "CFBundlePackageType": packageType,
             "CFBundleIdentifier": "org.example.Sample",
-            "CFBundleExecutable": "Sample"
+            "CFBundleExecutable": executableName
         ]
         let plistData = try! PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try! plistData.write(to: root.appendingPathComponent("Info.plist"))
-        try! makeMachO(installName: installName, dependencies: dependencies).write(to: root.appendingPathComponent("Sample"))
+        if executableName != ".." && executableName != "." {
+            try! makeMachO(installName: installName, dependencies: dependencies).write(to: root.appendingPathComponent(executableName))
+        }
         return root
     }
 
