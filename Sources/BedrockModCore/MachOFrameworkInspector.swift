@@ -350,7 +350,7 @@ public enum MachOFrameworkInspector {
                     _ = try readULEB(&cursor, limit: terminalEnd)
                     if (flags & 0x10) != 0 { _ = try readULEB(&cursor, limit: terminalEnd) }
                 }
-                guard cursor <= terminalEnd else { throw MachOInspectionError.invalidLoadCommand }
+                guard cursor == terminalEnd else { throw MachOInspectionError.invalidLoadCommand }
                 if (flags & 0x08) == 0, (flags & 0x03) == 0 { symbols.insert(prefix) }
             }
             cursor = terminalEnd
@@ -359,6 +359,7 @@ public enum MachOFrameworkInspector {
             cursor += 1
             for _ in 0..<childCount {
                 let edge = try readCString(&cursor, limit: end)
+                guard !edge.isEmpty else { throw MachOInspectionError.invalidLoadCommand }
                 let childOffsetRaw = try readULEB(&cursor, limit: end)
                 guard childOffsetRaw <= UInt64(Int.max) else { throw MachOInspectionError.invalidLoadCommand }
                 try visit(Int(childOffsetRaw), prefix: prefix + edge, depth: depth + 1)
