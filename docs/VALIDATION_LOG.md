@@ -28,6 +28,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
 - raw ZIP検査の通常ZIP、暗号化フラグ、未対応圧縮方式、ZIP64 sentinelのテストソースを追加。
 - case-folded parent collisionのテストソースを追加。
+- ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正し、拒否テストソースを追加。
 
 ## 未実施
 
