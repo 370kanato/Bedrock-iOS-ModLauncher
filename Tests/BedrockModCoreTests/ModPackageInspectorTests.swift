@@ -26,9 +26,9 @@ final class ModPackageInspectorTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example")
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
-        try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try writeManifestAndChecksums(json, at: root)
 
         let result = try ModPackageInspector.inspect(extractedPackageAt: root)
         XCTAssertEqual(result.manifest.id, "org.example.sample")
@@ -59,9 +59,9 @@ final class ModPackageInspectorTests: XCTestCase {
         try writeValidFramework(at: framework, name: "Example")
         try Data([0xCA, 0xFE, 0xBA, 0xBE]).write(to: framework.appendingPathComponent("Example"))
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
-        try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try writeManifestAndChecksums(json, at: root)
 
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
             guard case ModPackageInspectionError.invalidFramework = error else {
@@ -74,7 +74,7 @@ final class ModPackageInspectorTests: XCTestCase {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/../../outside.framework","entrySymbol":"BIModGetRegistration"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/../../outside.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root))
@@ -90,9 +90,9 @@ final class ModPackageInspectorTests: XCTestCase {
         let link = frameworks.appendingPathComponent("Linked.framework")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Linked.framework","entrySymbol":"BIModGetRegistration"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Linked.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
-        try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try writeManifestAndChecksums(json, at: root, files: ["mod.json"])
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root))
     }
 
