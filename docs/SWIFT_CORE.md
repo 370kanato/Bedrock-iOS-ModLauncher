@@ -5,6 +5,7 @@
 ## 含まれる機能
 
 - MOD manifestのCodableモデル
+- manifestのschemaVersion / ID / SemVer / 依存・競合宣言の基本検証
 - 必須・任意依存の展開
 - SemVerの3要素バージョンと `=` / `>` / `>=` / `<` / `<=` / `^` / `~` の範囲判定
 - 依存関係を先に並べる決定的なロード順
