@@ -36,7 +36,7 @@ public struct FrameworkBundleInspection: Sendable {
 
 /// Inspects the conventional iOS .framework bundle layout and its arm64 Mach-O.
 /// This is static inspection only: it does not validate code signatures,
-/// provisioning, Team ID, exported symbols, or runtime loadability.
+/// provisioning, Team ID, ABI function signatures, or runtime loadability.
 public enum FrameworkBundleInspector {
     public static func inspect(frameworkAt frameworkURL: URL) throws -> FrameworkBundleInspection {
         let fileManager = FileManager.default
