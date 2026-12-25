@@ -35,6 +35,25 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertEqual(result.frameworkURL.lastPathComponent, "Example.framework")
     }
 
+    func testInspectorRejectsInvalidMachOInsideFramework() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try writeValidFramework(at: framework, name: "Example")
+        try Data([0xCA, 0xFE, 0xBA, 0xBE]).write(to: framework.appendingPathComponent("Example"))
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"}}
+        """
+        try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
+
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            guard case ModPackageInspectionError.invalidFramework = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
     func testInspectorRejectsFrameworkPathTraversal() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
