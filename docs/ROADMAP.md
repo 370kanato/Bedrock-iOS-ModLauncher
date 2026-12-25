@@ -48,7 +48,7 @@
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
-- [ ] SHA-256 manifest file hash検証
+- [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team ID検査
 - [ ] iOSの実行モデルとローダー境界を確定
 - [ ] BootstrapをFramework形式にしてMinecraft内で起動実証
