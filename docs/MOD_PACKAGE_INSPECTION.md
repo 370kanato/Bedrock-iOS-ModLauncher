@@ -21,7 +21,7 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - MachOFrameworkInspector parses thin Mach-O and fat32/fat64 universal containers, validates that each fat architecture-table CPU type matches its slice header, and checks slice bounds/alignment before parsing arm64 load commands.
 - MachOFrameworkInspector parses external defined nlist_64 symbols from LC_SYMTAB and exported names from LC_DYLD_EXPORTS_TRIE / LC_DYLD_INFO_ONLY. It excludes undefined/private symbols and reexports.
 - FrameworkBundleInspector now requires the arm64 slice to export _BIModGetRegistration; a matching manifest string alone is not sufficient.
-- ModPackageInspector runs package-wide SHA-256 verification after structural Framework inspection.
+- ModPackageInspector runs package-wide SHA-256 verification before parsing the native Framework binary.
 - ModPackageInspector now calls FrameworkBundleInspector; a package is no longer accepted merely because placeholder Info.plist and executable files exist.
 
 ## Deliberate boundaries
