@@ -1,29 +1,26 @@
-# .iosmod package inspection — first implementation
+# .iosmod package inspection
 
-Status: the extracted-directory inspector and ZIP-entry metadata preflight policy are implemented. This is not yet a ZIP reader, installer, signature verifier, or native-code loader.
+Status: directory inspection, ZIP metadata preflight, and a ZIPFoundation-backed archive installer are present in source. The complete dependency-backed package has not yet been built and tested in this environment. No native code is loaded.
 
-## Implemented
+## Implemented source
 
-- Strict package-relative POSIX paths: reject absolute paths, parent/current-directory components, empty components, backslashes, NUL, colon/drive-like paths, trailing slash, and overlong components.
-- Resolve the declared Framework path under the package root and verify component-based containment.
-- Reject symbolic links in the manifest/framework path chain.
-- Limit mod.json to 256 KiB and require a regular file.
-- Decode and validate the existing MOD metadata model.
-- Require binary.kind = framework, a Frameworks/Name.framework path, Info.plist, and the framework executable named after the framework.
-- Preflight ZIP central-directory metadata before extraction: reject symlinks, traversal, duplicate and case-colliding paths, file/directory collisions, excessive entry counts, oversized entries/archives, and suspicious compression ratios.
+- Strict package-relative POSIX paths and root containment checks.
+- Symbolic-link rejection for the package root and the manifest/framework path chain.
+- 256 KiB manifest limit and regular-file requirement.
+- Manifest decoding and validation.
+- Requires `binary.kind = framework` and `Frameworks/Name.framework` with Info.plist and the named executable.
+- ZIP central-directory metadata preflight: symlinks, traversal, duplicates, case collisions, file/directory collisions, excessive entry counts, large entries/archive totals and suspicious compression ratios are rejected.
+- `ModArchiveInstaller` opens ZIPFoundation Archive read-only, checks every entry before extraction, extracts to a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
+- `FrameworkBundleInspector` checks FMWK bundle metadata, bundle identifier, executable name, arm64 Mach-O type, expected `@rpath/Name.framework/Name` install name, and rejects non-system absolute dependencies.
 
 ## Deliberate boundaries
 
-- The inspector accepts an already-extracted directory. It does not parse or extract ZIP archives.
-- The archive preflight consumes metadata supplied by a ZIP reader; it does not itself read the ZIP central directory.
-- The archive extraction stage must independently reject traversal entries, symlink entries, duplicate/conflicting paths, encrypted entries, and decompression bombs before writing files.
-- ZIPFoundation 0.9.21 is the current candidate; see [ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md). The dependency has not yet been added or built in this repository.
-- The current implementation does not verify SHA-256 checksums, code signatures, Team ID, Mach-O architecture, entry-symbol presence, or Minecraft ABI compatibility.
-- Finding a Framework directory does not mean iOS can load it from an external MOD folder. The iOS code-signing and host-app embedding problem remains unresolved.
+- ZIPFoundation integration is in source and pinned in Package.swift, but its dependency resolution and full package test run remain unverified.
+- Framework inspection is static metadata validation only. It does not verify code signatures, provisioning profiles, Team ID, exported symbols, ABI compatibility, or actual iOS loadability.
+- The archive adapter relies on ZIPFoundation for ZIP parsing and extraction; the preflight validates metadata exposed by its Archive API.
+- A Framework inside a user-writable MOD directory is not thereby loadable by Minecraft. The iOS host-app embedding and signing problem remains unresolved.
 - No native code is loaded or executed.
 
-## Tests
+## Test status
 
-Linux Swift Package test run: 24 tests passed, 0 failed (12 existing core tests + 6 package-inspector tests + 6 archive-preflight tests). This is not an iOS SDK build, real ZIP test, or iPhone test.
-
-See also [MOD_MANIFEST_DRAFT.md](MOD_MANIFEST_DRAFT.md) and [IOS_NATIVE_MOD_FEASIBILITY.md](IOS_NATIVE_MOD_FEASIBILITY.md).
+The earlier 24-test Linux run predates the ZIPFoundation dependency. Separate Mach-O parser tests passed 4/4 in an isolated Linux package. FrameworkBundleInspector tests have been added but not yet executed. No iOS SDK or iPhone test has been completed.
