@@ -192,6 +192,16 @@
           "const": "Checksums/SHA256SUMS"
         }
       }
+    },
+    "conflicts": {
+      "type": "array",
+      "uniqueItems": true,
+      "maxItems": 128,
+      "items": {
+        "type": "string",
+        "minLength": 3,
+        "maxLength": 128
+      }
     }
   }
 }
