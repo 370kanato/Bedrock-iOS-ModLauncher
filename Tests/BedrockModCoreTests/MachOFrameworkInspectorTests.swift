@@ -16,6 +16,12 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
     }
 
+    func testFindsEntrySymbolInDyldExportTrieWhenSymbolTableIsStripped() throws {
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntryViaTrie: true)
+        let result = try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")
+        XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
+    }
+
     func testRejectsMissingExportedModEntrySymbol() {
         let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")) { error in
@@ -117,7 +123,8 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         fileType: UInt32 = 6,
         installName: String?,
         dependencies: [String],
-        exportsModEntry: Bool = false
+        exportsModEntry: Bool = false,
+        exportsModEntryViaTrie: Bool = false
     ) -> Data {
         var commands = Data()
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
@@ -125,6 +132,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
 
         var symbolBytes = Data()
         var stringBytes = Data()
+        var trieBytes = Data()
         if exportsModEntry {
             let symbolOffset = UInt32(32 + commands.count + 24)
             let stringsOffset = symbolOffset + 16
@@ -145,18 +153,36 @@ final class MachOFrameworkInspectorTests: XCTestCase {
             appendLE32(UInt32(stringBytes.count), to: &commands)
         }
 
+        if exportsModEntryViaTrie {
+            trieBytes.append(0) // root terminal size
+            trieBytes.append(1) // one child
+            trieBytes.append(Data("_BIModGetRegistration".utf8))
+            trieBytes.append(0)
+            trieBytes.append(UInt8(trieBytes.count + 1))
+            trieBytes.append(2) // terminal payload size
+            trieBytes.append(0) // regular export
+            trieBytes.append(0) // address
+            trieBytes.append(0) // no children
+            let trieOffset = UInt32(32 + commands.count + 16)
+            appendLE32(0x80000033, to: &commands)
+            appendLE32(16, to: &commands)
+            appendLE32(trieOffset, to: &commands)
+            appendLE32(UInt32(trieBytes.count), to: &commands)
+        }
+
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(cpu, to: &data)
         appendLE32(0, to: &data)
         appendLE32(fileType, to: &data)
-        appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0)), to: &data)
+        appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0) + (exportsModEntryViaTrie ? 1 : 0)), to: &data)
         appendLE32(UInt32(commands.count), to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
         data.append(commands)
         data.append(symbolBytes)
         data.append(stringBytes)
+        data.append(trieBytes)
         return data
     }
 
