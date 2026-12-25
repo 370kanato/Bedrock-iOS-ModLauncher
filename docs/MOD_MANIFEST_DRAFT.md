@@ -119,3 +119,9 @@ MODは初期化失敗を返せること、ローダーは失敗したMODを他MO
 - 不正manifest、署名不一致、ABI不一致を安全に拒否できる。
 
 この条件を満たすまでは「仕様案」であり、実装済みとは表現しない。
+
+## Android Preloaderとの形式差
+
+Android Preloaderの現行公開parserは `manifest.json` の `type` / `entry` / `name` / `author` / `version` を読み、entryの `.so` と安全な相対パスを確認する。MOD IDはmanifest内のidではなくフォルダ名由来。依存関係、ゲームバージョン範囲、署名情報を同parserが処理することは確認できていない。iOS案の `mod.json` は独自拡張であり、Android manifestと互換ではない。
+
+詳細: [Android MOD Runtime API詳細解析](MOD_RUNTIME_API_ANALYSIS.md)。JSON Schema案: [MOD_MANIFEST_SCHEMA.md](MOD_MANIFEST_SCHEMA.md)。
