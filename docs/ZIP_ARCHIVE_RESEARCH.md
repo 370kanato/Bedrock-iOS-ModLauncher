@@ -40,7 +40,7 @@ Source reference: https://github.com/weichsel/ZIPFoundation/blob/0.9.21/Sources/
 - Compressed archive file maximum 640 MiB.
 - ZIP64 is not supported yet.
 
-These are initial policy limits and need real MOD package samples before release.
+These are initial policy limits and need real MOD package samples before release. ZIPCentralDirectoryPreflight also exposes explicit per-call limits for the read-only IPA inspector, which currently uses a 2 GiB compressed-file cap and 50,000-entry cap without relaxing the stricter .iosmod installer policy.
 
 ## Verification still required
 
