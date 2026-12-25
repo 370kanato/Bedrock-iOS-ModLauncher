@@ -105,3 +105,65 @@ AppleのPlatform Security資料によると、iOSでは実行コードの署名�
 ## 検証状態
 
 この文書は公開READMEとApple資料の調査記録。BuildBoxのインストール、IPA加工、Minecraftへの注入、再署名、実機起動、Xboxサインイン、MOD実行は未実施。
+
+
+## 2026-12-25追記: ソースコード監査とApple DTSの明確化
+
+### HynisLoaderの実装で実際に行っていること
+
+公開ソース `Tweak.x` を確認した。主要な実装は以下:
+- `%ctor` で初期化し、fishhookの `rebind_symbols` を使って `fopen` を差し替える。
+- MinecraftのDocuments配下にある `games/com.mojang/resource_packs`、`development_resource_packs`、`global_resource_packs.json` を読む。
+- Resource Packのmanifest UUIDとパックの場所を対応づけるキャッシュを作る。
+- `data/renderer` のファイル要求だけを検出し、有効なGlobal Resource Pack内のrendererファイルへ参照先を変更する。
+- 必要に応じてZIP内のファイルを一時領域へ展開して返す。
+
+これは「Minecraftプロセス内でfishhookを使う初期化コード」の具体例として参考になる。一方、ゲームのC++内部関数を公開したり、任意のMODを登録・ロードする仕組みではない。RendererのファイルI/Oを差し替える特定用途である。
+
+またMakefileはTheos tweak targetで、Foundation/UIKit、fishhook、HyniSignソースを同じtweak targetに含めている。READMEの非脱獄IPA注入説明とMakefileのビルド構成は別々に検証する必要がある。Theosビルド成果物をそのまま「通常iOSでサポートされるFramework」とみなさない。
+
+### Apple DTSが説明するiOSの実行時Frameworkロード
+
+Apple DTS EngineerのDeveloper Forums回答（2026年）で、iOSでバンドル済みFrameworkを実行時にロードする手順が具体的に説明されている。
+
+- iOSでは単独のstandalone `.dylib` はサポートされず、第三者コードはFramework bundleにする。
+- `Bundle.main.privateFrameworksURL` でアプリのFrameworksディレクトリを取得する。
+- Frameworkの場合は `Bundle(url: frameworkURL)` を作り、その `executableURL` を得る。
+- そのFramework実行ファイルを `dlopen` する。
+- 非バンドルコード向けの一般的な `dlopen` と、バンドル済みFrameworkのロードを区別する。バンドル済みFrameworkはCFBundle/NSBundle APIも選択肢。
+
+参照:
+- https://developer.apple.com/forums/thread/820251
+- https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- https://developer.apple.com/library/archive/technotes/tn2435/
+
+### アーキテクチャ案の修正
+
+以前の案をより厳密にする:
+- MODはstandalone `.dylib` ではなく、正規の `.framework` bundleとしてパッケージする。
+- FrameworkはMinecraftアプリの最上位 `Frameworks/` に同梱する。App Extension等のnested bundle内へ置かない。
+- 全てのFramework実行コードはMinecraftメイン実行ファイルと同じTeam IDで署名する。
+- Minecraftプロセス内のBootstrapは `Bundle.main.privateFrameworksURL` を起点にMOD Frameworkのbundle/executableを解決し、`dlopen` またはCFBundle APIでロードする。
+- MODを新規追加する場合は、アプリbundleがread-onlyであるため、MinecraftのDocumentsへ実行コードを展開するのではなく、IPAを再構築・再署名する必要がある。
+- ON/OFFはDocumentsに保存した有効MODリストで切り替える設計候補とする。
+
+この案もMinecraftでの実証はまだない。特に、Minecraft実行ファイルへBootstrapのロード依存を追加し、AppleがサポートするFramework bundle形式で実際に起動させる工程が未検証。
+
+### BuildBoxについて確認できたこと・できないこと
+
+BuildBox公開READMEは、iOS 17以降、端末内でIPAを署名し、dylibを追加して `LC_LOAD_DYLIB` を書き込む機能を説明する。GitHub main treeにはアプリのSwift実装が含まれず、READMEは「source ZIP」を案内するが、今回確認できたGitHub Release APIの公開assetはunsigned IPAだった。実装ソースを監査できていないため、署名処理・注入先・Framework bundleとしての扱い・秘密情報保護は未確認。
+
+2026-12-18公開のv2.2.0が最新Releaseとして確認できたが、iOS 27.2.1、Minecraft、Standalone dylib/Framework bundleの互換性を示す一次テスト結果は確認できていない。
+
+参照:
+- https://github.com/mikevillarroel/buildbox-ios
+- https://github.com/mikevillarroel/buildbox-ios/releases/tag/v2.2.0
+
+### Xboxサインインについて
+
+HyniSign READMEはMinecraft 1.26.13 / iPadOS 26.4.2での検証を記載し、再署名に伴うkeychain access groupの不整合がXal.frameworkのデバイスIDキー生成・取得を失敗させると説明する。fishhookでSecurity.frameworkの呼び出しを再バインドする実装を公開している。
+
+これは互換性リスクの重要な実例だが、ユーザー環境（iOS 27.2.1、現在のMinecraft）で同じ問題が起きるか、対策が有効かは未検証。認証機構を回避する用途に転用せず、正規の署名・entitlementで問題が解消するかを先に調べる。
+
+参照:
+- https://github.com/vanhoof/HyniSign
