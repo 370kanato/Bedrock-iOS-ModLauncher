@@ -116,11 +116,11 @@ public enum ModArchivePreflight {
                 for count in 1..<components.count {
                     let parent = components.prefix(count).joined(separator: "/")
                     if let existingParent = entriesByFoldedPath[parent.lowercased()] {
+                        if existingParent.kind == .file {
+                            throw ModArchivePreflightError.fileDirectoryCollision(existingParent.path)
+                        }
                         guard existingParent.path == parent else {
                             throw ModArchivePreflightError.caseInsensitivePathCollision(parent)
-                        }
-                        if existingParent.kind == .file {
-                            throw ModArchivePreflightError.fileDirectoryCollision(parent)
                         }
                     }
                 }
