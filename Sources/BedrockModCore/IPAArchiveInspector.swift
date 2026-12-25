@@ -162,6 +162,10 @@ public enum IPAArchiveInspector {
             throw IPAArchiveInspectionError.invalidInfoPlist
         }
 
+        guard UInt64(infoData.count) == infoEntry.uncompressedSize else {
+            throw IPAArchiveInspectionError.invalidInfoPlist
+        }
+
         let plistObject: Any
         do {
             plistObject = try PropertyListSerialization.propertyList(
