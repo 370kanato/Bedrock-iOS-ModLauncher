@@ -32,7 +32,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         try plistData.write(to: app.appendingPathComponent("Info.plist"))
         try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
         for index in 0..<2_050 {
-            try Data([UInt8(index & 0xff)]).write(to: resources.appendingPathComponent("asset-\\(index).bin"))
+            try Data([UInt8(index & 0xff)]).write(to: resources.appendingPathComponent("asset-\(index).bin"))
         }
 
         let ipa = root.appendingPathComponent("large-entry-count.ipa")
