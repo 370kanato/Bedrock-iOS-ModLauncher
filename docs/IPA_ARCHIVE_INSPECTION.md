@@ -11,13 +11,13 @@ Status: source implementation and synthetic ZIP tests are present. They have not
 5. Require exactly one top-level Payload/<App>.app root.
 6. Read only that app's Info.plist, with a 2 MiB cap.
 7. Validate CFBundlePackageType=APPL, CFBundleIdentifier, and a safe single-component CFBundleExecutable.
-8. Find the exact main-executable entry, enforce size bounds, and extract only that file to a private temporary directory.
+8. Find the exact main-executable entry, enforce metadata bounds, and stream only that file to a private temporary file while enforcing the 1.5 GiB actual-output cap and checking the final byte count against ZIP metadata.
 9. Inspect the Mach-O header and load-command bounds. Require MH_EXECUTE and an arm64 slice; collect linked dylib names, LC_RPATH values, and whether an LC_CODE_SIGNATURE blob is present.
 10. Delete the temporary directory. The source IPA is never modified.
 
 ## Scope and limitations
 
-- It does not extract the full app bundle.
+- It does not extract the full app bundle. The main executable is streamed to a temporary file with an actual decompressed-byte cap, preventing a ZIP entry from expanding beyond the metadata limit.
 - It only detects the presence and bounds of an LC_CODE_SIGNATURE blob. It does not cryptographically validate the signature, CMS blobs, embedded.mobileprovision, entitlements, Team ID, keychain groups, or app integrity.
 - It does not modify LC_LOAD_DYLIB, inject a Bootstrap, repackage, re-sign, or install.
 - The current raw ZIP scanner rejects ZIP64 and archives with uncommon central-directory trailing records.
