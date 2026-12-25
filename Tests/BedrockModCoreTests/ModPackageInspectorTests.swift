@@ -35,6 +35,32 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertEqual(result.frameworkURL.lastPathComponent, "Example.framework")
     }
 
+    func testInspectorRejectsTamperedResourceChecksum() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try writeValidFramework(at: framework, name: "Example")
+        let resources = root.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let resource = resources.appendingPathComponent("data.bin")
+        try Data([1, 2, 3, 4]).write(to: resource)
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        """
+        try writeManifestAndChecksums(json, at: root, files: [
+            "mod.json",
+            "Frameworks/Example.framework/Info.plist",
+            "Frameworks/Example.framework/Example",
+            "Resources/data.bin"
+        ])
+        try Data([9, 8, 7, 6]).write(to: resource)
+
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            XCTAssertEqual(error as? ModPackageInspectionError, .checksumMismatch("Resources/data.bin"))
+        }
+    }
+
     func testInspectorRejectsUnexpectedEntrySymbol() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
