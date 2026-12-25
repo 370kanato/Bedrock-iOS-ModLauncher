@@ -4,11 +4,20 @@ import PackageDescription
 let package = Package(
     name: "BedrockModCore",
     platforms: [.iOS(.v15)],
-    products: [.library(name: "BedrockModCore", targets: ["BedrockModCore"])],
+    products: [
+        .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
+        .library(name: "BedrockBootstrap", type: .dynamic, targets: ["BedrockBootstrap"])
+    ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
+        .target(
+            name: "BedrockBootstrap",
+            dependencies: [],
+            path: "Sources/BedrockBootstrap",
+            publicHeadersPath: "include"
+        ),
         .target(
             name: "BedrockModCore",
             dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]
