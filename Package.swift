@@ -16,7 +16,11 @@ let package = Package(
             name: "BedrockBootstrap",
             dependencies: [],
             path: "Sources/BedrockBootstrap",
-            publicHeadersPath: "include"
+            publicHeadersPath: "include",
+            linkerSettings: [
+                .linkedFramework("CoreFoundation", .when(platforms: [.iOS])),
+                .linkedFramework("OSLog", .when(platforms: [.iOS]))
+            ]
         ),
         .target(
             name: "BedrockModCore",
