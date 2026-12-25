@@ -91,7 +91,8 @@ public enum ModPackageChecksumVerifier {
         }
 
         var actualFiles = Set<String>()
-        var foldedFiles = Set<String>()
+        var allPaths = Set<String>()
+        var foldedPaths = Set<String>()
         var totalBytes: UInt64 = 0
         guard let enumerator = FileManager.default.enumerator(
             at: root,
@@ -107,19 +108,21 @@ public enum ModPackageChecksumVerifier {
                 let relative = String(itemURL.path.dropFirst(root.path.count + 1))
                 throw ModPackageChecksumError.unsafePackageEntry(relative)
             }
-            if values.isDirectory == true { continue }
-            guard values.isRegularFile == true else {
-                let relative = String(itemURL.path.dropFirst(root.path.count + 1))
-                throw ModPackageChecksumError.unsafePackageEntry(relative)
-            }
             let relativePath = String(itemURL.path.dropFirst(root.path.count + 1))
             do {
                 _ = try ModPackagePath.components(of: relativePath)
             } catch {
                 throw ModPackageChecksumError.unsafePackageEntry(relativePath)
             }
-            guard actualFiles.insert(relativePath).inserted,
-                  foldedFiles.insert(relativePath.lowercased()).inserted else {
+            guard allPaths.insert(relativePath).inserted,
+                  foldedPaths.insert(relativePath.lowercased()).inserted else {
+                throw ModPackageChecksumError.unsafePackageEntry(relativePath)
+            }
+            if values.isDirectory == true { continue }
+            guard values.isRegularFile == true else {
+                throw ModPackageChecksumError.unsafePackageEntry(relativePath)
+            }
+            guard actualFiles.insert(relativePath).inserted else {
                 throw ModPackageChecksumError.unsafePackageEntry(relativePath)
             }
             guard actualFiles.count <= maximumFileCount else {
