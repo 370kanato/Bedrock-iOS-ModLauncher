@@ -99,6 +99,7 @@ MODは初期化失敗を返せること、ローダーは失敗したMODを他MO
 - `mod.json`、FrameworkのInfo.plist / executable、Resourcesを含むすべてのregular fileを列挙する。
 - `Checksums/SHA256SUMS` 自身は循環参照を避けるため列挙しない。
 - 余分なpath、重複path、欠落path、hash mismatch、symlink、制御文字入りpathは拒否する。
+- この同梱hash一覧はpublisher authenticityを保証しない。配布元の信頼性には別途署名検証または信頼できる配布経路が必要。
 
 ## セキュリティ要件案
 
