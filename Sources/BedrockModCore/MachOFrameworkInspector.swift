@@ -161,6 +161,7 @@ public enum MachOFrameworkInspector {
                 let nsyms = Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
                 let stroff = Int(try read32(data, at: cursor + 16, littleEndian: littleEndian))
                 let strsize = Int(try read32(data, at: cursor + 20, littleEndian: littleEndian))
+                guard symbolTable == nil else { throw MachOInspectionError.malformedSymbolTable }
                 symbolTable = (symoff, nsyms, stroff, strsize)
             }
             if [lcIDDylib, lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLoadUpwardDylib].contains(command) {
@@ -174,6 +175,14 @@ public enum MachOFrameworkInspector {
             cursor += size
         }
         guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
+        if let symbolTable {
+            guard symbolTable.offset >= end, symbolTable.stringsOffset >= end else {
+                throw MachOInspectionError.malformedSymbolTable
+            }
+        }
+        if let exportTrie, exportTrie.size > 0, exportTrie.offset < end {
+            throw MachOInspectionError.invalidLoadCommand
+        }
         var exportedSymbols = try parseExportedSymbols(data, table: symbolTable, littleEndian: littleEndian)
         if let exportTrie {
             exportedSymbols.formUnion(try parseExportTrie(data, offset: exportTrie.offset, size: exportTrie.size))
@@ -193,7 +202,9 @@ public enum MachOFrameworkInspector {
               table.offset <= data.count,
               table.count <= (data.count - table.offset) / entrySize,
               table.stringsOffset <= data.count,
-              table.stringsSize <= data.count - table.stringsOffset else {
+              table.stringsSize <= data.count - table.stringsOffset,
+              table.count <= (Int.max - table.offset) / entrySize,
+              table.stringsOffset >= table.offset + table.count * entrySize else {
             throw MachOInspectionError.malformedSymbolTable
         }
         var result = Set<String>()
