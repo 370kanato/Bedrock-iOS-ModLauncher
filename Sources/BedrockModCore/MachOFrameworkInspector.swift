@@ -203,7 +203,8 @@ public enum MachOFrameworkInspector {
             let type = data[entry + 4]
             let symbolType = type & 0x0e
             let isExternal = (type & 0x01) != 0
-            guard isExternal, symbolType != 0, stringIndex > 0,
+            let isPrivateExternal = (type & 0x10) != 0
+            guard isExternal, !isPrivateExternal, symbolType != 0, stringIndex > 0,
                   stringIndex < table.stringsSize else { continue }
             let start = table.stringsOffset + stringIndex
             let end = table.stringsOffset + table.stringsSize
