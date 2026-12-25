@@ -84,3 +84,17 @@ HyniSignは、Minecraftの再署名後にKeychain access groupの不整合でXbo
 ## 検証状態
 
 公開README・Apple資料・コミュニティの動作報告の調査記録。BuildBoxのインストール、IPA加工、Minecraftへの注入、再署名、実機起動、Xboxサインイン、MOD実行は未実施。
+
+
+## SideStoreの証明書をBuildBoxで再利用できる可能性
+
+SideStore公式リリースノート（0.6.2）にはApple IDの署名証明書をexport/importする機能が記載されている。これにより、SideStoreが管理する署名identityの .p12 を端末内で取り出し、対応する署名ツールへ渡す経路は存在する。コミュニティの手順報告では Settings → Certificate Management から証明書を長押ししてExport Certificateを選ぶ方法が示されている。
+
+ただし、BuildBoxで必要な .mobileprovision までSideStoreから同じように取り出せるかは、公式の現行手順で確証を得られていない。証明書とprofileは別物であり、p12だけでは署名できないケースがある。SideStoreの0.6.4にはDeveloper Portal / profile管理機能が記載されている一方、該当リリースはサインイン不具合により「DO NOT USE」と表示される配布情報もあるため、バージョンを決め打ちしない。
+
+したがって、ユーザーが今使っているSideStoreのバージョン、証明書管理UI、profile export可否を確認せずに「BuildBoxへそのまま渡せる」とは言えない。秘密鍵を含む.p12とパスワードは本人の端末外へ送らず、第三者アプリへ渡す前にアプリのソース・配布元・データ取扱いを監査する。
+
+参照:
+- https://docs.sidestore.io/docs/release-notes
+- https://git.sidestore.io/SideStore/SideStore/issues/1388
+- https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates
