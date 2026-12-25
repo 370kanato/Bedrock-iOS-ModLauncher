@@ -266,7 +266,9 @@ public enum MachOFrameworkInspector {
             visited.insert(relativeOffset)
 
             var cursor = offset + relativeOffset
-            let terminalSize = Int(try readULEB(&cursor, limit: end))
+            let terminalSizeRaw = try readULEB(&cursor, limit: end)
+            guard terminalSizeRaw <= UInt64(Int.max) else { throw MachOInspectionError.invalidLoadCommand }
+            let terminalSize = Int(terminalSizeRaw)
             guard terminalSize <= end - cursor else { throw MachOInspectionError.invalidLoadCommand }
             let terminalEnd = cursor + terminalSize
             if terminalSize > 0 {
