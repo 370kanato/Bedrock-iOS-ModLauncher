@@ -1,7 +1,7 @@
 import Foundation
 
 public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
-    case emptyFile, unsupportedMagic, malformedFatHeader, malformedSlice
+    case emptyFile, unsupportedMagic, malformedFatHeader, malformedSlice, fatArchitectureMismatch
     case arm64SliceMissing, notDynamicLibrary, invalidLoadCommand, invalidDylibName
 
     public var description: String {
@@ -10,6 +10,7 @@ public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
         case .unsupportedMagic: return "Unsupported Mach-O or universal-binary magic"
         case .malformedFatHeader: return "Malformed universal-binary header"
         case .malformedSlice: return "Malformed Mach-O slice"
+        case .fatArchitectureMismatch: return "Universal-binary architecture table does not match its Mach-O slice"
         case .arm64SliceMissing: return "No arm64 architecture slice was found"
         case .notDynamicLibrary: return "Framework executable is not a MH_DYLIB image"
         case .invalidLoadCommand: return "Mach-O contains an invalid load command"
@@ -44,17 +45,20 @@ public enum MachOFrameworkInspector {
     public static func inspect(data: Data) throws -> MachOFrameworkInspection {
         guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
         let magic = try readBE32(data, at: 0)
-        let slices: [Data]
+        let slices: [(declaredCPU: UInt32?, data: Data)]
         if magic == fatMagic || magic == fatMagic64 {
             slices = try parseFat(data, is64: magic == fatMagic64)
         } else {
-            slices = [data]
+            slices = [(nil, data)]
         }
 
         var names: [String] = []
         var arm64Info: MachODylibInfo?
         for slice in slices {
-            let parsed = try parseThin(slice)
+            let parsed = try parseThin(slice.data)
+            if let declaredCPU = slice.declaredCPU, declaredCPU != parsed.cpuType {
+                throw MachOInspectionError.fatArchitectureMismatch
+            }
             let name = architectureName(parsed.cpuType)
             if !names.contains(name) { names.append(name) }
             if parsed.cpuType == cpuTypeARM64 { arm64Info = parsed.info }
@@ -63,29 +67,37 @@ public enum MachOFrameworkInspector {
         return MachOFrameworkInspection(architectures: names.sorted(), arm64: arm64Info)
     }
 
-    private static func parseFat(_ data: Data, is64: Bool) throws -> [Data] {
+    private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, data: Data)] {
         guard data.count >= 8 else { throw MachOInspectionError.malformedFatHeader }
         let count = Int(try readBE32(data, at: 4))
         let entrySize = is64 ? 32 : 20
         guard count > 0, count <= 64, 8 + count * entrySize <= data.count else {
             throw MachOInspectionError.malformedFatHeader
         }
-        var slices: [Data] = []
+        let tableEnd = 8 + count * entrySize
+        var slices: [(declaredCPU: UInt32?, data: Data)] = []
         for index in 0..<count {
             let base = 8 + index * entrySize
+            let declaredCPU = try readBE32(data, at: base)
             let offset: UInt64
             let size: UInt64
+            let alignment: UInt32
             if is64 {
                 offset = try readBE64(data, at: base + 8)
                 size = try readBE64(data, at: base + 16)
+                alignment = try readBE32(data, at: base + 24)
             } else {
                 offset = UInt64(try readBE32(data, at: base + 8))
                 size = UInt64(try readBE32(data, at: base + 12))
+                alignment = try readBE32(data, at: base + 16)
             }
-            guard size > 0, offset <= UInt64(data.count), size <= UInt64(data.count) - offset else {
+            guard alignment <= 31 else { throw MachOInspectionError.malformedFatHeader }
+            let alignmentMask = (UInt64(1) << alignment) - 1
+            guard offset >= UInt64(tableEnd), (offset & alignmentMask) == 0,
+                  size > 0, offset <= UInt64(data.count), size <= UInt64(data.count) - offset else {
                 throw MachOInspectionError.malformedFatHeader
             }
-            slices.append(data.subdata(in: Int(offset)..<(Int(offset) + Int(size))))
+            slices.append((declaredCPU, data.subdata(in: Int(offset)..<(Int(offset) + Int(size)))))
         }
         return slices
     }
