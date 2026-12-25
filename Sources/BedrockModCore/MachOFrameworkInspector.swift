@@ -28,7 +28,11 @@ public struct MachODylibInfo: Equatable, Sendable {
     public let exportedSymbols: Set<String>
 }
 
-public struct MachOExecutableInspection: Equatable, Sendable {\n    public let architectures: [String]\n}\n\npublic struct MachOFrameworkInspection: Equatable, Sendable {
+public struct MachOExecutableInspection: Equatable, Sendable {
+    public let architectures: [String]
+}
+
+public struct MachOFrameworkInspection: Equatable, Sendable {
     public let architectures: [String]
     public let arm64: MachODylibInfo
 }
