@@ -26,7 +26,10 @@ public enum ModArchiveInstaller {
         to destinationURL: URL,
         progress: Progress? = nil
     ) throws -> ModPackageInspection {
-        guard let archive = Archive(url: archiveURL, accessMode: .read) else {
+        let archive: Archive
+        do {
+            archive = try Archive(url: archiveURL, accessMode: .read)
+        } catch {
             throw ModArchiveInstallError.unreadableArchive
         }
 
