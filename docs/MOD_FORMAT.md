@@ -1,46 +1,38 @@
-# MODパッケージ仕様案（初期ドラフト）
+# Native MOD Package Format（ドラフト）
 
-この仕様はランチャーがMODを識別・表示・検証するためのメタデータ案です。Minecraftが読み込める実際のパッケージ形式を置き換えるものではありません。
+この仕様は、将来iOS向けネイティブMODローダーの実現性が確認された場合に使う候補です。現時点でMinecraft iOS版がこの形式をロードできるわけではありません。
 
 ## 目的
+- ネイティブMODの識別情報を統一する
+- 対象MinecraftビルドとOS / ABIを明記する
+- 依存関係と競合を表現する
+- ファイル整合性と配布元を検証する
 
-- MODの名前、作者、説明、バージョンを統一的に管理する
-- 対応Minecraftバージョンを記録する
-- パッケージ種別を明確にする
-- 将来のSDK・検証ツールで共通利用する
-
-## 初期メタデータ例
+## 仮の manifest.json
 
 ```json
 {
   "formatVersion": 1,
-  "id": "example.author.sample-addon",
-  "name": "Sample Add-on",
-  "version": "1.0.0",
-  "author": "Author",
-  "description": "Example add-on metadata.",
-  "type": "bedrock-addon",
-  "minecraft": {
-    "edition": "bedrock",
-    "minVersion": "未指定",
-    "maxVersion": "未指定"
-  },
-  "files": []
+  "id": "org.example.samplemod",
+  "name": "Sample Native Mod",
+  "version": "0.1.0",
+  "kind": "native-mod",
+  "target": { "game": "minecraft-bedrock", "platform": "ios", "architecture": "arm64", "gameBuilds": [] },
+  "entry": "SampleMod.dylib",
+  "dependencies": [],
+  "files": [{ "path": "SampleMod.dylib", "sha256": "REPLACE_WITH_REAL_SHA256" }]
 }
 ```
 
-## type の候補
+## 制約
+- SampleMod.dylibは設計例であり、現在Minecraft iOS版がロードできるという意味ではない。
+- iOSではコード署名・ロード制約がある。ファイルを配置するだけで別アプリのMinecraftがロードすることはない。
+- 実際のエントリ形式、署名、ロード方法は、公式かつ実証可能なローダー経路が見つかった後に確定する。
+- Android向け.so / .levipackとiOS向けバイナリは別ターゲットとして扱う。
 
-- `bedrock-addon`: 公式アドオン形式を使うパッケージ
-- `resource-pack`: リソースパック
-- `behavior-pack`: ビヘイビアーパック
-- `launcher-tool`: ランチャー用補助データ
-
-## 今後決めること
-
-- UUIDの扱い
-- 依存関係と競合検出
-- ファイルのハッシュ検証
-- 署名・配布元の信頼モデル
-- Minecraftバージョン表記と互換性ルール
-- ネイティブコードを許可するかどうか（現時点では許可・実行を想定しない）
+## 未決事項
+- MODの署名と信頼モデル
+- 依存関係・競合解決
+- ゲームビルドとの互換性判定
+- ライフサイクルとクラッシュ隔離
+- ローダーAPIが提供する機能範囲
