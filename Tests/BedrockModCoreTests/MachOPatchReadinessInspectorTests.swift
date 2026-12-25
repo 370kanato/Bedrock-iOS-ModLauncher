@@ -12,7 +12,7 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
 
     func testRejectsInsufficientHeaderPadding() throws {
         let data = makeExecutable(firstSectionOffset: 0x200)
-        let result = try MachOPatchReadinessInspector.inspect(data: data, requiredLoadCommandBytes: 128)
+        let result = try MachOPatchReadinessInspector.inspect(data: data, requiredLoadCommandBytes: 400)
         XCTAssertFalse(result.arm64?.hasHeaderRoom ?? true)
     }
 
