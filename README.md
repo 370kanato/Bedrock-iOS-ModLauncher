@@ -4,11 +4,11 @@
 
 ## 現状（2026-12-25）
 
-**通常の非脱獄iOSで、独立ランチャーから別アプリのMinecraftプロセス内へ任意のネイティブMODをロードする、公開・公式・再現可能な経路はまだ確認できていません。** そのためローダー実装は保留し、実現性の調査を優先しています。
+**通常の非脱獄iOSで、独立ランチャーから別アプリのMinecraftプロセス内へ任意のネイティブMODをロードする、公開・公式・再現可能な経路はまだ確認できていません。** ローダー実装と並行して、IPA加工・署名条件の成立性を調べています。
 
-iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。非脱獄向け手順もMinecraft IPAへのライブラリ注入を前提とするため、独立ランチャー方式とは異なります。
+iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
-「iOSでは絶対に不可能」と断定しているわけではありません。公開資料で通常のiOSアプリとして成立する正式なロード経路を確認できていない、という現在の調査結果です。
+「iOSでは絶対に不可能」と断定しているわけではありません。通常のiOSアプリとして成立する正式なロード経路と、Minecraft実機でのMOD実行はまだ実証できていません。
 
 ## 目標
 - Minecraft Bedrockを実際に起動する
@@ -30,10 +30,11 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [iOSの制約](docs/IOS_LIMITATIONS.md)
 - [SideStoreの役割とIPA方式の成立条件](docs/SIDESTORE_ROLE_AND_IPA_PIPELINE.md)
 - [Swift MOD Core](docs/SWIFT_CORE.md)
-- [検証ログ（実施済み／未実施）](docs/VALIDATION_LOG.md)
+- [検証ログ](docs/VALIDATION_LOG.md)
 - [Microsoft公式Bedrock拡張モデル調査](docs/MICROSOFT_OFFICIAL_EXTENSIBILITY.md)
-- [ネイティブMOD実現性と調査結果](docs/IOS_NATIVE_MOD_FEASIBILITY.md)
-- [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)\n- [iPhone上でのIPA加工・dylib注入調査](docs/ON_DEVICE_IPA_INJECTION_RESEARCH.md)
+- [ネイティブMOD実現性](docs/IOS_NATIVE_MOD_FEASIBILITY.md)
+- [iOSアーキテクチャ案](docs/IOS_ARCHITECTURE_OPTIONS.md)
+- [iPhone上でのIPA加工・dylib注入調査](docs/ON_DEVICE_IPA_INJECTION_RESEARCH.md)
 - [Bootstrap・ネイティブMODローダー仕様](docs/BOOTSTRAP_AND_MOD_LOADER_SPEC.md)
 - [iOSネイティブMOD manifest案](docs/MOD_MANIFEST_DRAFT.md)
 - [Android Preloader解析](docs/ANDROID_PRELOADER_ANALYSIS.md)
@@ -43,11 +44,18 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [manifestサンプル](examples/sample-mod.json)
 - [Android実装のソース解析](docs/ANDROID_SOURCE_FINDINGS.md)
 - [MODパッケージ仕様](docs/MOD_FORMAT.md)
+- [MODパッケージ検査](docs/MOD_PACKAGE_INSPECTION.md)
+- [ZIPアーカイブ処理](docs/ZIP_ARCHIVE_RESEARCH.md)
 
-- [iOSランチャーのデータモデル案](docs/IOS_LAUNCHER_DATA_MODEL.md)
-- [Minecraft URLディープリンク実機テスト計画](docs/IOS_DEEPLINK_TEST_PLAN.md)
-- [ネイティブMOD ABIヘッダー案（未検証ドラフト）](include/BIModAPI.h)
-
-- [Swift MOD Coreの仕様とテスト範囲](docs/SWIFT_CORE.md)
-
-Swift Package: [Package.swift](Package.swift) · [MOD manifest model](Sources/BedrockModCore/ModManifest.swift) · [manifest validator](Sources/BedrockModCore/ModManifestValidator.swift) · [dependency resolver](Sources/BedrockModCore/DependencyResolver.swift) · [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift) · [unit tests](Tests/BedrockModCoreTests/DependencyResolverTests.swift)
+## 実装
+- [Swift Package](Package.swift)
+- [manifest model](Sources/BedrockModCore/ModManifest.swift)
+- [manifest validator](Sources/BedrockModCore/ModManifestValidator.swift)
+- [dependency resolver](Sources/BedrockModCore/DependencyResolver.swift)
+- [Mach-O inspector](Sources/BedrockModCore/MachOFrameworkInspector.swift)
+- [Framework bundle inspector](Sources/BedrockModCore/FrameworkBundleInspector.swift)
+- [MOD package inspector](Sources/BedrockModCore/ModPackageInspector.swift)
+- [ZIP archive installer](Sources/BedrockModCore/ModArchiveInstaller.swift)
+- [ZIP metadata preflight](Sources/BedrockModCore/ModArchivePreflight.swift)
+- [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift)
+- [native MOD ABI draft](include/BIModAPI.h)
