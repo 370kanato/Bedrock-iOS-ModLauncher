@@ -4,7 +4,7 @@
 
 ## 今回の重要な発見
 
-Minecraft Bedrock向けHynisLoaderのREADMEは、非脱獄環境での利用方法として、Minecraft IPAへdylibを注入し、その後に署名して導入する経路を明記している。さらに、iPhone上でIPAへdylibを注入・再署名・インストールするBuildBox 2.0.0の公開READMEも確認できた。
+Minecraft Bedrock向けHynisLoaderのREADMEは、非脱獄環境での利用方法として、Minecraft IPAへdylibを注入し、その後に署名して導入する経路を明記している。さらに、iPhone上でIPAへdylibを注入・再署名・インストールするBuildBox 2.2.0の公開READMEも確認できた。
 
 これは「iPhoneだけでMinecraftのIPAを加工する手段が公開されていない」という以前の前提を更新する。ただし、IPA加工ができることと、任意のネイティブMODを安全にロードできることは別問題。
 
@@ -22,10 +22,10 @@ Minecraft Bedrock向けHynisLoaderのREADMEは、非脱獄環境での利用方�
 - https://github.com/HynisDev/HynisLoader/blob/main/Tweak.x
 - https://github.com/HynisDev/HynisLoader/blob/main/Makefile
 
-### BuildBox 2.0.0
+### BuildBox 2.2.0
 
 公開READMEが説明する機能:
-- iOS 17以降を対象とするiPhoneアプリ。
+- iOS 17以降を対象とするiPhoneアプリ。2026-12-18公開の最新リリースは2.2.0。
 - 端末内でIPAを再署名する。
 - Sign画面でdylibを追加し、IPA内のメイン実行ファイルへ `LC_LOAD_DYLIB` を追加して署名する。
 - 署名済みIPAを端末内でインストールする。
@@ -34,10 +34,10 @@ Minecraft Bedrock向けHynisLoaderのREADMEは、非脱獄環境での利用方�
 
 参照:
 - https://github.com/mikevillarroel/buildbox-ios
-- https://github.com/mikevillarroel/buildbox-ios/releases
+- https://github.com/mikevillarroel/buildbox-ios/releases/tag/v2.2.0
 
 重要な注意:
-- 本プロジェクトではBuildBoxをインストール・実行・監査していない。
+- 本プロジェクトではBuildBoxをインストール・実行していない。GitHub公開リポジトリのmain treeにはREADME・配布ページ・画像等のみがあり、アプリのSwift実装ソースは含まれていないため、現時点でコード監査できない。最新Release APIで確認できた配布assetはunsigned IPAのみ。
 - 公開READMEは機能の説明であり、Minecraftとの互換性やiOS 27.2.1での成功を証明しない。
 - 署名証明書とprovisioning profileの取り扱いが必要。秘密鍵を第三者へ渡す運用は採用しない。
 - 注入するdylibは通常のiOSプロセス内でロード可能な構成・署名である必要がある。脱獄tweak依存のコードを単に注入しても動くとは限らない。
