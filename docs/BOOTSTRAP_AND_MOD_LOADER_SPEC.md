@@ -36,7 +36,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 
 - Swift PackageにBedrockBootstrap dynamic C targetを追加。
 - CFBundleCopyPrivateFrameworksURLで取得したホストアプリのFrameworks/直下にある.frameworkだけを候補にする。
-- symlinkでないdirectoryであることを確認し、CFBundleLoadExecutableでFrameworkをロードする。
+- symlinkでないdirectoryであることを確認し、CFBundleGetFunctionPointerForNameでentry symbolを取得する（Appleは手動のCFBundleLoadExecutableよりこの方法を推奨）。
 - BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
 - game version APIは未確立のためNULLを返す。mod data pathはDocuments配下のbase path候補を返す。
