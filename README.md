@@ -42,3 +42,5 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [iOSランチャーのデータモデル案](docs/IOS_LAUNCHER_DATA_MODEL.md)
 - [Minecraft URLディープリンク実機テスト計画](docs/IOS_DEEPLINK_TEST_PLAN.md)
 - [ネイティブMOD ABIヘッダー案（未検証ドラフト）](include/BIModAPI.h)
+
+- [Swift MOD Coreの仕様とテスト範囲](docs/SWIFT_CORE.md)
