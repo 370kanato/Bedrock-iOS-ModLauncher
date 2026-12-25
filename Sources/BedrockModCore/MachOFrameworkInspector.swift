@@ -2,7 +2,7 @@ import Foundation
 
 public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
     case emptyFile, unsupportedMagic, malformedFatHeader, malformedSlice, fatArchitectureMismatch
-    case arm64SliceMissing, notDynamicLibrary, invalidLoadCommand, invalidDylibName
+    case arm64SliceMissing, notDynamicLibrary, invalidLoadCommand, invalidDylibName, malformedSymbolTable, exportedSymbolMissing(String)
 
     public var description: String {
         switch self {
@@ -15,6 +15,8 @@ public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
         case .notDynamicLibrary: return "Framework executable is not a MH_DYLIB image"
         case .invalidLoadCommand: return "Mach-O contains an invalid load command"
         case .invalidDylibName: return "Mach-O contains an invalid dylib name"
+        case .malformedSymbolTable: return "Mach-O symbol table is malformed"
+        case .exportedSymbolMissing(let name): return "Required exported symbol is missing: \(name)"
         }
     }
 }
@@ -22,6 +24,7 @@ public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
 public struct MachODylibInfo: Equatable, Sendable {
     public let installName: String?
     public let dependencies: [String]
+    public let exportedSymbols: Set<String>
 }
 
 public struct MachOFrameworkInspection: Equatable, Sendable {
@@ -30,7 +33,7 @@ public struct MachOFrameworkInspection: Equatable, Sendable {
 }
 
 /// Read-only parser. It does not validate code signatures, Team IDs,
-/// provisioning profiles, or exported symbols.
+/// provisioning profiles. Exported C symbols are read from LC_SYMTAB.
 public enum MachOFrameworkInspector {
     private static let fatMagic: UInt32 = 0xcafebabe
     private static let fatMagic64: UInt32 = 0xcafebabf
@@ -41,8 +44,10 @@ public enum MachOFrameworkInspector {
     private static let lcLoadWeakDylib: UInt32 = 0x80000018
     private static let lcReexportDylib: UInt32 = 0x8000001f
     private static let lcLoadUpwardDylib: UInt32 = 0x80000023
+    private static let lcSymtab: UInt32 = 0x2
 
-    public static func inspect(data: Data) throws -> MachOFrameworkInspection {
+
+    public static func inspect(data: Data, requiringExportedSymbol symbol: String? = nil) throws -> MachOFrameworkInspection {
         guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
         let magic = try readBE32(data, at: 0)
         let slices: [(declaredCPU: UInt32?, data: Data)]
@@ -64,6 +69,9 @@ public enum MachOFrameworkInspector {
             if parsed.cpuType == cpuTypeARM64 { arm64Info = parsed.info }
         }
         guard let arm64Info else { throw MachOInspectionError.arm64SliceMissing }
+        if let symbol, !arm64Info.exportedSymbols.contains("_" + symbol) {
+            throw MachOInspectionError.exportedSymbolMissing(symbol)
+        }
         return MachOFrameworkInspection(architectures: names.sorted(), arm64: arm64Info)
     }
 
@@ -123,11 +131,20 @@ public enum MachOFrameworkInspector {
         let end = 32 + commandBytes
         var installName: String?
         var dependencies: [String] = []
+        var symbolTable: (offset: Int, count: Int, stringsOffset: Int, stringsSize: Int)?
         for _ in 0..<commandCount {
             guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
             let command = try read32(data, at: cursor, littleEndian: littleEndian)
             let size = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
             guard size >= 8, cursor + size <= end else { throw MachOInspectionError.invalidLoadCommand }
+            if command == lcSymtab {
+                guard size >= 24 else { throw MachOInspectionError.malformedSymbolTable }
+                let symoff = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
+                let nsyms = Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
+                let stroff = Int(try read32(data, at: cursor + 16, littleEndian: littleEndian))
+                let strsize = Int(try read32(data, at: cursor + 20, littleEndian: littleEndian))
+                symbolTable = (symoff, nsyms, stroff, strsize)
+            }
             if [lcIDDylib, lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLoadUpwardDylib].contains(command) {
                 guard size >= 24 else { throw MachOInspectionError.invalidLoadCommand }
                 let nameOffset = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
@@ -139,7 +156,43 @@ public enum MachOFrameworkInspector {
             cursor += size
         }
         guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
-        return (cpu, MachODylibInfo(installName: installName, dependencies: dependencies))
+        let exportedSymbols = try parseExportedSymbols(data, table: symbolTable, littleEndian: littleEndian)
+        return (cpu, MachODylibInfo(installName: installName, dependencies: dependencies, exportedSymbols: exportedSymbols))
+    }
+
+    private static func parseExportedSymbols(
+        _ data: Data,
+        table: (offset: Int, count: Int, stringsOffset: Int, stringsSize: Int)?,
+        littleEndian: Bool
+    ) throws -> Set<String> {
+        guard let table else { return [] }
+        let entrySize = 16
+        guard table.count >= 0, table.count <= 2_000_000,
+              table.offset >= 0, table.stringsOffset >= 0, table.stringsSize >= 0,
+              table.offset <= data.count,
+              table.count <= (data.count - table.offset) / entrySize,
+              table.stringsOffset <= data.count,
+              table.stringsSize <= data.count - table.stringsOffset else {
+            throw MachOInspectionError.malformedSymbolTable
+        }
+        var result = Set<String>()
+        for index in 0..<table.count {
+            let entry = table.offset + index * entrySize
+            let stringIndex = Int(try read32(data, at: entry, littleEndian: littleEndian))
+            let type = data[entry + 4]
+            let symbolType = type & 0x0e
+            let isExternal = (type & 0x01) != 0
+            guard isExternal, symbolType != 0, stringIndex > 0,
+                  stringIndex < table.stringsSize else { continue }
+            let start = table.stringsOffset + stringIndex
+            let end = table.stringsOffset + table.stringsSize
+            guard let terminator = data[start..<end].firstIndex(of: 0),
+                  let name = String(data: data[start..<terminator], encoding: .utf8) else {
+                throw MachOInspectionError.malformedSymbolTable
+            }
+            if !name.isEmpty { result.insert(name) }
+        }
+        return result
     }
 
     private static func architectureName(_ cpu: UInt32) -> String {
