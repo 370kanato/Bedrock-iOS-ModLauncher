@@ -51,7 +51,8 @@
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team ID検査
 - [ ] iOSの実行モデルとローダー境界を確定
-- [ ] BootstrapをFramework形式にしてMinecraft内で起動実証
+- [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
+- [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] Documents設定によるMOD ON/OFFを実証
