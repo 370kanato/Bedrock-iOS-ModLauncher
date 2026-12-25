@@ -18,7 +18,7 @@ Swift 5.9以降で:
 swift test
 ```
 
-初期テスト7件をLinux上のSwiftツールチェーンで実行し、7件成功・0件失敗を確認した。これはSwift Packageのユニットテストであり、iOSアプリのビルド、iPhone実機、Minecraft連携、ネイティブMODロードのテストではない。
+初期テスト7件をLinux上のSwiftツールチェーンで実行し、10件成功・0件失敗を確認した。これはSwift Packageのユニットテストであり、iOSアプリのビルド、iPhone実機、Minecraft連携、ネイティブMODロードのテストではない。
 
 ## 現在の制限
 
