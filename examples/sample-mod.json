@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "org.example.samplemod",
+  "name": "Sample Native MOD",
+  "version": "0.1.0",
+  "description": "Illustrative metadata only.",
+  "authors": [
+    "Example Author"
+  ],
+  "target": {
+    "platform": "ios",
+    "game": "minecraft-bedrock",
+    "architectures": [
+      "arm64"
+    ],
+    "minecraftVersions": [
+      "1.x.y"
+    ]
+  },
+  "loader": {
+    "id": "bedrock-ios-native-loader",
+    "apiVersion": "0.1"
+  },
+  "binary": {
+    "kind": "framework",
+    "path": "Frameworks/SampleMod.framework",
+    "entrySymbol": "BIModGetRegistration"
+  },
+  "dependencies": [],
+  "capabilities": [],
+  "signature": {
+    "required": true,
+    "teamIdPolicy": "must-match-host-app-after-packaging"
+  },
+  "checksums": {
+    "algorithm": "sha256",
+    "file": "Checksums/SHA256SUMS"
+  }
+}
