@@ -99,3 +99,20 @@ READMEは脱獄tweakまたはMinecraft IPAへのdylib注入を説明している
 ## SideStoreとIPA改変の切り分け
 
 SideStoreはIPAのサイドロードと個人開発証明書による再署名の手段であり、Minecraft本体へのローダー注入ツールではない。B1方式は、SideStoreへ渡す前に別工程でホストアプリへローダーを組み込む必要がある。その工程の正規・再現可能な方法、iOS 27での署名結果、Minecraftの起動互換性は未確認。詳細は [SIDESTORE_ROLE_AND_IPA_PIPELINE.md](SIDESTORE_ROLE_AND_IPA_PIPELINE.md)。
+
+
+## 2026-12-25追記: iPhone上でのIPA加工・注入の実例
+
+今回、HynisLoader READMEが非脱獄環境でMinecraft IPAへdylibを注入して署名・導入する手順を明記していることを再確認した。またBuildBox 2.0.0の公開READMEは、iOS 17以降のiPhone上でIPAにdylibを注入し、`LC_LOAD_DYLIB`を追加して端末内で署名・インストールする機能を説明している。従って、IPA改変・注入の作業自体をMac必須とする以前の想定は修正する。
+
+ただし、BuildBoxの実機導入・ソース監査・Minecraft互換性検証は未実施。証明書とprovisioning profileが必要であり、第三者アプリへの秘密鍵提供は行わない。詳細は [ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
+
+### B1の検証順を具体化
+
+1. IPAを端末内で加工する手段のソース・署名実装・データ保護を監査する。
+2. HynisLoaderを汎用MODローダーと混同せず、fishhookによるプロセス内フックの起動例として解析する。
+3. 再署名後のMinecraftでXboxサインインが壊れる可能性を必須検証に加える。HyniSign READMEはkeychain-access-groupsとXal.frameworkに関する具体例を報告しているが、ユーザー環境での互換性は未確認。
+4. 最小のテストdylibがMinecraftプロセス内で起動したことをログで証明する。
+5. その後に初めて汎用MOD ABI・MOD登録・ロード順序を実装する。
+
+IPA加工ツールの存在は「任意ネイティブMOD実行が完成する」証明ではない。Minecraftの実行ファイル・内部ABI・署名・認証・バージョン互換性は別途検証する。
