@@ -16,6 +16,7 @@ ZIPFoundation 0.9.21 is pinned exactly in Package.swift.
 In ZIPFoundation 0.9.21, Entry.CentralDirectoryStructure.isEncrypted is internal, and the public Entry initializer rejects encrypted entries. The Archive iterator therefore does not provide an ordinary public Entry for such records. Relying only on for entry in archive is insufficient to prove that every central-directory record was inspected.
 
 To close that gap, this project now scans the raw central directory before iterating ZIPFoundation entries. It rejects encrypted flags, unsupported compression methods, multi-disk archives, ZIP64 sentinel records, malformed central-directory bounds, and any mismatch between raw record count and the library's yielded entry count.
+It also verifies each local file header's signature, flags, compression method, filename bytes, and compressed-data bounds against its central-directory record.
 
 Source reference: https://github.com/weichsel/ZIPFoundation/blob/0.9.21/Sources/ZIPFoundation/Entry.swift
 
