@@ -20,6 +20,7 @@ archive preflightの6テストはZIP中央ディレクトリ相当のメタデ�
 - ZIPFoundation 0.9.21を使う実ZIPアーカイブ読込・事前検査・ステージング展開・manifest検査・配置アダプター
 - 実ZIPを生成してインストールする統合テストコード
 - ZIPFoundation依存の解決と追加後のコンパイル
+- 依存解決の実行環境確認: `git ls-remote` は `github.com` のDNS解決失敗で停止。依存コードのコンパイル可否は未判定。
 
 ## 未実施
 
