@@ -115,10 +115,25 @@ public enum MachOFrameworkInspector {
         if rawMagic == 0xcffaedfe { littleEndian = true }
         else if rawMagic == 0xfeedfacf { littleEndian = false }
         else { throw MachOInspectionError.unsupportedMagic }
-        return (
-            try read32(data, at: 4, littleEndian: littleEndian),
-            try read32(data, at: 12, littleEndian: littleEndian)
-        )
+        let cpuType = try read32(data, at: 4, littleEndian: littleEndian)
+        let fileType = try read32(data, at: 12, littleEndian: littleEndian)
+        let commandCount = Int(try read32(data, at: 16, littleEndian: littleEndian))
+        let commandBytes = Int(try read32(data, at: 20, littleEndian: littleEndian))
+        guard commandCount <= 100_000, commandBytes <= data.count - 32 else {
+            throw MachOInspectionError.malformedSlice
+        }
+        var cursor = 32
+        let end = 32 + commandBytes
+        for _ in 0..<commandCount {
+            guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
+            let commandSize = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
+            guard commandSize >= 8, commandSize <= end - cursor else {
+                throw MachOInspectionError.invalidLoadCommand
+            }
+            cursor += commandSize
+        }
+        guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
+        return (cpuType, fileType)
     }
 
     private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, data: Data)] {
