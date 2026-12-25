@@ -162,12 +162,18 @@ public enum IPAArchiveInspector {
             throw IPAArchiveInspectionError.invalidInfoPlist
         }
 
-        guard let info = try? PropertyListSerialization.propertyList(
-            from: infoData,
-            options: [],
-            format: nil
-        ) as? [String: Any],
-        (info["CFBundlePackageType"] as? String) == "APPL" else {
+        let plistObject: Any
+        do {
+            plistObject = try PropertyListSerialization.propertyList(
+                from: infoData,
+                options: [],
+                format: nil
+            )
+        } catch {
+            throw IPAArchiveInspectionError.invalidInfoPlist
+        }
+        guard let info = plistObject as? [String: Any],
+              (info["CFBundlePackageType"] as? String) == "APPL" else {
             throw IPAArchiveInspectionError.invalidInfoPlist
         }
 
