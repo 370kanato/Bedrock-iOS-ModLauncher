@@ -54,13 +54,15 @@ public struct IPAArchiveInspection: Sendable {
 /// Read-only IPA inspection. It extracts only Info.plist and the main executable
 /// to a private temporary directory; it does not modify or re-sign the IPA.
 public enum IPAArchiveInspector {
+    public static let maximumArchiveEntries = 50_000
+    public static let maximumArchiveBytes: UInt64 = 2 * 1_024 * 1_024 * 1_024
     public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
     public static let maximumMainExecutableBytes: UInt64 = 1_500 * 1_024 * 1_024
 
     public static func inspect(ipaAt ipaURL: URL) throws -> IPAArchiveInspection {
         let expectedCount: Int
         do {
-            expectedCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: ipaURL)
+            expectedCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: ipaURL, maximumEntryCount: maximumArchiveEntries, maximumArchiveBytes: maximumArchiveBytes)
         } catch {
             throw IPAArchiveInspectionError.malformedArchive
         }
@@ -81,6 +83,7 @@ public enum IPAArchiveInspector {
         var foldedPaths = Set<String>()
         var appRoots = Set<String>()
         var entryByPath: [String: Entry] = [:]
+        var entryKinds: [String: Entry.EntryType] = [:]
 
         for entry in entries {
             if entry.type == .symlink {
@@ -110,6 +113,24 @@ public enum IPAArchiveInspector {
                 appRoots.insert("Payload/" + components[1])
             }
             entryByPath[normalizedPath] = entry
+            entryKinds[normalizedPath] = entry.type
+        }
+
+        let sortedPaths = exactPaths.sorted()
+        for (index, path) in sortedPaths.enumerated() {
+            let components = try ModPackagePath.components(of: path)
+            if components.count > 1 {
+                for count in 1..<components.count {
+                    let parent = components.prefix(count).joined(separator: "/")
+                    if entryKinds[parent] == .file {
+                        throw IPAArchiveInspectionError.unsafeEntryPath(parent)
+                    }
+                }
+            }
+            if entryKinds[path] == .file, index + 1 < sortedPaths.count,
+               sortedPaths[index + 1].hasPrefix(path + "/") {
+                throw IPAArchiveInspectionError.unsafeEntryPath(path)
+            }
         }
 
         guard !appRoots.isEmpty else { throw IPAArchiveInspectionError.missingAppBundle }
