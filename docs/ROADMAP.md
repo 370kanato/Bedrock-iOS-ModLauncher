@@ -26,8 +26,9 @@
 - [x] 独立ランチャーとゲーム内ローダーを分離する方式案を作成
 - [x] URLディープリンクを起動連携候補として記録
 - [x] Framework同梱・署名条件と外部dylibロードの制約を整理
+- [x] ネイティブMOD manifest / パッケージ構造のドラフトを作成（実装前の仮仕様）
 - [ ] iOSの実行モデルとローダー境界を確定
-- [ ] iOS向けMOD ABI、manifest、署名、互換性を定義
+- [ ] iOS向けMOD ABI、manifest、署名、互換性を実証後に確定
 - [ ] C/C++ SDKと最小サンプルを設計
 
 ## Phase 3 — ランチャー本体（MOD実行経路の検証と並行）
@@ -43,7 +44,7 @@
 - [ ] ログ・クラッシュ診断
 - [ ] Minecraft更新後の互換性検証
 
-詳細設計: [IOS_ARCHITECTURE_OPTIONS.md](IOS_ARCHITECTURE_OPTIONS.md)
+詳細設計: [IOS_ARCHITECTURE_OPTIONS.md](IOS_ARCHITECTURE_OPTIONS.md)、[MOD_MANIFEST_DRAFT.md](MOD_MANIFEST_DRAFT.md)
 
 ## ルール
 - アドオン（.mcpack / .mcaddon）をネイティブMODと混同しない。
