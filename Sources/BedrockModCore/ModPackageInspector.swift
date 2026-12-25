@@ -88,9 +88,8 @@ public enum ModPackagePath {
 public enum ModPackageInspector {
     public static let maximumManifestBytes = 256 * 1024
 
-    /// Inspects a directory that has already been extracted by a trusted,
-    /// separately validated archive extractor. ZIP parsing/extraction is not
-    /// performed here.
+    /// Inspects an extracted .iosmod package, including its conventional
+    /// Framework bundle and arm64 Mach-O metadata. It does not load code.
     public static func inspect(extractedPackageAt packageURL: URL) throws -> ModPackageInspection {
         var isDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: packageURL.path, isDirectory: &isDirectory),
