@@ -24,6 +24,7 @@
 - [x] MOD manifest / パッケージ構造のドラフト
 - [x] Swift MOD Core（manifestモデル・検証・依存解決）
 - [x] 展開済み .iosmod のmanifest / Framework構造検査器
+- [x] .iosmod検査時にFrameworkBundleInspectorとarm64 Mach-O検査を統合（テスト未実行）
 - [x] ZIP central-directory metadata preflight
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
