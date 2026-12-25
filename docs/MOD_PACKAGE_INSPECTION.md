@@ -16,17 +16,20 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - Compressed ZIP input is capped at 640 MiB before memory mapping.
 - ModArchiveInstaller extracts into a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
 - FrameworkBundleInspector checks the .framework directory suffix, FMWK bundle metadata, ASCII reverse-DNS bundle identifier, safe executable name (including rejecting . / ..), arm64 Mach-O type, expected @rpath/Name.framework/Name install name, non-system absolute dependencies, and symbolic links throughout the bundle tree.
-- ModPackageInspector now calls FrameworkBundleInspector; a package is no longer accepted merely because placeholder Info.plist and executable files exist.
 - MachOFrameworkInspector parses thin Mach-O and fat32/fat64 universal containers, validates that each fat architecture-table CPU type matches its slice header, and checks slice bounds/alignment before parsing arm64 load commands.
+- MachOFrameworkInspector parses external defined nlist_64 symbols from LC_SYMTAB and exported names from LC_DYLD_EXPORTS_TRIE / LC_DYLD_INFO_ONLY. It excludes undefined/private symbols and reexports.
+- FrameworkBundleInspector now requires the arm64 slice to export _BIModGetRegistration; a matching manifest string alone is not sufficient.
+- ModPackageInspector now calls FrameworkBundleInspector; a package is no longer accepted merely because placeholder Info.plist and executable files exist.
 
 ## Deliberate boundaries
 
 - ZIPFoundation integration is in source and pinned in Package.swift, but its dependency resolution and full package test run remain unverified.
 - ZIP64 is deliberately rejected by the current raw preflight; support can be added later if real package requirements justify it.
 - The current scanner requires the central directory to end immediately before EOCD; uncommon archives with intervening digital-signature records are rejected.
-- Framework inspection is static metadata validation only. It does not verify code signatures, provisioning profiles, Team ID, exported symbols, ABI compatibility, or actual iOS loadability.
+- Exported-symbol validation confirms only the presence of a matching defined export name in the arm64 slice. It does not validate function signature, ABI structure layout, callback behavior, code signature, provisioning profile, Team ID, or actual iOS loadability.
+- Framework inspection is static metadata validation only.
 - No native code is loaded or executed.
 
 ## Test status
 
-The earlier 24-test Linux run predates the ZIPFoundation dependency. Separate Mach-O parser tests passed 4/4 in an isolated Linux package. New raw ZIP and path-collision tests have been added but not executed. No iOS SDK or iPhone test has been completed.
+The earlier 24-test Linux run predates the ZIPFoundation dependency. Separate Mach-O parser tests passed 4/4 in an isolated Linux package. New raw ZIP, path-collision, symbol-table, export-trie and package-level tests have been added but not executed. No iOS SDK or iPhone test has been completed.
