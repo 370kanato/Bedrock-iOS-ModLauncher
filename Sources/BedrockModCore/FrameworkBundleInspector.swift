@@ -139,8 +139,8 @@ public enum FrameworkBundleInspector {
 
     private static func rejectSymlink(at url: URL) throws {
         guard FileManager.default.fileExists(atPath: url.path) else { return }
-        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
-        if attributes[.type] as? FileAttributeType == .typeSymbolicLink {
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+        if values.isSymbolicLink == true {
             throw FrameworkBundleInspectionError.symbolicLinkNotAllowed(url.path)
         }
     }
