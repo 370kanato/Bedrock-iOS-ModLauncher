@@ -30,6 +30,7 @@
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
 - [x] compressed ZIP入力を640 MiBに制限
 - [x] case-folded implicit parent path collision検査
+- [x] symlinked package root拒否とテストソース追加（未実行）
 - [x] arm64 Mach-O read-only inspector
 - [x] fat32 / fat64 Mach-O slice検査のソース・テスト追加（未実行）
 - [x] fat architecture tableとslice CPU typeの整合検査
