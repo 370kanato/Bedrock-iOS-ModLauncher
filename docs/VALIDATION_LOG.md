@@ -18,17 +18,20 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 追加実装・テストソース（未実行）
 
-- Mach-O fat32 / fat64のslice読み取りテストを追加。
-- fat architecture tableと実slice CPU typeの不一致を拒否する検査を追加。
-- fat sliceがheader/table領域と重なるケース、alignment exponentとslice境界を検査。
-- Framework bundle inspectorに.framework拡張子検査、ASCII Bundle ID検査、実行ファイル名の. / ..拒否、bundle内全階層のsymlink拒否を追加。
-- Framework bundle inspectorにparent traversal executable name、nested symbolic link拒否テストを追加。
-- ZIPFoundation 0.9.21を使う実ZIPアーカイブ読込・事前検査・staging展開・manifest検査・配置アダプター。
-- ZIPFoundation依存の解決と追加後のコンパイル。
+- Mach-O fat32 / fat64のslice読み取り、CPU type整合、slice境界・alignment検査。
+- Framework bundleの拡張子、ASCII Bundle ID、実行ファイル名、全階層symlink拒否。
+- ZIPFoundation 0.9.21による実ZIP読込・staging展開・manifest検査・配置アダプター。
+- ZIPFoundationが暗号化エントリーをEntry sequenceから除外する挙動への対策として、raw central directoryを別途走査する ZIPCentralDirectoryPreflight を追加。
+- raw ZIP検査で暗号化フラグ、圧縮方式（store/deflateのみ）、multi-disk、entry count、central-directory構造の整合性を確認。ZIP64は現時点で明示的に拒否。
+- ZIP central directoryのentry数とZIPFoundationの列挙件数を照合し、不一致を拒否。
+- 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
+- raw ZIP検査の通常ZIP、暗号化フラグ、未対応圧縮方式、ZIP64 sentinelのテストソースを追加。
+- case-folded parent collisionのテストソースを追加。
 
 ## 未実施
 
 - ZIPFoundation依存解決後のプロジェクト全体swift test
+- 今回追加したraw ZIP / path collisionテストの実行
 - 新規fat32 / fat64 / architecture mismatch / malformed offset Mach-Oテストの実行
 - FrameworkBundleInspectorの全テスト実行
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
@@ -45,4 +48,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-過去に実行したテストは上表の範囲に限る。今回追加したMach-O universal-binary検査とFramework bundle強化は、ソースとテストを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。
+上記の追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。ZIP64は現行の初期仕様では非対応であり、将来対応する場合はraw parserとテストを拡張する。
