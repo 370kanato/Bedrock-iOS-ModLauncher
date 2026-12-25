@@ -16,6 +16,14 @@ final class SHA256HasherTests: XCTestCase {
         )
     }
 
+    func testHashesMillionRepeatedABytes() {
+        let data = Data(repeating: 0x61, count: 1_000_000)
+        XCTAssertEqual(
+            SHA256Hasher.hexDigest(data),
+            "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+        )
+    }
+
     func testIncrementalUpdatesMatchSingleBuffer() {
         var hasher = SHA256Hasher()
         hasher.update(Data("a".utf8))
