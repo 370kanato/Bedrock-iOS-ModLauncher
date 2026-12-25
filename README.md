@@ -31,6 +31,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [SideStoreの役割とIPA方式の成立条件](docs/SIDESTORE_ROLE_AND_IPA_PIPELINE.md)
 - [Swift MOD Core](docs/SWIFT_CORE.md)
 - [検証ログ（実施済み／未実施）](docs/VALIDATION_LOG.md)
+- [Microsoft公式Bedrock拡張モデル調査](docs/MICROSOFT_OFFICIAL_EXTENSIBILITY.md)
 - [ネイティブMOD実現性と調査結果](docs/IOS_NATIVE_MOD_FEASIBILITY.md)
 - [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)
 - [iOSネイティブMOD manifest案](docs/MOD_MANIFEST_DRAFT.md)
