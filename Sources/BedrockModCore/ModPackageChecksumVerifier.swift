@@ -35,11 +35,19 @@ public enum ModPackageChecksumVerifier {
     public static let maximumFileCount = 2_048
     public static let maximumTotalBytes: UInt64 = 512 * 1_024 * 1_024
 
+    public static func verify(packageRoot: URL) throws {
+        try verify(packageRoot: packageRoot, checksumFilePath: defaultChecksumPath)
+    }
+
     public static func verify(
         packageRoot: URL,
-        checksumFilePath: String = defaultChecksumPath
+        checksumFilePath: String
     ) throws {
         let root = packageRoot.standardizedFileURL
+        let rootValues = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard rootValues.isDirectory == true, rootValues.isSymbolicLink != true else {
+            throw ModPackageChecksumError.unsafePackageEntry(root.path)
+        }
         let checksumURL = try ModPackagePath.resolve(checksumFilePath, under: root)
         try rejectSymlinkComponents(from: root, to: checksumURL)
         guard isRegularFile(checksumURL) else {
