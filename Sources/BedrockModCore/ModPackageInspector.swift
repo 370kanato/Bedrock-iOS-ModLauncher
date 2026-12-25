@@ -96,11 +96,12 @@ public enum ModPackageInspector {
             throw ModPackageInspectionError.packageRootMissing
         }
 
-        let root = packageURL.standardizedFileURL.resolvingSymlinksInPath()
-        let rootAttributes = try FileManager.default.attributesOfItem(atPath: root.path)
-        if rootAttributes[.type] as? FileAttributeType == .typeSymbolicLink {
-            throw ModPackageInspectionError.symbolicLinkNotAllowed(root.path)
+        let candidateRoot = packageURL.standardizedFileURL
+        let rootValues = try candidateRoot.resourceValues(forKeys: [.isSymbolicLinkKey])
+        if rootValues.isSymbolicLink == true {
+            throw ModPackageInspectionError.symbolicLinkNotAllowed(candidateRoot.path)
         }
+        let root = candidateRoot.resolvingSymlinksInPath()
 
         let manifestURL = try ModPackagePath.resolve("mod.json", under: root)
         try rejectSymlinkComponents(from: root, to: manifestURL)
