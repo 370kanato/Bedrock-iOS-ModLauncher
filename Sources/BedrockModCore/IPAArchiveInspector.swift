@@ -207,14 +207,35 @@ public enum IPAArchiveInspector {
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
         let executableURL = temporaryDirectory.appendingPathComponent("main-executable")
+        guard FileManager.default.createFile(atPath: executableURL.path, contents: nil) else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Could not create a temporary executable file")
+        }
+        let outputHandle: FileHandle
         do {
-            _ = try archive.extract(
-                executableEntry,
-                to: executableURL,
-                symlinksValidWithin: temporaryDirectory
-            )
+            outputHandle = try FileHandle(forWritingTo: executableURL)
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
+        defer { try? outputHandle.close() }
+
+        var extractedBytes: UInt64 = 0
+        do {
+            _ = try archive.extract(executableEntry, consumer: { chunk in
+                let (nextBytes, overflow) = extractedBytes.addingReportingOverflow(UInt64(chunk.count))
+                guard !overflow, nextBytes <= maximumMainExecutableBytes else {
+                    throw IPAArchiveInspectionError.mainExecutableTooLarge
+                }
+                try outputHandle.write(contentsOf: chunk)
+                extractedBytes = nextBytes
+            })
+            try outputHandle.close()
+        } catch let error as IPAArchiveInspectionError {
+            throw error
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
+        guard extractedBytes == executableEntry.uncompressedSize else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Uncompressed size does not match ZIP metadata")
         }
 
         let executableData: Data
