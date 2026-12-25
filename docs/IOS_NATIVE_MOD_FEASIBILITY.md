@@ -80,3 +80,37 @@ MicrosoftのBedrock Creator向け資料にはAdd-On、Resource Pack、Behavior P
 - Privateリポジトリのまま維持する。
 - 実機でのMinecraft起動・MOD実行は未検証。
 - この文書は公開資料に基づく技術調査であり、Apple/Microsoftから個別に許可を得たことを意味しない。
+
+
+## HynisLoaderのソースコード確認（2026-12-25）
+
+READMEだけでなく公開ソースの `Tweak.x`、`ZipHandler.m`、`Makefile`、`control` を確認した。
+
+### 実装していること
+- Theosのtweakとしてビルドされ、arm64 / iOS 14.0 deployment targetを指定している。
+- MobileSubstrateに依存するtweakとしてパッケージされている。
+- `fishhook` を使ってMinecraftプロセス内の `fopen()` 呼び出しを再バインドする。
+- `Documents/games/com.mojang/resource_packs` と `development_resource_packs` を探索する。
+- `global_resource_packs.json` を読み、選択中パックのrendererファイルを探す。
+- 通常のファイルに加えてZIP / MCPACK内のrendererファイルも処理する。
+- 対象ファイルが見つかれば元のファイルの代わりにカスタムファイルを開く。
+
+### この調査からの判断
+HynisLoaderは「Minecraftプロセス内にロードされたtweakが、既存のファイルAPIをフックしてリソース読込先を変更する」実装である。任意のMODライブラリを列挙・ロードし、MODごとのABIやload/enable/disable/unloadを提供する汎用ローダーではない。
+
+ただし、iOS上でMinecraftの挙動を変更する既存の技術的先例として、次の設計要素は参考になる。
+- Minecraftプロセス内に入ったコードからのAPIフック
+- Minecraftのアプリ専用Documents領域の利用
+- パック情報とファイルパスのキャッシュ
+- 圧縮パッケージからのファイル読み込み
+
+### 重要な制限
+HynisLoaderの非脱獄手順は、Minecraft IPAにdylibを注入し、注入後のIPAを再署名してインストールする方式を説明している。これはSideStoreで独立ランチャーを署名するだけの方法とは異なる。またREADME記載のTrollFoolsはTrollStore対応iOS 14〜17を対象としており、ユーザーのiOS 27環境で使えると推定してはならない。
+
+この調査はソース構造の確認であり、ユーザー端末での動作確認ではない。
+
+参照:
+- https://github.com/HynisDev/HynisLoader/blob/main/Tweak.x
+- https://github.com/HynisDev/HynisLoader/blob/main/ZipHandler.m
+- https://github.com/HynisDev/HynisLoader/blob/main/Makefile
+- https://github.com/Lessica/TrollFools
