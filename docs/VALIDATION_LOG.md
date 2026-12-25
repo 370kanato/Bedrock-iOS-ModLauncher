@@ -40,6 +40,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - checksum tamperingを拒否するMOD package testソースを追加。
 - IPA read-only inspectorを追加。ZIP全体の安全なpath / duplicate / case-collision / symlink確認、top-level Payload/*.appの一意性、Info.plist、CFBundleIdentifier / CFBundleExecutable、arm64 MH_EXECUTEを検査する。Info.plistは2 MiB以内にメモリ展開し、main executableは1.5 GiBの実出力上限付きで一時ファイルへstream展開。元IPAは変更しない。
 - IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
+- Mach-O load command追加前のread-only preflightを追加。arm64 thin/fat slice、LC_SEGMENT_64 section table、header padding、LC_ENCRYPTION_INFO_64のcryptidを検査し、全sliceに必要な空きがある場合のみ候補とする。
+- Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
 - main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
 - 依存dylib / runpath / signature blobの検査テストソースを追加。
 - CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
@@ -71,4 +73,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。ZIP64は現行の初期仕様では非対応。
