@@ -26,6 +26,18 @@ public enum ModArchiveInstaller {
         to destinationURL: URL,
         progress: Progress? = nil
     ) throws -> ModPackageInspection {
+        let fileManager = FileManager.default
+        let destination = destinationURL.standardizedFileURL
+        let parent = destination.deletingLastPathComponent()
+        var parentIsDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: parent.path, isDirectory: &parentIsDirectory),
+              parentIsDirectory.boolValue else {
+            throw ModArchiveInstallError.destinationMustBeDirectory
+        }
+        guard !fileManager.fileExists(atPath: destination.path) else {
+            throw ModArchiveInstallError.destinationAlreadyExists
+        }
+
         let archive: Archive
         do {
             archive = try Archive(url: archiveURL, accessMode: .read)
@@ -58,18 +70,6 @@ public enum ModArchiveInstaller {
 
         // No filesystem writes occur before the complete central directory passes.
         try ModArchivePreflight.validate(metadata)
-
-        let fileManager = FileManager.default
-        let destination = destinationURL.standardizedFileURL
-        let parent = destination.deletingLastPathComponent()
-        var parentIsDirectory: ObjCBool = false
-        guard fileManager.fileExists(atPath: parent.path, isDirectory: &parentIsDirectory),
-              parentIsDirectory.boolValue else {
-            throw ModArchiveInstallError.destinationMustBeDirectory
-        }
-        guard !fileManager.fileExists(atPath: destination.path) else {
-            throw ModArchiveInstallError.destinationAlreadyExists
-        }
 
         let staging = parent.appendingPathComponent(".iosmod-staging-\(UUID().uuidString)", isDirectory: true)
         try fileManager.createDirectory(at: staging, withIntermediateDirectories: false)
