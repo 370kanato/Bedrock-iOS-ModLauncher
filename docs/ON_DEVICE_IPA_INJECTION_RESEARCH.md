@@ -98,3 +98,21 @@ SideStore公式リリースノート（0.6.2）にはApple IDの署名証明書�
 - https://docs.sidestore.io/docs/release-notes
 - https://git.sidestore.io/SideStore/SideStore/issues/1388
 - https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates
+
+
+## 2026-12-25追記: BuildBox 2.2.0の最新Release確認
+
+GitHub Releases APIでlatest releaseを直接確認し、v2.2.0（2026-12-18公開）が現時点の最新であることを確認した。Release本文の追加機能:
+- SignページのSigning IdentityカードからApple IDで署名、または証明書ペアを追加する導線。
+- 証明書・profile・passwordを含むSigning Identity comboのバックアップと復元。
+- modern .p12の誤ったpassword判定を修正。
+- 署名時にmobileprovisionを削除するオプション。
+
+これは、SideStoreの証明書を手動で抜き出して別アプリへ渡す以外に、BuildBox自身のApple ID署名導線を検討できることを意味する。ただしApple Developerのprofile発行権限、無料チームの制限、Minecraft bundle IDとentitlements、対象端末登録、Microsoft/Xbox認証の互換性は依然として別問題。mobileprovisionを削除するオプションも、必要なprovisioning authorizationを回避できるという意味ではない。
+
+v2.2.0 Releaseの配布assetはunsigned IPA 1件であり、Release本文にアプリ実装ソースは添付されていない。GitHub mainの公開ファイルもREADME、docs、画像、version metadata等に限られ、署名・DEB注入の実装コードを監査できない状態は変わらない。BuildBoxを試す場合も、まず通常のテストアプリとテスト用Frameworkで出力IPAを検査し、Minecraftの本体IPAや秘密鍵を使った実験は後段に分離する。
+
+参照:
+- https://github.com/mikevillarroel/buildbox-ios/releases/tag/v2.2.0
+- https://api.github.com/repos/mikevillarroel/buildbox-ios/releases/latest
+- https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles
