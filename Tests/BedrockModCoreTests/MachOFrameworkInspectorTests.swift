@@ -30,6 +30,75 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: data))
     }
 
+    func testReadsFat32Arm64Slice() throws {
+        let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(thin: thin, cpu: 0x0100000c, is64: false)
+        let result = try MachOFrameworkInspector.inspect(data: fat)
+        XCTAssertEqual(result.architectures, ["arm64"])
+    }
+
+    func testReadsFat64Arm64Slice() throws {
+        let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(thin: thin, cpu: 0x0100000c, is64: true)
+        let result = try MachOFrameworkInspector.inspect(data: fat)
+        XCTAssertEqual(result.architectures, ["arm64"])
+    }
+
+    func testRejectsFatArchitectureTableMismatch() {
+        let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(thin: thin, cpu: 0x01000007, is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .fatArchitectureMismatch)
+        }
+    }
+
+    func testRejectsFatSliceOverlappingHeader() {
+        let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        var fat = makeFat(thin: thin, cpu: 0x0100000c, is64: false)
+        fat[15] = 0
+        fat[16] = 0
+        fat[17] = 0
+        fat[18] = 8
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat))
+    }
+
+    private func makeFat(thin: Data, cpu: UInt32, is64: Bool) -> Data {
+        let entrySize = is64 ? 32 : 20
+        let tableEnd = 8 + entrySize
+        let alignment: UInt32 = is64 ? 3 : 2
+        let sliceOffset = (tableEnd + ((1 << Int(alignment)) - 1)) & ~((1 << Int(alignment)) - 1)
+        var data = Data()
+        appendBE32(is64 ? 0xcafebabf : 0xcafebabe, to: &data)
+        appendBE32(1, to: &data)
+        appendBE32(cpu, to: &data)
+        appendBE32(0, to: &data)
+        if is64 {
+            appendBE64(UInt64(sliceOffset), to: &data)
+            appendBE64(UInt64(thin.count), to: &data)
+            appendBE32(alignment, to: &data)
+            appendBE32(0, to: &data)
+        } else {
+            appendBE32(UInt32(sliceOffset), to: &data)
+            appendBE32(UInt32(thin.count), to: &data)
+            appendBE32(alignment, to: &data)
+        }
+        while data.count < sliceOffset { data.append(0) }
+        data.append(thin)
+        return data
+    }
+
+    private func appendBE32(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8((value >> 24) & 0xff))
+        data.append(UInt8((value >> 16) & 0xff))
+        data.append(UInt8((value >> 8) & 0xff))
+        data.append(UInt8(value & 0xff))
+    }
+
+    private func appendBE64(_ value: UInt64, to data: inout Data) {
+        appendBE32(UInt32(value >> 32), to: &data)
+        appendBE32(UInt32(value & 0xffffffff), to: &data)
+    }
+
     private func makeMachO(cpu: UInt32, fileType: UInt32 = 6, installName: String?, dependencies: [String]) -> Data {
         var commands = Data()
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
