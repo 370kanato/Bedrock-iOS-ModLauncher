@@ -35,6 +35,22 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertEqual(result.frameworkURL.lastPathComponent, "Example.framework")
     }
 
+    func testInspectorRejectsUnexpectedEntrySymbol() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try writeValidFramework(at: framework, name: "Example")
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"WrongEntry"}}
+        """
+        try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
+
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            XCTAssertEqual(error as? ModPackageInspectionError, .malformedManifest)
+        }
+    }
+
     func testInspectorRejectsInvalidMachOInsideFramework() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
