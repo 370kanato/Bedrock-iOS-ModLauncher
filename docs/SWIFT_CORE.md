@@ -27,3 +27,8 @@ swift test
 - optional dependencyは存在しなければスキップする。存在するが範囲不一致の場合はエラーにする。
 - manifestのJSON Schema検証、ZIP展開安全性、ファイルhash、Mach-O署名、Team ID検証は別コンポーネント。
 - ロード順の出力は設計上の順番であり、実際のゲーム内ロード成功を意味しない。
+
+
+## MinecraftへのURL引き渡し
+
+`Sources/BedrockModCore/MinecraftDeepLink.swift` にUIKitが利用可能な場合だけコンパイルされる `MinecraftDeepLink.openServersTab` を追加した。Microsoftが文書化した `minecraft://openServersTab` をOSへ渡すだけで、Minecraftの起動完了やMODロード成功は保証しない。Linuxテスト環境ではUIKit分岐はコンパイル対象外であり、iPhone実機検証は未実施。
