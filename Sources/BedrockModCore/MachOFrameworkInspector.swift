@@ -161,7 +161,7 @@ public enum MachOFrameworkInspector {
                 let nsyms = Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
                 let stroff = Int(try read32(data, at: cursor + 16, littleEndian: littleEndian))
                 let strsize = Int(try read32(data, at: cursor + 20, littleEndian: littleEndian))
-                guard symbolTable == nil else { throw MachOInspectionError.malformedSymbolTable }
+                guard case nil = symbolTable else { throw MachOInspectionError.malformedSymbolTable }
                 symbolTable = (symoff, nsyms, stroff, strsize)
             }
             if [lcIDDylib, lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLoadUpwardDylib].contains(command) {
