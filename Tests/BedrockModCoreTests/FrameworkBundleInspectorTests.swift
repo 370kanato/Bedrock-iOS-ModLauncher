@@ -47,7 +47,7 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         try FileManager.default.createSymbolicLink(at: nested.appendingPathComponent("escape"), withDestinationURL: outside)
         XCTAssertThrowsError(try FrameworkBundleInspector.inspect(frameworkAt: root)) { error in
             guard case FrameworkBundleInspectionError.symbolicLinkNotAllowed = error else {
-                return XCTFail("Unexpected error: \\(error)")
+                return XCTFail("Unexpected error: \(error)")
             }
         }
     }
