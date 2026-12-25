@@ -23,28 +23,33 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIPFoundation 0.9.21による実ZIP読込・staging展開・manifest検査・配置アダプター。
 - ZIPFoundationが暗号化エントリーをEntry sequenceから除外する挙動への対策として、raw central directoryを別途走査するZIPCentralDirectoryPreflightを追加。
 - raw ZIP検査で暗号化フラグ、圧縮方式（store/deflateのみ）、multi-disk、entry count、central-directory構造の整合性を確認。ZIP64は現時点で明示的に拒否。
-- ZIP central directoryのentry数とZIPFoundationの列挙件数を照合し、不一致を拒否。
 - ZIP central directoryと各local file headerの圧縮方式・暗号化フラグ・ファイル名を照合し、不一致を拒否。
 - ZIPファイル自体を最大640 MiBに制限し、Data mapping前にファイル属性で確認。
 - 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
-- raw ZIP検査の通常ZIP、暗号化フラグ、未対応圧縮方式、ZIP64 sentinelのテストソースを追加。
-- case-folded parent collisionのテストソースを追加。
-- manifestのentrySymbolがBIModGetRegistration以外の場合に拒否するテストソースを追加。
-- ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正し、拒否テストソースを追加。
-- ModPackageInspectorからFrameworkBundleInspectorを呼び、実際のarm64 Mach-O / install name / Framework Info.plistをパッケージ検査時に確認するよう統合。合成Mach-O fixtureを使うテストソースを追加。
+- ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正。
+- ModPackageInspectorからFrameworkBundleInspectorを呼び、実際のarm64 Mach-O / install name / Framework Info.plistをパッケージ検査時に確認するよう統合。
+- Mach-O LC_SYMTABの64-bit nlist_64を走査し、定義済み・外部公開・非private symbolのみを候補として取得。
+- LC_DYLD_EXPORTS_TRIE / LC_DYLD_INFO_ONLYのexport trieも走査し、symbol tableがstripされたFrameworkでもexported symbolを確認できるようにした。
+- BIModGetRegistration（Mach-O symbol名 _BIModGetRegistration）がarm64 sliceで実際にexportされていないFrameworkを拒否するようにした。
+- symbol table / export trieの範囲、ULEB128、再export除外、private external除外の検査を追加。
+- symbol tableあり・なし（dyld export trie）の正常系、およびentry symbol欠落のテストソースを追加。
+- Framework / .iosmod / ZIP installerの合成Framework fixtureに、entry symbolのsymbol tableを追加。
 
 ## 未実施
 
 - ZIPFoundation依存解決後のプロジェクト全体swift test
 - 今回追加したraw ZIP / path collisionテストの実行
 - 新規fat32 / fat64 / architecture mismatch / malformed offset Mach-Oテストの実行
-- FrameworkBundleInspectorの全テスト実行
+- symbol table / export trieの追加テスト実行
+- FrameworkBundleInspectorとModPackageInspectorの全テスト実行
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
 - SHA-256チェックサム検証
-- コード署名、Team ID、provisioning、entry symbol検証
+- コード署名、Team ID、provisioning検証
+- exported symbolの関数型・ABI構造体・callbackの実行検証
 - Xcode / iOS SDKを使ったiOSターゲットビルド
 - iPhone 16e / iOS 27.2.1でのインストール
 - SideStoreでのIPA再署名・インストール検証
+- IPA構造 / Info.plist / main executableの読み取り専用検査器
 - Minecraft URLディープリンクの実機検証
 - Minecraft IPAへのローダー組み込み
 - Minecraftゲームプロセス内でのFrameworkロード
@@ -53,4 +58,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-上記の追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。ZIP64は現行の初期仕様では非対応であり、将来対応する場合はraw parserとテストを拡張する。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。ZIP64は現行の初期仕様では非対応。
