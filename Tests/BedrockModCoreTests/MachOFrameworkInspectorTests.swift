@@ -3,11 +3,24 @@ import XCTest
 
 final class MachOFrameworkInspectorTests: XCTestCase {
     func testReadsArm64FrameworkInstallNameAndDependencies() throws {
-        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: ["/System/Library/Frameworks/Foundation.framework/Foundation"])
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: ["/System/Library/Frameworks/Foundation.framework/Foundation"], exportsModEntry: true)
         let result = try MachOFrameworkInspector.inspect(data: data)
         XCTAssertEqual(result.architectures, ["arm64"])
         XCTAssertEqual(result.arm64.installName, "@rpath/Example.framework/Example")
         XCTAssertEqual(result.arm64.dependencies, ["/System/Library/Frameworks/Foundation.framework/Foundation"])
+    }
+
+    func testRequiresExportedModEntrySymbol() throws {
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntry: true)
+        let result = try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")
+        XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
+    }
+
+    func testRejectsMissingExportedModEntrySymbol() {
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .exportedSymbolMissing("BIModGetRegistration"))
+        }
     }
 
     func testRejectsNonDylibMachO() {
@@ -99,20 +112,51 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         appendBE32(UInt32(value & 0xffffffff), to: &data)
     }
 
-    private func makeMachO(cpu: UInt32, fileType: UInt32 = 6, installName: String?, dependencies: [String]) -> Data {
+    private func makeMachO(
+        cpu: UInt32,
+        fileType: UInt32 = 6,
+        installName: String?,
+        dependencies: [String],
+        exportsModEntry: Bool = false
+    ) -> Data {
         var commands = Data()
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
         for dependency in dependencies { commands.append(dylibCommand(cmd: 0x0c, name: dependency)) }
+
+        var symbolBytes = Data()
+        var stringBytes = Data()
+        if exportsModEntry {
+            let symbolOffset = UInt32(32 + commands.count + 24)
+            let stringsOffset = symbolOffset + 16
+            stringBytes.append(0)
+            stringBytes.append(Data("_BIModGetRegistration".utf8))
+            stringBytes.append(0)
+            appendLE32(1, to: &symbolBytes)
+            symbolBytes.append(0x0f) // N_SECT | N_EXT
+            symbolBytes.append(1)
+            symbolBytes.append(contentsOf: [0, 0])
+            appendLE32(0x1000, to: &symbolBytes)
+            appendLE32(0, to: &symbolBytes)
+            appendLE32(0x2, to: &commands)
+            appendLE32(24, to: &commands)
+            appendLE32(symbolOffset, to: &commands)
+            appendLE32(1, to: &commands)
+            appendLE32(stringsOffset, to: &commands)
+            appendLE32(UInt32(stringBytes.count), to: &commands)
+        }
+
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(cpu, to: &data)
         appendLE32(0, to: &data)
         appendLE32(fileType, to: &data)
-        appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count), to: &data)
+        appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0)), to: &data)
         appendLE32(UInt32(commands.count), to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
         data.append(commands)
+        data.append(symbolBytes)
+        data.append(stringBytes)
         return data
     }
 
