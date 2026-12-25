@@ -15,6 +15,7 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - Compressed ZIP input is capped at 640 MiB before memory mapping.
 - ModArchiveInstaller extracts into a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
 - FrameworkBundleInspector checks the .framework directory suffix, FMWK bundle metadata, ASCII reverse-DNS bundle identifier, safe executable name (including rejecting . / ..), arm64 Mach-O type, expected @rpath/Name.framework/Name install name, non-system absolute dependencies, and symbolic links throughout the bundle tree.
+- ModPackageInspector now calls FrameworkBundleInspector; a package is no longer accepted merely because placeholder Info.plist and executable files exist.
 - MachOFrameworkInspector parses thin Mach-O and fat32/fat64 universal containers, validates that each fat architecture-table CPU type matches its slice header, and checks slice bounds/alignment before parsing arm64 load commands.
 
 ## Deliberate boundaries
