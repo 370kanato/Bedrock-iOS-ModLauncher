@@ -75,3 +75,40 @@ Minecraftアプリの外にある通常のiOSランチャーが、別アプリ�
 - Mod.hpp: https://github.com/LiteLDev/preloader-android/blob/main/include/pl/Mod.hpp
 - Android native mod developer guide: https://docs.levimc.org/LeviLauncher/android/guide/developer
 - Apple app extensions: https://developer.apple.com/documentation/extensionfoundation/adding-support-for-app-extensions-to-your-app
+
+
+## 6. LeviLauncher Androidの起動・インスタンス構造
+
+追加確認したファイル:
+- `core/versions/VersionManager.java`
+- `core/versions/GameVersion.java`
+- `core/minecraft/MinecraftLauncher.java`
+- `core/mods/ModNativeLoader.java`
+- `util/InstanceShortcutManager.java`
+
+### バージョン／プロファイル管理
+- `VersionManager` はインストール済みMinecraftと、ランチャーが管理するカスタム版を別々に列挙する。
+- 選択中のインスタンスをSharedPreferencesに保持する。
+- `GameVersion` はバージョン文字列、ディレクトリ、インストール済みか、パッケージ名、ABI、データ分離設定、MODディレクトリなどを持つ。
+- カスタム版ではAPKおよびsplit APKからネイティブライブラリを抽出し、ABI別のランタイム領域へ準備する処理がある。
+- プロファイルごとにゲームデータ・キャッシュ・MOD領域を分離する設計。
+
+### Minecraft起動
+- Android版Minecraftのパッケージ名は `com.mojang.minecraftpe`。
+- LeviLauncherは単純に外部Minecraftアプリを開くのではなく、MinecraftのActivityをランチャーの起動フローへ組み込み、`MinecraftLoadingActivity` に起動Intentとバージョン・ストレージ情報を渡す。
+- 起動前にMinecraftバージョン、ライブラリ修復状態、Play Store導入確認などをチェックする。
+- カスタムインスタンス用にAPKパス、nativeLibraryDir、dataDir、split APK等をまとめたApplicationInfo相当の情報を組み立てる。
+
+### インスタンスショートカット
+- Androidのホーム画面ショートカットは、インスタンス種別（installed/custom）とインスタンスキーをIntent extrasで渡し、MainActivity側で対象インスタンスを選択して起動する設計。
+
+### iOS移植時の意味
+- Android版の「Activity統合」「APK/split APKの差し替え」「nativeLibraryDirの指定」はiOSの独立アプリからはそのまま再現できない。
+- iOSではまずMinecraftアプリへのURLディープリンクで外部起動を試す別設計が必要。
+- Androidの複数インスタンス機能は、iOSではアプリBundle ID、署名、アプリデータ領域の制約を受けるため、同じ感覚で複数バージョンを並べることは未確認。
+- ただし、インスタンスのメタデータ管理、MOD有効状態、互換性判定、プロファイルUIはOS非依存の設計として参考にできる。
+
+参照:
+- https://github.com/LiteLDev/LeviLauncher-Android/blob/main/app/src/main/java/org/levimc/launcher/core/versions/VersionManager.java
+- https://github.com/LiteLDev/LeviLauncher-Android/blob/main/app/src/main/java/org/levimc/launcher/core/minecraft/MinecraftLauncher.java
+- https://github.com/LiteLDev/LeviLauncher-Android/blob/main/app/src/main/java/org/levimc/launcher/core/versions/GameVersion.java
