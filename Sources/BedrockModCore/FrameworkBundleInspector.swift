@@ -81,7 +81,7 @@ public enum FrameworkBundleInspector {
             throw FrameworkBundleInspectionError.executableMissing
         }
         let data = try Data(contentsOf: executableURL, options: [.mappedIfSafe])
-        let machO = try MachOFrameworkInspector.inspect(data: data)
+        let machO = try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")
         let expectedInstallName = "@rpath/\(root.lastPathComponent)/\(executableName)"
         guard machO.arm64.installName == expectedInstallName else {
             throw FrameworkBundleInspectionError.invalidInstallName(
