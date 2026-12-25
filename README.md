@@ -55,6 +55,8 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Mach-O inspector](Sources/BedrockModCore/MachOFrameworkInspector.swift)
 - [Framework bundle inspector](Sources/BedrockModCore/FrameworkBundleInspector.swift)
 - [MOD package inspector](Sources/BedrockModCore/ModPackageInspector.swift)
+- [SHA-256 implementation](Sources/BedrockModCore/SHA256Hasher.swift)
+- [Package checksum verifier](Sources/BedrockModCore/ModPackageChecksumVerifier.swift)
 - [ZIP archive installer](Sources/BedrockModCore/ModArchiveInstaller.swift)
 - [ZIP metadata preflight](Sources/BedrockModCore/ModArchivePreflight.swift)
 - [IPA read-only inspector](Sources/BedrockModCore/IPAArchiveInspector.swift)
