@@ -11,7 +11,8 @@ Status: directory inspection, ZIP metadata preflight, and a ZIPFoundation-backed
 - Requires `binary.kind = framework` and `Frameworks/Name.framework` with Info.plist and the named executable.
 - ZIP central-directory metadata preflight: symlinks, traversal, duplicates, case collisions, file/directory collisions, excessive entry counts, large entries/archive totals and suspicious compression ratios are rejected.
 - `ModArchiveInstaller` opens ZIPFoundation Archive read-only, checks every entry before extraction, extracts to a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
-- `FrameworkBundleInspector` checks FMWK bundle metadata, bundle identifier, executable name, arm64 Mach-O type, expected `@rpath/Name.framework/Name` install name, and rejects non-system absolute dependencies.
+- `FrameworkBundleInspector` checks the .framework directory suffix, FMWK bundle metadata, ASCII reverse-DNS bundle identifier, safe executable name (including rejecting `.` / `..`), arm64 Mach-O type, expected `@rpath/Name.framework/Name` install name, non-system absolute dependencies, and symbolic links throughout the bundle tree.
+- `MachOFrameworkInspector` parses thin Mach-O and fat32/fat64 universal containers, validates that each fat architecture-table CPU type matches its slice header, and checks slice bounds/alignment before parsing arm64 load commands.
 
 ## Deliberate boundaries
 
