@@ -93,6 +93,13 @@ Android Preloaderの概念を参考に、以下を候補とする。ただし、
 
 MODは初期化失敗を返せること、ローダーは失敗したMODを他MODと分離して記録できることを要件候補とする。
 
+## Checksums/SHA256SUMS形式
+
+- 1行につき `64桁の小文字hex`、半角スペース2個、package rootからの相対パスを記載する。
+- `mod.json`、FrameworkのInfo.plist / executable、Resourcesを含むすべてのregular fileを列挙する。
+- `Checksums/SHA256SUMS` 自身は循環参照を避けるため列挙しない。
+- 余分なpath、重複path、欠落path、hash mismatch、symlink、制御文字入りpathは拒否する。
+
 ## セキュリティ要件案
 
 - ZIP内のパストラバーサル（`../`）を拒否する。
