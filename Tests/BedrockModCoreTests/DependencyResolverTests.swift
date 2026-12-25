@@ -66,6 +66,25 @@ final class DependencyResolverTests: XCTestCase {
         XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: [mod.id], manifests: ["org.example.other": mod]))
     }
 
+    func testManifestValidatorDecodesSampleMetadata() throws {
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[]}
+        """.data(using: .utf8)!
+        let manifest = try ModManifestValidator.decode(json)
+        XCTAssertEqual(manifest.id, "org.example.sample")
+    }
+
+    func testManifestValidatorRejectsDuplicateDependencies() {
+        let manifest = ModManifest(
+            id: "org.example.mod", name: "Mod", version: "1.0.0",
+            dependencies: [
+                ModDependency(id: "org.example.core", version: "1.0.0"),
+                ModDependency(id: "org.example.core", version: "1.0.0")
+            ]
+        )
+        XCTAssertThrowsError(try ModManifestValidator.validate(manifest))
+    }
+
     func testConflictIsRejected() {
         let a = ModManifest(id: "org.example.a", name: "A", version: "1.0.0", conflicts: ["org.example.b"])
         let b = ModManifest(id: "org.example.b", name: "B", version: "1.0.0")
