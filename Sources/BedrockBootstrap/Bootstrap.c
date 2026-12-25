@@ -144,11 +144,7 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
 
     CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, frameworkURL);
     if (bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
-    if (!CFBundleLoadExecutable(bundle)) {
-        CFRelease(bundle);
-        return BI_MOD_ERROR_INITIALIZATION;
-    }
-
+    /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
     void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
     if (symbol == NULL) {
         CFRelease(bundle);
