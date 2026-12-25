@@ -35,7 +35,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - symbol tableあり・なし（dyld export trie）の正常系、およびentry symbol欠落のテストソースを追加。
 - Framework / .iosmod / ZIP installerの合成Framework fixtureに、entry symbolのsymbol tableを追加。
 - IPA read-only inspectorを追加。ZIP全体の安全なpath / duplicate / case-collision / symlink確認、top-level Payload/*.appの一意性、Info.plist、CFBundleIdentifier / CFBundleExecutable、arm64 MH_EXECUTEを検査する。Info.plistとmain executableだけを一時領域へ抽出し、元IPAは変更しない。
-- IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダー検査を追加。
+- IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
+- main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
+- 依存dylib / runpath / signature blobの検査テストソースを追加。
 
 ## 未実施
 
@@ -44,7 +46,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 新規fat32 / fat64 / architecture mismatch / malformed offset Mach-Oテストの実行
 - symbol table / export trieの追加テスト実行
 - FrameworkBundleInspectorとModPackageInspectorの全テスト実行
-- IPAArchiveInspectorのZIP fixtureテスト実行
+- IPAArchiveInspectorとMach-O executable metadataのZIP / load-command fixtureテスト実行
 - 実際のMinecraft IPAを使った検査
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
 - SHA-256チェックサム検証
