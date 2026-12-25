@@ -24,7 +24,7 @@ Source reference: https://github.com/weichsel/ZIPFoundation/blob/0.9.21/Sources/
 1. Scan raw ZIP central directory and reject unsupported or malformed records.
 2. Open ZIP archive read-only and require the yielded entry count to match the raw record count.
 3. Convert every entry into metadata.
-4. Reject symlinks, traversal, duplicate/case-colliding paths, file-directory collisions, excessive sizes and suspicious compression ratios before filesystem writes.
+4. Reject symlinks, traversal, duplicate/case-colliding paths, file-directory collisions, excessive sizes and suspicious compression ratios.
 5. Extract into a newly created staging directory, with ZIPFoundation symlink containment enabled.
 6. Inspect the MOD package and required Framework layout.
 7. Move the validated staging directory into a destination that must not already exist.
@@ -36,8 +36,8 @@ Source reference: https://github.com/weichsel/ZIPFoundation/blob/0.9.21/Sources/
 - At most 256 MiB uncompressed per entry.
 - At most 512 MiB uncompressed total.
 - Maximum compression ratio 200:1.
+- Compressed archive file maximum 640 MiB.
 - ZIP64 is not supported yet.
-- A compressed archive byte cap is still required before release.
 
 These are initial policy limits and need real MOD package samples before release.
 
@@ -45,7 +45,6 @@ These are initial policy limits and need real MOD package samples before release
 
 - Resolve ZIPFoundation and compile the full package on supported Swift toolchains.
 - Run real ZIP integration tests and malicious ZIP fixtures (symlink, duplicate entry, traversal, oversized metadata).
-- Add compressed archive byte cap and verify limits against real packages.
 - iOS SDK / iPhone device build.
 - SHA-256 checksums and Mach-O code-signature / Team ID validation.
 - No native library is loaded into Minecraft by this archive installer.
