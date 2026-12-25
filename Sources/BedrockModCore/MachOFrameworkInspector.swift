@@ -30,6 +30,9 @@ public struct MachODylibInfo: Equatable, Sendable {
 
 public struct MachOExecutableInspection: Equatable, Sendable {
     public let architectures: [String]
+    public let arm64Dependencies: [String]
+    public let arm64RunPaths: [String]
+    public let hasCodeSignature: Bool
 }
 
 public struct MachOFrameworkInspection: Equatable, Sendable {
@@ -53,6 +56,8 @@ public enum MachOFrameworkInspector {
     private static let lcDyldInfo: UInt32 = 0x22
     private static let lcDyldInfoOnly: UInt32 = 0x80000022
     private static let lcDyldExportsTrie: UInt32 = 0x80000033
+    private static let lcRPath: UInt32 = 0x8000001c
+    private static let lcCodeSignature: UInt32 = 0x1d
 
 
     public static func inspect(data: Data, requiringExportedSymbol symbol: String? = nil) throws -> MachOFrameworkInspection {
@@ -94,7 +99,7 @@ public enum MachOFrameworkInspector {
         }
 
         var names = Set<String>()
-        var hasArm64 = false
+        var arm64Header: (dependencies: [String], runPaths: [String], hasCodeSignature: Bool)?
         for slice in slices {
             let header = try parseThinHeader(slice.data)
             if let declaredCPU = slice.declaredCPU, declaredCPU != header.cpuType {
@@ -102,13 +107,20 @@ public enum MachOFrameworkInspector {
             }
             guard header.fileType == 2 else { throw MachOInspectionError.notExecutable }
             names.insert(architectureName(header.cpuType))
-            if header.cpuType == cpuTypeARM64 { hasArm64 = true }
+            if header.cpuType == cpuTypeARM64 {
+                arm64Header = (header.dependencies, header.runPaths, header.hasCodeSignature)
+            }
         }
-        guard hasArm64 else { throw MachOInspectionError.arm64SliceMissing }
-        return MachOExecutableInspection(architectures: names.sorted())
+        guard let arm64Header else { throw MachOInspectionError.arm64SliceMissing }
+        return MachOExecutableInspection(
+            architectures: names.sorted(),
+            arm64Dependencies: arm64Header.dependencies,
+            arm64RunPaths: arm64Header.runPaths,
+            hasCodeSignature: arm64Header.hasCodeSignature
+        )
     }
 
-    private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, fileType: UInt32) {
+    private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, fileType: UInt32, dependencies: [String], runPaths: [String], hasCodeSignature: Bool) {
         guard data.count >= 32 else { throw MachOInspectionError.malformedSlice }
         let rawMagic = try readBE32(data, at: 0)
         let littleEndian: Bool
@@ -124,16 +136,43 @@ public enum MachOFrameworkInspector {
         }
         var cursor = 32
         let end = 32 + commandBytes
+        var dependencies: [String] = []
+        var runPaths: [String] = []
+        var hasCodeSignature = false
         for _ in 0..<commandCount {
             guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
+            let command = try read32(data, at: cursor, littleEndian: littleEndian)
             let commandSize = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
             guard commandSize >= 8, commandSize <= end - cursor else {
                 throw MachOInspectionError.invalidLoadCommand
             }
+            if [lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLoadUpwardDylib].contains(command) {
+                guard commandSize >= 24 else { throw MachOInspectionError.invalidLoadCommand }
+                let nameOffset = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
+                guard nameOffset >= 24, nameOffset < commandSize else {
+                    throw MachOInspectionError.invalidDylibName
+                }
+                dependencies.append(try readCString(data, range: (cursor + nameOffset)..<(cursor + commandSize)))
+            } else if command == lcRPath {
+                guard commandSize >= 12 else { throw MachOInspectionError.invalidLoadCommand }
+                let pathOffset = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
+                guard pathOffset >= 12, pathOffset < commandSize else {
+                    throw MachOInspectionError.invalidDylibName
+                }
+                runPaths.append(try readCString(data, range: (cursor + pathOffset)..<(cursor + commandSize)))
+            } else if command == lcCodeSignature {
+                guard commandSize >= 16 else { throw MachOInspectionError.invalidLoadCommand }
+                let dataOffset = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
+                let dataSize = Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
+                guard dataOffset <= data.count, dataSize <= data.count - dataOffset else {
+                    throw MachOInspectionError.invalidLoadCommand
+                }
+                hasCodeSignature = dataSize > 0
+            }
             cursor += commandSize
         }
         guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
-        return (cpuType, fileType)
+        return (cpuType, fileType, dependencies, runPaths, hasCodeSignature)
     }
 
     private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, data: Data)] {
