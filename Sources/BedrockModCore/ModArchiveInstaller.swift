@@ -45,8 +45,14 @@ public enum ModArchiveInstaller {
             throw ModArchiveInstallError.unreadableArchive
         }
 
+        let expectedEntryCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: archiveURL)
+        let archiveEntries = Array(archive)
+        guard archiveEntries.count == expectedEntryCount else {
+            throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+        }
+
         var metadata: [ModArchiveEntryMetadata] = []
-        for entry in archive {
+        for entry in archiveEntries {
             let kind: ModArchiveEntryKind
             switch entry.type {
             case .file:
