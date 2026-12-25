@@ -82,8 +82,7 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         return root
     }
 
-    private func makeMachO(name: String, dependencies: [String]) -> Data {
-        let installName = "@rpath/\\(name).framework/\\(name)"
+    private func makeMachO(installName: String, dependencies: [String]) -> Data {
         var string = Data(installName.utf8)
         string.append(0)
         let dylibCommandSize = (24 + string.count + 7) & ~7
