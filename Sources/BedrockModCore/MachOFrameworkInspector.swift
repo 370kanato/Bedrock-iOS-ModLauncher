@@ -2,7 +2,7 @@ import Foundation
 
 public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
     case emptyFile, unsupportedMagic, malformedFatHeader, malformedSlice, fatArchitectureMismatch
-    case arm64SliceMissing, notDynamicLibrary, invalidLoadCommand, invalidDylibName, malformedSymbolTable, exportedSymbolMissing(String)
+    case arm64SliceMissing, notDynamicLibrary, notExecutable, invalidLoadCommand, invalidDylibName, malformedSymbolTable, exportedSymbolMissing(String)
 
     public var description: String {
         switch self {
@@ -13,6 +13,7 @@ public enum MachOInspectionError: Error, Equatable, CustomStringConvertible {
         case .fatArchitectureMismatch: return "Universal-binary architecture table does not match its Mach-O slice"
         case .arm64SliceMissing: return "No arm64 architecture slice was found"
         case .notDynamicLibrary: return "Framework executable is not a MH_DYLIB image"
+        case .notExecutable: return "IPA main executable is not a MH_EXECUTE image"
         case .invalidLoadCommand: return "Mach-O contains an invalid load command"
         case .invalidDylibName: return "Mach-O contains an invalid dylib name"
         case .malformedSymbolTable: return "Mach-O symbol table is malformed"
@@ -27,7 +28,7 @@ public struct MachODylibInfo: Equatable, Sendable {
     public let exportedSymbols: Set<String>
 }
 
-public struct MachOFrameworkInspection: Equatable, Sendable {
+public struct MachOExecutableInspection: Equatable, Sendable {\n    public let architectures: [String]\n}\n\npublic struct MachOFrameworkInspection: Equatable, Sendable {
     public let architectures: [String]
     public let arm64: MachODylibInfo
 }
@@ -76,6 +77,44 @@ public enum MachOFrameworkInspector {
             throw MachOInspectionError.exportedSymbolMissing(symbol)
         }
         return MachOFrameworkInspection(architectures: names.sorted(), arm64: arm64Info)
+    }
+
+    public static func inspectExecutable(data: Data) throws -> MachOExecutableInspection {
+        guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
+        let magic = try readBE32(data, at: 0)
+        let slices: [(declaredCPU: UInt32?, data: Data)]
+        if magic == fatMagic || magic == fatMagic64 {
+            slices = try parseFat(data, is64: magic == fatMagic64)
+        } else {
+            slices = [(nil, data)]
+        }
+
+        var names = Set<String>()
+        var hasArm64 = false
+        for slice in slices {
+            let header = try parseThinHeader(slice.data)
+            if let declaredCPU = slice.declaredCPU, declaredCPU != header.cpuType {
+                throw MachOInspectionError.fatArchitectureMismatch
+            }
+            guard header.fileType == 2 else { throw MachOInspectionError.notExecutable }
+            names.insert(architectureName(header.cpuType))
+            if header.cpuType == cpuTypeARM64 { hasArm64 = true }
+        }
+        guard hasArm64 else { throw MachOInspectionError.arm64SliceMissing }
+        return MachOExecutableInspection(architectures: names.sorted())
+    }
+
+    private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, fileType: UInt32) {
+        guard data.count >= 32 else { throw MachOInspectionError.malformedSlice }
+        let rawMagic = try readBE32(data, at: 0)
+        let littleEndian: Bool
+        if rawMagic == 0xcffaedfe { littleEndian = true }
+        else if rawMagic == 0xfeedfacf { littleEndian = false }
+        else { throw MachOInspectionError.unsupportedMagic }
+        return (
+            try read32(data, at: 4, littleEndian: littleEndian),
+            try read32(data, at: 12, littleEndian: littleEndian)
+        )
     }
 
     private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, data: Data)] {
