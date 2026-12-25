@@ -78,18 +78,15 @@ private struct VersionRequirement {
             case "<": return candidate < v
             case "<=": return candidate <= v
             case "^":
-                let upper: SemanticVersion
                 if v.major > 0 {
-                    upper = SemanticVersion("\(v.major + 1).0.0")!
+                    return candidate.major == v.major && candidate >= v
                 } else if v.minor > 0 {
-                    upper = SemanticVersion("0.\(v.minor + 1).0")!
+                    return candidate.major == 0 && candidate.minor == v.minor && candidate >= v
                 } else {
-                    upper = SemanticVersion("0.0.\(v.patch + 1)")!
+                    return candidate.major == 0 && candidate.minor == 0 && candidate.patch == v.patch
                 }
-                return candidate >= v && candidate < upper
             case "~":
-                let upper = SemanticVersion("\(v.major).\(v.minor + 1).0")!
-                return candidate >= v && candidate < upper
+                return candidate.major == v.major && candidate.minor == v.minor && candidate >= v
             default: return false
             }
         }
