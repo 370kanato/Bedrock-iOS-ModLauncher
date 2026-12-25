@@ -12,9 +12,9 @@ final class ModArchiveInstallerTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example")
         let manifest = """
-        {"schemaVersion":1,"id":"org.example.realzip","name":"Real ZIP","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"}}
+        {"schemaVersion":1,"id":"org.example.realzip","name":"Real ZIP","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
-        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try writeManifestAndChecksums(manifest, at: source)
 
         let zipURL = parent.appendingPathComponent("sample.iosmod")
         try FileManager.default.zipItem(at: source, to: zipURL, shouldKeepParent: false)
@@ -37,6 +37,24 @@ final class ModArchiveInstallerTests: XCTestCase {
             to: destination
         ))
         XCTAssertTrue(FileManager.default.fileExists(atPath: destination.path))
+    }
+
+    private func writeManifestAndChecksums(_ manifest: String, at root: URL) throws {
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("mod.json"))
+        let checksumDirectory = root.appendingPathComponent("Checksums", isDirectory: true)
+        try FileManager.default.createDirectory(at: checksumDirectory, withIntermediateDirectories: true)
+        let paths = [
+            "mod.json",
+            "Frameworks/Example.framework/Info.plist",
+            "Frameworks/Example.framework/Example"
+        ]
+        var lines: [String] = []
+        for path in paths {
+            let url = try ModPackagePath.resolve(path, under: root)
+            lines.append("\(try SHA256Hasher.hexDigest(fileAt: url))  \(path)")
+        }
+        try Data((lines.joined(separator: "\n") + "\n").utf8)
+            .write(to: checksumDirectory.appendingPathComponent("SHA256SUMS"))
     }
 
     private func writeValidFramework(at root: URL, name: String) throws {
