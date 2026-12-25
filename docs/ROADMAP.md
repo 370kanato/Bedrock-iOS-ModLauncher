@@ -7,7 +7,7 @@
 - [x] Android Preloaderのロード処理をソースコードで解析
 - [x] iOSのApp Extensionが別プロセスであることをApple資料で確認
 - [x] iOSのコード署名制約をApple資料で確認
-- [x] iOS向け既存例 HynisLoader を調査（汎用MODローダーではない）
+- [x] iOS向け既存例 HynisLoader のREADMEとソース（Tweak.x / ZipHandler.m / Makefile）を解析（汎用MODローダーではない）
 - [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか、Microsoftの一次資料で最終確認
 - [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認
 
