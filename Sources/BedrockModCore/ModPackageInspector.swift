@@ -37,7 +37,7 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
 }
 
 /// Result of inspecting an already-extracted .iosmod package.
-/// This validates package layout only; it does not load or execute native code.
+/// It validates manifest, file hashes and Framework metadata but never loads native code.
 public struct ModPackageInspection: Sendable {
     public let manifest: ModManifest
     public let frameworkURL: URL
