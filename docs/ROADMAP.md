@@ -30,7 +30,7 @@
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
 - [x] ZIP local headerとcentral directoryのflag / method / filename整合性検査
-- [x] compressed ZIP入力を640 MiBに制限
+- [x] MOD archive 640 MiB、IPA archive 2 GiB / 50,000 entriesの上限設定
 - [x] case-folded implicit parent path collision検査
 - [x] symlinked package root拒否とテストソース追加（未実行）
 - [x] arm64 Mach-O read-only inspector
@@ -42,11 +42,13 @@
 - [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
 - [x] BIModGetRegistrationのexport有無をFramework検査に統合
 - [x] symbol table / export trieの正常系・欠落系テストソースを追加（未実行）
+- [x] IPA ZIP構造・Info.plist・bundle ID・main executableの読み取り専用検査器を追加（テスト未実行）
+- [x] IPA main executableのMH_EXECUTE / arm64検査を追加
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
-- [ ] 追加したMach-O / Framework inspectorテストを実行
+- [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [ ] SHA-256 manifest file hash検証
-- [ ] IPA構造・Info.plist・メイン実行ファイル検査器
+- [ ] IPAコード署名 / entitlements / Team ID検査
 - [ ] iOSの実行モデルとローダー境界を確定
 - [ ] BootstrapをFramework形式にしてMinecraft内で起動実証
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
