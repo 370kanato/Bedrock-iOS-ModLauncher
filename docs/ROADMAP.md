@@ -27,9 +27,14 @@
 - [x] URLディープリンクを起動連携候補として記録
 - [x] Framework同梱・署名条件と外部dylibロードの制約を整理
 - [x] ネイティブMOD manifest / パッケージ構造のドラフトを作成（実装前の仮仕様）
+- [x] iOSランチャーのプロファイル／MOD状態データモデル案を作成（実装前ドラフト）
+- [x] 公式Minecraft URLディープリンクの手動実機テスト計画を作成（テスト未実施）
+- [x] C互換ネイティブMOD ABIヘッダー案を作成（未検証ドラフト。ローダーではない）
 - [ ] iOSの実行モデルとローダー境界を確定
 - [ ] iOS向けMOD ABI、manifest、署名、互換性を実証後に確定
-- [ ] C/C++ SDKと最小サンプルを設計
+- [ ] C/C++ SDKと最小サンプルを設計・実行経路成立後に検証
+
+ドラフト: [IOS_LAUNCHER_DATA_MODEL.md](IOS_LAUNCHER_DATA_MODEL.md)、[IOS_DEEPLINK_TEST_PLAN.md](IOS_DEEPLINK_TEST_PLAN.md)、[BIModAPI.h](../include/BIModAPI.h)
 
 ## Phase 3 — ランチャー本体（MOD実行経路の検証と並行）
 - [ ] iOSネイティブUI
