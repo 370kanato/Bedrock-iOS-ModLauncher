@@ -11,6 +11,7 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - Requires binary.kind = framework and Frameworks/Name.framework with Info.plist and the named executable.
 - ZIP metadata preflight: symlinks, traversal, duplicates, explicit and implicit case collisions, file/directory collisions, excessive entry counts, large entries/archive totals and suspicious compression ratios are rejected.
 - Raw ZIP central-directory scanner runs before ZIPFoundation iteration. It rejects encrypted entries, compression methods other than store/deflate, multi-disk archives, ZIP64 sentinels, malformed record boundaries, and count inconsistencies. The raw count must match ZIPFoundation's enumerated entry count.
+- Compressed ZIP input is capped at 640 MiB before memory mapping.
 - ModArchiveInstaller extracts into a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
 - FrameworkBundleInspector checks the .framework directory suffix, FMWK bundle metadata, ASCII reverse-DNS bundle identifier, safe executable name (including rejecting . / ..), arm64 Mach-O type, expected @rpath/Name.framework/Name install name, non-system absolute dependencies, and symbolic links throughout the bundle tree.
 - MachOFrameworkInspector parses thin Mach-O and fat32/fat64 universal containers, validates that each fat architecture-table CPU type matches its slice header, and checks slice bounds/alignment before parsing arm64 load commands.
@@ -20,7 +21,6 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - ZIPFoundation integration is in source and pinned in Package.swift, but its dependency resolution and full package test run remain unverified.
 - ZIP64 is deliberately rejected by the current raw preflight; support can be added later if real package requirements justify it.
 - The current scanner requires the central directory to end immediately before EOCD; uncommon archives with intervening digital-signature records are rejected.
-- The scanner currently reads the archive as mapped Data and does not yet enforce a compressed-file byte cap; add a file-size guard before release.
 - Framework inspection is static metadata validation only. It does not verify code signatures, provisioning profiles, Team ID, exported symbols, ABI compatibility, or actual iOS loadability.
 - No native code is loaded or executed.
 
