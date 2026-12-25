@@ -81,6 +81,36 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat))
     }
 
+    func testInspectsArm64MainExecutable() throws {
+        let result = try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c))
+        XCTAssertEqual(result.architectures, ["arm64"])
+    }
+
+    func testRejectsDylibAsIPAExecutable() {
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c, fileType: 6))) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .notExecutable)
+        }
+    }
+
+    func testRejectsIPAExecutableWithoutArm64() {
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x01000007))) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .arm64SliceMissing)
+        }
+    }
+
+    private func makeExecutable(cpu: UInt32, fileType: UInt32 = 2) -> Data {
+        var data = Data()
+        appendLE32(0xfeedfacf, to: &data)
+        appendLE32(cpu, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(fileType, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        return data
+    }
+
     private func makeFat(thin: Data, cpu: UInt32, is64: Bool) -> Data {
         let entrySize = is64 ? 32 : 20
         let tableEnd = 8 + entrySize
