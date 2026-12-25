@@ -1,0 +1,237 @@
+import Foundation
+import ZIPFoundation
+
+public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible {
+    case unreadableArchive
+    case malformedArchive
+    case unsafeEntryPath(String)
+    case symbolicLinkEntry(String)
+    case duplicateEntry(String)
+    case caseInsensitivePathCollision(String)
+    case missingAppBundle
+    case multipleAppBundles
+    case missingInfoPlist
+    case infoPlistTooLarge
+    case invalidInfoPlist
+    case invalidBundleIdentifier
+    case invalidExecutableName
+    case missingMainExecutable
+    case mainExecutableTooLarge
+    case invalidMainExecutable(String)
+
+    public var description: String {
+        switch self {
+        case .unreadableArchive: return "IPA archive could not be opened"
+        case .malformedArchive: return "IPA ZIP central directory is malformed"
+        case .unsafeEntryPath(let path): return "IPA contains an unsafe entry path: \(path)"
+        case .symbolicLinkEntry(let path): return "IPA contains a symbolic-link entry: \(path)"
+        case .duplicateEntry(let path): return "IPA contains a duplicate entry: \(path)"
+        case .caseInsensitivePathCollision(let path): return "IPA contains a case-insensitive path collision: \(path)"
+        case .missingAppBundle: return "IPA does not contain Payload/<App>.app"
+        case .multipleAppBundles: return "IPA contains multiple top-level app bundles"
+        case .missingInfoPlist: return "IPA app bundle is missing Info.plist"
+        case .infoPlistTooLarge: return "IPA Info.plist exceeds the inspection limit"
+        case .invalidInfoPlist: return "IPA Info.plist is malformed or is not an application plist"
+        case .invalidBundleIdentifier: return "IPA app bundle identifier is missing or invalid"
+        case .invalidExecutableName: return "IPA CFBundleExecutable is missing or unsafe"
+        case .missingMainExecutable: return "IPA main executable is missing"
+        case .mainExecutableTooLarge: return "IPA main executable exceeds the inspection limit"
+        case .invalidMainExecutable(let reason): return "IPA main executable inspection failed: \(reason)"
+        }
+    }
+}
+
+public struct IPAArchiveInspection: Sendable {
+    public let appBundlePath: String
+    public let bundleIdentifier: String
+    public let executableName: String
+    public let shortVersion: String?
+    public let buildVersion: String?
+    public let minimumOSVersion: String?
+    public let mainExecutable: MachOExecutableInspection
+}
+
+/// Read-only IPA inspection. It extracts only Info.plist and the main executable
+/// to a private temporary directory; it does not modify or re-sign the IPA.
+public enum IPAArchiveInspector {
+    public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
+    public static let maximumMainExecutableBytes: UInt64 = 1_500 * 1_024 * 1_024
+
+    public static func inspect(ipaAt ipaURL: URL) throws -> IPAArchiveInspection {
+        let expectedCount: Int
+        do {
+            expectedCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: ipaURL)
+        } catch {
+            throw IPAArchiveInspectionError.malformedArchive
+        }
+
+        let archive: Archive
+        do {
+            archive = try Archive(url: ipaURL, accessMode: .read)
+        } catch {
+            throw IPAArchiveInspectionError.unreadableArchive
+        }
+
+        let entries = Array(archive)
+        guard entries.count == expectedCount else {
+            throw IPAArchiveInspectionError.malformedArchive
+        }
+
+        var exactPaths = Set<String>()
+        var foldedPaths = Set<String>()
+        var appRoots = Set<String>()
+        var entryByPath: [String: Entry] = [:]
+
+        for entry in entries {
+            if entry.type == .symlink {
+                throw IPAArchiveInspectionError.symbolicLinkEntry(entry.path)
+            }
+            var normalizedPath = entry.path
+            if entry.type == .directory, normalizedPath.hasSuffix("/") {
+                normalizedPath.removeLast()
+            }
+            let components: [String]
+            do {
+                components = try ModPackagePath.components(of: normalizedPath)
+            } catch {
+                throw IPAArchiveInspectionError.unsafeEntryPath(entry.path)
+            }
+            guard exactPaths.insert(normalizedPath).inserted else {
+                throw IPAArchiveInspectionError.duplicateEntry(normalizedPath)
+            }
+            let folded = normalizedPath.lowercased()
+            guard foldedPaths.insert(folded).inserted else {
+                throw IPAArchiveInspectionError.caseInsensitivePathCollision(normalizedPath)
+            }
+            if components.count >= 2,
+               components[0] == "Payload",
+               components[1].hasSuffix(".app"),
+               components[1].count > ".app".count {
+                appRoots.insert("Payload/" + components[1])
+            }
+            entryByPath[normalizedPath] = entry
+        }
+
+        guard !appRoots.isEmpty else { throw IPAArchiveInspectionError.missingAppBundle }
+        guard appRoots.count == 1, let appRoot = appRoots.first else {
+            throw IPAArchiveInspectionError.multipleAppBundles
+        }
+
+        guard let infoEntry = entryByPath[appRoot + "/Info.plist"],
+              infoEntry.type == .file else {
+            throw IPAArchiveInspectionError.missingInfoPlist
+        }
+        guard infoEntry.uncompressedSize <= maximumInfoPlistBytes else {
+            throw IPAArchiveInspectionError.infoPlistTooLarge
+        }
+
+        var infoData = Data()
+        do {
+            _ = try archive.extract(infoEntry, consumer: { chunk in
+                guard UInt64(infoData.count) + UInt64(chunk.count) <= maximumInfoPlistBytes else {
+                    throw IPAArchiveInspectionError.infoPlistTooLarge
+                }
+                infoData.append(chunk)
+            })
+        } catch let error as IPAArchiveInspectionError {
+            throw error
+        } catch {
+            throw IPAArchiveInspectionError.invalidInfoPlist
+        }
+
+        guard let info = try? PropertyListSerialization.propertyList(
+            from: infoData,
+            options: [],
+            format: nil
+        ) as? [String: Any],
+        (info["CFBundlePackageType"] as? String) == "APPL" else {
+            throw IPAArchiveInspectionError.invalidInfoPlist
+        }
+
+        guard let bundleIdentifier = info["CFBundleIdentifier"] as? String,
+              isValidBundleIdentifier(bundleIdentifier) else {
+            throw IPAArchiveInspectionError.invalidBundleIdentifier
+        }
+        guard let executableName = info["CFBundleExecutable"] as? String,
+              isSafeSingleComponent(executableName) else {
+            throw IPAArchiveInspectionError.invalidExecutableName
+        }
+
+        let executablePath = appRoot + "/" + executableName
+        guard let executableEntry = entryByPath[executablePath],
+              executableEntry.type == .file else {
+            throw IPAArchiveInspectionError.missingMainExecutable
+        }
+        guard executableEntry.uncompressedSize >= 32,
+              executableEntry.uncompressedSize <= maximumMainExecutableBytes else {
+            throw IPAArchiveInspectionError.mainExecutableTooLarge
+        }
+
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ipa-inspection-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: temporaryDirectory,
+            withIntermediateDirectories: false
+        )
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let executableURL = temporaryDirectory.appendingPathComponent("main-executable")
+        do {
+            _ = try archive.extract(
+                executableEntry,
+                to: executableURL,
+                symlinksValidWithin: temporaryDirectory
+            )
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
+
+        let executableData: Data
+        do {
+            executableData = try Data(contentsOf: executableURL, options: [.mappedIfSafe])
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
+
+        let mainExecutable: MachOExecutableInspection
+        do {
+            mainExecutable = try MachOFrameworkInspector.inspectExecutable(data: executableData)
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
+
+        return IPAArchiveInspection(
+            appBundlePath: appRoot,
+            bundleIdentifier: bundleIdentifier,
+            executableName: executableName,
+            shortVersion: info["CFBundleShortVersionString"] as? String,
+            buildVersion: info["CFBundleVersion"] as? String,
+            minimumOSVersion: info["MinimumOSVersion"] as? String,
+            mainExecutable: mainExecutable
+        )
+    }
+
+    private static func isSafeSingleComponent(_ value: String) -> Bool {
+        !value.isEmpty &&
+        value.utf8.count <= 255 &&
+        value != "." &&
+        value != ".." &&
+        !value.contains("/") &&
+        !value.contains("\\") &&
+        !value.unicodeScalars.contains(where: { $0.value == 0 })
+    }
+
+    private static func isValidBundleIdentifier(_ value: String) -> Bool {
+        guard value.utf8.count <= 255 else { return false }
+        let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2 else { return false }
+        return parts.allSatisfy { part in
+            !part.isEmpty && part.utf8.count <= 63 &&
+            part.first.map { ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") } == true &&
+            part.allSatisfy {
+                ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") ||
+                ($0 >= "0" && $0 <= "9") || $0 == "-"
+            }
+        }
+    }
+}
