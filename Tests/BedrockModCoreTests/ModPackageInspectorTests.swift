@@ -62,6 +62,19 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root))
     }
 
+    func testInspectorRejectsSymlinkedPackageRoot() throws {
+        let parent = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: parent) }
+        let realRoot = parent.appendingPathComponent("real", isDirectory: true)
+        try FileManager.default.createDirectory(at: realRoot, withIntermediateDirectories: true)
+        let link = parent.appendingPathComponent("linked", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: realRoot)
+
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: link)) { error in
+            XCTAssertEqual(error as? ModPackageInspectionError, .symbolicLinkNotAllowed(link.path))
+        }
+    }
+
     private func makeTemporaryDirectory() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
