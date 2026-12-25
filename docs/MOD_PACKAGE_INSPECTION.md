@@ -28,8 +28,10 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 
 - ZIPFoundation integration is in source and pinned in Package.swift, but its dependency resolution and full package test run remain unverified.
 - SHA-256 implementation and checksum integration are source-complete only; the known-vector and tamper tests have not been executed.
+- SHA256SUMS is packaged alongside the files, so it detects accidental corruption and inconsistent content but does not authenticate the publisher: an attacker able to replace the package can recompute the hashes. A trusted signature / distribution trust root is still required.
 - ZIP64 is deliberately rejected by the current raw preflight; support can be added later if real package requirements justify it.
 - The current scanner requires the central directory to end immediately before EOCD; uncommon archives with intervening digital-signature records are rejected.
+- Package SHA-256 hashes provide content consistency, not publisher authenticity; the checksum list is not digitally signed.
 - Exported-symbol validation confirms only the presence of a matching defined export name in the arm64 slice. It does not validate function signature, ABI structure layout, callback behavior, code signature, provisioning profile, Team ID, or actual iOS loadability.
 - Framework inspection is static metadata validation only.
 - No native code is loaded or executed.
