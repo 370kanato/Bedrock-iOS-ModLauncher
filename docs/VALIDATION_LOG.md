@@ -24,7 +24,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIPFoundationが暗号化エントリーをEntry sequenceから除外する挙動への対策として、raw central directoryを別途走査するZIPCentralDirectoryPreflightを追加。
 - raw ZIP検査で暗号化フラグ、圧縮方式（store/deflateのみ）、multi-disk、entry count、central-directory構造の整合性を確認。ZIP64は現時点で明示的に拒否。
 - ZIP central directoryと各local file headerの圧縮方式・暗号化フラグ・ファイル名を照合し、不一致を拒否。
-- ZIPファイル自体を最大640 MiBに制限し、Data mapping前にファイル属性で確認。
+- ZIPファイル自体を最大640 MiBに制限し、Data mapping前にファイル属性で確認。IPA検査では別途最大2 GiB / 50,000 entriesを設定。
 - 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
 - ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正。
 - ModPackageInspectorからFrameworkBundleInspectorを呼び、実際のarm64 Mach-O / install name / Framework Info.plistをパッケージ検査時に確認するよう統合。
@@ -34,6 +34,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - symbol table / export trieの範囲、ULEB128、再export除外、private external除外の検査を追加。
 - symbol tableあり・なし（dyld export trie）の正常系、およびentry symbol欠落のテストソースを追加。
 - Framework / .iosmod / ZIP installerの合成Framework fixtureに、entry symbolのsymbol tableを追加。
+- IPA read-only inspectorを追加。ZIP全体の安全なpath / duplicate / case-collision / symlink確認、top-level Payload/*.appの一意性、Info.plist、CFBundleIdentifier / CFBundleExecutable、arm64 MH_EXECUTEを検査する。Info.plistとmain executableだけを一時領域へ抽出し、元IPAは変更しない。
+- IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダー検査を追加。
 
 ## 未実施
 
@@ -42,6 +44,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 新規fat32 / fat64 / architecture mismatch / malformed offset Mach-Oテストの実行
 - symbol table / export trieの追加テスト実行
 - FrameworkBundleInspectorとModPackageInspectorの全テスト実行
+- IPAArchiveInspectorのZIP fixtureテスト実行
+- 実際のMinecraft IPAを使った検査
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
 - SHA-256チェックサム検証
 - コード署名、Team ID、provisioning検証
@@ -49,7 +53,6 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Xcode / iOS SDKを使ったiOSターゲットビルド
 - iPhone 16e / iOS 27.2.1でのインストール
 - SideStoreでのIPA再署名・インストール検証
-- IPA構造 / Info.plist / main executableの読み取り専用検査器
 - Minecraft URLディープリンクの実機検証
 - Minecraft IPAへのローダー組み込み
 - Minecraftゲームプロセス内でのFrameworkロード
@@ -58,4 +61,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。ZIP64は現行の初期仕様では非対応。
