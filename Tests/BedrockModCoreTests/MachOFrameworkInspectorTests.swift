@@ -22,6 +22,12 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
     }
 
+    func testFindsEntrySymbolInDyldInfoOnlyExportTrie() throws {
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntryViaTrie: true, usesDyldInfoOnly: true)
+        let result = try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")
+        XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
+    }
+
     func testRejectsMissingExportedModEntrySymbol() {
         let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")) { error in
@@ -206,7 +212,8 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         installName: String?,
         dependencies: [String],
         exportsModEntry: Bool = false,
-        exportsModEntryViaTrie: Bool = false
+        exportsModEntryViaTrie: Bool = false,
+        usesDyldInfoOnly: Bool = false
     ) -> Data {
         var commands = Data()
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
@@ -245,11 +252,20 @@ final class MachOFrameworkInspectorTests: XCTestCase {
             trieBytes.append(0) // regular export
             trieBytes.append(0) // address
             trieBytes.append(0) // no children
-            let trieOffset = UInt32(32 + commands.count + 16)
-            appendLE32(0x80000033, to: &commands)
-            appendLE32(16, to: &commands)
-            appendLE32(trieOffset, to: &commands)
-            appendLE32(UInt32(trieBytes.count), to: &commands)
+            if usesDyldInfoOnly {
+                let trieOffset = UInt32(32 + commands.count + 48)
+                appendLE32(0x80000022, to: &commands)
+                appendLE32(48, to: &commands)
+                for _ in 0..<8 { appendLE32(0, to: &commands) }
+                appendLE32(trieOffset, to: &commands)
+                appendLE32(UInt32(trieBytes.count), to: &commands)
+            } else {
+                let trieOffset = UInt32(32 + commands.count + 16)
+                appendLE32(0x80000033, to: &commands)
+                appendLE32(16, to: &commands)
+                appendLE32(trieOffset, to: &commands)
+                appendLE32(UInt32(trieBytes.count), to: &commands)
+            }
         }
 
         var data = Data()
