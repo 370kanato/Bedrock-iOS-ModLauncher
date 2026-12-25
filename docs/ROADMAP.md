@@ -12,10 +12,11 @@
 
 ## Phase 1 — Android実装解析
 - [ ] LeviLauncher Androidの起動・インスタンス管理を解析
-- [ ] Preloader Androidのロード処理を解析
-- [ ] MOD ABI、manifest、ライフサイクル、依存関係を整理
-- [ ] pl:: APIの公開面とMinecraft内部依存部分を分離
-- [ ] Android固有コードと移植可能な設計を分ける
+- [x] Preloader Androidのロード処理をソースコードで解析
+- [x] MOD ABI、manifest、ライフサイクルの公開構造を整理
+- [ ] MOD依存関係の実装を詳細解析
+- [x] pl:: APIの公開面を確認（Minecraft内部依存部分は追加調査）
+- [x] Android固有コードと移植可能な設計を初期分類
 
 ## Phase 2 — iOSローダー・SDK設計（Phase 0成立後）
 - [ ] iOSの実行モデルとローダー境界を設計
