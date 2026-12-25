@@ -17,6 +17,7 @@ public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible
     case invalidExecutableName
     case missingMainExecutable
     case mainExecutableTooLarge
+    case mainExecutableTooSmall
     case invalidMainExecutable(String)
 
     public var description: String {
@@ -36,6 +37,7 @@ public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible
         case .invalidExecutableName: return "IPA CFBundleExecutable is missing or unsafe"
         case .missingMainExecutable: return "IPA main executable is missing"
         case .mainExecutableTooLarge: return "IPA main executable exceeds the inspection limit"
+        case .mainExecutableTooSmall: return "IPA main executable is too small to contain a Mach-O header"
         case .invalidMainExecutable(let reason): return "IPA main executable inspection failed: \(reason)"
         }
     }
@@ -183,8 +185,10 @@ public enum IPAArchiveInspector {
               executableEntry.type == .file else {
             throw IPAArchiveInspectionError.missingMainExecutable
         }
-        guard executableEntry.uncompressedSize >= 32,
-              executableEntry.uncompressedSize <= maximumMainExecutableBytes else {
+        guard executableEntry.uncompressedSize >= 32 else {
+            throw IPAArchiveInspectionError.mainExecutableTooSmall
+        }
+        guard executableEntry.uncompressedSize <= maximumMainExecutableBytes else {
             throw IPAArchiveInspectionError.mainExecutableTooLarge
         }
 
