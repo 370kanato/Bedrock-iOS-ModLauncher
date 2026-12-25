@@ -28,11 +28,12 @@
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] arm64 Mach-O read-only inspector
+- [x] fat32 / fat64 Mach-O slice検査のソース・テスト追加（未実行）
+- [x] fat architecture tableとslice CPU typeの整合検査
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
-- [x] Framework bundle inspectorの単体テストソース4件を追加
+- [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
-- [ ] Framework bundle inspectorのテストを実行
-- [ ] fat/fat64 Mach-Oの合成fixtureテストを追加
+- [ ] 追加したfat/fat64・Framework inspectorテストを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [ ] SHA-256 manifest file hash検証
 - [ ] iOSの実行モデルとローダー境界を確定
