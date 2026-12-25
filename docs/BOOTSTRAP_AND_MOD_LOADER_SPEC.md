@@ -14,6 +14,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 ### 独立ランチャー
 - .iosmodパッケージを受け取る。
 - ZIP構造、manifest、パス、容量、ハッシュ、Mach-Oのarm64を検査する。
+- IPAを変更せずにZIP構造、Payload/*.app/Info.plist、CFBundleIdentifier、CFBundleExecutable、main executableのMH_EXECUTE / arm64を読み取って事前確認する。
 - 有効MODの依存関係とロード順を決める。
 - MOD FrameworkをMinecraftアプリbundleの最上位 Frameworks/ に組み込む。
 - Bootstrap FrameworkとMOD Frameworkを同じTeam IDで署名する。
