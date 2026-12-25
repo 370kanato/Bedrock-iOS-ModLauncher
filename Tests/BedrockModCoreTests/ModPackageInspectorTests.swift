@@ -109,6 +109,28 @@ final class ModPackageInspectorTests: XCTestCase {
         }
     }
 
+    private func writeManifestAndChecksums(
+        _ manifest: String,
+        at root: URL,
+        files: [String] = [
+            "mod.json",
+            "Frameworks/Example.framework/Info.plist",
+            "Frameworks/Example.framework/Example"
+        ]
+    ) throws {
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("mod.json"))
+        let checksumDirectory = root.appendingPathComponent("Checksums", isDirectory: true)
+        try FileManager.default.createDirectory(at: checksumDirectory, withIntermediateDirectories: true)
+        var lines: [String] = []
+        for path in files {
+            let fileURL = try ModPackagePath.resolve(path, under: root)
+            let digest = try SHA256Hasher.hexDigest(fileAt: fileURL)
+            lines.append("\(digest)  \(path)")
+        }
+        let contents = lines.joined(separator: "\n") + "\n"
+        try Data(contents.utf8).write(to: checksumDirectory.appendingPathComponent("SHA256SUMS"))
+    }
+
     private func writeValidFramework(at root: URL, name: String) throws {
         let plist: [String: Any] = [
             "CFBundlePackageType": "FMWK",
