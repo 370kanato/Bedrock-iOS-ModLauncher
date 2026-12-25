@@ -36,10 +36,18 @@ public enum ZIPCentralDirectoryPreflight {
     private static let fixedCentralLength = 46
     public static let maximumArchiveFileBytes: UInt64 = 640 * 1_024 * 1_024
 
+    public static func validate(archiveAt url: URL) throws -> Int {
+        try validate(
+            archiveAt: url,
+            maximumEntryCount: ModArchivePreflight.maximumEntryCount,
+            maximumArchiveBytes: maximumArchiveFileBytes
+        )
+    }
+
     public static func validate(
         archiveAt url: URL,
-        maximumEntryCount: Int = ModArchivePreflight.maximumEntryCount,
-        maximumArchiveBytes: UInt64 = maximumArchiveFileBytes
+        maximumEntryCount: Int,
+        maximumArchiveBytes: UInt64
     ) throws -> Int {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
