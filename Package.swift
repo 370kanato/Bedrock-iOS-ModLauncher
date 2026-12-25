@@ -24,7 +24,7 @@ let package = Package(
         ),
         .testTarget(
             name: "BedrockModCoreTests",
-            dependencies: ["BedrockModCore", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
+            dependencies: ["BedrockModCore", "BedrockBootstrap", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
         )
     ]
 )
