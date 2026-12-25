@@ -34,3 +34,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Android Preloader解析](docs/ANDROID_PRELOADER_ANALYSIS.md)
 - [Android実装のソース解析](docs/ANDROID_SOURCE_FINDINGS.md)
 - [MODパッケージ仕様](docs/MOD_FORMAT.md)
+
+- [iOSランチャーのデータモデル案](docs/IOS_LAUNCHER_DATA_MODEL.md)
+- [Minecraft URLディープリンク実機テスト計画](docs/IOS_DEEPLINK_TEST_PLAN.md)
+- [ネイティブMOD ABIヘッダー案（未検証ドラフト）](include/BIModAPI.h)
