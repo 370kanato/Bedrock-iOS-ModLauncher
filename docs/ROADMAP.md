@@ -36,10 +36,12 @@
 - [x] Swift MOD Core（manifestモデル・基本検証・依存関係解決）を実装し、ユニットテスト12件を実行（Linux環境。iOS/Minecraft実機テストではない）
 - [x] Minecraft公式deep linkを渡すiOS専用Swift helperを追加（UIKit条件付き。iOS実機未検証）
 - [x] SideStoreの公式仕様を確認し、IPA導入・再署名とローダー注入を別工程として整理
+- [x] 展開済み .iosmod のmanifest / Framework構造検査器を実装（パストラバーサル・シンボリックリンク拒否。ZIP展開・署名検証・コードロードは未実装）
 - [ ] iOSの実行モデルとローダー境界を確定
 - [ ] iOS向けMOD ABI、manifest、署名、互換性を実証後に確定
 - [ ] C/C++ SDKと最小サンプルを設計・実行経路成立後に検証
 
+実装詳細: [MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)
 ドラフト: [IOS_LAUNCHER_DATA_MODEL.md](IOS_LAUNCHER_DATA_MODEL.md)、[IOS_DEEPLINK_TEST_PLAN.md](IOS_DEEPLINK_TEST_PLAN.md)、[BIModAPI.h](../include/BIModAPI.h)
 
 ## Phase 3 — ランチャー本体（MOD実行経路の検証と並行）
