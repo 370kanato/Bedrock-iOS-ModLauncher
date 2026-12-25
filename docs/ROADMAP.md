@@ -33,7 +33,7 @@
 - [x] 公式Minecraft URLディープリンクの手動実機テスト計画を作成（テスト未実施）
 - [x] C互換ネイティブMOD ABIヘッダー案を作成（未検証ドラフト。ローダーではない）
 - [x] ABIヘッダー案をClang C11 / C++17で構文確認（iOS SDK検証ではない）
-- [x] Swift MOD Core（manifestモデル・依存関係解決）を実装し、ユニットテスト10件を実行（Linux環境。iOS/Minecraft実機テストではない）
+- [x] Swift MOD Core（manifestモデル・基本検証・依存関係解決）を実装し、ユニットテスト12件を実行（Linux環境。iOS/Minecraft実機テストではない）
 - [x] Minecraft公式deep linkを渡すiOS専用Swift helperを追加（UIKit条件付き。iOS実機未検証）
 - [x] SideStoreの公式仕様を確認し、IPA導入・再署名とローダー注入を別工程として整理
 - [ ] iOSの実行モデルとローダー境界を確定
