@@ -34,6 +34,31 @@ final class ZIPCentralDirectoryPreflightTests: XCTestCase {
         }
     }
 
+    func testRejectsLocalHeaderCompressionMismatch() throws {
+        let (directory, archive) = try makeArchive()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var data = try Data(contentsOf: archive)
+        let local = try XCTUnwrap(findSignature(0x04034b50, in: data))
+        data[local + 8] = 99
+        data[local + 9] = 0
+        try data.write(to: archive)
+        XCTAssertThrowsError(try ZIPCentralDirectoryPreflight.validate(archiveAt: archive)) { error in
+            XCTAssertEqual(error as? ZIPCentralDirectoryPreflightError, .malformedCentralDirectory)
+        }
+    }
+
+    func testRejectsLocalHeaderEncryptionFlagMismatch() throws {
+        let (directory, archive) = try makeArchive()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        var data = try Data(contentsOf: archive)
+        let local = try XCTUnwrap(findSignature(0x04034b50, in: data))
+        data[local + 6] |= 0x01
+        try data.write(to: archive)
+        XCTAssertThrowsError(try ZIPCentralDirectoryPreflight.validate(archiveAt: archive)) { error in
+            XCTAssertEqual(error as? ZIPCentralDirectoryPreflightError, .malformedCentralDirectory)
+        }
+    }
+
     func testRejectsZIP64SentinelInsteadOfSilentlyTruncatingCount() throws {
         let (directory, archive) = try makeArchive()
         defer { try? FileManager.default.removeItem(at: directory) }
