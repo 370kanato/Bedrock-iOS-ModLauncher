@@ -143,7 +143,7 @@ public enum MachOFrameworkInspector {
             guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
             let command = try read32(data, at: cursor, littleEndian: littleEndian)
             let commandSize = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
-            guard commandSize >= 8, commandSize <= end - cursor else {
+            guard commandSize >= 8, commandSize % 8 == 0, commandSize <= end - cursor else {
                 throw MachOInspectionError.invalidLoadCommand
             }
             if [lcLoadDylib, lcLoadWeakDylib, lcReexportDylib, lcLoadUpwardDylib].contains(command) {
@@ -238,7 +238,7 @@ public enum MachOFrameworkInspector {
             guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
             let command = try read32(data, at: cursor, littleEndian: littleEndian)
             let size = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
-            guard size >= 8, cursor + size <= end else { throw MachOInspectionError.invalidLoadCommand }
+            guard size >= 8, size % 8 == 0, cursor + size <= end else { throw MachOInspectionError.invalidLoadCommand }
             if command == lcDyldExportsTrie {
                 guard size >= 16 else { throw MachOInspectionError.invalidLoadCommand }
                 exportTrie = (
