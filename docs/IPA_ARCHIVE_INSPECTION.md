@@ -1,0 +1,33 @@
+# IPA read-only inspection
+
+Status: source implementation and synthetic ZIP tests are present. They have not yet been run. This component does not patch, sign, or install an IPA.
+
+## Inspection flow
+
+1. Read the ZIP end record and central directory with ZIPCentralDirectoryPreflight.
+2. For IPA files, allow up to 50,000 entries and a 2 GiB compressed archive. The .iosmod installer retains its stricter 2,048-entry / 640 MiB limits.
+3. Compare raw central-directory count with ZIPFoundation's Entry sequence.
+4. Reject encrypted / unsupported ZIP records, symlinks, unsafe paths, duplicate names, case-folded collisions, and file/directory path collisions.
+5. Require exactly one top-level Payload/<App>.app root.
+6. Read only that app's Info.plist, with a 2 MiB cap.
+7. Validate CFBundlePackageType=APPL, CFBundleIdentifier, and a safe single-component CFBundleExecutable.
+8. Find the exact main-executable entry, enforce size bounds, and extract only that file to a private temporary directory.
+9. Inspect the Mach-O header and load-command bounds. Require MH_EXECUTE and an arm64 slice.
+10. Delete the temporary directory. The source IPA is never modified.
+
+## Scope and limitations
+
+- It does not extract the full app bundle.
+- It does not validate code signatures, CMS blobs, embedded.mobileprovision, entitlements, Team ID, keychain groups, or app integrity.
+- It does not modify LC_LOAD_DYLIB, inject a Bootstrap, repackage, re-sign, or install.
+- The current raw ZIP scanner rejects ZIP64 and archives with uncommon central-directory trailing records.
+- The 2 GiB IPA limit and 50,000 entry limit are initial safety bounds, not confirmed limits for every Minecraft release.
+- A valid MH_EXECUTE header does not prove that iOS will accept the signature or launch the app.
+
+## Test coverage added (not run)
+
+- A synthetic Payload/Minecraft.app with an APPL Info.plist and arm64 MH_EXECUTE executable.
+- Reject a dylib masquerading as the main executable.
+- Reject an unsafe CFBundleExecutable.
+- Accept a synthetic IPA with more than the .iosmod-specific 2,048-entry limit.
+- Mach-O executable parser tests for arm64, non-MH_EXECUTE, missing arm64, and malformed load-command bounds.
