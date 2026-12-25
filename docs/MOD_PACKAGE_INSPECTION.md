@@ -11,7 +11,8 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 - Manifest decoding and validation.
 - Requires binary.kind = framework and Frameworks/Name.framework with Info.plist and the named executable.
 - ZIP metadata preflight: symlinks, traversal, duplicates, explicit and implicit case collisions, file/directory collisions, excessive entry counts, large entries/archive totals and suspicious compression ratios are rejected.
-- Raw ZIP central-directory scanner runs before ZIPFoundation iteration. It rejects encrypted entries, compression methods other than store/deflate, multi-disk archives, ZIP64 sentinels, malformed record boundaries, and count inconsistencies. The raw count must match ZIPFoundation's enumerated entry count.
+- Raw ZIP central-directory scanner runs before ZIPFoundation iteration.
+- Raw ZIP central-directory scanner also cross-checks each local header's signature, flags, method, name bytes, and compressed-data bounds. It rejects encrypted entries, compression methods other than store/deflate, multi-disk archives, ZIP64 sentinels, malformed record boundaries, and count inconsistencies. The raw count must match ZIPFoundation's enumerated entry count.
 - Compressed ZIP input is capped at 640 MiB before memory mapping.
 - ModArchiveInstaller extracts into a new staging directory with symlink containment enabled, inspects the package, then moves it into a destination that must not already exist.
 - FrameworkBundleInspector checks the .framework directory suffix, FMWK bundle metadata, ASCII reverse-DNS bundle identifier, safe executable name (including rejecting . / ..), arm64 Mach-O type, expected @rpath/Name.framework/Name install name, non-system absolute dependencies, and symbolic links throughout the bundle tree.
