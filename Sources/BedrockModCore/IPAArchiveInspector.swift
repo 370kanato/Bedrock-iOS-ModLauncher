@@ -53,8 +53,8 @@ public struct IPAArchiveInspection: Sendable {
     public let mainExecutable: MachOExecutableInspection
 }
 
-/// Read-only IPA inspection. It extracts only Info.plist and the main executable
-/// to a private temporary directory; it does not modify or re-sign the IPA.
+/// Read-only IPA inspection. It reads Info.plist and streams only the main executable
+/// to a bounded private temporary file; it does not modify or re-sign the IPA.
 public enum IPAArchiveInspector {
     public static let maximumArchiveEntries = 50_000
     public static let maximumArchiveBytes: UInt64 = 2 * 1_024 * 1_024 * 1_024
