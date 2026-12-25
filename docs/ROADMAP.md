@@ -19,7 +19,6 @@
 - [x] Preloader Androidのロード処理をソースコードで解析
 - [x] MOD ABI、manifest、ライフサイクルの公開構造を整理
 - [x] Android Preloaderのmanifest検証・登録ABI・ライフサイクル・registryを詳細解析
-- [x] Android Preloaderに依存関係解決機能があるかソース確認（確認範囲ではmanifest parser / ModManagerに実装なし）
 - [x] Android Preloaderの依存関係対応有無を詳細解析（manifest parser / ModManagerには解決機能なしと確認）
 - [x] pl:: APIの公開面を確認（Minecraft内部依存部分は追加調査）
 - [x] Android固有コードと移植可能な設計を初期分類
@@ -32,6 +31,7 @@
 - [x] iOSランチャーのプロファイル／MOD状態データモデル案を作成（実装前ドラフト）
 - [x] 公式Minecraft URLディープリンクの手動実機テスト計画を作成（テスト未実施）
 - [x] C互換ネイティブMOD ABIヘッダー案を作成（未検証ドラフト。ローダーではない）
+- [x] ABIヘッダー案をClang C11 / C++17で構文確認（iOS SDK検証ではない）
 - [x] Swift MOD Core（manifestモデル・依存関係解決）を実装し、ユニットテスト10件を実行（Linux環境。iOS/Minecraft実機テストではない）
 - [x] Minecraft公式deep linkを渡すiOS専用Swift helperを追加（UIKit条件付き。iOS実機未検証）
 - [x] SideStoreの公式仕様を確認し、IPA導入・再署名とローダー注入を別工程として整理
