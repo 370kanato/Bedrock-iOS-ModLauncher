@@ -34,6 +34,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - symbol table / export trieの範囲、ULEB128、再export除外、private external除外の検査を追加。
 - symbol tableあり・なし（dyld export trie）の正常系、およびentry symbol欠落のテストソースを追加。
 - Framework / .iosmod / ZIP installerの合成Framework fixtureに、entry symbolのsymbol tableを追加。
+- 依存なしのstreaming SHA-256実装と、空データ / abc / 分割更新 / ファイルストリームの既知ベクトルテストソースを追加。
+- mod.jsonにSHA-256 checksums宣言を必須化し、SHA256SUMSに記載された全package regular fileのハッシュを検証する処理を追加。
+- SHA256SUMS自身を除く全ファイルの完全coverage、重複/欠落/余分なpath、symlink、総容量、ファイル数を検査。
+- checksum tamperingを拒否するMOD package testソースを追加。
 - IPA read-only inspectorを追加。ZIP全体の安全なpath / duplicate / case-collision / symlink確認、top-level Payload/*.appの一意性、Info.plist、CFBundleIdentifier / CFBundleExecutable、arm64 MH_EXECUTEを検査する。Info.plistは2 MiB以内にメモリ展開し、main executableは1.5 GiBの実出力上限付きで一時ファイルへstream展開。元IPAは変更しない。
 - IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
 - main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
@@ -49,7 +53,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPAArchiveInspectorとMach-O executable metadataのZIP / load-command fixtureテスト実行
 - 実際のMinecraft IPAを使った検査
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
-- SHA-256チェックサム検証
+- SHA-256 known-vector / file-stream / package tamperingテストの実行
 - コード署名、Team ID、provisioning検証
 - exported symbolの関数型・ABI構造体・callbackの実行検証
 - Xcode / iOS SDKを使ったiOSターゲットビルド
