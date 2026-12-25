@@ -11,7 +11,7 @@
 - [x] Minecraftの公式URLディープリンク仕様を調査（画面遷移の連携候補。MODロードAPIではない）
 - [x] Microsoft Creator公式資料で公開拡張モデルを確認（Script API / Add-On。C/C++ネイティブローダー契約は確認できず）
 - [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか、Microsoftの一次資料で最終確認
-- [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認\n- [x] 非脱獄Minecraft IPAへのdylib注入を案内するHynisLoader READMEを確認\n- [x] iPhone上でIPA注入・署名・インストールするBuildBox 2.0.0の公開READMEを確認（アプリ未導入・未監査）\n- [x] SideSignのネストFramework再署名機能を調査\n- [x] 再署名後のXboxサインイン問題を報告するHyniSignを調査
+- [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認\n- [x] 非脱獄Minecraft IPAへのdylib注入を案内するHynisLoader READMEを確認\n- [x] iPhone上でIPA注入・署名・インストールするBuildBox 2.2.0の公開README（2026-12-18公開。IPA注入機能の実機互換性は未検証）を確認（アプリ未導入・未監査）\n- [x] SideSignのネストFramework再署名機能を調査\n- [x] 再署名後のXboxサインイン問題を報告するHyniSignを調査
 
 **現時点の判定：** 公開資料からは、通常の非脱獄iOSで独立ランチャーがMinecraftプロセス内に任意のネイティブMODをロードする公式・再現可能な経路を確認できていない。詳細は [IOS_NATIVE_MOD_FEASIBILITY.md](IOS_NATIVE_MOD_FEASIBILITY.md)。
 
