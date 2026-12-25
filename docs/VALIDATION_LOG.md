@@ -42,7 +42,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
 - main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
 - 依存dylib / runpath / signature blobの検査テストソースを追加。
-- CFBundleLoadExecutableでホストappのprivate Frameworks直下からMOD Frameworkを読み、BIModGetRegistrationを解決してABI / callbackを確認するC Bootstrap初期ソースを追加。
+- CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
 - Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理を追加。ゲームバージョン取得・Minecraft内部hook・自動起動設定は未実装。
 - BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
 
