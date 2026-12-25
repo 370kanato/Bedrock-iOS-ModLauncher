@@ -1,0 +1,124 @@
+import Foundation
+
+public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConvertible {
+    case notFrameworkBundle
+    case invalidBundleIdentifier
+    case invalidExecutableName
+    case executableMissing
+    case invalidInstallName(expected: String, actual: String?)
+    case unsafeDependency(String)
+    case symbolicLinkNotAllowed(String)
+    case invalidInfoPlist
+
+    public var description: String {
+        switch self {
+        case .notFrameworkBundle: return "Info.plist does not describe a Framework bundle"
+        case .invalidBundleIdentifier: return "Framework bundle identifier is missing or invalid"
+        case .invalidExecutableName: return "Framework executable name is missing or unsafe"
+        case .executableMissing: return "Framework executable is missing or is not a regular file"
+        case .invalidInstallName(let expected, let actual):
+            return "Unexpected Framework install name (expected \(expected), got \(actual ?? "none"))"
+        case .unsafeDependency(let path): return "Framework has an unsupported dependency path: \(path)"
+        case .symbolicLinkNotAllowed(let path): return "Framework bundle contains a symbolic link: \(path)"
+        case .invalidInfoPlist: return "Framework Info.plist is malformed"
+        }
+    }
+}
+
+public struct FrameworkBundleInspection: Sendable {
+    public let bundleIdentifier: String
+    public let executableName: String
+    public let executableURL: URL
+    public let machO: MachOFrameworkInspection
+}
+
+/// Inspects the conventional iOS .framework bundle layout and its arm64 Mach-O.
+/// This is static inspection only: it does not validate code signatures,
+/// provisioning, Team ID, exported symbols, or runtime loadability.
+public enum FrameworkBundleInspector {
+    public static func inspect(frameworkAt frameworkURL: URL) throws -> FrameworkBundleInspection {
+        let fileManager = FileManager.default
+        let root = frameworkURL.standardizedFileURL
+        var isDirectory: ObjCBool = false
+        guard fileManager.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue else {
+            throw FrameworkBundleInspectionError.notFrameworkBundle
+        }
+        try rejectSymlink(at: root)
+
+        let infoURL = root.appendingPathComponent("Info.plist")
+        try rejectSymlink(at: infoURL)
+        guard let infoData = try? Data(contentsOf: infoURL),
+              let info = try? PropertyListSerialization.propertyList(from: infoData, options: [], format: nil) as? [String: Any] else {
+            throw FrameworkBundleInspectionError.invalidInfoPlist
+        }
+        guard (info["CFBundlePackageType"] as? String) == "FMWK" else {
+            throw FrameworkBundleInspectionError.notFrameworkBundle
+        }
+
+        guard let bundleIdentifier = info["CFBundleIdentifier"] as? String,
+              isValidBundleIdentifier(bundleIdentifier) else {
+            throw FrameworkBundleInspectionError.invalidBundleIdentifier
+        }
+        guard let executableName = info["CFBundleExecutable"] as? String,
+              !executableName.isEmpty,
+              executableName == URL(fileURLWithPath: executableName).lastPathComponent,
+              !executableName.contains("/") else {
+            throw FrameworkBundleInspectionError.invalidExecutableName
+        }
+
+        let executableURL = root.appendingPathComponent(executableName)
+        try rejectSymlink(at: executableURL)
+        guard isRegularFile(executableURL) else {
+            throw FrameworkBundleInspectionError.executableMissing
+        }
+        let data = try Data(contentsOf: executableURL, options: [.mappedIfSafe])
+        let machO = try MachOFrameworkInspector.inspect(data: data)
+        let expectedInstallName = "@rpath/\(root.lastPathComponent)/\(executableName)"
+        guard machO.arm64.installName == expectedInstallName else {
+            throw FrameworkBundleInspectionError.invalidInstallName(
+                expected: expectedInstallName,
+                actual: machO.arm64.installName
+            )
+        }
+        for dependency in machO.arm64.dependencies {
+            let allowed = dependency.hasPrefix("@rpath/") ||
+                dependency.hasPrefix("@loader_path/") ||
+                dependency.hasPrefix("@executable_path/") ||
+                dependency.hasPrefix("/System/Library/") ||
+                dependency.hasPrefix("/usr/lib/")
+            guard allowed else {
+                throw FrameworkBundleInspectionError.unsafeDependency(dependency)
+            }
+        }
+
+        return FrameworkBundleInspection(
+            bundleIdentifier: bundleIdentifier,
+            executableName: executableName,
+            executableURL: executableURL,
+            machO: machO
+        )
+    }
+
+    private static func isValidBundleIdentifier(_ value: String) -> Bool {
+        let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2 else { return false }
+        return parts.allSatisfy { part in
+            !part.isEmpty && part.utf8.count <= 63 &&
+            part.first?.isLetter == true &&
+            part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+        }
+    }
+
+    private static func isRegularFile(_ url: URL) -> Bool {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return false }
+        return attributes[.type] as? FileAttributeType == .typeRegular
+    }
+
+    private static func rejectSymlink(at url: URL) throws {
+        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        let attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        if attributes[.type] as? FileAttributeType == .typeSymbolicLink {
+            throw FrameworkBundleInspectionError.symbolicLinkNotAllowed(url.path)
+        }
+    }
+}
