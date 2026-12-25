@@ -5,6 +5,7 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 ## Implemented source
 
 - Strict package-relative POSIX paths and root containment checks.
+- Rejects a symlinked package root before resolving it.
 - Symbolic-link rejection for the package root and the manifest/framework path chain.
 - 256 KiB manifest limit and regular-file requirement.
 - Manifest decoding and validation.
