@@ -2,6 +2,7 @@ import Foundation
 
 public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConvertible {
     case notFrameworkBundle
+    case invalidFrameworkName
     case invalidBundleIdentifier
     case invalidExecutableName
     case executableMissing
@@ -13,6 +14,7 @@ public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConver
     public var description: String {
         switch self {
         case .notFrameworkBundle: return "Info.plist does not describe a Framework bundle"
+        case .invalidFrameworkName: return "Framework directory must have a .framework extension"
         case .invalidBundleIdentifier: return "Framework bundle identifier is missing or invalid"
         case .invalidExecutableName: return "Framework executable name is missing or unsafe"
         case .executableMissing: return "Framework executable is missing or is not a regular file"
@@ -43,7 +45,11 @@ public enum FrameworkBundleInspector {
         guard fileManager.fileExists(atPath: root.path, isDirectory: &isDirectory), isDirectory.boolValue else {
             throw FrameworkBundleInspectionError.notFrameworkBundle
         }
+        guard root.pathExtension == "framework" else {
+            throw FrameworkBundleInspectionError.invalidFrameworkName
+        }
         try rejectSymlink(at: root)
+        try rejectNestedSymlinks(in: root)
 
         let infoURL = root.appendingPathComponent("Info.plist")
         try rejectSymlink(at: infoURL)
@@ -61,8 +67,11 @@ public enum FrameworkBundleInspector {
         }
         guard let executableName = info["CFBundleExecutable"] as? String,
               !executableName.isEmpty,
+              executableName != ".",
+              executableName != "..",
               executableName == URL(fileURLWithPath: executableName).lastPathComponent,
-              !executableName.contains("/") else {
+              !executableName.contains("/"),
+              !executableName.contains("\\") else {
             throw FrameworkBundleInspectionError.invalidExecutableName
         }
 
@@ -104,14 +113,28 @@ public enum FrameworkBundleInspector {
         guard parts.count >= 2 else { return false }
         return parts.allSatisfy { part in
             !part.isEmpty && part.utf8.count <= 63 &&
-            part.first?.isLetter == true &&
-            part.allSatisfy { $0.isLetter || $0.isNumber || $0 == "-" }
+            part.first.map { ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") } == true &&
+            part.allSatisfy { ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") || ($0 >= "0" && $0 <= "9") || $0 == "-" }
         }
     }
 
     private static func isRegularFile(_ url: URL) -> Bool {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path) else { return false }
         return attributes[.type] as? FileAttributeType == .typeRegular
+    }
+
+    private static func rejectNestedSymlinks(in root: URL) throws {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isSymbolicLinkKey],
+            options: []
+        ) else { return }
+        for case let itemURL as URL in enumerator {
+            let values = try itemURL.resourceValues(forKeys: [.isSymbolicLinkKey])
+            if values.isSymbolicLink == true {
+                throw FrameworkBundleInspectionError.symbolicLinkNotAllowed(itemURL.path)
+            }
+        }
     }
 
     private static func rejectSymlink(at url: URL) throws {
