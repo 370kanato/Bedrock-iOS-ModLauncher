@@ -45,6 +45,9 @@ public enum MachOFrameworkInspector {
     private static let lcReexportDylib: UInt32 = 0x8000001f
     private static let lcLoadUpwardDylib: UInt32 = 0x80000023
     private static let lcSymtab: UInt32 = 0x2
+    private static let lcDyldInfo: UInt32 = 0x22
+    private static let lcDyldInfoOnly: UInt32 = 0x80000022
+    private static let lcDyldExportsTrie: UInt32 = 0x80000033
 
 
     public static func inspect(data: Data, requiringExportedSymbol symbol: String? = nil) throws -> MachOFrameworkInspection {
@@ -132,11 +135,26 @@ public enum MachOFrameworkInspector {
         var installName: String?
         var dependencies: [String] = []
         var symbolTable: (offset: Int, count: Int, stringsOffset: Int, stringsSize: Int)?
+        var exportTrie: (offset: Int, size: Int)?
         for _ in 0..<commandCount {
             guard cursor + 8 <= end else { throw MachOInspectionError.invalidLoadCommand }
             let command = try read32(data, at: cursor, littleEndian: littleEndian)
             let size = Int(try read32(data, at: cursor + 4, littleEndian: littleEndian))
             guard size >= 8, cursor + size <= end else { throw MachOInspectionError.invalidLoadCommand }
+            if command == lcDyldExportsTrie {
+                guard size >= 16 else { throw MachOInspectionError.invalidLoadCommand }
+                exportTrie = (
+                    Int(try read32(data, at: cursor + 8, littleEndian: littleEndian)),
+                    Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
+                )
+            }
+            if command == lcDyldInfo || command == lcDyldInfoOnly {
+                guard size >= 48 else { throw MachOInspectionError.invalidLoadCommand }
+                exportTrie = (
+                    Int(try read32(data, at: cursor + 40, littleEndian: littleEndian)),
+                    Int(try read32(data, at: cursor + 44, littleEndian: littleEndian))
+                )
+            }
             if command == lcSymtab {
                 guard size >= 24 else { throw MachOInspectionError.malformedSymbolTable }
                 let symoff = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
@@ -156,7 +174,10 @@ public enum MachOFrameworkInspector {
             cursor += size
         }
         guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
-        let exportedSymbols = try parseExportedSymbols(data, table: symbolTable, littleEndian: littleEndian)
+        var exportedSymbols = try parseExportedSymbols(data, table: symbolTable, littleEndian: littleEndian)
+        if let exportTrie {
+            exportedSymbols.formUnion(try parseExportTrie(data, offset: exportTrie.offset, size: exportTrie.size))
+        }
         return (cpu, MachODylibInfo(installName: installName, dependencies: dependencies, exportedSymbols: exportedSymbols))
     }
 
@@ -193,6 +214,86 @@ public enum MachOFrameworkInspector {
             if !name.isEmpty { result.insert(name) }
         }
         return result
+    }
+
+    private static func parseExportTrie(_ data: Data, offset: Int, size: Int) throws -> Set<String> {
+        guard offset >= 0, size >= 0, offset <= data.count, size <= data.count - offset else {
+            throw MachOInspectionError.invalidLoadCommand
+        }
+        guard size > 0 else { return [] }
+        let end = offset + size
+        var symbols = Set<String>()
+        var visited = Set<Int>()
+        var nodeCount = 0
+
+        func readULEB(_ cursor: inout Int, limit: Int) throws -> UInt64 {
+            var value: UInt64 = 0
+            var shift: UInt64 = 0
+            for _ in 0..<10 {
+                guard cursor < limit else { throw MachOInspectionError.invalidLoadCommand }
+                let byte = data[cursor]
+                cursor += 1
+                let payload = UInt64(byte & 0x7f)
+                guard shift < 64, payload <= (UInt64.max >> shift) else {
+                    throw MachOInspectionError.invalidLoadCommand
+                }
+                value |= payload << shift
+                if (byte & 0x80) == 0 { return value }
+                shift += 7
+            }
+            throw MachOInspectionError.invalidLoadCommand
+        }
+
+        func readCString(_ cursor: inout Int, limit: Int) throws -> String {
+            let start = cursor
+            while cursor < limit, data[cursor] != 0 { cursor += 1 }
+            guard cursor < limit,
+                  let value = String(data: data[start..<cursor], encoding: .utf8) else {
+                throw MachOInspectionError.invalidLoadCommand
+            }
+            cursor += 1
+            return value
+        }
+
+        func visit(_ relativeOffset: Int, prefix: String, depth: Int) throws {
+            guard depth <= 128, relativeOffset >= 0, relativeOffset < size else {
+                throw MachOInspectionError.invalidLoadCommand
+            }
+            if visited.contains(relativeOffset) { return }
+            nodeCount += 1
+            guard nodeCount <= 100_000 else { throw MachOInspectionError.invalidLoadCommand }
+            visited.insert(relativeOffset)
+
+            var cursor = offset + relativeOffset
+            let terminalSize = Int(try readULEB(&cursor, limit: end))
+            guard terminalSize <= end - cursor else { throw MachOInspectionError.invalidLoadCommand }
+            let terminalEnd = cursor + terminalSize
+            if terminalSize > 0 {
+                let flags = try readULEB(&cursor, limit: terminalEnd)
+                if (flags & 0x08) != 0 {
+                    _ = try readULEB(&cursor, limit: terminalEnd)
+                    _ = try readCString(&cursor, limit: terminalEnd)
+                } else {
+                    _ = try readULEB(&cursor, limit: terminalEnd)
+                    if (flags & 0x10) != 0 { _ = try readULEB(&cursor, limit: terminalEnd) }
+                }
+                guard cursor <= terminalEnd else { throw MachOInspectionError.invalidLoadCommand }
+                symbols.insert(prefix)
+            }
+            cursor = terminalEnd
+            guard cursor < end else { throw MachOInspectionError.invalidLoadCommand }
+            let childCount = Int(data[cursor])
+            cursor += 1
+            for _ in 0..<childCount {
+                let edge = try readCString(&cursor, limit: end)
+                let childOffsetRaw = try readULEB(&cursor, limit: end)
+                guard childOffsetRaw <= UInt64(Int.max) else { throw MachOInspectionError.invalidLoadCommand }
+                try visit(Int(childOffsetRaw), prefix: prefix + edge, depth: depth + 1)
+            }
+        }
+
+        try visit(0, prefix: "", depth: 0)
+        return symbols
     }
 
     private static func architectureName(_ cpu: UInt32) -> String {
