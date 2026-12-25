@@ -58,7 +58,7 @@ final class ModArchivePreflightTests: XCTestCase {
             ModArchiveEntryMetadata(path: "frameworks/Mod.framework", kind: .file, compressedSize: 1, uncompressedSize: 1)
         ]
         XCTAssertThrowsError(try ModArchivePreflight.validate(entries)) { error in
-            XCTAssertEqual(error as? ModArchivePreflightError, .fileDirectoryCollision("frameworks"))
+            XCTAssertEqual(error as? ModArchivePreflightError, .fileDirectoryCollision("Frameworks"))
         }
     }
 
