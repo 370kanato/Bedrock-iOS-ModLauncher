@@ -1,0 +1,138 @@
+# Minecraft内Bootstrap / ネイティブMODローダー実装仕様（設計ドラフト）
+
+最終更新: 2026-12-25
+状態: 設計ドラフト。Minecraft IPA改変、Frameworkロード、ゲーム内実行は未検証。
+
+## 目的
+
+Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用意し、同じMinecraftアプリbundleに署名・同梱されたMOD Frameworkだけをロードする。独立ランチャーはMODの管理とIPA構築を担い、ゲーム内BootstrapはMODの実行を担う。
+
+アドオン（mcpack/mcaddon）の管理・実行とは別の仕組みである。
+
+## 役割分担
+
+### 独立ランチャー
+- .iosmodパッケージを受け取る。
+- ZIP構造、manifest、パス、容量、ハッシュ、Mach-Oのarm64を検査する。
+- 有効MODの依存関係とロード順を決める。
+- MOD FrameworkをMinecraftアプリbundleの最上位 Frameworks/ に組み込む。
+- Bootstrap FrameworkとMOD Frameworkを同じTeam IDで署名する。
+- Mach-Oの依存ロードコマンドを更新し、Minecraft IPAを再パッケージする。
+- provisioning profile/entitlementsとの整合を検査し、署名済みIPAをインストール可能な形にする。
+- Documents等の書き込み可能領域に有効MODリスト、ログ、プロファイルを保存する。
+
+### Minecraft内Bootstrap Framework
+- Minecraftのプロセス内で起動する。
+- Documents等から有効MODリストを読む。
+- Minecraft bundle内のFrameworksディレクトリに存在するMOD Frameworkだけを候補にする。
+- Framework bundleを開き、実行ファイルURLを取得する。
+- iOS対応のFrameworkロード方法（CFBundle/NSBundle、またはApple DTSの説明に沿ったFramework executableのdlopen）を使う。
+- BIModGetRegistration を解決し、ABI/version/game compatibilityを確認する。
+- dependency orderに従いload/enableを呼ぶ。
+- 失敗MODと依存先を隔離し、ログに残す。
+
+## iOSの配置・ロード制約
+
+- iOSでは第三者の単独standalone .dylibを通常のアプリbundle形式としてサポートしない。MODは正規のFramework bundleとする。
+- FrameworkはMinecraft .app bundleの最上位 Frameworks/ に置く。
+- app bundleは実行時にread-only。DocumentsへFrameworkを展開して実行する設計にはしない。
+- 実行コードはApple-issued certificateで署名され、Minecraft本体と同じTeam IDを満たす必要がある。
+- MOD追加・削除はIPAの再構築・再署名・再インストールを伴う。
+- MOD ON/OFFは、IPA内に既に同梱されたFrameworkのうちどれを起動時に有効化するかをDocuments内設定で切り替える案とする。
+- iOSではApp Extensionやnested bundle内へ第三者Frameworkを置かず、アプリbundle最上位へ配置する。
+
+Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksURL と Bundle(url:).executableURL から解決し、Frameworkを実行時ロードする方法を説明している。参照は ON_DEVICE_IPA_INJECTION_RESEARCH.md を参照。
+
+## 起動シーケンス
+
+1. iOS dyldがMinecraft実行ファイルの依存Frameworkをロードする。
+2. Bootstrap Frameworkの初期化関数が実行される。
+3. Bootstrapは自身の二重初期化を防止する。
+4. ゲームバージョン・CPU ABI・Bootstrap API versionを確認する。
+5. Documentsの設定ファイルを安全に読み込む。欠損・破損時は全MOD無効でゲーム起動を妨げない。
+6. IPA内のFrameworks一覧とmanifest catalogを照合する。
+7. 有効MODの依存関係を解決し、トポロジカル順序でロードする。
+8. Framework bundleの実行ファイルを取得し、署名/Team ID整合性を前提としてロードする。
+9. BIModGetRegistration を取得し、struct_size、ABI major/minor、ID、callback必須性を検証する。
+10. load を呼び、成功したものだけを enable する。
+11. 起動結果をDocuments/logsへ記録する。
+
+## MOD Framework要件
+
+- arm64 device sliceを含むMach-O dynamic libraryである。
+- Example.framework/Info.plist と Example.framework/Example がある。
+- framework executableのinstall nameと依存Frameworkが正しい。
+- BIModGetRegistration はC ABIのexported symbolである。
+- C++実装の場合もentrypointとABI境界は extern "C" を使う。
+- Swift ABIをMOD公開面に出さない。
+- Objective-C runtime class name衝突を避けるため、prefixを必須とする。
+- MODごとに固有ID、version、game version range、loader API rangeを宣言する。
+- 署名後のTeam IDはホストMinecraftと一致する。
+
+## MOD ON/OFFとインストール状態
+
+Documentsの設定例:
+
+```json
+{
+  "schemaVersion": 1,
+  "enabledMods": [
+    "org.example.samplemod"
+  ]
+}
+```
+
+- ON: 同梱済みMOD Frameworkをロード対象にする。
+- OFF: Frameworkをロードせず、依存MODが必須ならその依存チェーンも無効にする。
+- 追加: .iosmodを検査し、IPAへFrameworkを組み込み、署名し直して再インストールする。
+- 削除: 次回IPAからFrameworkを除外し、プロファイル設定も更新する。
+- IPA再構築前に元のMinecraft bundle ID、URL scheme、必要なentitlementsを保つ。認証に必要な情報を改変・回避しない。
+
+## 失敗時の安全動作
+
+- Bootstrapロード失敗: Minecraft本体の通常起動を妨げない構成を目指す。
+- 設定ファイル破損: MODを全て無効化し、バックアップを保存。
+- 不正manifest/ハッシュ不一致/署名不一致/ABI major不一致: 当該MODをロードしない。
+- MODのload失敗: そのMODの依存先・依存元を記録し、独立MODのロード継続を試みる。
+- MOD callbackは例外・クラッシュを隔離できない可能性がある。ネイティブコードはホストプロセスをクラッシュさせ得るため、信頼できるMODのみ許可する。
+- 無効化は将来の起動から適用する。実行中のFrameworkを安全にunloadできると仮定しない。
+
+## 最小実証の合格条件
+
+### Gate A: BootstrapがMinecraft内で起動
+- 注入済みIPAがiOS 27.2.1でインストール・起動する。
+- Minecraft画面を表示できる。
+- Bootstrapの初期化ログにMinecraft process PID、app bundle ID、versionが記録される。
+- Xbox/Microsoftログインが必要な範囲で正常に動く。
+
+### Gate B: Frameworkを実行時ロード
+- 同梱したHelloFrameworkがMinecraft process内でロードされる。
+- BIModGetRegistration が解決される。
+- 登録情報とload/enable callbackがログに記録される。
+
+### Gate C: MOD機能をゲーム内で確認
+- 最小MODがゲーム内で観測可能な動作をする。
+- ON/OFFの再起動後の差が確認できる。
+- MOD削除後のIPAから対象Frameworkが消え、Minecraftが正常起動する。
+
+Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定しない。
+
+## 未解決・未検証
+
+- Minecraft iOS実行ファイルにBootstrap Frameworkのload commandを加えた際の実機挙動。
+- Minecraft本体の暗号化/署名/バンドル構造と再署名後の起動互換性。
+- iOS 27.2.1 / 現行Minecraftのentitlements、Keychain、Microsoft/Xboxサインイン。
+- BuildBoxのdylib injection機能がFramework bundleを正しく扱うか。READMEのdylib injection記述だけでは証明されない。
+- 端末内でFramework化・Mach-O load command編集・再署名・IPA installまでを完結できるツールチェーン。
+- Minecraft内部API/ABI。ゲームバージョン間で安定した公開C++ APIがあるとは確認できていない。
+
+## 開発順序
+
+1. IPAの構造とMach-O/Framework署名の読み取り専用検査器を作る。
+2. MOD FrameworkのInfo.plist / executable / architecture / install name / exported symbolを検査する。
+3. Bootstrapの最小Framework targetを作り、HelloFrameworkをロードするテストアプリでApple標準のFrameworkロードを検証する。
+4. IPA patcherでFrameworkを追加し、Mach-O load commandを更新する処理を実装・単体テストする。
+5. iPhone上でMinecraftへ適用する前に、署名・entitlement・bundle integrity検査を通す。
+6. Minecraft実機でGate A、B、Cを順に検証する。
+
+GitHub Actionsは使用しない。コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
