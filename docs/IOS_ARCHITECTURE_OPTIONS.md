@@ -116,3 +116,48 @@ SideStoreはIPAのサイドロードと個人開発証明書による再署名�
 5. その後に初めて汎用MOD ABI・MOD登録・ロード順序を実装する。
 
 IPA加工ツールの存在は「任意ネイティブMOD実行が完成する」証明ではない。Minecraftの実行ファイル・内部ABI・署名・認証・バージョン互換性は別途検証する。
+
+
+## 2026-12-25追記: Framework同梱 + dlopenによるMOD選択モデル
+
+Appleの現行Bundle資料とDeveloper Technical Supportの説明から、重要な区別を確認した。
+
+- iOSはアプリバンドル内の第三者Frameworkをサポートする。
+- iOSはFramework外に置く単独の第三者 `.dylib` を標準のバンドル構成としてサポートしない。
+- iOSではFrameworkをアプリ直下の `Frameworks/` に置く。
+- 埋め込みFrameworkは、アプリ本体と同じTeam IDで署名する必要がある。
+- AppleのDeveloper Technical Supportは、iOSで `dlopen` する場合もFramework bundle内の実行ファイルを指定するよう説明している。単独dylibをiOSで使う案内ではない。
+
+参照:
+- https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- https://developer.apple.com/library/archive/technotes/tn2435/
+- https://developer.apple.com/forums/thread/820251
+- https://support.apple.com/guide/security/sec7c917bf14/web
+
+### 新しい設計候補 B1-C: IPAにMOD Framework群を同梱し、ゲーム内ローダーが選択ロード
+
+概念:
+1. Minecraftのアプリバンドルに、Bootstrap Frameworkと複数のMOD Frameworkを同梱する。
+2. 全FrameworkをMinecraftメイン実行ファイルと同じTeam IDで署名する。
+3. BootstrapがMinecraftプロセス内で起動する。
+4. BootstrapはMinecraftのDocuments等に保存された有効MOD一覧を読む。
+5. 有効なMODだけを、アプリバンドル内の `Frameworks/<Mod>.framework/<Mod>` から `dlopen` する。
+6. MOD追加・削除時は、ランチャーがMOD Frameworkを含む新しいIPAを生成・再署名して入れ替える。ON/OFFは、同梱済みFrameworkのうちどれを起動時にロードするかを設定で切り替える。
+
+### このモデルの利点と制限
+
+利点:
+- iOSでサポートされるFramework bundleの構造に合わせられる。
+- ゲームプロセス内のBootstrapからMODごとのロード順序やABIを制御する設計が可能。
+- ON/OFFをDocuments内の設定で切り替えれば、毎回IPAを作り直さずに済む可能性がある。
+
+制限:
+- まだMinecraftで実証していない。MinecraftプロセスにBootstrapをロードする最初の段階が未解決。
+- 新しいMODを追加するには、原則としてFrameworkをアプリバンドルに組み込んで再署名・再インストールする必要がある。
+- MOD Frameworkは全て同じTeam IDで署名する必要があり、他者の任意署名済みFrameworkをそのまま混在させられるわけではない。
+- Frameworkはアプリバンドルの読み取り専用領域に置く。実行中にそこへMODをダウンロード・展開する設計にはしない。
+- MODがMinecraft内部の非公開ABIに依存する場合、Minecraft更新で壊れる可能性がある。
+
+### 判断
+
+現時点で最も具体性のある通常iOS向け候補は、**IPA注入でBootstrapをゲームプロセスへ組み込み、MODを同一Team IDのFrameworkとしてIPAに同梱し、ゲーム内から選択ロードする方式**。ただし、Bootstrap起動、Minecraft内部API、Xboxサインイン、実MODのロードは全て未検証。これを実証するまでは実現済み扱いにしない。
