@@ -82,36 +82,64 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         return root
     }
 
-    private func makeMachO(installName: String, dependencies: [String]) -> Data {
+    private func makeMachO(name: String, dependencies: [String]) -> Data {
+        let installName = "@rpath/\\(name).framework/\\(name)"
+        var string = Data(installName.utf8)
+        string.append(0)
+        let dylibCommandSize = (24 + string.count + 7) & ~7
         var commands = Data()
-        commands.append(dylibCommand(cmd: 0x0d, name: installName))
-        for dependency in dependencies { commands.append(dylibCommand(cmd: 0x0c, name: dependency)) }
+        appendLE32(0x0d, to: &commands)
+        appendLE32(UInt32(dylibCommandSize), to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        commands.append(string)
+        while commands.count < dylibCommandSize { commands.append(0) }
+        for dependency in dependencies {
+            var dep = Data(dependency.utf8)
+            dep.append(0)
+            let size = (24 + dep.count + 7) & ~7
+            appendLE32(0x0c, to: &commands)
+            appendLE32(UInt32(size), to: &commands)
+            appendLE32(24, to: &commands)
+            appendLE32(0, to: &commands)
+            appendLE32(0, to: &commands)
+            appendLE32(0, to: &commands)
+            commands.append(dep)
+            while dep.count + 24 < size { commands.append(0); dep.append(0) }
+        }
+        let symbolOffset = UInt32(32 + commands.count + 24)
+        let stringsOffset = symbolOffset + 16
+        var symbol = Data()
+        appendLE32(1, to: &symbol)
+        symbol.append(0x0f)
+        symbol.append(1)
+        symbol.append(contentsOf: [0, 0])
+        appendLE32(0x1000, to: &symbol)
+        appendLE32(0, to: &symbol)
+        var symbolStrings = Data([0])
+        symbolStrings.append(Data("_BIModGetRegistration".utf8))
+        symbolStrings.append(0)
+        appendLE32(0x2, to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(symbolOffset, to: &commands)
+        appendLE32(1, to: &commands)
+        appendLE32(stringsOffset, to: &commands)
+        appendLE32(UInt32(symbolStrings.count), to: &commands)
+
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(0x0100000c, to: &data)
         appendLE32(0, to: &data)
         appendLE32(6, to: &data)
-        appendLE32(UInt32(1 + dependencies.count), to: &data)
+        appendLE32(UInt32(1 + dependencies.count + 1), to: &data)
         appendLE32(UInt32(commands.count), to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
         data.append(commands)
-        return data
-    }
-
-    private func dylibCommand(cmd: UInt32, name: String) -> Data {
-        var string = Data(name.utf8)
-        string.append(0)
-        let size = (24 + string.count + 7) & ~7
-        var data = Data()
-        appendLE32(cmd, to: &data)
-        appendLE32(UInt32(size), to: &data)
-        appendLE32(24, to: &data)
-        appendLE32(0, to: &data)
-        appendLE32(0, to: &data)
-        appendLE32(0, to: &data)
-        data.append(string)
-        while data.count < size { data.append(0) }
+        data.append(symbol)
+        data.append(symbolStrings)
         return data
     }
 
