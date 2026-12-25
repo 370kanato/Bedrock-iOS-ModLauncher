@@ -30,6 +30,7 @@ public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringCon
 public enum ZIPCentralDirectoryPreflight {
     private static let eocdSignature: UInt32 = 0x06054b50
     private static let centralSignature: UInt32 = 0x02014b50
+    private static let localSignature: UInt32 = 0x04034b50
     private static let maxCommentLength = 65_535
     private static let fixedEOCDLength = 22
     private static let fixedCentralLength = 46
@@ -103,14 +104,24 @@ public enum ZIPCentralDirectoryPreflight {
             }
             let flags = readUInt16(data, cursor + 8)
             let method = readUInt16(data, cursor + 10)
+            let compressedSize = readUInt32(data, cursor + 20)
+            let uncompressedSize = readUInt32(data, cursor + 24)
             let nameLength = Int(readUInt16(data, cursor + 28))
             let extraLength = Int(readUInt16(data, cursor + 30))
             let commentLength = Int(readUInt16(data, cursor + 32))
+            let diskStart = readUInt16(data, cursor + 34)
+            let localOffsetRaw = readUInt32(data, cursor + 42)
             let (variableLength, overflowA) = nameLength.addingReportingOverflow(extraLength)
             let (fullVariableLength, overflowB) = variableLength.addingReportingOverflow(commentLength)
             guard !overflowA, !overflowB,
                   fullVariableLength <= endOffset - cursor - fixedCentralLength else {
                 throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+            }
+            guard compressedSize != .max, uncompressedSize != .max, localOffsetRaw != .max else {
+                throw ZIPCentralDirectoryPreflightError.zip64NotSupported
+            }
+            guard diskStart == 0 else {
+                throw ZIPCentralDirectoryPreflightError.multiDiskArchive
             }
             // Reject traditional, strong, and central-directory encrypted entries.
             guard (flags & (1 << 0)) == 0,
@@ -120,6 +131,29 @@ public enum ZIPCentralDirectoryPreflight {
             }
             guard method == 0 || method == 8 else {
                 throw ZIPCentralDirectoryPreflightError.unsupportedCompressionMethod(method)
+            }
+
+            // Verify the corresponding local header agrees with the central directory.
+            let localOffset = Int(localOffsetRaw)
+            guard localOffset <= start, start - localOffset >= 30,
+                  readUInt32(data, localOffset) == localSignature else {
+                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+            }
+            let localFlags = readUInt16(data, localOffset + 6)
+            let localMethod = readUInt16(data, localOffset + 8)
+            let localNameLength = Int(readUInt16(data, localOffset + 26))
+            let localExtraLength = Int(readUInt16(data, localOffset + 28))
+            guard localFlags == flags, localMethod == method,
+                  localNameLength == nameLength else {
+                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+            }
+            let localNameStart = localOffset + 30
+            let localDataStart = localNameStart + localNameLength + localExtraLength
+            guard localDataStart <= start,
+                  UInt64(compressedSize) <= UInt64(start - localDataStart),
+                  data[(cursor + fixedCentralLength)..<(cursor + fixedCentralLength + nameLength)]
+                    == data[localNameStart..<(localNameStart + localNameLength)] else {
+                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
             }
             cursor += fixedCentralLength + fullVariableLength
         }
