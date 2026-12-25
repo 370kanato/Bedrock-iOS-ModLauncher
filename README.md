@@ -32,6 +32,10 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [iOSアーキテクチャ案（独立ランチャー／ゲーム内ローダー）](docs/IOS_ARCHITECTURE_OPTIONS.md)
 - [iOSネイティブMOD manifest案](docs/MOD_MANIFEST_DRAFT.md)
 - [Android Preloader解析](docs/ANDROID_PRELOADER_ANALYSIS.md)
+- [Android MOD Runtime API詳細解析](docs/MOD_RUNTIME_API_ANALYSIS.md)
+- [iOS manifest Schema案](docs/MOD_MANIFEST_SCHEMA.md)
+- [manifest JSON Schema](schemas/ios-mod-manifest.schema.json)
+- [manifestサンプル](examples/sample-mod.json)
 - [Android実装のソース解析](docs/ANDROID_SOURCE_FINDINGS.md)
 - [MODパッケージ仕様](docs/MOD_FORMAT.md)
 
