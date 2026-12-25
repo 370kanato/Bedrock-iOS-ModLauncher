@@ -51,6 +51,21 @@ final class DependencyResolverTests: XCTestCase {
         XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: [mod.id], manifests: [core.id: core, mod.id: mod]))
     }
 
+    func testIncompatibleDependencyVersionFails() {
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "2.0.0")
+        let mod = ModManifest(id: "org.example.mod", name: "Mod", version: "1.0.0", dependencies: [ModDependency(id: core.id, version: "<2.0.0")])
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: [mod.id], manifests: [core.id: core, mod.id: mod]))
+    }
+
+    func testMissingEnabledModFails() {
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: ["org.example.absent"], manifests: [:]))
+    }
+
+    func testManifestIDMustMatchCatalogKey() {
+        let mod = ModManifest(id: "org.example.actual", name: "Mod", version: "1.0.0")
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: [mod.id], manifests: ["org.example.other": mod]))
+    }
+
     func testConflictIsRejected() {
         let a = ModManifest(id: "org.example.a", name: "A", version: "1.0.0", conflicts: ["org.example.b"])
         let b = ModManifest(id: "org.example.b", name: "B", version: "1.0.0")
