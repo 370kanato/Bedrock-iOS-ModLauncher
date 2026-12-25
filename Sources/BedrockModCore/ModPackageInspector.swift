@@ -13,6 +13,8 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
     case frameworkInfoMissing
     case frameworkExecutableMissing
     case invalidFramework(String)
+    case invalidChecksums(String)
+    case checksumMismatch(String)
 
     public var description: String {
         switch self {
@@ -28,6 +30,8 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
         case .frameworkInfoMissing: return "Framework Info.plist is missing"
         case .frameworkExecutableMissing: return "Framework executable is missing"
         case .invalidFramework(let reason): return "Framework validation failed: \(reason)"
+        case .invalidChecksums(let reason): return "MOD package checksum manifest is invalid: \(reason)"
+        case .checksumMismatch(let path): return "MOD package file checksum mismatch: \(path)"
         }
     }
 }
@@ -53,7 +57,7 @@ public enum ModPackagePath {
               relativePath.utf8.count <= 512,
               !relativePath.hasPrefix("/"),
               !relativePath.contains("\\"),
-              !relativePath.unicodeScalars.contains(where: { $0.value == 0 }),
+              !relativePath.unicodeScalars.contains(where: { $0.value == 0 || CharacterSet.controlCharacters.contains($0) }),
               !relativePath.contains(":"),
               !relativePath.hasSuffix("/") else {
             throw ModPackageInspectionError.invalidRelativePath(relativePath)
@@ -134,6 +138,12 @@ public enum ModPackageInspector {
               entrySymbol == "BIModGetRegistration" else {
             throw ModPackageInspectionError.malformedManifest
         }
+        guard let checksumMetadata = object["checksums"] as? [String: Any],
+              checksumMetadata["algorithm"] as? String == "sha256",
+              let checksumFilePath = checksumMetadata["file"] as? String,
+              checksumFilePath == ModPackageChecksumVerifier.defaultChecksumPath else {
+            throw ModPackageInspectionError.malformedManifest
+        }
         guard kind == "framework" else {
             throw ModPackageInspectionError.unsupportedBinaryKind(kind)
         }
@@ -165,6 +175,16 @@ public enum ModPackageInspector {
             _ = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
         } catch {
             throw ModPackageInspectionError.invalidFramework(String(describing: error))
+        }
+        do {
+            try ModPackageChecksumVerifier.verify(packageRoot: root, checksumFilePath: checksumFilePath)
+        } catch let error as ModPackageChecksumError {
+            if case .checksumMismatch(let path) = error {
+                throw ModPackageInspectionError.checksumMismatch(path)
+            }
+            throw ModPackageInspectionError.invalidChecksums(String(describing: error))
+        } catch {
+            throw ModPackageInspectionError.invalidChecksums(String(describing: error))
         }
 
         return ModPackageInspection(manifest: manifest, frameworkURL: frameworkURL)
