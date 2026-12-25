@@ -130,7 +130,9 @@ public enum ModPackageInspector {
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
               let binary = object["binary"] as? [String: Any],
               let kind = binary["kind"] as? String,
-              let relativeFrameworkPath = binary["path"] as? String else {
+              let relativeFrameworkPath = binary["path"] as? String,
+              let entrySymbol = binary["entrySymbol"] as? String,
+              entrySymbol == "BIModGetRegistration" else {
             throw ModPackageInspectionError.malformedManifest
         }
         guard kind == "framework" else {
