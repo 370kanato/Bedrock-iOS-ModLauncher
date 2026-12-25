@@ -29,6 +29,7 @@
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
+- [x] ZIP local headerとcentral directoryのflag / method / filename整合性検査
 - [x] compressed ZIP入力を640 MiBに制限
 - [x] case-folded implicit parent path collision検査
 - [x] symlinked package root拒否とテストソース追加（未実行）
