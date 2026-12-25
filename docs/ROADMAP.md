@@ -8,6 +8,7 @@
 - [x] iOSのApp Extensionが別プロセスであることをApple資料で確認
 - [x] iOSのコード署名制約をApple資料で確認
 - [x] iOS向け既存例 HynisLoader のREADMEとソース（Tweak.x / ZipHandler.m / Makefile）を解析（汎用MODローダーではない）
+- [x] Minecraftの公式URLディープリンク仕様を調査（画面遷移の連携候補。MODロードAPIではない）
 - [ ] Minecraft iOS版に公式ネイティブ拡張 / ローダーAPIがあるか、Microsoftの一次資料で最終確認
 - [ ] 通常のiOS環境でゲームプロセス内コードを実行できる公式経路があるか最終確認
 
@@ -21,15 +22,19 @@
 - [x] pl:: APIの公開面を確認（Minecraft内部依存部分は追加調査）
 - [x] Android固有コードと移植可能な設計を初期分類
 
-## Phase 2 — iOSローダー・SDK設計（Phase 0成立後）
-- [ ] iOSの実行モデルとローダー境界を設計
+## Phase 2 — iOSローダー・SDK設計（実行経路の成立確認後）
+- [x] 独立ランチャーとゲーム内ローダーを分離する方式案を作成
+- [x] URLディープリンクを起動連携候補として記録
+- [x] Framework同梱・署名条件と外部dylibロードの制約を整理
+- [ ] iOSの実行モデルとローダー境界を確定
 - [ ] iOS向けMOD ABI、manifest、署名、互換性を定義
 - [ ] C/C++ SDKと最小サンプルを設計
 
-## Phase 3 — ランチャー本体
+## Phase 3 — ランチャー本体（MOD実行経路の検証と並行）
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
+- [ ] minecraft:// URLによる画面遷移をiPhone実機で検証
 - [ ] 公式に可能なMinecraft起動連携
 
 ## Phase 4 — 実機検証
@@ -37,6 +42,8 @@
 - [ ] テスト用ネイティブMODのロードを確認
 - [ ] ログ・クラッシュ診断
 - [ ] Minecraft更新後の互換性検証
+
+詳細設計: [IOS_ARCHITECTURE_OPTIONS.md](IOS_ARCHITECTURE_OPTIONS.md)
 
 ## ルール
 - アドオン（.mcpack / .mcaddon）をネイティブMODと混同しない。
