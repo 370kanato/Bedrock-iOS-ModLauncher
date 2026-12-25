@@ -33,7 +33,7 @@ public struct MachOFrameworkInspection: Equatable, Sendable {
 }
 
 /// Read-only parser. It does not validate code signatures, Team IDs,
-/// provisioning profiles. Exported C symbols are read from LC_SYMTAB.
+/// provisioning profiles. Exported symbols are read from LC_SYMTAB and the dyld export trie.
 public enum MachOFrameworkInspector {
     private static let fatMagic: UInt32 = 0xcafebabe
     private static let fatMagic64: UInt32 = 0xcafebabf
@@ -202,9 +202,10 @@ public enum MachOFrameworkInspector {
             let stringIndex = Int(try read32(data, at: entry, littleEndian: littleEndian))
             let type = data[entry + 4]
             let symbolType = type & 0x0e
+            let section = data[entry + 5]
             let isExternal = (type & 0x01) != 0
             let isPrivateExternal = (type & 0x10) != 0
-            guard isExternal, !isPrivateExternal, symbolType != 0, stringIndex > 0,
+            guard isExternal, !isPrivateExternal, symbolType == 0x0e, section != 0, stringIndex > 0,
                   stringIndex < table.stringsSize else { continue }
             let start = table.stringsOffset + stringIndex
             let end = table.stringsOffset + table.stringsSize
@@ -281,7 +282,7 @@ public enum MachOFrameworkInspector {
                     if (flags & 0x10) != 0 { _ = try readULEB(&cursor, limit: terminalEnd) }
                 }
                 guard cursor <= terminalEnd else { throw MachOInspectionError.invalidLoadCommand }
-                symbols.insert(prefix)
+                if (flags & 0x08) == 0, (flags & 0x03) == 0 { symbols.insert(prefix) }
             }
             cursor = terminalEnd
             guard cursor < end else { throw MachOInspectionError.invalidLoadCommand }
