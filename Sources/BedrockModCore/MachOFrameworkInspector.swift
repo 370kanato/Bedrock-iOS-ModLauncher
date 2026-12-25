@@ -164,7 +164,8 @@ public enum MachOFrameworkInspector {
                 guard commandSize >= 16 else { throw MachOInspectionError.invalidLoadCommand }
                 let dataOffset = Int(try read32(data, at: cursor + 8, littleEndian: littleEndian))
                 let dataSize = Int(try read32(data, at: cursor + 12, littleEndian: littleEndian))
-                guard dataOffset <= data.count, dataSize <= data.count - dataOffset,\n                      dataSize == 0 || dataOffset >= end else {
+                guard dataOffset <= data.count, dataSize <= data.count - dataOffset,
+                      dataSize == 0 || dataOffset >= end else {
                     throw MachOInspectionError.invalidLoadCommand
                 }
                 hasCodeSignature = dataSize > 0
