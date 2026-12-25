@@ -55,10 +55,10 @@ final class MachOFrameworkInspectorTests: XCTestCase {
     func testRejectsFatSliceOverlappingHeader() {
         let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
         var fat = makeFat(thin: thin, cpu: 0x0100000c, is64: false)
-        fat[15] = 0
         fat[16] = 0
         fat[17] = 0
-        fat[18] = 8
+        fat[18] = 0
+        fat[19] = 0
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat))
     }
 
