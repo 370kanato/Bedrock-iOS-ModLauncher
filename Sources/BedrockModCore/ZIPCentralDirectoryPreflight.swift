@@ -36,11 +36,11 @@ public enum ZIPCentralDirectoryPreflight {
     private static let fixedCentralLength = 46
     public static let maximumArchiveFileBytes: UInt64 = 640 * 1_024 * 1_024
 
-    public static func validate(archiveAt url: URL) throws -> Int {
+    public static func validate(\n        archiveAt url: URL,\n        maximumEntryCount: Int = ModArchivePreflight.maximumEntryCount,\n        maximumArchiveBytes: UInt64 = maximumArchiveFileBytes\n    ) throws -> Int {
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
               let fileSize = attributes[.size] as? NSNumber,
-              fileSize.uint64Value <= maximumArchiveFileBytes else {
+              fileSize.uint64Value <= maximumArchiveBytes else {
             throw ZIPCentralDirectoryPreflightError.archiveFileTooLarge
         }
         let data: Data
@@ -85,7 +85,7 @@ public enum ZIPCentralDirectoryPreflight {
             throw ZIPCentralDirectoryPreflightError.zip64NotSupported
         }
         let count = Int(totalEntries)
-        guard count <= ModArchivePreflight.maximumEntryCount else {
+        guard maximumEntryCount >= 0, count <= maximumEntryCount else {
             throw ZIPCentralDirectoryPreflightError.tooManyEntries
         }
 
