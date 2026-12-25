@@ -1,7 +1,7 @@
 # Minecraft内Bootstrap / ネイティブMODローダー実装仕様（設計ドラフト）
 
 最終更新: 2026-12-25
-状態: 設計ドラフト。Minecraft IPA改変、Frameworkロード、ゲーム内実行は未検証。
+状態: 設計ドラフト。C Bootstrap loaderの初期ソースを追加したが、iOS build、Minecraft IPA改変、Minecraft内起動、実MOD実行は未検証。
 
 ## 目的
 
@@ -32,10 +32,23 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - dependency orderに従いload/enableを呼ぶ。
 - 失敗MODと依存先を隔離し、ログに残す。
 
+## 現在のBootstrapソース
+
+- Swift PackageにBedrockBootstrap dynamic C targetを追加。
+- CFBundleCopyPrivateFrameworksURLで取得したホストアプリのFrameworks/直下にある.frameworkだけを候補にする。
+- symlinkでないdirectoryであることを確認し、CFBundleLoadExecutableでFrameworkをロードする。
+- BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。
+- load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
+- game version APIは未確立のためNULLを返す。mod data pathはDocuments配下のbase path候補を返す。
+- constructorはログ出力のみ。DocumentsのenabledMods設定読込、Framework自動列挙、依存解決、Minecraft内部hookはまだない。
+- iOS branchはCoreFoundation / CFBundle / os_logを使う。Linux test用にnon-Apple stubを置いたが、どちらのbranchもまだコンパイル・実行確認していない。
+- Swift Packageのdynamic productがiOS上で正規のFramework bundleとして出力されるか未確認。単なるstandalone dylibをMinecraftに配置する設計ではない。
+
 ## iOSの配置・ロード制約
 
 - iOSでは第三者の単独standalone .dylibを通常のアプリbundle形式としてサポートしない。MODは正規のFramework bundleとする。
 - FrameworkはMinecraft .app bundleの最上位 Frameworks/ に置く。
+- Bootstrap sourceが存在してもMinecraft executableからBootstrapへLC_LOAD_DYLIB等で到達できなければconstructorは実行されない。現時点でそのIPA加工・署名・起動経路は未実証。
 - app bundleは実行時にread-only。DocumentsへFrameworkを展開して実行する設計にはしない。
 - 実行コードはApple-issued certificateで署名され、Minecraft本体と同じTeam IDを満たす必要がある。
 - MOD追加・削除はIPAの再構築・再署名・再インストールを伴う。
@@ -126,6 +139,7 @@ Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定し�
 - BuildBoxのdylib injection機能がFramework bundleを正しく扱うか。READMEのdylib injection記述だけでは証明されない。
 - 端末内でFramework化・Mach-O load command編集・再署名・IPA installまでを完結できるツールチェーン。
 - Minecraft内部API/ABI。ゲームバージョン間で安定した公開C++ APIがあるとは確認できていない。
+- Bootstrap targetのiOS compile、proper Framework packaging、Minecraftプロセス内でのconstructor起動、実Frameworkロード・callback実行。
 
 ## 開発順序
 
