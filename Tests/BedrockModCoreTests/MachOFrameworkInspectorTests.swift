@@ -92,6 +92,14 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         }
     }
 
+    func testRejectsMalformedLoadCommandsInIPAExecutable() {
+        var data = makeExecutable(cpu: 0x0100000c)
+        data[16] = 1
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: data)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .invalidLoadCommand)
+        }
+    }
+
     func testRejectsIPAExecutableWithoutArm64() {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x01000007))) { error in
             XCTAssertEqual(error as? MachOInspectionError, .arm64SliceMissing)
