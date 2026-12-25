@@ -107,21 +107,28 @@ public enum ModArchivePreflight {
             normalized.append((path, entry.kind))
         }
 
-        let filePaths = Set(normalized.filter { $0.kind == .file }.map { $0.path })
+        let entriesByFoldedPath = Dictionary(
+            uniqueKeysWithValues: normalized.map { ($0.path.lowercased(), $0) }
+        )
         for item in normalized {
             let components = try ModPackagePath.components(of: item.path)
             if components.count > 1 {
                 for count in 1..<components.count {
                     let parent = components.prefix(count).joined(separator: "/")
-                    if filePaths.contains(parent) {
-                        throw ModArchivePreflightError.fileDirectoryCollision(parent)
+                    if let existingParent = entriesByFoldedPath[parent.lowercased()] {
+                        guard existingParent.path == parent else {
+                            throw ModArchivePreflightError.caseInsensitivePathCollision(parent)
+                        }
+                        if existingParent.kind == .file {
+                            throw ModArchivePreflightError.fileDirectoryCollision(parent)
+                        }
                     }
                 }
             }
             if item.kind == .file {
-                let prefix = item.path + "/"
-                if normalized.contains(where: { $0.path.hasPrefix(prefix) }) {
-                    throw ModArchivePreflightError.fileDirectoryCollision(item.path)
+                let foldedPrefix = item.path.lowercased() + "/"
+                if let descendant = normalized.first(where: { $0.path.lowercased().hasPrefix(foldedPrefix) }) {
+                    throw ModArchivePreflightError.fileDirectoryCollision(descendant.path)
                 }
             }
         }
