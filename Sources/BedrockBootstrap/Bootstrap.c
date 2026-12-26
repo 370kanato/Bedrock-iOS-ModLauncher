@@ -3,6 +3,7 @@
 #if defined(__APPLE__)
 
 #include <dirent.h>
+#include <dispatch/dispatch.h>
 #include <errno.h>
 #include <limits.h>
 #include <os/log.h>
@@ -518,10 +519,20 @@ uint32_t BIModBootstrapLoadedCount(void) {
     return active_count;
 }
 
+static void bi_load_startup_mods_on_main_queue(void *context) {
+    (void)context;
+    bi_load_startup_mods();
+}
+
 __attribute__((constructor))
 static void bi_bootstrap_constructor(void) {
     os_log(OS_LOG_DEFAULT, "Bedrock native MOD Bootstrap constructor reached");
-    bi_load_startup_mods();
+    /*
+     * Do not resolve or load MOD Frameworks while dyld is running image
+     * constructors. Defer bundle loading until the main queue can execute,
+     * avoiding loader reentrancy during process image initialization.
+     */
+    dispatch_async_f(dispatch_get_main_queue(), NULL, bi_load_startup_mods_on_main_queue);
 }
 
 #else
