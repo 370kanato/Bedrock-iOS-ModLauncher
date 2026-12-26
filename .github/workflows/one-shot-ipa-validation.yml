@@ -63,15 +63,15 @@ jobs:
           # Build a separate signed test MOD Framework with the same C ABI.
           HELLO="$APP/Frameworks/HelloMod.framework"
           mkdir -p "$HELLO" "$APP/BedrockIOSMods"
-          xcrun --sdk iphoneos clang \\
-            -arch arm64 \\
-            -dynamiclib \\
-            -fvisibility=hidden \\
-            -miphoneos-version-min=15.0 \\
-            -isysroot "$SDK" \\
-            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \\
-            "$GITHUB_WORKSPACE/prototype/HelloMod.c" \\
-            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \\
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -dynamiclib \
+            -fvisibility=hidden \
+            -miphoneos-version-min=15.0 \
+            -isysroot "$SDK" \
+            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \
+            "$GITHUB_WORKSPACE/prototype/HelloMod.c" \
+            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \
             -o "$HELLO/HelloMod"
           cat > "$HELLO/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -85,7 +85,7 @@ jobs:
             <key>CFBundleVersion</key><string>1</string>
           </dict></plist>
           EOF
-          printf 'org.bedrockios.test.hello\\n' > "$APP/BedrockIOSMods/load-order.txt"
+          printf 'org.bedrockios.test.hello\n' > "$APP/BedrockIOSMods/load-order.txt"
 
           xcrun --sdk iphoneos clang \
             -arch arm64 \
@@ -118,6 +118,8 @@ jobs:
           codesign --force --sign - "$APP/Frameworks/HelloMod.framework"
           codesign --force --sign - "$APP/Frameworks/BedrockBootstrap.framework"
           codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+          xcrun --sdk iphoneos nm -gU "$HELLO/HelloMod" | grep -q BIModGetRegistration
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
           (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa" Payload)
@@ -126,6 +128,7 @@ jobs:
           xcrun --sdk iphoneos otool -L "$APP/BedrockBootstrapTest"
           xcrun --sdk iphoneos lipo -archs "$APP/BedrockBootstrapTest"
           xcrun --sdk iphoneos lipo -archs "$APP/Frameworks/BedrockBootstrap.framework/BedrockBootstrap"
+          xcrun --sdk iphoneos lipo -archs "$HELLO/HelloMod"
           unzip -l "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa"
 
       - name: Upload diagnostic IPA
