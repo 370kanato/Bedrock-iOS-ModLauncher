@@ -214,7 +214,12 @@ public enum MachOLoadCommandEditor {
                 size = UInt64(try be32(data, base + 12))
             }
             let architectureKey = (UInt64(cpu) << 32) | UInt64(cpuSubtype)
-            let reservedIsValid = magic != fatMagic64 || (try be32(data, base + 28)) == 0
+            let reservedIsValid: Bool
+            if magic == fatMagic64 {
+                reservedIsValid = try be32(data, base + 28) == 0
+            } else {
+                reservedIsValid = true
+            }
             guard seenArchitectures.insert(architectureKey).inserted,
                   reservedIsValid,
                   alignment <= 31,
