@@ -26,7 +26,7 @@ final class ModPackageInspectorTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example")
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(json, at: root)
 
@@ -42,7 +42,7 @@ final class ModPackageInspectorTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example", bundleIdentifier: "org.example.other")
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(json, at: root)
 
@@ -64,7 +64,7 @@ final class ModPackageInspectorTests: XCTestCase {
         let resource = resources.appendingPathComponent("data.bin")
         try Data([1, 2, 3, 4]).write(to: resource)
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(json, at: root, files: [
             "mod.json",
@@ -86,7 +86,7 @@ final class ModPackageInspectorTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example")
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"WrongEntry"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"WrongEntry"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
 
@@ -103,7 +103,7 @@ final class ModPackageInspectorTests: XCTestCase {
         try writeValidFramework(at: framework, name: "Example")
         try Data([0xCA, 0xFE, 0xBA, 0xBE]).write(to: framework.appendingPathComponent("Example"))
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(json, at: root)
 
@@ -118,7 +118,7 @@ final class ModPackageInspectorTests: XCTestCase {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/../../outside.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/../../outside.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try Data(json.utf8).write(to: root.appendingPathComponent("mod.json"))
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root))
@@ -134,7 +134,7 @@ final class ModPackageInspectorTests: XCTestCase {
         let link = frameworks.appendingPathComponent("Linked.framework")
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
         let json = """
-        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Linked.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Linked.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(json, at: root, files: ["mod.json"])
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root))
