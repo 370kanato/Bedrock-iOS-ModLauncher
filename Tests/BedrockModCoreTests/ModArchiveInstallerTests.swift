@@ -12,7 +12,7 @@ final class ModArchiveInstallerTests: XCTestCase {
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try writeValidFramework(at: framework, name: "Example", bundleIdentifier: "org.example.realzip")
         let manifest = """
-        {"schemaVersion":1,"id":"org.example.realzip","name":"Real ZIP","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        {"schemaVersion":1,"id":"org.example.realzip","name":"Real ZIP","version":"1.0.0","target":{"platform":"ios","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"1.0"},"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
         try writeManifestAndChecksums(manifest, at: source)
 
