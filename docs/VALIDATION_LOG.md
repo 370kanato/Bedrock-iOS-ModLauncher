@@ -310,3 +310,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - iOSではstandalone .dylib ではなくFrameworkを使い、Framework bundleから内部実行ファイルを解決する必要があると明示。現行設計の「host app内Framework + CFBundle API」はこの指針と整合する。
 - ただし、これはAPI選択の根拠であって、現在のBootstrap.cがiOS 27 SDKでcompileできることやMinecraft上でロードできることの証明ではない。Apple toolchain / 実機検証は引き続き未実施。
 - Source: https://developer.apple.com/forums/thread/820251 （Apple DTS engineer、lines 60–90, 151–163, 256–269）
+
+
+## 2026-12-26 Parallel source audit — defer Bootstrap loading out of dyld constructors
+
+- Apple DTSはApple platformsでload-time importを一般に推奨し、実行時ロードが必要な場合も初期化処理をロード時constructorへ詰め込まずlazy initializationにする方針を説明している（上記Apple DTS source）。
+- 旧Bootstrap constructorはconstructor内でload-orderを読み、CFBundleを走査してMOD Frameworkをロードしていた。dyldのimage-constructor実行中に追加のbundle executableをロードする再入性リスクを避けるため、constructorではログとmain queueへのdispatch_async_f登録だけを行い、MODロード本体をmain queue上へ延期。
+- dispatch_async_fを使いBlocks依存を追加せずに延期する実装。iOS SDKでのcompile、main queue実行タイミング、Minecraft起動時のゲーム初期化との順序、MOD load callbackは未検証。ゲーム内API hookは依然未実装。
+- 更新後にGitHubからBootstrap.cを再取得して変更を検証。GitHub Actions未使用。
