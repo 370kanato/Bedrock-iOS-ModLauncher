@@ -71,14 +71,14 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 1. iOS dyldがMinecraft実行ファイルの依存Frameworkをロードする。
 2. Bootstrap Frameworkの初期化関数が実行される。
 3. Bootstrapは自身の二重初期化を防止する。
-4. ゲームバージョン・CPU ABI・Bootstrap API versionを確認する。
+4. Bootstrap API / CPU sliceを検査する。Minecraft game version取得APIは未確立であり、現行Bootstrapはgame versionをNULLとして返す。
 5. app bundle内のload-order.txtを安全に読み込む。欠損時は全MOD無効で通常起動する。
 6. IPA内のFrameworks一覧からCFBundleIdentifierがload-order IDと一致するFrameworkを照合する。
 7. ランチャーが事前計算したdependency-first順序を使う。
 8. Framework bundleの実行ファイルを取得し、署名/Team ID整合性を前提としてロードする。
 9. BIModGetRegistration を取得し、struct_size、ABI major/minor、ID、callback必須性を検証する。
 10. load を呼び、成功したものだけを enable する。
-11. 起動結果をDocuments/logsへ記録する。
+11. 起動結果をos_logへ記録する。MOD data directory callbackはDocuments/BedrockIOSModsを返すが、現時点でファイルログ出力は未実装。
 
 ## MOD Framework要件
 
@@ -114,9 +114,10 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 ## 失敗時の安全動作
 
 - Bootstrapロード失敗: Minecraft本体の通常起動を妨げない構成を目指す。
-- 設定ファイル破損: MODを全て無効化し、バックアップを保存。
+- load-order.txt欠損: MODなしで通常起動する。
+- load-order.txt破損 / 不正ID / 重複ID / 未同梱Framework: MODのstartup batchを開始せず、通常起動を続ける。
 - 不正manifest/ハッシュ不一致/署名不一致/ABI major不一致: 当該MODをロードしない。
-- MODのload失敗: そのMODの依存先・依存元を記録し、独立MODのロード継続を試みる。
+- MODのload / enable失敗: 現在のbatchで有効化したMODをreverse orderでrollbackする。独立MODだけを続行する部分隔離は未実装。
 - MOD callbackは例外・クラッシュを隔離できない可能性がある。ネイティブコードはホストプロセスをクラッシュさせ得るため、信頼できるMODのみ許可する。
 - 署名済みload-orderの変更は再インストール後の起動から適用する。実行中のFrameworkを安全にunloadできると仮定しない。C APIはcallbacksのdisable/unloadを行うが、UI・game-thread安全性は未検証。
 
@@ -159,4 +160,4 @@ Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定し�
 5. iPhone上でMinecraftへ適用する前に、署名・entitlement・bundle integrity検査を通す。
 6. Minecraft実機でGate A、B、Cを順に検証する。
 
-GitHub ActionsはIPA作成の実行段階まで保留する。実際のIPA作成に必要になった場合だけユーザーへ通知し、明示的に許可された一度だけ実行する。許可前のActions実行・テスト実行は禁止。コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
+GitHub Actionsは使用しない。ユーザーのActions利用枠を消費しない方針。ローカルで実行できないiOS SDK / Xcode buildは未検証のまま明示し、Actionsで代替しない。コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
