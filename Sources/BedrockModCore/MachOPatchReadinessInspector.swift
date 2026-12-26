@@ -44,16 +44,16 @@ public enum MachOPatchReadinessInspector {
         let alignedRequired = (requiredLoadCommandBytes + 7) & ~7
         guard data.count >= 4 else { throw MachOPatchReadinessError.malformedHeader }
         let magic = try be32(data, 0)
-        let slices: [(UInt32, Data)]
+        let slices: [(UInt32, UInt32, Data)]
         if magic == fatMagic || magic == fatMagic64 {
             slices = try fatSlices(data, is64: magic == fatMagic64)
         } else {
-            slices = [(try le32(data, 4), data)]
+            slices = [(try le32(data, 4), try le32(data, 8), data)]
         }
         var results: [MachOSlicePatchReadiness] = []
-        for (declaredCPU, slice) in slices {
+        for (declaredCPU, declaredSubtype, slice) in slices {
             let parsed = try inspectThin(slice, requiredBytes: alignedRequired)
-            guard parsed.cpu == declaredCPU else { throw MachOPatchReadinessError.malformedUniversalBinary }
+            guard parsed.cpu == declaredCPU, parsed.cpuSubtype == declaredSubtype else { throw MachOPatchReadinessError.malformedUniversalBinary }
             results.append(MachOSlicePatchReadiness(
                 architecture: architectureName(parsed.cpu),
                 headerPaddingBytes: parsed.padding,
@@ -67,11 +67,12 @@ public enum MachOPatchReadinessInspector {
         return MachOPatchReadiness(slices: results.sorted { $0.architecture < $1.architecture })
     }
 
-    private static func inspectThin(_ data: Data, requiredBytes: Int) throws -> (cpu: UInt32, padding: Int, encrypted: Bool) {
+    private static func inspectThin(_ data: Data, requiredBytes: Int) throws -> (cpu: UInt32, cpuSubtype: UInt32, padding: Int, encrypted: Bool) {
         guard data.count >= 32, try be32(data, 0) == 0xcffaedfe else {
             throw MachOPatchReadinessError.unsupportedImage
         }
         let cpu = try le32(data, 4)
+        let cpuSubtype = try le32(data, 8)
         guard try le32(data, 12) == 2 else { throw MachOPatchReadinessError.unsupportedImage }
         let commandCount = Int(try le32(data, 16))
         let commandBytes = Int(try le32(data, 20))
@@ -135,10 +136,10 @@ public enum MachOPatchReadinessInspector {
         } else {
             padding = 0
         }
-        return (cpu, padding, encrypted)
+        return (cpu, cpuSubtype, padding, encrypted)
     }
 
-    private static func fatSlices(_ data: Data, is64: Bool) throws -> [(UInt32, Data)] {
+    private static func fatSlices(_ data: Data, is64: Bool) throws -> [(UInt32, UInt32, Data)] {
         guard data.count >= 8 else { throw MachOPatchReadinessError.malformedUniversalBinary }
         let count = Int(try be32(data, 4))
         let entrySize = is64 ? 32 : 20
@@ -146,12 +147,13 @@ public enum MachOPatchReadinessInspector {
             throw MachOPatchReadinessError.malformedUniversalBinary
         }
         let tableEnd = 8 + count * entrySize
-        var result: [(UInt32, Data)] = []
-        var seenCPUs = Set<UInt32>()
+        var result: [(UInt32, UInt32, Data)] = []
+        var seenArchitectures = Set<UInt64>()
         var sliceRanges: [Range<UInt64>] = []
         for index in 0..<count {
             let base = 8 + index * entrySize
             let cpu = try be32(data, base)
+            let cpuSubtype = try be32(data, base + 4)
             let offset: UInt64
             let size: UInt64
             let alignment = try be32(data, base + (is64 ? 24 : 16))
@@ -162,7 +164,10 @@ public enum MachOPatchReadinessInspector {
                 offset = UInt64(try be32(data, base + 8))
                 size = UInt64(try be32(data, base + 12))
             }
-            guard seenCPUs.insert(cpu).inserted,
+            let architectureKey = (UInt64(cpu) << 32) | UInt64(cpuSubtype)
+            let reservedIsValid = !is64 || (try be32(data, base + 28)) == 0
+            guard seenArchitectures.insert(architectureKey).inserted,
+                  reservedIsValid,
                   alignment <= 31, offset >= UInt64(tableEnd),
                   (offset & ((UInt64(1) << alignment) - 1)) == 0,
                   size >= 32, offset <= UInt64(data.count),
@@ -174,7 +179,7 @@ public enum MachOPatchReadinessInspector {
                 throw MachOPatchReadinessError.malformedUniversalBinary
             }
             sliceRanges.append(range)
-            result.append((cpu, data.subdata(in: Int(offset)..<Int(offset + size))))
+            result.append((cpu, cpuSubtype, data.subdata(in: Int(offset)..<Int(offset + size))))
         }
         return result
     }
