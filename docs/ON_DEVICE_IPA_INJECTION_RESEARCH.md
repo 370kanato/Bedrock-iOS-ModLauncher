@@ -118,37 +118,19 @@ HyniSignは、Minecraftの再署名後にKeychain access groupの不整合でXbo
 公開README・Apple資料・コミュニティの動作報告の調査記録。BuildBoxのインストール、IPA加工、Minecraftへの注入、再署名、実機起動、Xboxサインイン、MOD実行は未実施。
 
 
-## SideStoreの証明書をBuildBoxで再利用できる可能性
+## SideStoreの証明書・profile export
 
-SideStore公式リリースノート（0.6.2）にはApple IDの署名証明書をexport/importする機能が記載されている。これにより、SideStoreが管理する署名identityの .p12 を端末内で取り出し、対応する署名ツールへ渡す経路は存在する。コミュニティの手順報告では Settings → Certificate Management から証明書を長押ししてExport Certificateを選ぶ方法が示されている。
+SideStore 0.7.0-alphaの公開ソースでは、Certificates画面に証明書export機能があり、Developer PortalのProfile detailには「Download Profile (.mobileprovision)」ボタンと共有シートが実装されている。Issue #1388は2026-09-14にmaintainerが「option now available」とコメントして閉じている。
 
-ただし、BuildBoxで必要な .mobileprovision までSideStoreから同じように取り出せるかは、公式の現行手順で確証を得られていない。証明書とprofileは別物であり、p12だけでは署名できないケースがある。SideStoreの0.6.4にはDeveloper Portal / profile管理機能が記載されている一方、該当リリースはサインイン不具合により「DO NOT USE」と表示される配布情報もあるため、バージョンを決め打ちしない。
+0.6.4ではDeveloper Portal機能が導入されたが、同リリースはサインインが壊れているため「DO NOT USE」と明記。0.7.0-alphaは0.6.4以前のsign-in 503を修正したリリース。したがって、BuildBoxのcertificate pair要件（.p12 + .mobileprovision）はSideStore 0.7.0-alpha以降で端末内取得できる可能性がある。ユーザーの現在のSideStore版は不明なので、実際に同じ画面が使えるとはまだ断定しない。
 
-したがって、ユーザーが今使っているSideStoreのバージョン、証明書管理UI、profile export可否を確認せずに「BuildBoxへそのまま渡せる」とは言えない。秘密鍵を含む.p12とパスワードは本人の端末外へ送らず、第三者アプリへ渡す前にアプリのソース・配布元・データ取扱いを監査する。
+なお、BuildBox 2.2.0にはApple IDで署名する導線もあるため、p12/profileを手動exportする以外の経路も存在する。Apple ID資格情報やprivate keyをこちらへ送らせない。
 
-参照:
-- https://docs.sidestore.io/docs/release-notes
-- https://git.sidestore.io/SideStore/SideStore/issues/1388
-- https://developer.apple.com/documentation/xcode/sharing-your-teams-signing-certificates
+## 2026-12-26追記: BuildBox Release再確認
 
+GitHub Releases APIで最新releaseを再確認。v2.2.1（2026-12-25公開）はinstall server domainの修正とUI更新を記載するが、IPA assetは添付されていない。直近で直接download可能なIPA assetはv2.2.0（2026-12-18公開）。v2.2.0のRelease NotesはApple ID署名またはcertificate pairのSigning Identity、certificate + profile + passwordのbackup/restoreを記載する。v2.0.2（2026-10-23）で.deb / .zip tweak packを使ったdylib / framework / bundle注入機能が追加されたとRelease Notesが説明している。
 
-## 2026-12-25追記: BuildBox 2.2.0の最新Release確認
-
-GitHub Releases APIでlatest releaseを直接確認し、v2.2.0（2026-12-18公開）が現時点の最新であることを確認した。Release本文の追加機能:
-- SignページのSigning IdentityカードからApple IDで署名、または証明書ペアを追加する導線。
-- 証明書・profile・passwordを含むSigning Identity comboのバックアップと復元。
-- modern .p12の誤ったpassword判定を修正。
-- 署名時にmobileprovisionを削除するオプション。
-
-これは、SideStoreの証明書を手動で抜き出して別アプリへ渡す以外に、BuildBox自身のApple ID署名導線を検討できることを意味する。ただしApple Developerのprofile発行権限、無料チームの制限、Minecraft bundle IDとentitlements、対象端末登録、Microsoft/Xbox認証の互換性は依然として別問題。mobileprovisionを削除するオプションも、必要なprovisioning authorizationを回避できるという意味ではない。
-
-v2.2.0 Releaseの配布assetはunsigned IPA 1件であり、Release本文にアプリ実装ソースは添付されていない。GitHub mainの公開ファイルもREADME、docs、画像、version metadata等に限られ、署名・DEB注入の実装コードを監査できない状態は変わらない。BuildBoxを試す場合も、まず通常のテストアプリとテスト用Frameworkで出力IPAを検査し、Minecraftの本体IPAや秘密鍵を使った実験は後段に分離する。
-
-参照:
-- https://github.com/mikevillarroel/buildbox-ios/releases/tag/v2.2.0
-- https://api.github.com/repos/mikevillarroel/buildbox-ios/releases/latest
-- https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles
-
+従ってBuildBoxは、iPhone単体でIPAを署名・注入する候補としてかなり有力。ただし、v2.2.0でv2.0.2の.deb injection機能が維持されているか、Bootstrapの正規Framework bundleとload-order resourceを期待どおり配置するか、Appleの署名要件に合うかは未検証。公開実装ソースも確認できないため、最初の検証対象はテストアプリとテストFrameworkに限定する。
 
 ## 2026-12-26追記: BuildBoxの公開READMEとFramework要件の照合
 
@@ -162,51 +144,23 @@ BuildBoxのApple ID署名機能が利用できるバージョンが公開され�
 - https://github.com/mikevillarroel/buildbox-ios
 - https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
 - https://support.apple.com/guide/security/sec7c917bf14/web
-## 2026-12-26追記: FairPlay保護されたApp Store IPAの取得
+## 2026-12-26追記: DecryptoniteによるiPhone単体IPA取得候補
 
-IPA注入ツールとオンデバイス署名が存在しても、App Store版Minecraftの実行ファイルを編集できるとは限らない。OWASP MASTGの非脱獄iOS動的解析手順は、App Storeから取得したアプリをパッチして再パッケージするには、まず実行ファイルの復号が必要であり、その復号には一時的な脱獄端末へのアクセスが必要と説明する。App Storeから取得したままのFairPlay暗号化バイナリへMach-O load commandを追加しても、通常のIPA patcherが編集可能な実行ファイルとして扱えるとは考えない。
+従来は「通常の非脱獄iPhoneでApp Store版アプリを編集可能なIPAとして取得する方法を確認できない」としていたが、Decryptonite 0.8.44の公開Releaseを発見したため、結論を更新する。
 
-BuildBoxはiPhone上でIPAのimport・署名・インストールとdylib / tweak package injectionを行う機能を公開しており、Apple Accountを使った端末内署名も案内している。しかし公開説明からFairPlay暗号化済みApp Store実行ファイルの復号機能は確認できない。BuildBoxを使えばこの問題も解決する、とは判断しない。
+Decryptonite README / Releaseは、購入済みApp StoreアプリをiPhone上で取得・復号し、clean IPAとして保存すると説明する。条件は対象アプリを購入したApple ID、pairing file、decrypt時にONにする内蔵tunnel、iOS 17以降。2026-12-24のv0.8.44ではbuilt-in tunnel、app search/download、Downloads / Decrypted管理、pairing file export/importを追加したと説明する。
 
-現時点の結論:
-- iPhone単体でIPAを注入・再署名する道具は存在する。
-- しかし、通常の非脱獄iPhoneからApp Store版Minecraftの編集可能な実行ファイルを入手・復号する道は未確認。
-- 開発IPA / 自作アプリ / 適法に入手した非暗号化IPAを使ったテストアプリでのFramework注入検証は可能性があるが、それはMinecraft本体を改変できることの証明にはならない。
-- IPA作成工程へ進む前に、このFairPlay取得条件を解決する必要がある。Actions利用枠はまだ使わない。
+ただしGitHub main treeはREADMEとversion metadataのみで、アプリ実装ソースは公開されていない。READMEはpublic betaと明記。Redditの同日threadには成功報告と失敗報告の両方があり、closed-source appへメインApple IDを入力することへの懸念もある。開発者の「データをuploadしない」という説明は独立検証できていない。iOS 27.2.1 / Minecraftでの動作も未確認。
 
-参照:
-- OWASP MASTG — Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
-- BuildBox public repository and releases: https://github.com/mikevillarroel/buildbox-ios
-- Example IPA injection project that explicitly excludes App Store IPAs: https://github.com/gnithin/ios-dylib-inject
-## 2026-12-26追記: FairPlayedとBuildBoxの再調査
+このため、DecryptoniteはiPhone単体でMinecraftの編集可能IPAを取得する最有力候補だが、ユーザーへインストールやApple IDログインを促す前に、アプリの配布元・権限・通信・pairing dataの扱いを確認し、出力IPAを静的検査する計画を立てる。Apple IDパスワードやpairing fileは共有させない。
 
-### FairPlayed
+## 2026-12-26追記: FairPlayed / Decryptonite / BuildBoxの統合判断
 
-morzelowski/FairPlayedは、stock iPhone / Developer Mode上の開発署名helper appでFairPlay暗号化済みIPAを扱う研究実装を公開し、iOS 27.0.1実機での動作を報告している。READMEはAppleへの報告後、Appleがsecurity issueではないと回答したと記載する。READMEの標準pipelineは対象IPAをFairPlayed.app/EmbeddedPayloadへビルド前に埋め込み、macOS上のXcode / xcodebuild / xcrun devicectl / otoolでhelperをビルド・署名・インストールし、iPhone上で処理してIPAを回収する構成。
+- FairPlayedはstock iPhone iOS 27.0.1での研究実績があるが、標準pipelineはmacOS / Xcode / xcodebuild / xcrun devicectlと対象IPAのビルド時埋め込みを必要とする。iPhone単体条件には適合しない。ユーザー端末iOS 27.2.1での確認もない。
+- Decryptonite 0.8.44は購入済みアプリのon-device IPA取得・復号をうたうため、iPhone単体条件に最も近い。ただしclosed-source public betaで、Apple ID / pairing fileを扱い、iOS 27.2.1 / Minecraftで未検証。
+- BuildBox v2.0.2は.deb / .zipからdylib / framework / bundleを注入して署名する機能を公開。v2.2.0はApple ID署名またはcertificate pair、v2.2.1はinstall server修正を公開。ただしBuildBoxも注入ソースが非公開で、正規Framework bundleの配置・署名をMinecraftで検証していない。
+- SideStore 0.7.0-alphaには.p12 certificate exportと.mobileprovision profile download/shareの実装がある。0.6.4はsign-in brokenのため使わない。BuildBoxへ署名identityを渡す場合も、ユーザーの秘密鍵とpasswordは端末外へ出さない。
+- これらを組み合わせれば「Decryptoniteで購入済みMinecraft IPA取得 → BuildBoxでBootstrap/MOD Framework packageを注入・再署名 → SideStore/BuildBoxで導入」というiPhone単体pipelineは技術的に候補となる。ただし、まだ一度も実機検証していない。
+- 次のゲートは、まずMinecraft以外のテストアプリで、BuildBoxが正規Framework bundle・LC_LOAD_DYLIB・同一Team ID署名・CodeResourcesを正しく生成するかを検証すること。その後にMinecraftを対象とする。
+- GitHub Actionsは未使用。実際のIPA生成用に一度だけ使う許可を温存する。
 
-READMEが明示する条件はmacOS + Xcode CLI、Apple Developer account、Developer Mode、対象アプリを購入したApple IDでiPhoneにログインしていること、暗号化済みIPAまたはipatool。対象アプリをFairPlayedのbundle内にビルド時点で埋め込む必要があり、インストール後にIPAをDocumentsへコピーするだけの方法は標準pipelineの代替にならない。
-
-FairPlayedにはインストール済みアプリを列挙・検査する実験コードもあるが、READMEはiOS 27でLaunchServices列挙が制限されること、fairplaydがapp data containerを読めないことを記載し、標準exportはembedded payload方式を採用する。したがって、インストール済みMinecraftのパスを指定すれば必ず復号できるとは扱わない。
-
-本プロジェクトの対象端末はiOS 27.2.1。FairPlayedの公開検証は27.0.1のみであり、27.2.1での動作は未確認。さらにMac/Xcodeが必須のため、ユーザーのiPhone単体条件にはそのまま適合しない。FairPlayedの研究内容を本プロジェクトへ移植する作業や、FairPlay保護を回避する具体的手順は現時点の実装計画に含めず、利用条件・法令・Appleの規約に適合する取得経路の確認を先に行う。
-
-### BuildBox
-
-BuildBoxの公開READMEは、iPhone上でGitHub Actionsを使ってSwiftアプリをコンパイルし、端末内でIPAを署名・インストールし、Dylib injectionを行うと説明する。ただしSign機能の必要条件はApple Developer certificate (.p12) と matching provisioning profile (.mobileprovision)。BuildBoxのGitHub treeにはREADME・画像・version metadata等のみがあり、注入実装のソースコードは公開treeから確認できないため、Framework bundleへの正しい配置、Mach-O load command編集の安全性、iOS 27実機での動作は監査不能。
-
-AppleのiOS bundle規則では、third-party standalone `.dylib` はサポートされず、Framework bundle内のdynamic libraryが必要。READMEの「.dylib injection」説明だけではAppleが要求するFramework bundle形式を満たすか判断できない。したがってBuildBoxは現時点でMinecraft向け注入経路として採用しない。
-
-SideStore公式Release Notes 0.6.2はApple ID certificateのimport/exportを記載する一方、mobileprovision exportは同等に明記していない。SideStore issue #1190はmobileprovision exportをfeature requestとして公開している。よってSideStoreから出力できる証明書だけでBuildBoxの署名要件が満たせるとは見なさない。
-
-### 現時点の判断
-
-- FairPlayedは「非脱獄iPhoneでもFairPlay暗号化済みIPAを処理できる」という重要な研究だが、標準手順はMac/Xcodeとビルド時埋め込みを必要とする。iPhone単体で完結しない。
-- BuildBoxはiPhone上のIPA加工候補だが、署名用mobileprovisionが不足し、注入コードも監査できず、standalone dylibかFramework bundleか不明。採用保留。
-- GitHub ActionsはFairPlayed/BuildBoxの検証用に使用しない。ユーザー許可どおり、実際に本プロジェクトのIPAを作る必要が出た段階まで温存する。
-
-参照:
-- FairPlayed README: https://github.com/morzelowski/FairPlayed
-- BuildBox README: https://github.com/mikevillarroel/buildbox-ios
-- Apple: Placing content in a bundle: https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
-- SideStore Release Notes: https://docs.sidestore.io/docs/release-notes.html
-- SideStore mobileprovision export request: https://git.sidestore.io/SideStore/SideStore/issues/1190
