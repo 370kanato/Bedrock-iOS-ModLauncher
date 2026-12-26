@@ -294,3 +294,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 既存のnested symlink拒否テストを再確認。新しいenumerator失敗分岐のテストはFileManagerの列挙失敗を決定的に発生させるfixtureがなく、Apple環境での実行確認が必要。
 - ソース更新後にGitHubから再取得し、修正内容を検証。
 - SwiftPM全体のbuild/testは未実行。GitHub Actionsはユーザー許可条件に従い未使用。
+
+
+## 2026-12-26 Parallel source audit — ZIP overlap validation complexity fix
+
+- ZIPCentralDirectoryPreflightで各local record rangeを追加するたびに既存全件と比較していたため、最大50,000 entriesで二次時間になることを確認。
+- overlap判定をrange収集後のsort + 隣接range比較へ変更し、O(n²)からO(n log n)へ改善。重複・部分重複の拒否条件は維持。
+- 既存の重複local record拒否テストソースは確認したが、今回の更新後にSwiftテストは実行していない。GitHubから更新ファイルを再取得して差分内容を検証。
+- ZIP64は引き続き未対応として明示的に拒否。Apple SDK / iOS実機検証は未実施。
