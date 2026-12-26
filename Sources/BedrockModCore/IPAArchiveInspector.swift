@@ -4,6 +4,7 @@ import ZIPFoundation
 public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible {
     case unreadableArchive
     case malformedArchive
+    case archiveUncompressedSizeTooLarge
     case unsafeEntryPath(String)
     case symbolicLinkEntry(String)
     case duplicateEntry(String)
@@ -25,6 +26,7 @@ public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible
         switch self {
         case .unreadableArchive: return "IPA archive could not be opened"
         case .malformedArchive: return "IPA ZIP central directory is malformed"
+        case .archiveUncompressedSizeTooLarge: return "IPA total uncompressed size exceeds the extraction safety limit"
         case .unsafeEntryPath(let path): return "IPA contains an unsafe entry path: \(path)"
         case .symbolicLinkEntry(let path): return "IPA contains a symbolic-link entry: \(path)"
         case .duplicateEntry(let path): return "IPA contains a duplicate entry: \(path)"
@@ -107,6 +109,7 @@ public enum IPAArchiveInspector {
     public static let bootstrapInstallName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
     public static let maximumArchiveEntries = 50_000
     public static let maximumArchiveBytes: UInt64 = 2 * 1_024 * 1_024 * 1_024
+    public static let maximumTotalUncompressedBytes: UInt64 = 3 * 1_024 * 1_024 * 1_024
     public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
     public static let maximumMainExecutableBytes: UInt64 = 1_500 * 1_024 * 1_024
 
@@ -128,6 +131,14 @@ public enum IPAArchiveInspector {
         let entries = Array(archive)
         guard entries.count == expectedCount else {
             throw IPAArchiveInspectionError.malformedArchive
+        }
+        var totalUncompressedBytes: UInt64 = 0
+        for entry in entries {
+            let (nextTotal, overflow) = totalUncompressedBytes.addingReportingOverflow(entry.uncompressedSize)
+            guard !overflow, nextTotal <= maximumTotalUncompressedBytes else {
+                throw IPAArchiveInspectionError.archiveUncompressedSizeTooLarge
+            }
+            totalUncompressedBytes = nextTotal
         }
 
         var exactPaths = Set<String>()
