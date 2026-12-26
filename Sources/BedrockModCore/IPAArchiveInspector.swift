@@ -265,7 +265,7 @@ public enum IPAArchiveInspector {
                 let summary = try CodeSignatureBlobInspector.inspect(signatureBlob)
                 codeSignature = summary
                 signatureIdentifierMatches = summary.codeDirectories
-                    .first(where: { $0.version == summary.codeDirectories.map(\.version).max() })?
+                    .first?
                     .identifier == bundleIdentifier
             } else {
                 codeSignature = nil
