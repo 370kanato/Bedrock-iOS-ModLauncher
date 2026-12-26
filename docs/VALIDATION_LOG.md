@@ -65,9 +65,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
 - Bootstrapで同一Frameworkのdisable後の再enableを可能にするため、Framework URL / CFBundleを保持し、inactive MODのload/enable callbackを再実行する処理を追加。
 - Bootstrap batch-load APIを追加。依存順のURL列を受け取り、途中失敗時は今回新たにactiveにしたMODのみを逆順rollbackする。
-- Bootstrap constructorがapp bundle内BedrockIOSMods/load-order.txtを読み、CFBundleIdentifierとMOD IDが一致する最上位Frameworkを探してbatch-loadする初期処理を追加。
+- Bootstrap constructorがapp bundle内BedrockIOSMods/load-order.txt（regular file / symlink拒否 / 8 KiB上限）を読み、CFBundleIdentifierとMOD IDが一致する唯一の最上位Frameworkを探してbatch-loadする初期処理を追加。
 - MOD package inspectionでFramework CFBundleIdentifierがmod.jsonのidと一致することを必須化。load-order IDとFrameworkの対応を一意にする。
-- IPABootstrapLoadOrderInspectorを追加。UTF-8 / ID syntax / duplicate / 32件上限 / matching embedded Frameworkを検査。
+- IPABootstrapLoadOrderInspectorを追加。UTF-8 / ID syntax / duplicate / 32件上限 / exactly-one matching embedded Framework / `_BIModGetRegistration` exportを検査。
+- IPAEmbeddedFrameworkInspectorがMOD registration exportの有無を報告し、Framework executableを一時ファイルへstreamしてmapped Dataで検査するよう変更。
+- IPAArchiveInspectionのBootstrap layout summaryに、Bootstrap LC_LOAD_DYLIB、`@executable_path/Frameworks`または`@loader_path/Frameworks` LC_RPATH、embedded Bootstrap Framework、署名metadata / CodeResources、load-order fileを含める。構造チェックのみ。
 - ModRuntimeLoadPlanにdependency-first ID列をload-order.txtとしてexportする機能を追加。選択変更はIPA再構築・再署名・再インストールが必要で、launcherとMinecraft間のlive sandbox共有ではない。
 - Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理、inactive Framework再enable、transactional batch load/rollback、署名済みload-order.txtからのconstructor自動起動sourceを追加。iOS compile / Minecraft runtimeは未検証。ゲームバージョン取得・Minecraft内部hook・in-game toggle UIは未実装。
 - BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
@@ -82,7 +84,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 | IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 | ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
-| ModRuntimeLoadPlanBuilder | 追加テストソースのみ | 未実行 | 依存解決・embedded Framework URLの実機/Packageテストは未実行 |
+| ModRuntimeLoadPlanBuilder | swiftc -typecheck（Foundation + Framework inspector stubs） | PASS | Source/test XCTest未実行。ZIPFoundation/実Framework fixtureを含むpackage testは未実行 |
+| IPABootstrapLoadOrderInspector / IPAEmbeddedFrameworkInspector | swiftc -typecheck（ZIPFoundation/署名parser stubs） | PASS | 実ZIP / actual package integrationは未実行 |
 | ModActivationStore / ModRuntimeLoadPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundation。テストソースのtypecheckのみ |
 | Bootstrap C auto-start / batch load | source review | 未実行 | Apple CoreFoundation branchのcompile/runtime未確認 |
 
