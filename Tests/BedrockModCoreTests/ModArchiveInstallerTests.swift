@@ -4,7 +4,7 @@ import ZIPFoundation
 
 final class ModArchiveInstallerTests: XCTestCase {
     func testInstallsAndInspectsRealIOSModZip() throws {
-        let parent = makeTemporaryDirectory()
+        let parent = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: parent) }
 
         let source = parent.appendingPathComponent("source", isDirectory: true)
@@ -29,7 +29,7 @@ final class ModArchiveInstallerTests: XCTestCase {
 
 
     func testRejectsInvalidArchiveAndRemovesPrivateSnapshot() throws {
-        let parent = makeTemporaryDirectory()
+        let parent = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: parent) }
 
         let temporaryDirectory = FileManager.default.temporaryDirectory
@@ -47,7 +47,7 @@ final class ModArchiveInstallerTests: XCTestCase {
     }
 
     func testRejectsExistingDestinationWithoutOverwriting() throws {
-        let parent = makeTemporaryDirectory()
+        let parent = try makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: parent) }
         let destination = parent.appendingPathComponent("Installed", isDirectory: true)
         try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -143,9 +143,9 @@ final class ModArchiveInstallerTests: XCTestCase {
         data.append(UInt8((value >> 24) & 0xff))
     }
 
-    private func makeTemporaryDirectory() -> URL {
+    private func makeTemporaryDirectory() throws -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
 }
