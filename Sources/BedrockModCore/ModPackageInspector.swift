@@ -182,7 +182,10 @@ public enum ModPackageInspector {
             throw ModPackageInspectionError.invalidChecksums(String(describing: error))
         }
         do {
-            _ = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
+            let frameworkInspection = try FrameworkBundleInspector.inspect(frameworkAt: frameworkURL)
+            guard frameworkInspection.bundleIdentifier == manifest.id else {
+                throw ModPackageInspectionError.invalidFramework("Framework CFBundleIdentifier must match mod.json id")
+            }
         } catch {
             throw ModPackageInspectionError.invalidFramework(String(describing: error))
         }
