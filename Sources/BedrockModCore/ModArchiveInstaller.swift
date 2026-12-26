@@ -38,13 +38,32 @@ public enum ModArchiveInstaller {
             throw ModArchiveInstallError.destinationAlreadyExists
         }
 
-        // Inspect the raw central directory before asking ZIPFoundation to parse
-        // or enumerate untrusted archive entries.
-        let expectedEntryCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: archiveURL)
+        // Snapshot the selected archive into the app-controlled install directory.
+        // Both preflight and extraction must consume this exact snapshot: validating
+        // the picker URL and reopening it later leaves a replacement race between
+        // validation, ZIPFoundation enumeration, and unzip.
+        let archiveSnapshot = parent.appendingPathComponent(
+            ".iosmod-archive-\(UUID().uuidString).zip",
+            isDirectory: false
+        )
+        do {
+            try fileManager.copyItem(at: archiveURL, to: archiveSnapshot)
+        } catch {
+            throw ModArchiveInstallError.unreadableArchive
+        }
+        defer {
+            if fileManager.fileExists(atPath: archiveSnapshot.path) {
+                try? fileManager.removeItem(at: archiveSnapshot)
+            }
+        }
+
+        // Inspect raw central-directory records before ZIPFoundation parses the
+        // untrusted snapshot. No later operation reopens the caller-controlled URL.
+        let expectedEntryCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: archiveSnapshot)
 
         let archive: Archive
         do {
-            archive = try Archive(url: archiveURL, accessMode: .read)
+            archive = try Archive(url: archiveSnapshot, accessMode: .read)
         } catch {
             throw ModArchiveInstallError.unreadableArchive
         }
@@ -91,7 +110,7 @@ public enum ModArchiveInstaller {
         // Symlinks are rejected by preflight. Keep ZIPFoundation's containment
         // guard enabled as defense in depth.
         try fileManager.unzipItem(
-            at: archiveURL,
+            at: archiveSnapshot,
             to: staging,
             symlinksValidWithin: staging,
             progress: progress
