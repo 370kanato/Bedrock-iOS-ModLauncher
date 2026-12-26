@@ -1,0 +1,80 @@
+import Foundation
+import ZIPFoundation
+
+public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertible {
+    case fileTooLarge
+    case invalidUTF8
+    case invalidModID(String)
+    case duplicateModID(String)
+    case tooManyMods
+    case frameworkNotEmbedded(String)
+    case invalidFileEntry
+
+    public var description: String {
+        switch self {
+        case .fileTooLarge: return "Bootstrap load-order file exceeds the size limit"
+        case .invalidUTF8: return "Bootstrap load-order file is not valid UTF-8"
+        case .invalidModID(let id): return "Invalid MOD ID in Bootstrap load-order file: \(id)"
+        case .duplicateModID(let id): return "Duplicate MOD ID in Bootstrap load-order file: \(id)"
+        case .tooManyMods: return "Bootstrap load-order file contains more than 32 MODs"
+        case .frameworkNotEmbedded(let id): return "Bootstrap load-order MOD has no matching embedded Framework: \(id)"
+        case .invalidFileEntry: return "Bootstrap load-order path is not a regular ZIP file entry"
+        }
+    }
+}
+
+/// Reads the immutable startup selection embedded in the signed IPA.
+/// The launcher must regenerate this file and re-sign/reinstall to change startup selection.
+public enum IPABootstrapLoadOrderInspector {
+    public static let relativePath = "BedrockIOSMods/load-order.txt"
+    public static let maximumFileBytes: UInt64 = 8 * 1024
+    public static let maximumMods = 32
+    private static let idExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
+
+    public static func inspect(
+        archive: Archive,
+        appBundlePath: String,
+        entriesByPath: [String: Entry],
+        embeddedFrameworks: [IPAEmbeddedFrameworkSummary]
+    ) throws -> [String]? {
+        let path = appBundlePath + "/" + relativePath
+        guard let entry = entriesByPath[path] else { return nil }
+        guard entry.type == .file else { throw IPABootstrapLoadOrderError.invalidFileEntry }
+        guard entry.uncompressedSize <= maximumFileBytes else { throw IPABootstrapLoadOrderError.fileTooLarge }
+
+        var data = Data()
+        _ = try archive.extract(entry, consumer: { chunk in
+            let (next, overflow) = data.count.addingReportingOverflow(chunk.count)
+            guard !overflow, UInt64(next) <= maximumFileBytes else {
+                throw IPABootstrapLoadOrderError.fileTooLarge
+            }
+            data.append(chunk)
+        })
+        guard UInt64(data.count) == entry.uncompressedSize else {
+            throw IPABootstrapLoadOrderError.invalidFileEntry
+        }
+        guard let text = String(data: data, encoding: .utf8) else {
+            throw IPABootstrapLoadOrderError.invalidUTF8
+        }
+
+        let ids = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+        guard ids.count <= maximumMods else { throw IPABootstrapLoadOrderError.tooManyMods }
+        var seen = Set<String>()
+        for id in ids {
+            let range = NSRange(id.startIndex..<id.endIndex, in: id)
+            guard id.utf8.count <= 128,
+                  idExpression.firstMatch(in: id, range: range) != nil else {
+                throw IPABootstrapLoadOrderError.invalidModID(id)
+            }
+            guard seen.insert(id).inserted else {
+                throw IPABootstrapLoadOrderError.duplicateModID(id)
+            }
+            guard embeddedFrameworks.contains(where: {
+                $0.bundleIdentifier == id && $0.inspectionError == nil
+            }) else {
+                throw IPABootstrapLoadOrderError.frameworkNotEmbedded(id)
+            }
+        }
+        return ids
+    }
+}
