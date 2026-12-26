@@ -41,6 +41,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPA read-only inspectorを追加。ZIP全体の安全なpath / duplicate / case-collision / symlink確認、top-level Payload/*.appの一意性、Info.plist、CFBundleIdentifier / CFBundleExecutable、arm64 MH_EXECUTEを検査する。Info.plistは2 MiB以内にメモリ展開し、main executableは1.5 GiBの実出力上限付きで一時ファイルへstream展開。元IPAは変更しない。
 - IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
 - Mach-O load command追加前のread-only preflightを追加。arm64 thin/fat slice、LC_SEGMENT_64 section table、header padding、LC_ENCRYPTION_INFO_64のcryptidを検査し、全sliceに必要な空きがある場合のみ候補とする。
+- MachOLoadCommandEditorを追加。thin / FAT 64-bit MH_EXECUTE各sliceへLC_LOAD_DYLIBを既存のzero header padding内に追加し、file offsetsを動かさずncmds/sizeofcmdsを更新。既存load commandとの重複・slice間不整合・非zero padding・不足容量を拒否。
+- load command追加後は必ず再署名が必要であることをresultに明示し、既存LC_CODE_SIGNATUREがあればinvalidatedと報告。署名blob生成・再署名は未実装。
+- IPAArchiveInspectionでBootstrap load command存在、Bootstrap Framework埋め込み、Team ID metadata / CodeResources plist / load-order fileの構造的なまとまりを表示するcomputed propertyを追加。暗号学的検証ではない。
 - Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
 - IPA内のapp-level Framework bundleを走査し、Info.plist、arm64 MH_DYLIB、install name、CodeDirectory identifier / Team ID metadata、CodeResources plist構造を読む検査器を追加。
 - 各Frameworkのinstall nameがmain executableのLC_LOAD_DYLIB系依存に存在するかを報告。MOD FrameworkはBootstrapから動的ロードする設計なので、直接依存がないこと自体は不合格条件にしない。
@@ -75,6 +78,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 |---|---|---|---|
 | MachOPatchReadinessInspector + IPASigningPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundationのみ |
 | MachO patch readiness | 合成Mach-Oを使った実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化 |
+| MachOLoadCommandEditor | Swift 6.2.1 / Linuxでtypecheck + 合成thin/FAT実行時assert | PASS | load command追加・依存名・idempotence・nonzero padding拒否・不足padding拒否・FAT sliceサイズ不変。XCTestは未実行 |
 | IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 | ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
@@ -109,7 +113,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。IPAEmbeddedFrameworkInspectorはFramework配置とCodeResources plistの構造を読むだけで、CodeDirectory hash / CMS / certificate chain / entitlement authorizationの検証はしない。IPASigningPlanBuilderは署名順序を示すだけで、実際の署名処理は行わない。IPABootstrapLoadOrderInspectorは埋め込み順序ファイルの構造検査のみで、Bootstrapの実行を保証しない。C Bootstrapのconstructor自動ロード・batch rollback・再enable処理はソース追加段階で、Apple CoreFoundation branchのコンパイルも未確認。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。IPAEmbeddedFrameworkInspectorはFramework配置とCodeResources plistの構造を読むだけで、CodeDirectory hash / CMS / certificate chain / entitlement authorizationの検証はしない。MachOLoadCommandEditorはMach-O headerのみ変更し、IPA zip更新・Frameworkコピー・署名・provisioningはしない。IPASigningPlanBuilderは署名順序を示すだけで、実際の署名処理は行わない。IPABootstrapLoadOrderInspectorは埋め込み順序ファイルの構造検査のみで、Bootstrapの実行を保証しない。C Bootstrapのconstructor自動ロード・batch rollback・再enable処理はソース追加段階で、Apple CoreFoundation branchのコンパイルも未確認。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
 
 
 ## 2026-12-26 全ファイル再点検・修正記録（ソース検査のみ）
