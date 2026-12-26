@@ -2,13 +2,14 @@ name: One-shot iOS Bootstrap IPA validation
 
 on:
   push:
-    branches: [main]
+    branches: [main, hello-mod-runtime-proof]
     paths:
       - ".github/workflows/one-shot-ipa-validation.yml"
       - "Sources/BedrockModCore/**"
       - "Sources/BedrockBootstrap/**"
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
+      - "prototype/**"
 
 permissions:
   contents: read
