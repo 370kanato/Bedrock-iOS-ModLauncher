@@ -26,7 +26,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 ### Minecraft内Bootstrap Framework
 - Minecraftのプロセス内で起動する。
 - app bundle内の署名済み `BedrockIOSMods/load-order.txt` を読む。
-- CFBundleIdentifierがMOD IDと一致する最上位Framework bundleを見つける。
+- CFBundleIdentifierがMOD IDと一致する最上位Framework bundleを見つける。ロード時にもBIModRegistration.descriptor.mod_idとCFBundleIdentifierの一致を再確認する。
 - load-orderの順序でbatch loadし、失敗時はこのbatchで有効化したMODをreverse-order rollbackする。
 - Minecraft bundle内のFrameworksディレクトリに存在するMOD Frameworkだけを候補にする。
 - Framework bundleを開き、実行ファイルURLを取得する。
@@ -40,7 +40,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - Swift PackageにBedrockBootstrap dynamic C targetを追加。
 - CFBundleCopyPrivateFrameworksURLで取得したホストアプリのFrameworks/直下にある.frameworkだけを候補にする。
 - symlinkでないdirectoryであることを確認し、CFBundleGetFunctionPointerForNameでentry symbolを取得する（Appleは手動のCFBundleLoadExecutableよりこの方法を推奨）。
-- BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。
+- BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。さらにregistration descriptorのMOD IDがFrameworkのCFBundleIdentifierと完全一致し、MOD ID形式もmanifestと同じlowercase reverse-DNS patternであることを検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
 - game version APIは未確立のためNULLを返す。mod data pathはDocuments配下のbase path候補を返す。
 - constructorはログ出力後、署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
@@ -160,4 +160,4 @@ Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定し�
 5. iPhone上でMinecraftへ適用する前に、署名・entitlement・bundle integrity検査を通す。
 6. Minecraft実機でGate A、B、Cを順に検証する。
 
-GitHub Actionsは使用しない。ユーザーのActions利用枠を消費しない方針。ローカルで実行できないiOS SDK / Xcode buildは未検証のまま明示し、Actionsで代替しない。コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
+GitHub Actionsは通常使用しない。ユーザー許可に従い、実際にIPAを作成する段階で必要な場合だけ事前通知し、一度だけ使用する。そこまでは利用枠を温存する。ローカルで実行できないiOS SDK / Xcode buildは未検証のまま明示し、コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
