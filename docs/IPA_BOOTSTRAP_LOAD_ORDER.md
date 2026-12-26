@@ -9,3 +9,5 @@ The load order is immutable after signing. Changing enabled MODs requires the la
 The launcher cannot edit Minecraft's app container after installation. It must write this file into the IPA before signing. The file is therefore a build-time selection, not a shared live preference.
 
 Each load-order ID must resolve to exactly one top-level Framework. The Framework's CFBundleIdentifier must match the MOD ID, and its arm64 binary must export `_BIModGetRegistration`; ambiguous duplicate IDs or a missing entry symbol are rejected before the IPA is accepted.
+
+The C Bootstrap accepts at most 32 unique MOD IDs and rejects load-order files larger than 8 KiB, unsafe/non-regular files, duplicate IDs, missing Frameworks, and ambiguous Framework bundle identifiers. It also verifies the Framework registration export when loading. If startup validation fails, no MOD batch is enabled and Minecraft continues without native MODs.
