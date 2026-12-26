@@ -48,6 +48,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - CodeDirectory正常系・CodeDirectory欠落・slot範囲異常のテストソースを追加。
 - main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
 - 依存dylib / runpath / signature blobの検査テストソースを追加。
+- SideSign / CodeSignKitの公開Swift実装を監査。AppBundleSignerがprofile・entitlementsを準備し、CodeSignerがnested Framework / dylib→app extension→main appの順で署名、bundleのCodeResourcesも生成することを確認。実装は有力候補だが、SideSign READMEはGPL-3.0、CodeSignKitはAGPL-3.0 LICENSEを含むためライセンス確認前の依存追加は保留。
 - CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
 - Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理を追加。ゲームバージョン取得・Minecraft内部hook・自動起動設定は未実装。
 - BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
@@ -64,6 +65,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
 - SHA-256 known-vector / file-stream / package tamperingテストの実行
 - コード署名、Team ID、provisioning検証
+- SideSign/CodeSignKitのライセンス適合性・実機組み込み判断
 - exported symbolの関数型・ABI構造体・callbackの実行検証
 - BedrockBootstrap C targetのLinux / iOS compileおよびlink-level test実行
 - Xcode / iOS SDKを使ったiOSターゲットビルド
@@ -77,4 +79,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
