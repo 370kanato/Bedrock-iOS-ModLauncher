@@ -31,7 +31,8 @@ final class CodeSignatureBlobInspectorTests: XCTestCase {
         // SuperBlob: CodeDirectory + empty entitlements + placeholder CMS blob.
         var cd = Data(repeating: 0, count: 52 + 64 + 17 + 11)
         put32(&cd, 0, 0xfade0c02)
-        put32(&cd, 4, UInt32(cd.count))
+        let codeDirectoryLength = UInt32(cd.count)
+        put32(&cd, 4, codeDirectoryLength)
         put32(&cd, 8, 0x20200)
         put32(&cd, 12, 0x10000)
         put32(&cd, 16, 52)
