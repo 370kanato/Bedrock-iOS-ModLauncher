@@ -76,20 +76,34 @@ static const char *bi_host_game_version(void *user_data) {
     return NULL;
 }
 
+static char g_mod_data_directory_path[PATH_MAX];
+static bool g_mod_data_directory_ready = false;
+static pthread_once_t g_mod_data_directory_once = PTHREAD_ONCE_INIT;
+
+static void bi_initialize_mod_data_directory(void) {
+    const char *home = getenv("HOME");
+    if (home == NULL || home[0] == '\0') return;
+    int written = snprintf(
+        g_mod_data_directory_path, sizeof(g_mod_data_directory_path),
+        "%s/Documents/BedrockIOSMods", home
+    );
+    if (written <= 0 || (size_t)written >= sizeof(g_mod_data_directory_path)) return;
+    if (mkdir(g_mod_data_directory_path, 0700) != 0 && errno != EEXIST) return;
+    struct stat directory_stat;
+    if (lstat(g_mod_data_directory_path, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
+        return;
+    }
+    g_mod_data_directory_ready = true;
+}
+
 static const char *bi_host_mod_data_directory(void *user_data) {
     (void)user_data;
-    static char path[PATH_MAX];
-    const char *home = getenv("HOME");
-    if (home == NULL || home[0] == '\0') return NULL;
-    int written = snprintf(path, sizeof(path), "%s/Documents/BedrockIOSMods", home);
-    if (written <= 0 || (size_t)written >= sizeof(path)) return NULL;
-    if (mkdir(path, 0700) != 0 && errno != EEXIST) return NULL;
-    struct stat directory_stat;
-    if (lstat(path, &directory_stat) != 0 ||
-        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
+    if (pthread_once(&g_mod_data_directory_once, bi_initialize_mod_data_directory) != 0 ||
+        !g_mod_data_directory_ready) {
         return NULL;
     }
-    return path;
+    return g_mod_data_directory_path;
 }
 
 static const BIModHostAPI g_host_api = {
