@@ -28,6 +28,7 @@ final class ModRuntimeLoadPlanBuilderTests: XCTestCase {
         XCTAssertEqual(plan.selectedRootModIDs, [addon.id])
         XCTAssertEqual(plan.dependencyFirstModIDs, [core.id, addon.id])
         XCTAssertEqual(plan.entries.map(\.frameworkURL), [coreURL, addonURL])
+        XCTAssertEqual(plan.bootstrapLoadOrderText, "org.example.core\\norg.example.addon\\n")
     }
 
     func testRejectsFrameworkOutsideAppBundle() throws {
