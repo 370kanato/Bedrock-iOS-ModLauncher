@@ -9,6 +9,7 @@ public enum MachOLoadCommandEditError: Error, Equatable, CustomStringConvertible
     case inconsistentExistingLoadCommand
     case missingFrameworkRunPath
     case insufficientHeaderPadding
+    case encryptedImage
     case nonZeroHeaderPadding
     case tooManyLoadCommands
 
@@ -22,6 +23,7 @@ public enum MachOLoadCommandEditError: Error, Equatable, CustomStringConvertible
         case .inconsistentExistingLoadCommand: return "Load command exists in only some architecture slices"
         case .missingFrameworkRunPath: return "Main executable has no @executable_path/Frameworks or @loader_path/Frameworks run path"
         case .insufficientHeaderPadding: return "Mach-O header has insufficient padding for the new load command"
+        case .encryptedImage: return "Encrypted Mach-O slices cannot be patched in this workflow"
         case .nonZeroHeaderPadding: return "Mach-O header padding contains non-zero bytes and will not be overwritten"
         case .tooManyLoadCommands: return "Mach-O load-command count or size would overflow"
         }
@@ -99,13 +101,21 @@ public enum MachOLoadCommandEditor {
                 data: input,
                 requiredLoadCommandBytes: command.count
             )
+            if readiness.slices.contains(where: \.encrypted) {
+                throw MachOLoadCommandEditError.encryptedImage
+            }
             guard readiness.canInsertIntoAllSlices else {
                 throw MachOLoadCommandEditError.insufficientHeaderPadding
             }
         } catch let error as MachOLoadCommandEditError {
             throw error
-        } catch {
-            throw MachOLoadCommandEditError.insufficientHeaderPadding
+        } catch let error as MachOPatchReadinessError {
+            switch error {
+            case .malformedHeader: throw MachOLoadCommandEditError.malformedHeader
+            case .malformedLoadCommand, .malformedSegment: throw MachOLoadCommandEditError.malformedLoadCommand
+            case .unsupportedImage, .arm64SliceMissing: throw MachOLoadCommandEditError.unsupportedImage
+            case .malformedUniversalBinary: throw MachOLoadCommandEditError.malformedUniversalBinary
+            }
         }
 
         var output = input
