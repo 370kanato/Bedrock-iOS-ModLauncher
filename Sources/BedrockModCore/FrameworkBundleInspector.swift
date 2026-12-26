@@ -9,6 +9,7 @@ public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConver
     case invalidInstallName(expected: String, actual: String?)
     case unsafeDependency(String)
     case symbolicLinkNotAllowed(String)
+    case unableToEnumerateBundle
     case invalidInfoPlist
 
     public var description: String {
@@ -22,6 +23,7 @@ public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConver
             return "Unexpected Framework install name (expected \(expected), got \(actual ?? "none"))"
         case .unsafeDependency(let path): return "Framework has an unsupported dependency path: \(path)"
         case .symbolicLinkNotAllowed(let path): return "Framework bundle contains a symbolic link: \(path)"
+        case .unableToEnumerateBundle: return "Framework bundle contents could not be enumerated safely"
         case .invalidInfoPlist: return "Framework Info.plist is malformed"
         }
     }
@@ -128,7 +130,9 @@ public enum FrameworkBundleInspector {
             at: root,
             includingPropertiesForKeys: [.isSymbolicLinkKey],
             options: []
-        ) else { return }
+        ) else {
+            throw FrameworkBundleInspectionError.unableToEnumerateBundle
+        }
         for case let itemURL as URL in enumerator {
             let values = try itemURL.resourceValues(forKeys: [.isSymbolicLinkKey])
             if values.isSymbolicLink == true {
