@@ -15,6 +15,8 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertEqual(result.buildVersion, "100")
         XCTAssertEqual(result.minimumOSVersion, "15.0")
         XCTAssertEqual(result.mainExecutable.architectures, ["arm64"])
+        XCTAssertNil(result.codeSignature)
+        XCTAssertNil(result.codeSignatureIdentifierMatchesBundleIdentifier)
     }
 
     func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
