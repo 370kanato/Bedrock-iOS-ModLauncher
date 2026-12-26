@@ -382,3 +382,11 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - `get_mod_data_directory`は呼び出しごとにstatic path bufferへsnprintfしており、MODがworker threadから同時呼び出しするとC data raceになり得るため、`pthread_once`による一回限りの初期化へ変更。
 - directory作成・lstat検査は一度だけ行い、成功時のhost-owned path bufferはprocess lifetime中不変。初期化に失敗した場合はNULLを返し、以後もfail closed。
 - C source only。Apple SDK compile / ThreadSanitizer / iOS runtime testは未実施。
+
+
+## 2026-12-26 Parallel source audit — per-MOD data directory isolation
+
+- `BIModHostAPI.get_mod_data_directory`をMOD instance引数付きに変更し、`Documents/BedrockIOSMods/<mod_id>`の個別ディレクトリを0700で作成・検査する方式へ変更。異なるMOD間で同じデータディレクトリを共有しない。
+- root初期化は`pthread_once`、MOD ID / path cacheは`pthread_mutex`で保護。返却pathはhost-ownedでfree禁止とheaderに記載。
+- callback signature変更は既存0.1 draftと非互換のためABI majorを1へ更新し、1.0 draftとして明示。公開・配布済みMODは存在せず、ABIは依然ドラフト。
+- C source only。Apple SDK compile、ThreadSanitizer、iOS runtime testは未実施。
