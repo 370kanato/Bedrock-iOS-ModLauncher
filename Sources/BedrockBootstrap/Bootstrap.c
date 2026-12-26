@@ -2,6 +2,7 @@
 
 #if defined(__APPLE__)
 
+#include <dirent.h>
 #include <limits.h>
 #include <os/log.h>
 #include <stdbool.h>
@@ -276,6 +277,184 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     return BI_MOD_OK;
 }
 
+static bool bi_valid_mod_id(const char *value) {
+    if (!bi_valid_string(value) || strnlen(value, 129u) > 128u) return false;
+    bool previous_separator = true;
+    bool has_separator = false;
+    for (const char *cursor = value; *cursor != '\\0'; cursor++) {
+        char c = *cursor;
+        bool alpha_numeric = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
+        if (alpha_numeric) {
+            previous_separator = false;
+            continue;
+        }
+        if ((c == '.' || c == '-') && !previous_separator && cursor[1] != '\\0') {
+            previous_separator = true;
+            has_separator = true;
+            continue;
+        }
+        return false;
+    }
+    return has_separator && !previous_separator;
+}
+
+static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
+                                         const char *mod_id,
+                                         CFURLRef *matched_url) {
+    if (frameworks_url == NULL || !bi_valid_mod_id(mod_id) || matched_url == NULL) return false;
+    *matched_url = NULL;
+
+    char frameworks_path[PATH_MAX];
+    if (!bi_copy_url_path(frameworks_url, frameworks_path, sizeof(frameworks_path))) return false;
+    DIR *directory = opendir(frameworks_path);
+    if (directory == NULL) return false;
+
+    CFStringRef expected_identifier = CFStringCreateWithCString(
+        kCFAllocatorDefault, mod_id, kCFStringEncodingUTF8
+    );
+    if (expected_identifier == NULL) {
+        closedir(directory);
+        return false;
+    }
+
+    bool found = false;
+    struct dirent *entry = NULL;
+    while ((entry = readdir(directory)) != NULL) {
+        const char *name = entry->d_name;
+        size_t name_length = strlen(name);
+        const char suffix[] = ".framework";
+        if (name_length <= sizeof(suffix) - 1 ||
+            strcmp(name + name_length - (sizeof(suffix) - 1), suffix) != 0) {
+            continue;
+        }
+
+        char candidate_path[PATH_MAX];
+        int written = snprintf(candidate_path, sizeof(candidate_path), "%s/%s", frameworks_path, name);
+        if (written <= 0 || (size_t)written >= sizeof(candidate_path)) continue;
+
+        struct stat item_stat;
+        if (lstat(candidate_path, &item_stat) != 0 ||
+            !S_ISDIR(item_stat.st_mode) || S_ISLNK(item_stat.st_mode)) {
+            continue;
+        }
+
+        CFURLRef candidate_url = CFURLCreateFromFileSystemRepresentation(
+            kCFAllocatorDefault, (const UInt8 *)candidate_path,
+            (CFIndex)strlen(candidate_path), true
+        );
+        if (candidate_url == NULL) continue;
+
+        CFBundleRef candidate_bundle = CFBundleCreate(kCFAllocatorDefault, candidate_url);
+        if (candidate_bundle != NULL) {
+            CFStringRef candidate_identifier = CFBundleGetIdentifier(candidate_bundle);
+            if (candidate_identifier != NULL &&
+                CFStringCompare(candidate_identifier, expected_identifier, 0) == kCFCompareEqualTo) {
+                *matched_url = candidate_url;
+                found = true;
+                CFRelease(candidate_bundle);
+                break;
+            }
+            CFRelease(candidate_bundle);
+        }
+        CFRelease(candidate_url);
+    }
+
+    CFRelease(expected_identifier);
+    closedir(directory);
+    return found;
+}
+
+static void bi_load_startup_mods(void) {
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) return;
+
+    CFURLRef order_url = CFBundleCopyResourceURL(
+        main_bundle, CFSTR("load-order"), CFSTR("txt"), CFSTR("BedrockIOSMods")
+    );
+    if (order_url == NULL) {
+        bi_host_log(&g_host_context, 1, "No embedded MOD load-order file; starting without native MODs");
+        return;
+    }
+
+    char order_path[PATH_MAX];
+    if (!bi_copy_url_path(order_url, order_path, sizeof(order_path))) {
+        CFRelease(order_url);
+        bi_host_log(&g_host_context, 0, "Could not resolve embedded MOD load-order path");
+        return;
+    }
+    CFRelease(order_url);
+
+    FILE *file = fopen(order_path, "r");
+    if (file == NULL) {
+        bi_host_log(&g_host_context, 0, "Could not open embedded MOD load-order file");
+        return;
+    }
+
+    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    if (frameworks_url == NULL) {
+        fclose(file);
+        bi_host_log(&g_host_context, 0, "App Frameworks directory is unavailable");
+        return;
+    }
+
+    CFURLRef framework_urls[BI_BOOTSTRAP_MAX_MODS] = { NULL };
+    char mod_ids[BI_BOOTSTRAP_MAX_MODS][BI_BOOTSTRAP_STRING_LIMIT];
+    uint32_t mod_count = 0;
+    bool valid = true;
+    char line[BI_BOOTSTRAP_STRING_LIMIT];
+
+    while (fgets(line, sizeof(line), file) != NULL) {
+        size_t length = strlen(line);
+        if (length > 0 && line[length - 1] != '\\n' && !feof(file)) {
+            valid = false;
+            break;
+        }
+        while (length > 0 && (line[length - 1] == '\\n' || line[length - 1] == '\\r')) {
+            line[--length] = '\\0';
+        }
+        if (length == 0) continue;
+        if (mod_count >= BI_BOOTSTRAP_MAX_MODS || !bi_valid_mod_id(line)) {
+            valid = false;
+            break;
+        }
+        for (uint32_t index = 0; index < mod_count; index++) {
+            if (strcmp(mod_ids[index], line) == 0) valid = false;
+        }
+        if (!valid) break;
+
+        CFURLRef framework_url = NULL;
+        if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
+            bi_host_log(&g_host_context, 0, "Enabled MOD has no matching embedded Framework");
+            valid = false;
+            break;
+        }
+        memcpy(mod_ids[mod_count], line, length + 1);
+        framework_urls[mod_count] = framework_url;
+        mod_count++;
+    }
+
+    if (ferror(file)) valid = false;
+    fclose(file);
+    CFRelease(frameworks_url);
+
+    if (valid && mod_count > 0) {
+        BIModResult result = BIModBootstrapLoadFrameworks(framework_urls, mod_count);
+        if (result != BI_MOD_OK) {
+            bi_host_log(&g_host_context, 0, "Native MOD startup sequence failed and was rolled back");
+            valid = false;
+        }
+    } else if (valid) {
+        bi_host_log(&g_host_context, 1, "Embedded MOD load order is empty");
+    }
+
+    for (uint32_t index = 0; index < mod_count; index++) {
+        if (framework_urls[index] != NULL) CFRelease(framework_urls[index]);
+    }
+    if (!valid) {
+        bi_host_log(&g_host_context, 0, "Native MOD startup configuration rejected");
+    }
+}
+
 uint32_t BIModBootstrapLoadedCount(void) {
     uint32_t active_count = 0;
     for (uint32_t index = 0; index < g_record_count; index++) {
@@ -287,6 +466,7 @@ uint32_t BIModBootstrapLoadedCount(void) {
 __attribute__((constructor))
 static void bi_bootstrap_constructor(void) {
     os_log(OS_LOG_DEFAULT, "Bedrock native MOD Bootstrap constructor reached");
+    bi_load_startup_mods();
 }
 
 #else
