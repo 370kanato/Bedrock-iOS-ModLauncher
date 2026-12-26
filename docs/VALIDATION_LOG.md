@@ -1,6 +1,6 @@
 # 検証ログ
 
-最終更新: 2026-12-25
+最終更新: 2026-12-26
 
 このファイルは実行した検証と未実施の検証を分けて記録する。
 
@@ -42,6 +42,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPA main executable用のMach-O MH_EXECUTE / arm64ヘッダーとload-command bounds検査を追加。
 - Mach-O load command追加前のread-only preflightを追加。arm64 thin/fat slice、LC_SEGMENT_64 section table、header padding、LC_ENCRYPTION_INFO_64のcryptidを検査し、全sliceに必要な空きがある場合のみ候補とする。
 - Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
+- IPA内のapp-level Framework bundleを走査し、Info.plist、arm64 MH_DYLIB、install name、CodeDirectory identifier / Team ID metadata、CodeResources plist構造を読む検査器を追加。
+- app extension配下のFrameworksと不正なFramework配置を区別し、loose dylibパスを報告。
+- IPA inspectorへFramework inspectionを統合し、nested codeの署名順序plan（Framework/dylib deepest-first → app extensions → main app）を添付。
+- SideSign / CodeSignKitの最新公開実装を再監査。SideSignはGPL-3.0、CodeSignKitはAGPL-3.0。CodeResourcesBuilderの全ファイル並列Data読み込みとread failure時の空Data hash、MachOSignerのload command空き容量不足時に失敗を返さない経路などを確認し、依存追加を保留。
 - Embedded signature SuperBlob / CodeDirectoryのmetadata parserを追加。identifier / Team Identifier文字列 / flags / hash type / slot counts / code limit / entitlements・requirements・CMS blob presenceを読み取る。alternate CodeDirectory slotも扱う。hashes / CMS / certificate chain / entitlements authorizationの暗号学的検証は行わない。
 - Thin / Universal arm64 Mach-OからLC_CODE_SIGNATURE blobを抽出するread-only locatorを追加。
 - IPAArchiveInspectorにCodeDirectory metadataを統合し、主CodeDirectory identifierとInfo.plistのCFBundleIdentifierが一致するかを報告する。unsigned IPA fixtureでsignature metadataがnilになることを確認するテストソースを追加。
@@ -65,7 +69,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIP内symlink / duplicate entry / decompression bombの実ZIP拒否テスト
 - SHA-256 known-vector / file-stream / package tamperingテストの実行
 - コード署名、Team ID、provisioning検証
-- SideSign/CodeSignKitのライセンス適合性・実機組み込み判断
+- SideSign/CodeSignKitのライセンス適合性・実機組み込み判断（GPL-3.0 / AGPL-3.0のため依存追加保留）
 - exported symbolの関数型・ABI構造体・callbackの実行検証
 - BedrockBootstrap C targetのLinux / iOS compileおよびlink-level test実行
 - Xcode / iOS SDKを使ったiOSターゲットビルド
@@ -79,4 +83,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。IPAEmbeddedFrameworkInspectorはFramework配置とCodeResources plistの構造を読むだけで、CodeDirectory hash / CMS / certificate chain / entitlement authorizationの検証はしない。IPASigningPlanBuilderは署名順序を示すだけで、実際の署名処理は行わない。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
