@@ -6,6 +6,7 @@ public struct IPAEmbeddedFrameworkSummary: Equatable, Sendable {
     public let bundleIdentifier: String?
     public let executableName: String?
     public let installName: String?
+    public let isReferencedByMainExecutable: Bool
     public let codeDirectoryIdentifier: String?
     public let teamIdentifier: String?
     public let teamIdentifierMatchesHost: Bool?
@@ -40,7 +41,8 @@ public enum IPAEmbeddedFrameworkInspector {
         archive: Archive,
         appBundlePath: String,
         entriesByPath: [String: Entry],
-        hostTeamIdentifier: String?
+        hostTeamIdentifier: String?,
+        mainExecutableDependencies: [String]
     ) throws -> IPAEmbeddedFrameworkInspection {
         let frameworkPrefix = appBundlePath + "/Frameworks/"
         let appCodeResourcesPath = appBundlePath + "/_CodeSignature/CodeResources"
@@ -95,6 +97,7 @@ public enum IPAEmbeddedFrameworkInspector {
             var bundleID: String?
             var executableName: String?
             var installName: String?
+            var isReferencedByMainExecutable = false
             var codeDirectoryID: String?
             var teamID: String?
             var teamMatches: Bool?
@@ -128,6 +131,7 @@ public enum IPAEmbeddedFrameworkInspector {
                 let machO = try MachOFrameworkInspector.inspect(data: binary)
                 installName = machO.arm64.installName
                 let expectedInstallName = "@rpath/\(frameworkName)/\(executable)"
+                isReferencedByMainExecutable = mainExecutableDependencies.contains(expectedInstallName)
                 guard installName == expectedInstallName else {
                     throw IPAArchiveInspectionError.invalidMainExecutable(
                         "Framework install name mismatch: expected \(expectedInstallName), got \(installName ?? "none")"
@@ -158,6 +162,7 @@ public enum IPAEmbeddedFrameworkInspector {
                 bundleIdentifier: bundleID,
                 executableName: executableName,
                 installName: installName,
+                isReferencedByMainExecutable: isReferencedByMainExecutable,
                 codeDirectoryIdentifier: codeDirectoryID,
                 teamIdentifier: teamID,
                 teamIdentifierMatchesHost: teamMatches,
