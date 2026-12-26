@@ -1,0 +1,113 @@
+name: One-shot iOS Bootstrap IPA validation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/one-shot-ipa-validation.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: one-shot-ios-ipa-validation
+  cancel-in-progress: true
+
+jobs:
+  validate-and-package:
+    # Intentionally a single job to minimize Actions minutes.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Run Swift package tests
+        run: |
+          set -euo pipefail
+          swift test
+
+      - name: Build the iOS dynamic Bootstrap framework
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project BedrockBootstrap.xcodeproj \
+            -scheme BedrockBootstrap \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/BedrockDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Assemble diagnostic-only IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/BedrockBootstrapTest.app"
+          FRAMEWORK="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos/BedrockBootstrap.framework"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          mkdir -p "$APP/Frameworks"
+          test -d "$FRAMEWORK"
+          cp -R "$FRAMEWORK" "$APP/Frameworks/"
+
+          cat > "$RUNNER_TEMP/main.m" <<'EOF'
+          #import <UIKit/UIKit.h>
+          int main(int argc, char *argv[]) {
+              @autoreleasepool {
+                  return UIApplicationMain(argc, argv, nil, nil);
+              }
+          }
+          EOF
+
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -miphoneos-version-min=15.0 \
+            -isysroot "$SDK" \
+            -F "$APP/Frameworks" \
+            -framework UIKit \
+            -framework BedrockBootstrap \
+            -Wl,-rpath,@executable_path/Frameworks \
+            "$RUNNER_TEMP/main.m" \
+            -o "$APP/BedrockBootstrapTest"
+
+          cat > "$APP/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>BedrockBootstrapTest</string>
+            <key>CFBundleIdentifier</key><string>org.bedrockios.BootstrapDiagnostic</string>
+            <key>CFBundleName</key><string>Bootstrap Diagnostic</string>
+            <key>CFBundlePackageType</key><string>APPL</string>
+            <key>CFBundleShortVersionString</key><string>0.1</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+          </dict></plist>
+          EOF
+
+          # Ad-hoc signatures are for structural validation only, not installation.
+          codesign --force --sign - "$APP/Frameworks/BedrockBootstrap.framework"
+          codesign --force --deep --sign - "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa" Payload)
+
+          # Verify the app executable links the embedded framework and both are arm64.
+          xcrun --sdk iphoneos otool -L "$APP/BedrockBootstrapTest"
+          xcrun --sdk iphoneos lipo -archs "$APP/BedrockBootstrapTest"
+          xcrun --sdk iphoneos lipo -archs "$APP/Frameworks/BedrockBootstrap.framework/BedrockBootstrap"
+          unzip -l "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa"
+
+      - name: Upload diagnostic IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockBootstrap-diagnostic-ipa
+          path: BedrockBootstrap-diagnostic-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 3
