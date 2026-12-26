@@ -100,7 +100,7 @@
 - [x] MOD manifestのtarget / loader / capability / signature metadataをpackage inspectorで検証（ソース追加・テスト未実行）
 - [x] Mach-O arm64実行ファイル / FrameworkのLC_UUIDをslice単位で抽出（テストソース追加・未実行）
 - [x] BootstrapのMODデータ領域をMOD IDごとに分離し、pthread mutex / onceと0700 permission checkを追加（C source only）
-- [x] ZIP preflightでsymlink archive URLとread時のfile size変化を拒否し、installerはサイズ制限付きのprivate read-only snapshotをpreflight / enumerate / extractで共用（テストソース追加・未実行）
+- [x] ZIP preflightでsymlink archive URLとread時のfile size変化を拒否し、installerはサイズ制限付きのapp-private read-only temporary snapshotをpreflight / enumerate / extractで共用（テストソース追加・未実行）
 
 ## Phase 3 — ランチャー本体
 - [ ] iOSネイティブUI
