@@ -233,8 +233,8 @@ public enum MachOLoadCommandEditor {
                 let signatureOffset = try le32(data, cursor + 8)
                 let signatureSize = try le32(data, cursor + 12)
                 guard signatureSize > 0,
-                      signatureOffset <= UInt32(data.count),
-                      signatureSize <= UInt32(data.count) - signatureOffset else {
+                      UInt64(signatureOffset) <= UInt64(data.count),
+                      UInt64(signatureSize) <= UInt64(data.count) - UInt64(signatureOffset) else {
                     throw MachOLoadCommandEditError.malformedLoadCommand
                 }
                 hasCodeSignature = true
