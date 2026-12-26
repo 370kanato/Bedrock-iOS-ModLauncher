@@ -39,3 +39,8 @@ Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory 
 ## Test status
 
 The earlier 24-test Linux run predates the ZIPFoundation dependency. Separate Mach-O parser tests passed 4/4 in an isolated Linux package. New raw ZIP, path-collision, symbol-table, export-trie, SHA-256 known-vector, checksum-tampering and package-level tests have been added but not executed. No iOS SDK or iPhone test has been completed.
+
+
+## 2026-12-26 manifest contract audit
+
+The package inspector now validates the complete required schema shape before accepting a native MOD package: target platform/game/arm64 architecture and non-empty game-version declarations; loader ID/API version; exact binary metadata keys; dependency object shape; unique capability identifiers; required same-Team-ID signing policy; SHA-256 checksum metadata; and unknown top-level/nested keys. The JSON Schema MOD version grammar was narrowed to the numeric three-part form actually accepted by the Swift validator. These are source changes and new tests; the package test suite has not been executed in this environment.
