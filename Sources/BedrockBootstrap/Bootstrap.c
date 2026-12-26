@@ -324,6 +324,7 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
     }
 
     bool found = false;
+    bool ambiguous = false;
     struct dirent *entry = NULL;
     while ((entry = readdir(directory)) != NULL) {
         const char *name = entry->d_name;
@@ -353,21 +354,29 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
         CFBundleRef candidate_bundle = CFBundleCreate(kCFAllocatorDefault, candidate_url);
         if (candidate_bundle != NULL) {
             CFStringRef candidate_identifier = CFBundleGetIdentifier(candidate_bundle);
-            if (candidate_identifier != NULL &&
-                CFStringCompare(candidate_identifier, expected_identifier, 0) == kCFCompareEqualTo) {
+            bool matches_identifier = candidate_identifier != NULL &&
+                CFStringCompare(candidate_identifier, expected_identifier, 0) == kCFCompareEqualTo;
+            CFRelease(candidate_bundle);
+            if (matches_identifier) {
+                if (*matched_url != NULL) {
+                    CFRelease(*matched_url);
+                    CFRelease(candidate_url);
+                    *matched_url = NULL;
+                    found = false;
+                    ambiguous = true;
+                    break;
+                }
                 *matched_url = candidate_url;
                 found = true;
-                CFRelease(candidate_bundle);
-                break;
+                continue;
             }
-            CFRelease(candidate_bundle);
         }
         CFRelease(candidate_url);
     }
 
     CFRelease(expected_identifier);
     closedir(directory);
-    return found;
+    return found && !ambiguous;
 }
 
 static void bi_load_startup_mods(void) {
