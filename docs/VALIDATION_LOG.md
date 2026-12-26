@@ -158,7 +158,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク74件も欠落0件。
 - XCTestソース内の `func test...` はtracked test file 20件に合計145件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
-- GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
+- GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは現時点で未使用。IPA作成時に必要なら事前通知して一度だけ使用する。
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
 
 **残る実行ゲート:** ZIPFoundationを含むSwift package全体の `swift test`、Mach-O editorとC Bootstrapのコンパイル、iOS SDK/Xcodeビルド、iPhone実機、IPA編集・再署名・Minecraft起動・MOD実行は未実施。
