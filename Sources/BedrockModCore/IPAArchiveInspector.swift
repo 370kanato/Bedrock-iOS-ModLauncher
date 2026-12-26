@@ -53,6 +53,7 @@ public struct IPAArchiveInspection: Sendable {
     public let mainExecutable: MachOExecutableInspection
     public let codeSignature: EmbeddedCodeSignatureSummary?
     public let codeSignatureIdentifierMatchesBundleIdentifier: Bool?
+    public let embeddedFrameworks: IPAEmbeddedFrameworkInspection
 }
 
 /// Read-only IPA inspection. It reads Info.plist and streams only the main executable
@@ -277,6 +278,21 @@ public enum IPAArchiveInspector {
             )
         }
 
+        let hostTeamIdentifier = codeSignature?.codeDirectories.first?.teamIdentifier
+        let embeddedFrameworks: IPAEmbeddedFrameworkInspection
+        do {
+            embeddedFrameworks = try IPAEmbeddedFrameworkInspector.inspect(
+                archive: archive,
+                appBundlePath: appRoot,
+                entriesByPath: entryByPath,
+                hostTeamIdentifier: hostTeamIdentifier
+            )
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(
+                "Embedded Framework inspection failed: \\(error)"
+            )
+        }
+
         return IPAArchiveInspection(
             appBundlePath: appRoot,
             bundleIdentifier: bundleIdentifier,
@@ -286,7 +302,8 @@ public enum IPAArchiveInspector {
             minimumOSVersion: info["MinimumOSVersion"] as? String,
             mainExecutable: mainExecutable,
             codeSignature: codeSignature,
-            codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches
+            codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches,
+            embeddedFrameworks: embeddedFrameworks
         )
     }
 
