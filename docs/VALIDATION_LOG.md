@@ -174,9 +174,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 Universal Mach-O table hardening
 
-- MachOPatchReadinessInspectorのFAT32/FAT64 slice table検査で、同一CPU typeの重複エントリーとslice領域の重複を拒否するよう変更。
-- MachOLoadCommandEditor側にも同一CPU typeの重複拒否を追加。従来のslice境界・alignment・重複領域チェックと合わせ、editorとread-only preflightの判定差を縮小。
-- 重複architecture / overlapping sliceを拒否するXCTestソースを追加。Mach-O editor側にも重複architecture拒否テストを追加。
+- MachOPatchReadinessInspectorのFAT32/FAT64 slice table検査で、同一CPU type / subtypeペアの重複エントリーとslice領域の重複を拒否するよう変更。
+- MachOLoadCommandEditor側にも同一CPU type / subtypeペアの重複拒否を追加。従来のslice境界・alignment・重複領域チェックと合わせ、editorとread-only preflightの判定差を縮小。
+- 重複architecture / overlapping sliceを拒否し、同一CPU typeで異なるsubtypeを持つ正当なsliceを許可するXCTestソースを追加。Mach-O editor側にも重複architecture拒否テストを追加。
 - テストfixtureは合成Universal Mach-Oであり、XCTest未実行。FAT32/FAT64実データ、Apple toolchain、Minecraft実バイナリでの検証は未実施。
 
 ## 2026-12-26 ZIP local record hardening
