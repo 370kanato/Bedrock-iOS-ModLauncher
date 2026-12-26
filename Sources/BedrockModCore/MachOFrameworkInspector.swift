@@ -28,10 +28,18 @@ public struct MachODylibInfo: Equatable, Sendable {
     public let exportedSymbols: Set<String>
 }
 
+public struct MachOArm64SliceIdentity: Equatable, Sendable {
+    /// Raw Mach-O CPU subtype value from the slice header.
+    public let cpuSubtype: UInt32
+    /// LC_UUID formatted as an uppercase canonical UUID, or nil when absent.
+    public let buildUUID: String?
+}
+
 public struct MachOExecutableInspection: Equatable, Sendable {
     public let architectures: [String]
-    /// LC_UUID values for arm64 slices, in slice-table order. Missing UUIDs remain nil.
-    public let arm64BuildUUIDs: [String?]
+    public let arm64Slices: [MachOArm64SliceIdentity]
+    /// Convenience projection in slice-table order. Missing UUIDs remain nil.
+    public var arm64BuildUUIDs: [String?] { arm64Slices.map(\.buildUUID) }
     public let arm64Dependencies: [String]
     public let arm64RunPaths: [String]
     public let hasCodeSignature: Bool
@@ -39,8 +47,9 @@ public struct MachOExecutableInspection: Equatable, Sendable {
 
 public struct MachOFrameworkInspection: Equatable, Sendable {
     public let architectures: [String]
-    /// LC_UUID values for arm64 slices, in slice-table order. Missing UUIDs remain nil.
-    public let arm64BuildUUIDs: [String?]
+    public let arm64Slices: [MachOArm64SliceIdentity]
+    /// Convenience projection in slice-table order. Missing UUIDs remain nil.
+    public var arm64BuildUUIDs: [String?] { arm64Slices.map(\.buildUUID) }
     public let arm64: MachODylibInfo
 }
 
@@ -77,7 +86,7 @@ public enum MachOFrameworkInspector {
 
         var names: [String] = []
         var arm64Infos: [MachODylibInfo] = []
-        var arm64BuildUUIDs: [String?] = []
+        var arm64Slices: [MachOArm64SliceIdentity] = []
         for slice in slices {
             let parsed = try parseThin(slice.data)
             if let declaredCPU = slice.declaredCPU,
@@ -89,7 +98,7 @@ public enum MachOFrameworkInspector {
             if !names.contains(name) { names.append(name) }
             if parsed.cpuType == cpuTypeARM64 {
                 arm64Infos.append(parsed.info)
-                arm64BuildUUIDs.append(parsed.buildUUID)
+                arm64Slices.append(MachOArm64SliceIdentity(cpuSubtype: parsed.cpuSubtype, buildUUID: parsed.buildUUID))
             }
         }
         guard let firstArm64 = arm64Infos.first else {
@@ -113,7 +122,7 @@ public enum MachOFrameworkInspector {
             dependencies: firstArm64.dependencies,
             exportedSymbols: commonExports
         )
-        return MachOFrameworkInspection(architectures: names.sorted(), arm64BuildUUIDs: arm64BuildUUIDs, arm64: arm64Info)
+        return MachOFrameworkInspection(architectures: names.sorted(), arm64Slices: arm64Slices, arm64: arm64Info)
     }
 
     public static func inspectExecutable(data: Data) throws -> MachOExecutableInspection {
@@ -127,7 +136,7 @@ public enum MachOFrameworkInspector {
         }
 
         var names = Set<String>()
-        var arm64Headers: [(dependencies: [String], runPaths: [String], hasCodeSignature: Bool, buildUUID: String?)] = []
+        var arm64Headers: [(cpuSubtype: UInt32, dependencies: [String], runPaths: [String], hasCodeSignature: Bool, buildUUID: String?)] = []
         for slice in slices {
             let header = try parseThinHeader(slice.data)
             if let declaredCPU = slice.declaredCPU,
@@ -138,7 +147,7 @@ public enum MachOFrameworkInspector {
             guard header.fileType == 2 else { throw MachOInspectionError.notExecutable }
             names.insert(architectureName(header.cpuType))
             if header.cpuType == cpuTypeARM64 {
-                arm64Headers.append((header.dependencies, header.runPaths, header.hasCodeSignature, header.buildUUID))
+                arm64Headers.append((header.cpuSubtype, header.dependencies, header.runPaths, header.hasCodeSignature, header.buildUUID))
             }
         }
         guard let firstArm64 = arm64Headers.first else {
@@ -153,7 +162,7 @@ public enum MachOFrameworkInspector {
         }
         return MachOExecutableInspection(
             architectures: names.sorted(),
-            arm64BuildUUIDs: arm64Headers.map(\.buildUUID),
+            arm64Slices: arm64Headers.map { MachOArm64SliceIdentity(cpuSubtype: $0.cpuSubtype, buildUUID: $0.buildUUID) },
             arm64Dependencies: firstArm64.dependencies,
             arm64RunPaths: firstArm64.runPaths,
             hasCodeSignature: firstArm64.hasCodeSignature
