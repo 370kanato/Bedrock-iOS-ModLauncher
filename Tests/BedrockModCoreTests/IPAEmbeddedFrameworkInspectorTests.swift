@@ -13,7 +13,8 @@ final class IPAEmbeddedFrameworkInspectorTests: XCTestCase {
             archive: archive,
             appBundlePath: "Payload/Test.app",
             entriesByPath: [:],
-            hostTeamIdentifier: "ABCDE12345"
+            hostTeamIdentifier: "ABCDE12345",
+            mainExecutableDependencies: []
         )
         XCTAssertTrue(result.frameworks.isEmpty)
         XCTAssertFalse(result.appCodeResourcesPresent)
