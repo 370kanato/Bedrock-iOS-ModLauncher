@@ -113,6 +113,9 @@ public enum MachOPatchReadinessInspector {
                     let offset = Int(try le32(data, section + 48))
                     if offset > 0 {
                         guard offset <= data.count,
+                              UInt64(offset) >= fileOffset,
+                              UInt64(offset) <= fileOffset + fileSize,
+                              sectionSize <= fileOffset + fileSize - UInt64(offset),
                               sectionSize <= UInt64(data.count - offset) else {
                             throw MachOPatchReadinessError.malformedSegment
                         }
