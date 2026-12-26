@@ -160,6 +160,26 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertTrue(result.hasCodeSignature)
     }
 
+    func testInspectsAllArm64ExecutableSubtypes() throws {
+        let first = makeExecutableWithMetadata(cpuSubtype: 0)
+        let second = makeExecutableWithMetadata(cpuSubtype: 2)
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        let result = try MachOFrameworkInspector.inspectExecutable(data: fat)
+        XCTAssertEqual(result.architectures, ["arm64"])
+        XCTAssertEqual(result.arm64Dependencies, ["@rpath/Example.framework/Example"])
+        XCTAssertEqual(result.arm64RunPaths, ["@executable_path/Frameworks"])
+        XCTAssertTrue(result.hasCodeSignature)
+    }
+
+    func testRejectsDifferentExecutableDependenciesAcrossArm64Subtypes() {
+        let first = makeExecutableWithMetadata(cpuSubtype: 0)
+        let second = makeExecutable(cpu: 0x0100000c, cpuSubtype: 2)
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .fatArchitectureMismatch)
+        }
+    }
+
     func testRejectsDylibAsIPAExecutable() {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c, fileType: 6))) { error in
             XCTAssertEqual(error as? MachOInspectionError, .notExecutable)
@@ -180,7 +200,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         }
     }
 
-    private func makeExecutableWithMetadata() -> Data {
+    private func makeExecutableWithMetadata(cpuSubtype: UInt32 = 0) -> Data {
         var commands = Data()
         commands.append(dylibCommand(cmd: 0x0c, name: "@rpath/Example.framework/Example"))
         commands.append(rpathCommand("@executable_path/Frameworks"))
@@ -193,7 +213,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(0x0100000c, to: &data)
-        appendLE32(0, to: &data)
+        appendLE32(cpuSubtype, to: &data)
         appendLE32(2, to: &data)
         appendLE32(3, to: &data)
         appendLE32(UInt32(commands.count), to: &data)
