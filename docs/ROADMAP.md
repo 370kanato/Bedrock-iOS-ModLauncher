@@ -54,6 +54,7 @@
 - [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
+- [x] IPA inspectorにBootstrap LC_LOAD_DYLIB追加サイズ・全slice header padding・暗号化状態のread-only preflightを統合（テスト未実行）
 - [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
 - [ ] IPAEmbeddedFrameworkInspector / IPAArchiveInspector統合テストを実行
 - [ ] IPASigningPlanBuilder XCTestを実行
@@ -62,7 +63,7 @@
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
 - [ ] SideSign/CodeSignKitのライセンス条件とiPhone上のbuild可否を解決（GPL/AGPL依存のため導入保留）
-- [ ] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合
+- [x] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合（暗号学的検証ではない）
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
 - [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
