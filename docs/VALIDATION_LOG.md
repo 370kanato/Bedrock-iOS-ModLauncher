@@ -44,7 +44,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
 - Embedded signature SuperBlob / CodeDirectoryのmetadata parserを追加。identifier / Team Identifier文字列 / flags / hash type / slot counts / code limit / entitlements・requirements・CMS blob presenceを読み取る。alternate CodeDirectory slotも扱う。hashes / CMS / certificate chain / entitlements authorizationの暗号学的検証は行わない。
 - Thin / Universal arm64 Mach-OからLC_CODE_SIGNATURE blobを抽出するread-only locatorを追加。
-- IPAArchiveInspectorにCodeDirectory metadataを統合し、主CodeDirectory identifierとInfo.plistのCFBundleIdentifierが一致するかを報告する。
+- IPAArchiveInspectorにCodeDirectory metadataを統合し、主CodeDirectory identifierとInfo.plistのCFBundleIdentifierが一致するかを報告する。unsigned IPA fixtureでsignature metadataがnilになることを確認するテストソースを追加。
 - CodeDirectory正常系・CodeDirectory欠落・slot範囲異常のテストソースを追加。
 - main executableのLC_LOAD_DYLIB系依存、LC_RPATH、LC_CODE_SIGNATURE blobの存在と範囲を読み取る処理を追加。署名検証ではない。
 - 依存dylib / runpath / signature blobの検査テストソースを追加。
