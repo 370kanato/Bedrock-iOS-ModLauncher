@@ -179,7 +179,10 @@ public enum CodeSignatureBlobInspector {
                     throw CodeSignatureInspectionError.invalidTeamIdentifier
                 }
                 let team = try cString(data, range: (offset + teamOffset)..<(offset + length))
-                guard !team.isEmpty, team.utf8.count <= 255 else {
+                guard team.utf8.count == 10,
+                      team.utf8.allSatisfy({
+                          (65...90).contains($0) || (48...57).contains($0)
+                      }) else {
                     throw CodeSignatureInspectionError.invalidTeamIdentifier
                 }
                 teamIdentifier = team
