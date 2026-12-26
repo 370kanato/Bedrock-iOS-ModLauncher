@@ -287,3 +287,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - C Bootstrapのconstructorが読む `BedrockIOSMods/load-order.txt` と、SwiftのIPABootstrapLoadOrderInspector / ModRuntimeLoadPlanBuilderが生成・検査する相対パスが一致することを確認。
 - CFBundleCopyPrivateFrameworksURLによるapp-level Frameworks参照、load-order IDとCFBundleIdentifierの照合、32件上限、batch rollbackをソースレビュー。
 - このレビューはソース読解のみ。Apple CoreFoundation branchのcompile、Xcode build、Framework load、Minecraft起動・MOD実行は未実施。
+
+## 2026-12-26 Parallel source audit — Framework filesystem fail-closed fix
+
+- FrameworkBundleInspectorのnested symlink走査でFileManager.enumerator生成失敗時に以前は検査を継続していたため、安全側に倒して専用エラーでfail closedするよう修正。
+- 既存のnested symlink拒否テストを再確認。新しいenumerator失敗分岐のテストはFileManagerの列挙失敗を決定的に発生させるfixtureがなく、Apple環境での実行確認が必要。
+- ソース更新後にGitHubから再取得し、修正内容を検証。
+- SwiftPM全体のbuild/testは未実行。GitHub Actionsはユーザー許可条件に従い未使用。
