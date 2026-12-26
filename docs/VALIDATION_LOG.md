@@ -151,7 +151,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 最終棚卸し
 
-- GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
+- GitHub recursive treeでtracked file 86件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件。
 - XCTestソース内の `func test...` は合計111件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
@@ -164,5 +164,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 manifest ID境界チェック追記
 
 - NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
-- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は115件。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は116件。
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
+
+- IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
