@@ -7,6 +7,7 @@ public enum MachOLoadCommandEditError: Error, Equatable, CustomStringConvertible
     case malformedLoadCommand
     case malformedUniversalBinary
     case inconsistentExistingLoadCommand
+    case missingFrameworkRunPath
     case insufficientHeaderPadding
     case nonZeroHeaderPadding
     case tooManyLoadCommands
@@ -19,6 +20,7 @@ public enum MachOLoadCommandEditError: Error, Equatable, CustomStringConvertible
         case .malformedLoadCommand: return "Mach-O load-command table is malformed"
         case .malformedUniversalBinary: return "Universal Mach-O architecture table is malformed"
         case .inconsistentExistingLoadCommand: return "Load command exists in only some architecture slices"
+        case .missingFrameworkRunPath: return "Main executable has no @executable_path/Frameworks or @loader_path/Frameworks run path"
         case .insufficientHeaderPadding: return "Mach-O header has insufficient padding for the new load command"
         case .nonZeroHeaderPadding: return "Mach-O header padding contains non-zero bytes and will not be overwritten"
         case .tooManyLoadCommands: return "Mach-O load-command count or size would overflow"
@@ -44,6 +46,7 @@ public enum MachOLoadCommandEditor {
     private static let lcLazyLoadDylib: UInt32 = 0x20
     private static let lcLoadUpwardDylib: UInt32 = 0x80000023
     private static let lcCodeSignature: UInt32 = 0x1d
+    private static let lcRpath: UInt32 = 0x8000001c
 
     private struct Slice {
         let offset: Int
@@ -55,6 +58,7 @@ public enum MachOLoadCommandEditor {
         let slice: Slice
         let alreadyPresent: Bool
         let hasCodeSignature: Bool
+        let hasFrameworkRunPath: Bool
     }
 
     public static func addDylibLoadCommand(
@@ -70,7 +74,11 @@ public enum MachOLoadCommandEditor {
             guard state.cpuType == slice.cpuType else {
                 throw MachOLoadCommandEditError.malformedUniversalBinary
             }
-            return SliceState(slice: slice, alreadyPresent: state.alreadyPresent, hasCodeSignature: state.hasCodeSignature)
+            return SliceState(slice: slice, alreadyPresent: state.alreadyPresent, hasCodeSignature: state.hasCodeSignature, hasFrameworkRunPath: state.hasFrameworkRunPath)
+        }
+
+        guard states.allSatisfy(\.hasFrameworkRunPath) else {
+            throw MachOLoadCommandEditError.missingFrameworkRunPath
         }
 
         let presentCount = states.filter(\.alreadyPresent).count
@@ -197,7 +205,7 @@ public enum MachOLoadCommandEditor {
     private static func inspectThin(
         _ data: Data,
         installName: String
-    ) throws -> (cpuType: UInt32, alreadyPresent: Bool, hasCodeSignature: Bool) {
+    ) throws -> (cpuType: UInt32, alreadyPresent: Bool, hasCodeSignature: Bool, hasFrameworkRunPath: Bool) {
         guard data.count >= 32, try be32(data, 0) == 0xcffaedfe else {
             throw MachOLoadCommandEditError.unsupportedImage
         }
@@ -212,6 +220,7 @@ public enum MachOLoadCommandEditor {
         var cursor = 32
         var alreadyPresent = false
         var hasCodeSignature = false
+        var hasFrameworkRunPath = false
         for _ in 0..<commandCount {
             guard cursor <= commandEnd - 8 else { throw MachOLoadCommandEditError.malformedLoadCommand }
             let command = try le32(data, cursor)
@@ -220,6 +229,18 @@ public enum MachOLoadCommandEditor {
                 throw MachOLoadCommandEditError.malformedLoadCommand
             }
             if command == lcCodeSignature { hasCodeSignature = true }
+            if command == lcRpath {
+                guard size >= 12 else { throw MachOLoadCommandEditError.malformedLoadCommand }
+                let pathOffset = Int(try le32(data, cursor + 8))
+                guard pathOffset >= 12, pathOffset < size,
+                      let terminator = data[(cursor + pathOffset)..<(cursor + size)].firstIndex(of: 0),
+                      let path = String(data: data[(cursor + pathOffset)..<terminator], encoding: .utf8) else {
+                    throw MachOLoadCommandEditError.malformedLoadCommand
+                }
+                if path == "@executable_path/Frameworks" || path == "@loader_path/Frameworks" {
+                    hasFrameworkRunPath = true
+                }
+            }
             if command == lcLoadDylib || command == lcLoadWeakDylib ||
                 command == lcReexportDylib || command == lcLazyLoadDylib ||
                 command == lcLoadUpwardDylib {
@@ -239,7 +260,7 @@ public enum MachOLoadCommandEditor {
             cursor += size
         }
         guard cursor == commandEnd else { throw MachOLoadCommandEditError.malformedLoadCommand }
-        return (cpu, alreadyPresent, hasCodeSignature)
+        return (cpu, alreadyPresent, hasCodeSignature, hasFrameworkRunPath)
     }
 
     private static func patchThin(_ input: Data, command: Data) throws -> Data {
