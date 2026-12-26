@@ -199,3 +199,12 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - CodeDirectoryのTeam ID metadataをAppleの10文字英数字形式に限定し、不正な文字・長さを拒否。
 - Team ID形式不正を拒否するXCTestソースを追加。
 - この検査は署名metadata内の文字列形式確認のみであり、CMS署名・証明書チェーン・署名hashの真正性検証ではない。テスト未実行。
+
+## 2026-12-26 FairPlayed / BuildBox / Bootstrap追加調査
+
+- FairPlayedの公開READMEと主要ソースを確認。stock iPhone iOS 27.0.1での研究実績はあるが、標準手順はmacOS / Xcode / xcodebuild / xcrun devicectlと、対象IPAをhelper app bundleへビルド前に埋め込むことを要求。対象端末iOS 27.2.1での検証はなく、iPhone単体では利用できない。
+- FairPlayedのinstalled-app probeは実験コードとして存在するが、READMEはiOS 27でLaunchServices列挙が制限され、標準exportはembedded payload方式と説明。インストール済みMinecraftのpath指定だけで復号可能とは扱わない。
+- BuildBoxのREADMEはiPhone上でGitHub Actions compile / on-device signing / dylib injectionをうたうが、公開GitHub treeに注入実装ソースはなく、.p12とmatching .mobileprovisionが必要。SideStore公式Release Notes 0.6.2はcertificate import/exportを記載するが、mobileprovision exportは明記せず、SideStore issue #1190はmobileprovision export requestとしてopen。AppleのiOS bundle規則ではstandalone dylibはサポートされずFramework bundleが必要なため、BuildBoxを採用保留とした。
+- C Bootstrapに、BIModRegistration.descriptor.mod_idとCFBundleIdentifierの完全一致、および既存manifestと同じMOD ID形式の検査を追加。これによりload-order側のFramework IDと登録descriptorのIDの不一致を実行時に拒否する。
+- Cソースは未コンパイル、XCTestも未実行。Apple Frameworkの署名・ロードやMinecraft実機での動作は未検証。
+- GitHub Actionsは未使用。IPA作成段階の一度だけの許可まで温存。
