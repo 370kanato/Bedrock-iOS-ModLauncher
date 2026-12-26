@@ -182,7 +182,7 @@ public enum ZIPCentralDirectoryPreflight {
                     throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
                 }
                 let descriptorStart = localDataStart + Int(compressedSize)
-                let descriptorCandidates = [descriptorStart, descriptorStart + 4]
+                let descriptorCandidates = [descriptorStart + 4, descriptorStart]
                 var matchedEnd: Int?
                 for crcOffset in descriptorCandidates {
                     guard crcOffset >= descriptorStart,
