@@ -1,0 +1,82 @@
+import Foundation
+
+public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
+    case missingEmbeddedFramework(String)
+    case frameworkOutsideAppBundle(String)
+    case invalidFrameworkPath(String)
+    case duplicateFrameworkPath(String)
+
+    public var description: String {
+        switch self {
+        case .missingEmbeddedFramework(let id): return "Enabled MOD is not embedded in the app: \(id)"
+        case .frameworkOutsideAppBundle(let path): return "MOD Framework is not a direct child of the app Frameworks directory: \(path)"
+        case .invalidFrameworkPath(let path): return "MOD Framework path is missing, unsafe, or not a directory: \(path)"
+        case .duplicateFrameworkPath(let path): return "Multiple MODs resolve to the same Framework path: \(path)"
+        }
+    }
+}
+
+public struct ModRuntimeLoadEntry: Equatable, Sendable {
+    public let modID: String
+    public let version: String
+    public let displayName: String
+    public let frameworkURL: URL
+}
+
+public struct ModRuntimeLoadPlan: Equatable, Sendable {
+    public let selectedRootModIDs: [String]
+    public let entries: [ModRuntimeLoadEntry]
+    public var dependencyFirstModIDs: [String] { entries.map(\.modID) }
+}
+
+/// Maps saved root selections and installed manifests to Frameworks already embedded
+/// in the host app. Writable package directories are deliberately not load locations.
+public enum ModRuntimeLoadPlanBuilder {
+    public static func build(
+        configuration: ModActivationConfiguration,
+        installedManifests: [String: ModManifest],
+        embeddedFrameworkURLs: [String: URL],
+        appFrameworksDirectory: URL
+    ) throws -> ModRuntimeLoadPlan {
+        try ModManifestValidator.validateCatalog(installedManifests)
+        let orderedManifests = try ModDependencyResolver.resolve(
+            enabledModIDs: configuration.enabledModIDs,
+            manifests: installedManifests
+        )
+
+        let frameworksRoot = appFrameworksDirectory.standardizedFileURL
+        var usedPaths = Set<String>()
+        var entries: [ModRuntimeLoadEntry] = []
+
+        for manifest in orderedManifests {
+            guard let frameworkURL = embeddedFrameworkURLs[manifest.id] else {
+                throw ModRuntimeLoadPlanError.missingEmbeddedFramework(manifest.id)
+            }
+            let standardized = frameworkURL.standardizedFileURL
+            let parent = standardized.deletingLastPathComponent()
+            guard parent == frameworksRoot,
+                  standardized.pathExtension == "framework",
+                  standardized.lastPathComponent.count > ".framework".count else {
+                throw ModRuntimeLoadPlanError.frameworkOutsideAppBundle(standardized.path)
+            }
+            guard usedPaths.insert(standardized.path).inserted else {
+                throw ModRuntimeLoadPlanError.duplicateFrameworkPath(standardized.path)
+            }
+            let values = try standardized.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw ModRuntimeLoadPlanError.invalidFrameworkPath(standardized.path)
+            }
+            entries.append(ModRuntimeLoadEntry(
+                modID: manifest.id,
+                version: manifest.version,
+                displayName: manifest.name,
+                frameworkURL: standardized
+            ))
+        }
+
+        return ModRuntimeLoadPlan(
+            selectedRootModIDs: configuration.enabledModIDs.sorted(),
+            entries: entries
+        )
+    }
+}
