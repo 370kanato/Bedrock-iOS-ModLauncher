@@ -57,10 +57,11 @@ public struct IPAArchiveInspection: Sendable {
     public let signingPlan: IPASigningPlan
     public let bootstrapPatchReadiness: MachOPatchReadiness?
     public let bootstrapPatchReadinessError: String?
+    public let bootstrapLoadOrder: [String]?
 }
 
-/// Read-only IPA inspection. It reads Info.plist and streams only the main executable
-/// to a bounded private temporary file; it does not modify or re-sign the IPA.
+/// Read-only IPA inspection. It reads Info.plist and streams executable entries to
+/// bounded private temporary files; it does not modify or re-sign the IPA.
 public enum IPAArchiveInspector {
     public static let maximumArchiveEntries = 50_000
     public static let maximumArchiveBytes: UInt64 = 2 * 1_024 * 1_024 * 1_024
@@ -322,7 +323,7 @@ public enum IPAArchiveInspector {
             )
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(
-                "Bootstrap load-order inspection failed: \\(error)"
+                "Bootstrap load-order inspection failed: \(error)"
             )
         }
 
@@ -355,7 +356,8 @@ public enum IPAArchiveInspector {
             embeddedFrameworks: embeddedFrameworks,
             signingPlan: signingPlan,
             bootstrapPatchReadiness: bootstrapPatchReadiness,
-            bootstrapPatchReadinessError: bootstrapPatchReadinessError
+            bootstrapPatchReadinessError: bootstrapPatchReadinessError,
+            bootstrapLoadOrder: bootstrapLoadOrder
         )
     }
 
