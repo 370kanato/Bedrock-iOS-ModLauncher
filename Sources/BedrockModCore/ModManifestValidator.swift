@@ -40,19 +40,19 @@ public enum ModManifestValidator {
         guard manifest.schemaVersion == 1 else {
             throw ModManifestValidationError.unsupportedSchemaVersion(manifest.schemaVersion)
         }
-        guard matches(manifest.id, expression: idExpression) else {
+        guard manifest.id.utf8.count <= 128, matches(manifest.id, expression: idExpression) else {
             throw ModManifestValidationError.invalidID(manifest.id)
         }
-        guard !manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        guard !manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, manifest.name.utf8.count <= 128 else {
             throw ModManifestValidationError.emptyName
         }
-        guard matches(manifest.version, expression: versionExpression) else {
+        guard manifest.version.utf8.count <= 64, matches(manifest.version, expression: versionExpression) else {
             throw ModManifestValidationError.invalidVersion(manifest.version)
         }
 
         var dependencyIDs = Set<String>()
         for dependency in manifest.dependencies {
-            guard matches(dependency.id, expression: idExpression), !dependency.version.isEmpty else {
+            guard dependency.id.utf8.count <= 128, matches(dependency.id, expression: idExpression), !dependency.version.isEmpty, dependency.version.utf8.count <= 64 else {
                 throw ModManifestValidationError.invalidDependency(dependency.id)
             }
             guard dependency.id != manifest.id else {
@@ -65,7 +65,7 @@ public enum ModManifestValidator {
 
         var conflictIDs = Set<String>()
         for id in manifest.conflicts {
-            guard matches(id, expression: idExpression) else {
+            guard id.utf8.count <= 128, matches(id, expression: idExpression) else {
                 throw ModManifestValidationError.invalidID(id)
             }
             guard id != manifest.id else { throw ModManifestValidationError.selfConflict }
