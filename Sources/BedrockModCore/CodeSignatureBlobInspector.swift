@@ -136,6 +136,15 @@ public enum CodeSignatureBlobInspector {
               hashOffset >= minimumHeaderSize, hashOffset <= length else {
             throw CodeSignatureInspectionError.malformedCodeDirectory
         }
+        let specialBytes = UInt64(specialSlots) * UInt64(hashSize)
+        let codeBytes = UInt64(codeSlots) * UInt64(hashSize)
+        guard UInt64(hashOffset) >= specialBytes,
+              UInt64(hashOffset) - specialBytes >= UInt64(minimumHeaderSize),
+              UInt64(hashOffset) + codeBytes <= UInt64(length) else {
+            throw CodeSignatureInspectionError.malformedCodeDirectory
+        }
+        let hashStart = UInt64(hashOffset) - specialBytes
+        let hashEnd = UInt64(hashOffset) + codeBytes
         let identifier = try cString(data, range: (offset + identOffset)..<(offset + length))
         guard !identifier.isEmpty, identifier.utf8.count <= 255 else {
             throw CodeSignatureInspectionError.invalidIdentifier
@@ -163,15 +172,6 @@ public enum CodeSignatureBlobInspector {
         } else {
             teamIdentifier = nil
         }
-        let specialBytes = UInt64(specialSlots) * UInt64(hashSize)
-        let codeBytes = UInt64(codeSlots) * UInt64(hashSize)
-        guard UInt64(hashOffset) >= specialBytes,
-              UInt64(hashOffset) - specialBytes >= UInt64(minimumHeaderSize),
-              UInt64(hashOffset) + codeBytes <= UInt64(length) else {
-            throw CodeSignatureInspectionError.malformedCodeDirectory
-        }
-        let hashStart = UInt64(hashOffset) - specialBytes
-        let hashEnd = UInt64(hashOffset) + codeBytes
         let identifierOffset = UInt64(identOffset)
         guard identifierOffset < hashStart || identifierOffset >= hashEnd else {
             throw CodeSignatureInspectionError.malformedCodeDirectory
