@@ -114,3 +114,24 @@ HynisLoaderの非脱獄手順は、Minecraft IPAにdylibを注入し、注入後
 - https://github.com/HynisDev/HynisLoader/blob/main/ZipHandler.m
 - https://github.com/HynisDev/HynisLoader/blob/main/Makefile
 - https://github.com/Lessica/TrollFools
+## Apple一次資料による署名・Framework条件の再確認（2026-12-26）
+
+Apple Platform SecurityのiOS/iPadOS/tvOS/watchOS/visionOS向け説明では、実行可能コードはApple発行証明書で署名される必要があり、アプリに埋め込まれたFrameworkのコード署名はTeam IDで検証される。プロセスがリンクする動的ライブラリは、Appleのplatform libraryか、ホスト実行ファイルと同じTeam IDを持つ必要がある。
+
+Apple Technical Note TN2435は、iOSアプリで標準Framework bundleを埋め込む手順を説明し、iOSではFramework bundle外の単独 `.dylib` はサポート対象外としている。AppleのBundle配置資料も、iOSではthird-party Frameworkをサポートする一方、standalone dynamic libraryはサポートしないと明記する。
+
+このため、実装方針を次のように限定する。
+
+- BootstrapとMODは、Minecraft本体の `App.app/Frameworks/` にFramework bundleとして事前に配置する。
+- Bootstrap / MOD FrameworkはMinecraft本体と同じTeam IDで署名する。
+- インストール後にDocuments等へネイティブ実行ファイルをコピーしてロードする設計は採用しない。
+- MOD追加・削除はIPA再構築・再署名・再インストールが必要。アプリ内のON/OFFは、インストール時に埋め込まれたFramework群からロード対象を選ぶ設定に限定する。
+- SideStoreで独立ランチャーを署名しただけでは、Minecraft本体のTeam ID・entitlements・プロセス境界は変わらない。Bootstrapを実行するには、Minecraft IPA自体を変更して同じ署名identityで再署名する別工程が必要。
+
+参照:
+- Apple Platform Security — App code signing process: https://support.apple.com/guide/security/app-code-signing-process-sec7c917bf14/web
+- Apple Developer Technical Note TN2435 — Embedding Frameworks In An App: https://developer.apple.com/library/archive/technotes/tn2435/
+- Apple Developer Documentation — Placing content in a bundle: https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- Apple Core Foundation — CFBundleLoadExecutable: https://developer.apple.com/documentation/corefoundation/cfbundleloadexecutable
+
+これらは署名とbundle構造の一般条件を示す一次資料であり、Minecraft iOSの内部関数hook、任意C++ MOD ABI、iOS 27.2.1でのMinecraft起動・実行成功を保証するものではない。
