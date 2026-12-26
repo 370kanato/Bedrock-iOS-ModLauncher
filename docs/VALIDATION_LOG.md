@@ -171,3 +171,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
 
 - IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
+
+## 2026-12-26 Universal Mach-O table hardening
+
+- MachOPatchReadinessInspectorのFAT32/FAT64 slice table検査で、同一CPU typeの重複エントリーとslice領域の重複を拒否するよう変更。
+- MachOLoadCommandEditor側にも同一CPU typeの重複拒否を追加。従来のslice境界・alignment・重複領域チェックと合わせ、editorとread-only preflightの判定差を縮小。
+- 重複architecture / overlapping sliceを拒否するXCTestソースを追加。Mach-O editor側にも重複architecture拒否テストを追加。
+- テストfixtureは合成Universal Mach-Oであり、XCTest未実行。FAT32/FAT64実データ、Apple toolchain、Minecraft実バイナリでの検証は未実施。
