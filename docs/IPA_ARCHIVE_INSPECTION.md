@@ -33,3 +33,7 @@ Status: source implementation and synthetic ZIP tests are present. They have not
 - Mach-O executable parser tests for arm64, non-MH_EXECUTE, missing arm64, malformed load-command bounds, linked dylib names, runpaths, and signature-blob presence.
 
 The IPA report also exposes `bootstrapLoadCommandPresent`, `bootstrapFrameworkRunPathPresent`, `embeddedBootstrapFramework`, `bootstrapLoadOrder`, and `bootstrapBundleLayoutLooksComplete`. The latter is only a structural summary: it requires the Bootstrap LC_LOAD_DYLIB, an app-level Frameworks search path, exactly one embedded Bootstrap Framework with matching Team ID metadata, parseable CodeResources plists, and an embedded load-order file. It does not cryptographically verify signatures, entitlements, or provisioning authorization.
+
+## ZIP payload integrity
+
+The IPA inspector streams Info.plist, the main executable, embedded Framework Info.plist/executables, CodeResources and Bootstrap load-order data through ZIPFoundation. Each direct `Archive.extract` result is now compared with `Entry.checksum`; a payload whose decompressed CRC32 differs from the central-directory/data-descriptor checksum is rejected. This complements raw local-header / central-directory CRC and size agreement checks. It is not a cryptographic publisher-authentication mechanism; the IPA's Apple code signature still requires separate cryptographic verification, which is not implemented.
