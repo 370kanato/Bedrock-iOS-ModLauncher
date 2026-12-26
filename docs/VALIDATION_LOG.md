@@ -159,3 +159,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
 
 **残る実行ゲート:** ZIPFoundationを含むSwift package全体の `swift test`、Mach-O editorとC Bootstrapのコンパイル、iOS SDK/Xcodeビルド、iPhone実機、IPA編集・再署名・Minecraft起動・MOD実行は未実施。
+
+
+## 2026-12-26 manifest ID境界チェック追記
+
+- NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は115件。
+- 追加テストは未実行。ソースレビューとGitHub再取得のみ。
