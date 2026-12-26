@@ -128,7 +128,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - JSON SchemaがMOD versionのprerelease/build metadataを許していた一方、Swift validatorは数値3要素のみを許可していたため、Schemaを実装に合わせ、version/id/name/dependencyの文字数上限も一致させた。
 - ModPackageInspectorがtarget/loader/capabilities/signatureなどSchema必須項目を十分に検査していなかったため、必須項目・許可キー・値の制約を検証する処理を追加し、テストfixtureとAndroid target拒否テストを更新した。
 - IPABootstrapLoadOrderInspectorTestsに正常順序と6種類の異常系を追加。IPAArchiveInspectorTestsのload-order改行fixtureとModPackageInspectorTestsの失敗診断interpolationを修正した。
-- Bootstrap仕様書・ロードマップのGitHub Actions方針を「Actionsは使用しない」に統一した。READMEの実装索引と現状日付も更新した。
+- Bootstrap仕様書・ロードマップのGitHub Actions方針を「通常は使わず、実際のIPA作成時に必要なら事前通知して一度だけ使用」に統一した。READMEの実装索引と現状日付も更新した。
 - 変更はGitHub上で保存後に再取得し、内容反映を確認した。
 - **この監査ではswift test、Xcode build、Apple CoreFoundation branch compile、iPhone実機テストを実行していない。** 新規テストも未実行であり、PASSとは扱わない。
 
@@ -155,7 +155,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 最終棚卸し
 
 - GitHub recursive treeでtracked file 90件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
-- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
+- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク74件も欠落0件。
 - XCTestソース内の `func test...` はtracked test file 20件に合計145件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
