@@ -40,7 +40,8 @@ typedef struct BIModHostAPI {
 
     void (*log)(void *user_data, int level, const char *message);
     const char *(*get_game_version)(void *user_data);
-    const char *(*get_mod_data_directory)(void *user_data);
+    /* Returns a host-owned per-MOD directory path; NULL means unavailable. Do not free it. */
+    const char *(*get_mod_data_directory)(const BIModInstance *instance, void *user_data);
 } BIModHostAPI;
 
 typedef struct BIModDescriptor {
