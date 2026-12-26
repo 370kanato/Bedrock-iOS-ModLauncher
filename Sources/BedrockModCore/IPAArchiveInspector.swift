@@ -58,11 +58,34 @@ public struct IPAArchiveInspection: Sendable {
     public let bootstrapPatchReadiness: MachOPatchReadiness?
     public let bootstrapPatchReadinessError: String?
     public let bootstrapLoadOrder: [String]?
+
+    public var bootstrapLoadCommandPresent: Bool {
+        mainExecutable.arm64Dependencies.contains(IPAArchiveInspector.bootstrapInstallName)
+    }
+
+    public var embeddedBootstrapFramework: IPAEmbeddedFrameworkSummary? {
+        embeddedFrameworks.frameworks.first {
+            $0.installName == IPAArchiveInspector.bootstrapInstallName && $0.inspectionError == nil
+        }
+    }
+
+    /// Structural readiness only; code-signature cryptography and device acceptance are not verified.
+    public var bootstrapBundleLayoutLooksComplete: Bool {
+        guard let framework = embeddedBootstrapFramework else { return false }
+        return bootstrapLoadCommandPresent &&
+            bootstrapLoadOrder != nil &&
+            framework.teamIdentifierMatchesHost == true &&
+            framework.hasCodeResources &&
+            framework.codeResourcesIsValidPropertyList == true &&
+            embeddedFrameworks.appCodeResourcesPresent &&
+            embeddedFrameworks.appCodeResourcesIsValidPropertyList == true
+    }
 }
 
 /// Read-only IPA inspection. It reads Info.plist and streams executable entries to
 /// bounded private temporary files; it does not modify or re-sign the IPA.
 public enum IPAArchiveInspector {
+    public static let bootstrapInstallName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
     public static let maximumArchiveEntries = 50_000
     public static let maximumArchiveBytes: UInt64 = 2 * 1_024 * 1_024 * 1_024
     public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
@@ -298,8 +321,7 @@ public enum IPAArchiveInspector {
             )
         }
 
-        let bootstrapInstallName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
-        let bootstrapLoadCommandBytes = (24 + bootstrapInstallName.utf8.count + 1 + 7) & ~7
+        let bootstrapLoadCommandBytes = (24 + Self.bootstrapInstallName.utf8.count + 1 + 7) & ~7
         let bootstrapPatchReadiness: MachOPatchReadiness?
         let bootstrapPatchReadinessError: String?
         do {
