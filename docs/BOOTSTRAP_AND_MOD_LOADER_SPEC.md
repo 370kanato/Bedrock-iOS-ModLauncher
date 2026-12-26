@@ -1,6 +1,6 @@
 # Minecraft内Bootstrap / ネイティブMODローダー実装仕様（設計ドラフト）
 
-最終更新: 2026-12-25
+最終更新: 2026-12-26
 状態: 設計ドラフト。C Bootstrap loaderの初期ソースを追加したが、iOS build、Minecraft IPA改変、Minecraft内起動、実MOD実行は未検証。
 
 ## 目的
@@ -20,11 +20,14 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - Bootstrap FrameworkとMOD Frameworkを同じTeam IDで署名する。
 - Mach-Oの依存ロードコマンドを更新し、Minecraft IPAを再パッケージする。
 - provisioning profile/entitlementsとの整合を検査し、署名済みIPAをインストール可能な形にする。
-- Documents等の書き込み可能領域に有効MODリスト、ログ、プロファイルを保存する。
+- ランチャー自身のDocumentsにenabled root MOD IDを保存する。
+- dependency-first load orderを `BedrockIOSMods/load-order.txt` としてIPA内へ配置し、署名・再インストールする。
 
 ### Minecraft内Bootstrap Framework
 - Minecraftのプロセス内で起動する。
-- Documents等から有効MODリストを読む。
+- app bundle内の署名済み `BedrockIOSMods/load-order.txt` を読む。
+- CFBundleIdentifierがMOD IDと一致する最上位Framework bundleを見つける。
+- load-orderの順序でbatch loadし、失敗時はこのbatchで有効化したMODをreverse-order rollbackする。
 - Minecraft bundle内のFrameworksディレクトリに存在するMOD Frameworkだけを候補にする。
 - Framework bundleを開き、実行ファイルURLを取得する。
 - iOS対応のFrameworkロード方法（CFBundle/NSBundle、またはApple DTSの説明に沿ったFramework executableのdlopen）を使う。
@@ -40,7 +43,11 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
 - game version APIは未確立のためNULLを返す。mod data pathはDocuments配下のbase path候補を返す。
-- constructorはログ出力のみ。DocumentsのenabledMods設定読込、Framework自動列挙、依存解決、Minecraft内部hookはまだない。
+- constructorはログ出力後、署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
+- batch load失敗時は今回有効化したMODだけをreverse-orderでdisable/unloadする。
+- 一度disableしたFrameworkはCFBundleを保持し、同一ゲームプロセス内で再enableできる設計。32個のdistinct MOD Frameworkを上限とする。
+- 起動順序ファイルがない場合はMODなしで通常起動を続ける。
+- C constructor / CoreFoundation branchは未コンパイル・未実機検証。ゲームAPI hookは未実装。
 - iOS branchはCoreFoundation / CFBundle / os_logを使う。Linux test用にnon-Apple stubを置いたが、どちらのbranchもまだコンパイル・実行確認していない。
 - Swift Packageのdynamic productがiOS上で正規のFramework bundleとして出力されるか未確認。単なるstandalone dylibをMinecraftに配置する設計ではない。
 
@@ -52,7 +59,9 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - app bundleは実行時にread-only。DocumentsへFrameworkを展開して実行する設計にはしない。
 - 実行コードはApple-issued certificateで署名され、Minecraft本体と同じTeam IDを満たす必要がある。
 - MOD追加・削除はIPAの再構築・再署名・再インストールを伴う。
-- MOD ON/OFFは、IPA内に既に同梱されたFrameworkのうちどれを起動時に有効化するかをDocuments内設定で切り替える案とする。
+- MOD ON/OFFの保存先はランチャー自身のDocuments。ランチャーとMinecraftは別sandboxのため、MinecraftのDocumentsへ直接共有できない。
+- 現時点の起動時選択はIPA内の署名済みload-order file。選択変更にはIPA再構築・再署名・再インストールが必要。live shared configやin-game toggle UIは未実装。
+- Bootstrap APIにはruntime disable/re-enable callbackがあるが、これを呼ぶゲーム内UIは未実装。
 - iOSではApp Extensionやnested bundle内へ第三者Frameworkを置かず、アプリbundle最上位へ配置する。
 
 Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksURL と Bundle(url:).executableURL から解決し、Frameworkを実行時ロードする方法を説明している。参照は ON_DEVICE_IPA_INJECTION_RESEARCH.md を参照。
@@ -63,9 +72,9 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 2. Bootstrap Frameworkの初期化関数が実行される。
 3. Bootstrapは自身の二重初期化を防止する。
 4. ゲームバージョン・CPU ABI・Bootstrap API versionを確認する。
-5. Documentsの設定ファイルを安全に読み込む。欠損・破損時は全MOD無効でゲーム起動を妨げない。
-6. IPA内のFrameworks一覧とmanifest catalogを照合する。
-7. 有効MODの依存関係を解決し、トポロジカル順序でロードする。
+5. app bundle内のload-order.txtを安全に読み込む。欠損時は全MOD無効で通常起動する。
+6. IPA内のFrameworks一覧からCFBundleIdentifierがload-order IDと一致するFrameworkを照合する。
+7. ランチャーが事前計算したdependency-first順序を使う。
 8. Framework bundleの実行ファイルを取得し、署名/Team ID整合性を前提としてロードする。
 9. BIModGetRegistration を取得し、struct_size、ABI major/minor、ID、callback必須性を検証する。
 10. load を呼び、成功したものだけを enable する。
@@ -85,7 +94,7 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 
 ## MOD ON/OFFとインストール状態
 
-Documentsの設定例:
+ランチャー側の選択設定例（MinecraftのDocumentsと共有されるものではない）:
 
 ```json
 {
@@ -96,8 +105,8 @@ Documentsの設定例:
 }
 ```
 
-- ON: 同梱済みMOD Frameworkをロード対象にする。
-- OFF: Frameworkをロードせず、依存MODが必須ならその依存チェーンも無効にする。
+- ON: ランチャー設定にIDを追加し、load-order.txtを再生成する。
+- OFF: ランチャー設定からIDを削除し、依存解決後のload-order.txtを再生成する。
 - 追加: .iosmodを検査し、IPAへFrameworkを組み込み、署名し直して再インストールする。
 - 削除: 次回IPAからFrameworkを除外し、プロファイル設定も更新する。
 - IPA再構築前に元のMinecraft bundle ID、URL scheme、必要なentitlementsを保つ。認証に必要な情報を改変・回避しない。
@@ -109,7 +118,7 @@ Documentsの設定例:
 - 不正manifest/ハッシュ不一致/署名不一致/ABI major不一致: 当該MODをロードしない。
 - MODのload失敗: そのMODの依存先・依存元を記録し、独立MODのロード継続を試みる。
 - MOD callbackは例外・クラッシュを隔離できない可能性がある。ネイティブコードはホストプロセスをクラッシュさせ得るため、信頼できるMODのみ許可する。
-- 無効化は将来の起動から適用する。実行中のFrameworkを安全にunloadできると仮定しない。
+- 署名済みload-orderの変更は再インストール後の起動から適用する。実行中のFrameworkを安全にunloadできると仮定しない。C APIはcallbacksのdisable/unloadを行うが、UI・game-thread安全性は未検証。
 
 ## 最小実証の合格条件
 
