@@ -204,7 +204,7 @@ public enum IPAEmbeddedFrameworkInspector {
             throw IPAArchiveInspectionError.invalidMainExecutable("Framework executable exceeds inspection limit")
         }
         let temporaryDirectory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("ipa-framework-inspection-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("ipa-framework-inspection-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
 
