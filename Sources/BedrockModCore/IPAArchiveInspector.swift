@@ -54,6 +54,7 @@ public struct IPAArchiveInspection: Sendable {
     public let codeSignature: EmbeddedCodeSignatureSummary?
     public let codeSignatureIdentifierMatchesBundleIdentifier: Bool?
     public let embeddedFrameworks: IPAEmbeddedFrameworkInspection
+    public let signingPlan: IPASigningPlan
 }
 
 /// Read-only IPA inspection. It reads Info.plist and streams only the main executable
@@ -293,6 +294,21 @@ public enum IPAArchiveInspector {
             )
         }
 
+        let signingPlan: IPASigningPlan
+        do {
+            signingPlan = try IPASigningPlanBuilder.build(
+                appBundlePath: appRoot,
+                frameworkPaths: embeddedFrameworks.frameworks.map(\.bundlePath) +
+                    embeddedFrameworks.extensionFrameworkPaths,
+                dynamicLibraryPaths: embeddedFrameworks.dynamicLibraryPaths,
+                appExtensionPaths: embeddedFrameworks.appExtensionPaths
+            )
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(
+                "Signing order plan could not be built: \\(error)"
+            )
+        }
+
         return IPAArchiveInspection(
             appBundlePath: appRoot,
             bundleIdentifier: bundleIdentifier,
@@ -303,7 +319,8 @@ public enum IPAArchiveInspector {
             mainExecutable: mainExecutable,
             codeSignature: codeSignature,
             codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches,
-            embeddedFrameworks: embeddedFrameworks
+            embeddedFrameworks: embeddedFrameworks,
+            signingPlan: signingPlan
         )
     }
 
