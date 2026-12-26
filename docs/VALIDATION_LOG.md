@@ -154,8 +154,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 最終棚卸し
 
-- GitHub recursive treeでtracked file 90件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
-- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク74件も欠落0件。
+- GitHub recursive treeでtracked file 91件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
+- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク75件も欠落0件。
 - XCTestソース内の `func test...` はtracked test file 20件に合計145件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは現時点で未使用。IPA作成時に必要なら事前通知して一度だけ使用する。
@@ -259,3 +259,12 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 ZIP payload CRC XCTest再集計
 
 - Info.plist / main executable / embedded Framework executable / Bootstrap load-order payload CRC検査のXCTestを4件追加。前回141件からtracked XCTest method宣言数は145件。すべて未実行。
+
+## 2026-12-26 iPhone単体IPA取得・注入経路の再調査
+
+- Decryptonite v0.8.44（2026-12-24）の公開Release / READMEを確認。購入済みApp StoreアプリをiPhone上で取得・復号しclean IPAを保存すると説明。iOS17+、購入Apple ID、pairing file、built-in tunnelが必要。public betaで、GitHub treeに実装ソースはなく、Apple ID / pairing data取扱いを独立監査できない。iOS27.2.1 / Minecraftで未検証。
+- BuildBox v2.0.2 Release Notesは.deb / .zip tweak packからdylib / framework / bundleを注入し署名する機能を説明。v2.2.0はApple ID署名またはcertificate pair Signing Identityを追加。v2.2.1はinstall server修正だがIPA assetなし。注入・署名の実装ソースは公開treeで確認できないため、Framework bundle配置と署名結果は未検証。
+- SideStore 0.7.0-alphaのProfilePortalDetailView.swiftで「Download Profile (.mobileprovision)」ボタンと共有シートを確認。0.6.4はsign-in broken、0.7.0-alphaのrelease notesは503問題修正を記載。ユーザーの現在のSideStore版は不明。
+- iPhone単体の候補pipeline（Decryptonite → BuildBox .deb injection / re-sign → output IPA static inspection）をdocs/ON_DEVICE_IPA_PIPELINE.mdに整理。Minecraftへ進む前に小さなtest Host app + Frameworkで検証する。
+- Decryptonite / BuildBoxはclosed-sourceのため安全性・出力形式は未検証。Apple ID password / pairing file / private keyをチャットへ共有させない。
+- Actions未使用。ユーザー許可の一度だけのActions実行枠は温存。
