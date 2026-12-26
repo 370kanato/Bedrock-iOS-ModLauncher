@@ -88,7 +88,7 @@ public enum ModRuntimeLoadPlanBuilder {
                 let inspection = try FrameworkBundleInspector.inspect(frameworkAt: standardized)
                 guard inspection.bundleIdentifier == manifest.id else {
                     throw ModRuntimeLoadPlanError.invalidEmbeddedFramework(
-                        "Framework CFBundleIdentifier does not match MOD ID \\(manifest.id)"
+                        "Framework CFBundleIdentifier does not match MOD ID \(manifest.id)"
                     )
                 }
             } catch let error as ModRuntimeLoadPlanError {
