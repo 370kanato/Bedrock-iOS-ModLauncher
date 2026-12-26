@@ -5,6 +5,10 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/one-shot-ipa-validation.yml"
+      - "Sources/BedrockModCore/**"
+      - "Sources/BedrockBootstrap/**"
+      - "Tests/**"
+      - "BedrockBootstrap.xcodeproj/**"
 
 permissions:
   contents: read
