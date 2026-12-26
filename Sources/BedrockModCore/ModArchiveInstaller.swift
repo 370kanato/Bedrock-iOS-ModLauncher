@@ -50,11 +50,11 @@ public enum ModArchiveInstaller {
             throw ModArchiveInstallError.unreadableArchive
         }
 
-        // Snapshot the selected archive into the app-controlled install directory.
+        // Snapshot the selected archive into the app-private temporary directory.
         // Both preflight and extraction consume this exact snapshot: validating the
         // picker URL and reopening it later leaves a replacement race between
         // validation, ZIPFoundation enumeration, and unzip.
-        let archiveSnapshot = parent.appendingPathComponent(
+        let archiveSnapshot = fileManager.temporaryDirectory.appendingPathComponent(
             ".iosmod-archive-\(UUID().uuidString).zip",
             isDirectory: false
         )
