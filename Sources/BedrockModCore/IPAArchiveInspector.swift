@@ -293,7 +293,7 @@ public enum IPAArchiveInspector {
             )
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(
-                "Embedded Framework inspection failed: \\(error)"
+                "Embedded Framework inspection failed: \(error)"
             )
         }
 
@@ -324,7 +324,7 @@ public enum IPAArchiveInspector {
             )
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(
-                "Signing order plan could not be built: \\(error)"
+                "Signing order plan could not be built: \(error)"
             )
         }
 
