@@ -19,6 +19,7 @@ public struct IPAEmbeddedFrameworkInspection: Equatable, Sendable {
     public let appCodeResourcesPresent: Bool
     public let appCodeResourcesIsValidPropertyList: Bool?
     public let frameworks: [IPAEmbeddedFrameworkSummary]
+    public let extensionFrameworkPaths: [String]
     public let misplacedFrameworkPaths: [String]
     public let looseDynamicLibraryPaths: [String]
     public var allFrameworksHaveCodeResources: Bool { frameworks.allSatisfy(\.hasCodeResources) }
@@ -54,15 +55,27 @@ public enum IPAEmbeddedFrameworkInspector {
             throw IPAArchiveInspectionError.invalidMainExecutable("IPA contains too many embedded Framework bundles")
         }
 
-        let misplaced = Set(entriesByPath.keys.compactMap { path -> String? in
+        let allFrameworkPaths = Set(entriesByPath.keys.compactMap { path -> String? in
             guard path.hasPrefix(appBundlePath + "/") else { return nil }
             let components = path.split(separator: "/")
             guard let index = components.firstIndex(where: { $0.hasSuffix(".framework") }),
                   components[index].count > ".framework".count else { return nil }
-            let frameworkPath = components.prefix(index + 1).joined(separator: "/")
-            guard !frameworkPath.hasPrefix(frameworkPrefix) else { return nil }
-            return frameworkPath
-        }).sorted()
+            return components.prefix(index + 1).joined(separator: "/")
+        })
+        let extensionRoots = Set(entriesByPath.keys.compactMap { path -> String? in
+            guard path.hasPrefix(appBundlePath + "/") else { return nil }
+            let components = path.split(separator: "/")
+            guard let index = components.firstIndex(where: { $0.hasSuffix(".appex") }) else { return nil }
+            return components.prefix(index + 1).joined(separator: "/")
+        })
+        let extensionFrameworks = allFrameworkPaths.filter { frameworkPath in
+            extensionRoots.contains { extensionRoot in
+                frameworkPath.hasPrefix(extensionRoot + "/Frameworks/")
+            }
+        }.sorted()
+        let misplaced = allFrameworkPaths.filter { frameworkPath in
+            !frameworkPath.hasPrefix(frameworkPrefix) && !extensionFrameworks.contains(frameworkPath)
+        }.sorted()
         let looseDylibs = entriesByPath.keys.filter { path in
             path.hasPrefix(frameworkPrefix) && path.lowercased().hasSuffix(".dylib")
         }.sorted()
@@ -155,6 +168,7 @@ public enum IPAEmbeddedFrameworkInspector {
             appCodeResourcesPresent: appCodeResources.present,
             appCodeResourcesIsValidPropertyList: appCodeResources.valid,
             frameworks: summaries,
+            extensionFrameworkPaths: extensionFrameworks,
             misplacedFrameworkPaths: misplaced,
             looseDynamicLibraryPaths: looseDylibs
         )
