@@ -60,7 +60,13 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 依存dylib / runpath / signature blobの検査テストソースを追加。
 - SideSign / CodeSignKitの公開Swift実装を監査。AppBundleSignerがprofile・entitlementsを準備し、CodeSignerがnested Framework / dylib→app extension→main appの順で署名、bundleのCodeResourcesも生成することを確認。実装は有力候補だが、SideSign READMEはGPL-3.0、CodeSignKitはAGPL-3.0 LICENSEを含むためライセンス確認前の依存追加は保留。
 - CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
-- Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理を追加。ゲームバージョン取得・Minecraft内部hook・自動起動設定は未実装。
+- Bootstrapで同一Frameworkのdisable後の再enableを可能にするため、Framework URL / CFBundleを保持し、inactive MODのload/enable callbackを再実行する処理を追加。
+- Bootstrap batch-load APIを追加。依存順のURL列を受け取り、途中失敗時は今回新たにactiveにしたMODのみを逆順rollbackする。
+- Bootstrap constructorがapp bundle内BedrockIOSMods/load-order.txtを読み、CFBundleIdentifierとMOD IDが一致する最上位Frameworkを探してbatch-loadする初期処理を追加。
+- MOD package inspectionでFramework CFBundleIdentifierがmod.jsonのidと一致することを必須化。load-order IDとFrameworkの対応を一意にする。
+- IPABootstrapLoadOrderInspectorを追加。UTF-8 / ID syntax / duplicate / 32件上限 / matching embedded Frameworkを検査。
+- ModRuntimeLoadPlanにdependency-first ID列をload-order.txtとしてexportする機能を追加。選択変更はIPA再構築・再署名・再インストールが必要で、launcherとMinecraft間のlive sandbox共有ではない。
+- Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理、inactive Framework再enable、transactional batch load/rollback、署名済みload-order.txtからのconstructor自動起動sourceを追加。iOS compile / Minecraft runtimeは未検証。ゲームバージョン取得・Minecraft内部hook・in-game toggle UIは未実装。
 - BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
 
 ## 追加で実行したローカル検証
@@ -73,6 +79,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 | ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
 | ModRuntimeLoadPlanBuilder | 追加テストソースのみ | 未実行 | 依存解決・embedded Framework URLの実機/Packageテストは未実行 |
+| ModActivationStore / ModRuntimeLoadPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundation。テストソースのtypecheckのみ |
+| Bootstrap C auto-start / batch load | source review | 未実行 | Apple CoreFoundation branchのcompile/runtime未確認 |
 
 ## 未実施
 
@@ -89,6 +97,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - SideSign/CodeSignKitのライセンス適合性・実機組み込み判断（GPL-3.0 / AGPL-3.0のため依存追加保留）
 - exported symbolの関数型・ABI構造体・callbackの実行検証
 - BedrockBootstrap C targetのLinux / iOS compileおよびlink-level test実行
+- Apple CoreFoundation branchの構文・API availability・CFBundle resource lookupを確認
 - Xcode / iOS SDKを使ったiOSターゲットビルド
 - iPhone 16e / iOS 27.2.1でのインストール
 - SideStoreでのIPA再署名・インストール検証
@@ -100,4 +109,4 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 判定
 
-追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。IPAEmbeddedFrameworkInspectorはFramework配置とCodeResources plistの構造を読むだけで、CodeDirectory hash / CMS / certificate chain / entitlement authorizationの検証はしない。IPASigningPlanBuilderは署名順序を示すだけで、実際の署名処理は行わない。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
+追加実装・テストはGitHubにソースを追加した段階であり、実行済みとは扱わない。ZIPFoundationを含むフルパッケージ、iOSアプリ本体、ゲーム内ローダーは未ビルドまたは未実機検証。Mach-O exported symbol検査は静的な名前の存在確認のみで、関数のABI適合や実行可能性を証明しない。IPA inspectorも構造とmain executable headerを読むだけで、コード署名・entitlements・Team IDの検証はしない。Mach-O patch preflightは必要なheader paddingの推定だけで、実際のload command編集・再署名可能性を保証しない。IPAEmbeddedFrameworkInspectorはFramework配置とCodeResources plistの構造を読むだけで、CodeDirectory hash / CMS / certificate chain / entitlement authorizationの検証はしない。IPASigningPlanBuilderは署名順序を示すだけで、実際の署名処理は行わない。IPABootstrapLoadOrderInspectorは埋め込み順序ファイルの構造検査のみで、Bootstrapの実行を保証しない。C Bootstrapのconstructor自動ロード・batch rollback・再enable処理はソース追加段階で、Apple CoreFoundation branchのコンパイルも未確認。CodeSignatureBlobInspectorは署名blobのmetadata parserであり、署名の真正性・hash一致・Team IDの信頼性・entitlement許可は検証しない。SideSign/CodeSignKitの実装監査はソース読解のみで、iPhone上でのbuild・実署名・Minecraft起動を検証したものではない。MachOCodeSignatureBlobLocatorはLC_CODE_SIGNATUREを位置特定するだけで、署名検証を行わない。ZIP64は現行の初期仕様では非対応。
