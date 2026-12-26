@@ -141,10 +141,25 @@ public enum MachOLoadCommandEditor {
     private static func validateInstallName(_ value: String) throws {
         guard value.utf8.count >= 16, value.utf8.count <= 1024,
               value.hasPrefix("@rpath/"),
-              value.contains(".framework/"),
-              !value.contains(".."),
               !value.contains("\\"),
               !value.unicodeScalars.contains(where: { $0.value == 0 || CharacterSet.controlCharacters.contains($0) }) else {
+            throw MachOLoadCommandEditError.invalidInstallName
+        }
+        let components = value.dropFirst("@rpath/".count).split(separator: "/", omittingEmptySubsequences: false)
+        guard components.count == 2 else { throw MachOLoadCommandEditError.invalidInstallName }
+        let framework = String(components[0])
+        let executable = String(components[1])
+        let suffix = ".framework"
+        guard framework.hasSuffix(suffix),
+              framework.count > suffix.count,
+              !executable.isEmpty,
+              [framework, executable].allSatisfy({ component in
+                  let bytes = component.utf8
+                  return bytes.allSatisfy {
+                      (65...90).contains($0) || (97...122).contains($0) ||
+                      (48...57).contains($0) || $0 == 46 || $0 == 95 || $0 == 45
+                  } && !component.contains("..") && component != "." && component != ".."
+              }) else {
             throw MachOLoadCommandEditError.invalidInstallName
         }
     }
