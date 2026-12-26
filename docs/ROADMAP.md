@@ -44,6 +44,7 @@
 - [x] fat architecture tableとslice CPU type / subtypeの整合、重複architecture、slice overlap、FAT64 reserved field検査
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
 - [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
+- [x] Framework bundle内のsymlink列挙が失敗した場合に検査を継続せずfail closed（テスト未実行）
 - [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
 - [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
 - [x] BIModGetRegistrationのexport有無をFramework検査に統合
