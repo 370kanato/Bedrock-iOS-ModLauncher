@@ -64,9 +64,10 @@ public struct IPAArchiveInspection: Sendable {
     }
 
     public var embeddedBootstrapFramework: IPAEmbeddedFrameworkSummary? {
-        embeddedFrameworks.frameworks.first {
+        let matches = embeddedFrameworks.frameworks.filter {
             $0.installName == IPAArchiveInspector.bootstrapInstallName && $0.inspectionError == nil
         }
+        return matches.count == 1 ? matches[0] : nil
     }
 
     /// Structural readiness only; code-signature cryptography and device acceptance are not verified.
