@@ -22,7 +22,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - SideStoreで署名しても他アプリへのプロセスアクセス権は得られない
 - 脱獄や非公開APIを前提にしない。方式変更には別途判断が必要
 - UIやファイル管理だけで完成扱いにしない
-- GitHub ActionsはIPA作成段階まで使わない。実際のIPAビルドに必要になった時だけユーザーへ通知し、承認された一度だけ実行する
+- GitHub Actionsは使用しない。ユーザーのActions利用枠を消費しない
 - Privateリポジトリを維持する
 
 ## ドキュメント
@@ -66,9 +66,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [IPA inspection scope and limitations](docs/IPA_ARCHIVE_INSPECTION.md)
 - [Mach-O load-command patch preflight](docs/MACHO_PATCH_PREFLIGHT.md)
 - [Mach-O load-command editor](docs/MACHO_LOAD_COMMAND_EDITOR.md)
-- [Mach-O load-command editor](Sources/BedrockModCore/MachOLoadCommandEditor.swift)
-- [Mach-O load-command editor tests](Tests/BedrockModCoreTests/MachOLoadCommandEditorTests.swift)
-- [Mach-O load-command editor limitations](docs/MACHO_LOAD_COMMAND_EDITOR.md)
+
 - [IPA embedded Framework inspection](docs/IPA_EMBEDDED_FRAMEWORK_INSPECTION.md)
 - [IPA signing order plan](docs/IPA_SIGNING_ORDER_PLAN.md)
 - [Signing backend source audit](docs/SIGNING_BACKEND_AUDIT.md)
@@ -92,6 +90,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [MOD runtime load plan builder](Sources/BedrockModCore/ModRuntimeLoadPlanBuilder.swift)
 - [MOD runtime load plan tests](Tests/BedrockModCoreTests/ModRuntimeLoadPlanBuilderTests.swift)
 - [Bootstrap load-order inspector](Sources/BedrockModCore/IPABootstrapLoadOrderInspector.swift)
+- [Bootstrap load-order validation](docs/IPA_BOOTSTRAP_LOAD_ORDER.md)
 - [Bootstrap load-order tests](Tests/BedrockModCoreTests/IPABootstrapLoadOrderInspectorTests.swift)
 - [Mach-O code-signature blob locator](Sources/BedrockModCore/MachOCodeSignatureBlobLocator.swift)
 - [Mach-O code-signature locator tests](Tests/BedrockModCoreTests/MachOCodeSignatureBlobLocatorTests.swift)
