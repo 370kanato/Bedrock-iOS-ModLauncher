@@ -1,0 +1,277 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		200000000000000000000001 /* Bootstrap.c in Sources */ = {isa = PBXBuildFile; fileRef = 300000000000000000000001 /* Bootstrap.c */; };
+		200000000000000000000002 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000005 /* CoreFoundation.framework */; };
+		200000000000000000000003 /* OSLog.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 300000000000000000000006 /* OSLog.framework */; };
+		200000000000000000000004 /* BIBootstrap.h in Headers */ = {isa = PBXBuildFile; fileRef = 300000000000000000000002 /* BIBootstrap.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		200000000000000000000005 /* BIModAPI.h in Headers */ = {isa = PBXBuildFile; fileRef = 300000000000000000000003 /* BIModAPI.h */; settings = {ATTRIBUTES = (Public, ); }; };
+		200000000000000000000006 /* BedrockBootstrap.h in Headers */ = {isa = PBXBuildFile; fileRef = 300000000000000000000004 /* BedrockBootstrap.h */; settings = {ATTRIBUTES = (Public, ); }; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		300000000000000000000001 /* Bootstrap.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = Bootstrap.c; sourceTree = "<group>"; };
+		300000000000000000000002 /* BIBootstrap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BIBootstrap.h; sourceTree = "<group>"; };
+		300000000000000000000003 /* BIModAPI.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BIModAPI.h; sourceTree = "<group>"; };
+		300000000000000000000004 /* BedrockBootstrap.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = BedrockBootstrap.h; sourceTree = "<group>"; };
+		300000000000000000000005 /* CoreFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreFoundation.framework; path = System/Library/Frameworks/CoreFoundation.framework; sourceTree = SDKROOT; };
+		300000000000000000000006 /* OSLog.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = OSLog.framework; path = System/Library/Frameworks/OSLog.framework; sourceTree = SDKROOT; };
+		300000000000000000000007 /* BedrockBootstrap.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = BedrockBootstrap.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		400000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				200000000000000000000002 /* CoreFoundation.framework in Frameworks */,
+				200000000000000000000003 /* OSLog.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		500000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				500000000000000000000002 /* Sources */,
+				500000000000000000000003 /* Frameworks */,
+				500000000000000000000004 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		500000000000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				500000000000000000000005 /* BedrockBootstrap */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		500000000000000000000005 /* BedrockBootstrap */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000001 /* Bootstrap.c */,
+				500000000000000000000006 /* include */,
+			);
+			path = BedrockBootstrap;
+			sourceTree = "<group>";
+		};
+		500000000000000000000006 /* include */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000002 /* BIBootstrap.h */,
+				300000000000000000000003 /* BIModAPI.h */,
+				300000000000000000000004 /* BedrockBootstrap.h */,
+			);
+			path = include;
+			sourceTree = "<group>";
+		};
+		500000000000000000000003 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000005 /* CoreFoundation.framework */,
+				300000000000000000000006 /* OSLog.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		500000000000000000000004 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				300000000000000000000007 /* BedrockBootstrap.framework */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXHeadersBuildPhase section */
+		600000000000000000000001 /* Headers */ = {
+			isa = PBXHeadersBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				200000000000000000000004 /* BIBootstrap.h in Headers */,
+				200000000000000000000005 /* BIModAPI.h in Headers */,
+				200000000000000000000006 /* BedrockBootstrap.h in Headers */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXHeadersBuildPhase section */
+
+/* Begin PBXNativeTarget section */
+		700000000000000000000001 /* BedrockBootstrap */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 800000000000000000000002 /* Build configuration list for PBXNativeTarget "BedrockBootstrap" */;
+			buildPhases = (
+				600000000000000000000001 /* Headers */,
+				400000000000000000000001 /* Frameworks */,
+				900000000000000000000001 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BedrockBootstrap;
+			productName = BedrockBootstrap;
+			productReference = 300000000000000000000007 /* BedrockBootstrap.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A000000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					700000000000000000000001 = {
+						CreatedOnToolsVersion = 27.0;
+					};
+				};
+			};
+			buildConfigurationList = 800000000000000000000001 /* Build configuration list for PBXProject "BedrockBootstrap" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 500000000000000000000001;
+			productRefGroup = 500000000000000000000004 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				700000000000000000000001 /* BedrockBootstrap */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		900000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				200000000000000000000001 /* Bootstrap.c in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A100000000000000000000001 /* Project Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu17;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A100000000000000000000002 /* Project Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu17;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		A100000000000000000000003 /* Target Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu17;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				EXECUTABLE_PREFIX = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources/BedrockBootstrap/include";
+				INFOPLIST_KEY_CFBundlePackageType = FMWK;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(PRODUCT_NAME).framework/$(EXECUTABLE_NAME)";
+				MACH_O_TYPE = mh_dylib;
+				PRODUCT_BUNDLE_IDENTIFIER = org.bedrockios.BedrockBootstrap;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PUBLIC_HEADERS_FOLDER_PATH = "$(CONTENTS_FOLDER_PATH)/Headers";
+				SKIP_INSTALL = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		A100000000000000000000004 /* Target Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_C_LANGUAGE_STANDARD = gnu17;
+				CODE_SIGNING_ALLOWED = NO;
+				CODE_SIGNING_REQUIRED = NO;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				EXECUTABLE_PREFIX = "";
+				GENERATE_INFOPLIST_FILE = YES;
+				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources/BedrockBootstrap/include";
+				INFOPLIST_KEY_CFBundlePackageType = FMWK;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_DYLIB_INSTALL_NAME = "@rpath/$(PRODUCT_NAME).framework/$(EXECUTABLE_NAME)";
+				MACH_O_TYPE = mh_dylib;
+				PRODUCT_BUNDLE_IDENTIFIER = org.bedrockios.BedrockBootstrap;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				PUBLIC_HEADERS_FOLDER_PATH = "$(CONTENTS_FOLDER_PATH)/Headers";
+				SKIP_INSTALL = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		800000000000000000000001 /* Build configuration list for PBXProject "BedrockBootstrap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000001 /* Project Debug */,
+				A100000000000000000000002 /* Project Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		800000000000000000000002 /* Build configuration list for PBXNativeTarget "BedrockBootstrap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A100000000000000000000003 /* Target Debug */,
+				A100000000000000000000004 /* Target Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A000000000000000000000001 /* Project object */;
+}
