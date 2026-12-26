@@ -63,28 +63,47 @@ public enum MachOFrameworkInspector {
     public static func inspect(data: Data, requiringExportedSymbol symbol: String? = nil) throws -> MachOFrameworkInspection {
         guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
         let magic = try readBE32(data, at: 0)
-        let slices: [(declaredCPU: UInt32?, data: Data)]
+        let slices: [(declaredCPU: UInt32?, declaredSubtype: UInt32?, data: Data)]
         if magic == fatMagic || magic == fatMagic64 {
             slices = try parseFat(data, is64: magic == fatMagic64)
         } else {
-            slices = [(nil, data)]
+            slices = [(nil, nil, data)]
         }
 
         var names: [String] = []
-        var arm64Info: MachODylibInfo?
+        var arm64Infos: [MachODylibInfo] = []
         for slice in slices {
             let parsed = try parseThin(slice.data)
-            if let declaredCPU = slice.declaredCPU, declaredCPU != parsed.cpuType {
+            if let declaredCPU = slice.declaredCPU,
+               let declaredSubtype = slice.declaredSubtype,
+               (declaredCPU != parsed.cpuType || declaredSubtype != parsed.cpuSubtype) {
                 throw MachOInspectionError.fatArchitectureMismatch
             }
             let name = architectureName(parsed.cpuType)
             if !names.contains(name) { names.append(name) }
-            if parsed.cpuType == cpuTypeARM64 { arm64Info = parsed.info }
+            if parsed.cpuType == cpuTypeARM64 { arm64Infos.append(parsed.info) }
         }
-        guard let arm64Info else { throw MachOInspectionError.arm64SliceMissing }
-        if let symbol, !arm64Info.exportedSymbols.contains("_" + symbol) {
+        guard let firstArm64 = arm64Infos.first else {
+            throw MachOInspectionError.arm64SliceMissing
+        }
+        guard arm64Infos.allSatisfy({
+            $0.installName == firstArm64.installName &&
+            $0.dependencies == firstArm64.dependencies
+        }) else {
+            throw MachOInspectionError.fatArchitectureMismatch
+        }
+        if let symbol, !arm64Infos.allSatisfy({ $0.exportedSymbols.contains("_" + symbol) }) {
             throw MachOInspectionError.exportedSymbolMissing(symbol)
         }
+        var commonExports = firstArm64.exportedSymbols
+        for info in arm64Infos.dropFirst() {
+            commonExports.formIntersection(info.exportedSymbols)
+        }
+        let arm64Info = MachODylibInfo(
+            installName: firstArm64.installName,
+            dependencies: firstArm64.dependencies,
+            exportedSymbols: commonExports
+        )
         return MachOFrameworkInspection(architectures: names.sorted(), arm64: arm64Info)
     }
 
@@ -99,28 +118,39 @@ public enum MachOFrameworkInspector {
         }
 
         var names = Set<String>()
-        var arm64Header: (dependencies: [String], runPaths: [String], hasCodeSignature: Bool)?
+        var arm64Headers: [(dependencies: [String], runPaths: [String], hasCodeSignature: Bool)] = []
         for slice in slices {
             let header = try parseThinHeader(slice.data)
-            if let declaredCPU = slice.declaredCPU, declaredCPU != header.cpuType {
+            if let declaredCPU = slice.declaredCPU,
+               let declaredSubtype = slice.declaredSubtype,
+               (declaredCPU != header.cpuType || declaredSubtype != header.cpuSubtype) {
                 throw MachOInspectionError.fatArchitectureMismatch
             }
             guard header.fileType == 2 else { throw MachOInspectionError.notExecutable }
             names.insert(architectureName(header.cpuType))
             if header.cpuType == cpuTypeARM64 {
-                arm64Header = (header.dependencies, header.runPaths, header.hasCodeSignature)
+                arm64Headers.append((header.dependencies, header.runPaths, header.hasCodeSignature))
             }
         }
-        guard let arm64Header else { throw MachOInspectionError.arm64SliceMissing }
+        guard let firstArm64 = arm64Headers.first else {
+            throw MachOInspectionError.arm64SliceMissing
+        }
+        guard arm64Headers.allSatisfy({
+            $0.dependencies == firstArm64.dependencies &&
+            $0.runPaths == firstArm64.runPaths &&
+            $0.hasCodeSignature == firstArm64.hasCodeSignature
+        }) else {
+            throw MachOInspectionError.fatArchitectureMismatch
+        }
         return MachOExecutableInspection(
             architectures: names.sorted(),
-            arm64Dependencies: arm64Header.dependencies,
-            arm64RunPaths: arm64Header.runPaths,
-            hasCodeSignature: arm64Header.hasCodeSignature
+            arm64Dependencies: firstArm64.dependencies,
+            arm64RunPaths: firstArm64.runPaths,
+            hasCodeSignature: firstArm64.hasCodeSignature
         )
     }
 
-    private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, fileType: UInt32, dependencies: [String], runPaths: [String], hasCodeSignature: Bool) {
+    private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, cpuSubtype: UInt32, fileType: UInt32, dependencies: [String], runPaths: [String], hasCodeSignature: Bool) {
         guard data.count >= 32 else { throw MachOInspectionError.malformedSlice }
         let rawMagic = try readBE32(data, at: 0)
         let littleEndian: Bool
@@ -128,6 +158,7 @@ public enum MachOFrameworkInspector {
         else if rawMagic == 0xfeedfacf { littleEndian = false }
         else { throw MachOInspectionError.unsupportedMagic }
         let cpuType = try read32(data, at: 4, littleEndian: littleEndian)
+        let cpuSubtype = try read32(data, at: 8, littleEndian: littleEndian)
         let fileType = try read32(data, at: 12, littleEndian: littleEndian)
         let commandCount = Int(try read32(data, at: 16, littleEndian: littleEndian))
         let commandBytes = Int(try read32(data, at: 20, littleEndian: littleEndian))
@@ -173,45 +204,67 @@ public enum MachOFrameworkInspector {
             cursor += commandSize
         }
         guard cursor == end else { throw MachOInspectionError.invalidLoadCommand }
-        return (cpuType, fileType, dependencies, runPaths, hasCodeSignature)
+        return (cpuType, cpuSubtype, fileType, dependencies, runPaths, hasCodeSignature)
     }
 
-    private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, data: Data)] {
+    private static func parseFat(_ data: Data, is64: Bool) throws -> [(declaredCPU: UInt32?, declaredSubtype: UInt32?, data: Data)] {
         guard data.count >= 8 else { throw MachOInspectionError.malformedFatHeader }
         let count = Int(try readBE32(data, at: 4))
         let entrySize = is64 ? 32 : 20
-        guard count > 0, count <= 64, 8 + count * entrySize <= data.count else {
+        guard count > 0, count <= 64, count <= (data.count - 8) / entrySize else {
             throw MachOInspectionError.malformedFatHeader
         }
         let tableEnd = 8 + count * entrySize
-        var slices: [(declaredCPU: UInt32?, data: Data)] = []
+        var slices: [(declaredCPU: UInt32?, declaredSubtype: UInt32?, data: Data)] = []
+        var seenArchitectures = Set<UInt64>()
+        var sliceRanges: [Range<UInt64>] = []
         for index in 0..<count {
             let base = 8 + index * entrySize
             let declaredCPU = try readBE32(data, at: base)
+            let declaredSubtype = try readBE32(data, at: base + 4)
             let offset: UInt64
             let size: UInt64
             let alignment: UInt32
+            let reservedIsValid: Bool
             if is64 {
                 offset = try readBE64(data, at: base + 8)
                 size = try readBE64(data, at: base + 16)
                 alignment = try readBE32(data, at: base + 24)
+                reservedIsValid = try readBE32(data, at: base + 28) == 0
             } else {
                 offset = UInt64(try readBE32(data, at: base + 8))
                 size = UInt64(try readBE32(data, at: base + 12))
                 alignment = try readBE32(data, at: base + 16)
+                reservedIsValid = true
             }
-            guard alignment <= 31 else { throw MachOInspectionError.malformedFatHeader }
-            let alignmentMask = (UInt64(1) << alignment) - 1
-            guard offset >= UInt64(tableEnd), (offset & alignmentMask) == 0,
-                  size > 0, offset <= UInt64(data.count), size <= UInt64(data.count) - offset else {
+            let architectureKey = (UInt64(declaredCPU) << 32) | UInt64(declaredSubtype)
+            guard seenArchitectures.insert(architectureKey).inserted,
+                  reservedIsValid, alignment <= 31 else {
                 throw MachOInspectionError.malformedFatHeader
             }
-            slices.append((declaredCPU, data.subdata(in: Int(offset)..<(Int(offset) + Int(size)))))
+            let alignmentMask = (UInt64(1) << alignment) - 1
+            guard offset >= UInt64(tableEnd), (offset & alignmentMask) == 0,
+                  size >= 32, offset <= UInt64(data.count),
+                  size <= UInt64(data.count) - offset else {
+                throw MachOInspectionError.malformedFatHeader
+            }
+            let range = offset..<(offset + size)
+            guard sliceRanges.allSatisfy({
+                range.upperBound <= $0.lowerBound || range.lowerBound >= $0.upperBound
+            }) else {
+                throw MachOInspectionError.malformedFatHeader
+            }
+            sliceRanges.append(range)
+            slices.append((
+                declaredCPU,
+                declaredSubtype,
+                data.subdata(in: Int(offset)..<Int(offset + size))
+            ))
         }
         return slices
     }
 
-    private static func parseThin(_ data: Data) throws -> (cpuType: UInt32, info: MachODylibInfo) {
+    private static func parseThin(_ data: Data) throws -> (cpuType: UInt32, cpuSubtype: UInt32, info: MachODylibInfo) {
         guard data.count >= 32 else { throw MachOInspectionError.malformedSlice }
         let rawMagic = try readBE32(data, at: 0)
         let littleEndian: Bool
@@ -220,6 +273,7 @@ public enum MachOFrameworkInspector {
         else { throw MachOInspectionError.unsupportedMagic }
 
         let cpu = try read32(data, at: 4, littleEndian: littleEndian)
+        let cpuSubtype = try read32(data, at: 8, littleEndian: littleEndian)
         let fileType = try read32(data, at: 12, littleEndian: littleEndian)
         let commandCount = Int(try read32(data, at: 16, littleEndian: littleEndian))
         let commandBytes = Int(try read32(data, at: 20, littleEndian: littleEndian))
@@ -285,7 +339,7 @@ public enum MachOFrameworkInspector {
         if let exportTrie {
             exportedSymbols.formUnion(try parseExportTrie(data, offset: exportTrie.offset, size: exportTrie.size))
         }
-        return (cpu, MachODylibInfo(installName: installName, dependencies: dependencies, exportedSymbols: exportedSymbols))
+        return (cpu, cpuSubtype, MachODylibInfo(installName: installName, dependencies: dependencies, exportedSymbols: exportedSymbols))
     }
 
     private static func parseExportedSymbols(
