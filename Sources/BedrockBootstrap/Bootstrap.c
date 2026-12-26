@@ -76,34 +76,84 @@ static const char *bi_host_game_version(void *user_data) {
     return NULL;
 }
 
-static char g_mod_data_directory_path[PATH_MAX];
-static bool g_mod_data_directory_ready = false;
-static pthread_once_t g_mod_data_directory_once = PTHREAD_ONCE_INIT;
+static char g_mod_data_root_path[PATH_MAX];
+static bool g_mod_data_root_ready = false;
+static pthread_once_t g_mod_data_root_once = PTHREAD_ONCE_INIT;
+static pthread_mutex_t g_mod_data_path_lock = PTHREAD_MUTEX_INITIALIZER;
+static char g_mod_data_paths[BI_BOOTSTRAP_MAX_MODS][PATH_MAX];
+static char g_mod_data_ids[BI_BOOTSTRAP_MAX_MODS][BI_BOOTSTRAP_STRING_LIMIT];
+static bool g_mod_data_path_ready[BI_BOOTSTRAP_MAX_MODS];
 
-static void bi_initialize_mod_data_directory(void) {
+static void bi_initialize_mod_data_root(void) {
     const char *home = getenv("HOME");
     if (home == NULL || home[0] == '\0') return;
     int written = snprintf(
-        g_mod_data_directory_path, sizeof(g_mod_data_directory_path),
+        g_mod_data_root_path, sizeof(g_mod_data_root_path),
         "%s/Documents/BedrockIOSMods", home
     );
-    if (written <= 0 || (size_t)written >= sizeof(g_mod_data_directory_path)) return;
-    if (mkdir(g_mod_data_directory_path, 0700) != 0 && errno != EEXIST) return;
+    if (written <= 0 || (size_t)written >= sizeof(g_mod_data_root_path)) return;
+    if (mkdir(g_mod_data_root_path, 0700) != 0 && errno != EEXIST) return;
     struct stat directory_stat;
-    if (lstat(g_mod_data_directory_path, &directory_stat) != 0 ||
+    if (lstat(g_mod_data_root_path, &directory_stat) != 0 ||
         !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
         return;
     }
-    g_mod_data_directory_ready = true;
+    g_mod_data_root_ready = true;
 }
 
-static const char *bi_host_mod_data_directory(void *user_data) {
+static const char *bi_host_mod_data_directory(const BIModInstance *instance,
+                                               void *user_data) {
     (void)user_data;
-    if (pthread_once(&g_mod_data_directory_once, bi_initialize_mod_data_directory) != 0 ||
-        !g_mod_data_directory_ready) {
+    if (instance == NULL || instance->slot >= BI_BOOTSTRAP_MAX_MODS ||
+        !bi_valid_mod_id(instance->mod_id)) {
         return NULL;
     }
-    return g_mod_data_directory_path;
+    if (pthread_once(&g_mod_data_root_once, bi_initialize_mod_data_root) != 0 ||
+        !g_mod_data_root_ready) {
+        return NULL;
+    }
+    if (pthread_mutex_lock(&g_mod_data_path_lock) != 0) return NULL;
+
+    size_t selected = BI_BOOTSTRAP_MAX_MODS;
+    size_t free_slot = BI_BOOTSTRAP_MAX_MODS;
+    for (size_t index = 0; index < BI_BOOTSTRAP_MAX_MODS; index++) {
+        if (g_mod_data_path_ready[index] &&
+            strcmp(g_mod_data_ids[index], instance->mod_id) == 0) {
+            selected = index;
+            break;
+        }
+        if (!g_mod_data_path_ready[index] && free_slot == BI_BOOTSTRAP_MAX_MODS) {
+            free_slot = index;
+        }
+    }
+    if (selected == BI_BOOTSTRAP_MAX_MODS) selected = free_slot;
+
+    const char *result = NULL;
+    if (selected < BI_BOOTSTRAP_MAX_MODS) {
+        if (!g_mod_data_path_ready[selected]) {
+            int written = snprintf(
+                g_mod_data_paths[selected], sizeof(g_mod_data_paths[selected]),
+                "%s/%s", g_mod_data_root_path, instance->mod_id
+            );
+            if (written > 0 && (size_t)written < sizeof(g_mod_data_paths[selected]) &&
+                (mkdir(g_mod_data_paths[selected], 0700) == 0 || errno == EEXIST)) {
+                struct stat directory_stat;
+                if (lstat(g_mod_data_paths[selected], &directory_stat) == 0 &&
+                    S_ISDIR(directory_stat.st_mode) && !S_ISLNK(directory_stat.st_mode)) {
+                    size_t id_length = strlen(instance->mod_id);
+                    memcpy(g_mod_data_ids[selected], instance->mod_id, id_length + 1);
+                    g_mod_data_path_ready[selected] = true;
+                }
+            }
+        }
+        if (g_mod_data_path_ready[selected] &&
+            strcmp(g_mod_data_ids[selected], instance->mod_id) == 0) {
+            result = g_mod_data_paths[selected];
+        }
+    }
+
+    pthread_mutex_unlock(&g_mod_data_path_lock);
+    return result;
 }
 
 static const BIModHostAPI g_host_api = {
