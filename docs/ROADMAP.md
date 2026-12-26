@@ -36,7 +36,7 @@
 - [x] symlinked package root拒否とテストソース追加（未実行）
 - [x] arm64 Mach-O read-only inspector
 - [x] fat32 / fat64 Mach-O slice検査のソース・テスト追加（未実行）
-- [x] fat architecture tableとslice CPU typeの整合検査
+- [x] fat architecture tableとslice CPU type / subtypeの整合、重複architecture、slice overlap、FAT64 reserved field検査
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
 - [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
 - [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
