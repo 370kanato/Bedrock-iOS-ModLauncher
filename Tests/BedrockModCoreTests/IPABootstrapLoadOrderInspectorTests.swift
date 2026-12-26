@@ -28,6 +28,37 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         XCTAssertEqual(result, ["org.example.base", "org.example.addon"])
     }
 
+    func testRejectsLoadOrderPayloadWithMismatchedCRC32() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let loadOrder = root.appendingPathComponent("load-order.txt")
+        try Data("org.example.mod\n".utf8).write(to: loadOrder)
+        let ipaURL = root.appendingPathComponent("crc-load-order.ipa")
+        do {
+            let writer = try Archive(url: ipaURL, accessMode: .create)
+            try writer.addEntry(
+                with: "Payload/Game.app/BedrockIOSMods/load-order.txt",
+                fileURL: loadOrder,
+                compressionMethod: .none
+            )
+        }
+        try corruptStoredEntryPayload(
+            "Payload/Game.app/BedrockIOSMods/load-order.txt",
+            in: ipaURL
+        )
+        let archive = try Archive(url: ipaURL, accessMode: .read)
+        let entries = Dictionary(uniqueKeysWithValues: archive.map { ($0.path, $0) })
+        XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
+            archive: archive,
+            appBundlePath: "Payload/Game.app",
+            entriesByPath: entries,
+            embeddedFrameworks: [summary("org.example.mod")]
+        )) { error in
+            XCTAssertEqual(error as? IPABootstrapLoadOrderError, .entryChecksumMismatch)
+        }
+    }
+
     func testRejectsInvalidMODID() throws {
         let (root, archive, entries) = try makeArchive(with: Data("invalid\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
@@ -128,6 +159,33 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
             archive: archive, appBundlePath: "Payload/Game.app",
             entriesByPath: entries, embeddedFrameworks: []
         )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .fileTooLarge) }
+    }
+
+    private func corruptStoredEntryPayload(_ path: String, in archiveURL: URL) throws {
+        var data = try Data(contentsOf: archiveURL)
+        let targetName = Data(path.utf8)
+        var corrupted = false
+        guard data.count >= 30 else { throw IPABootstrapLoadOrderError.invalidFileEntry }
+        for offset in 0...(data.count - 30) {
+            let signature = UInt32(data[offset]) |
+                (UInt32(data[offset + 1]) << 8) |
+                (UInt32(data[offset + 2]) << 16) |
+                (UInt32(data[offset + 3]) << 24)
+            guard signature == 0x04034b50 else { continue }
+            let nameLength = Int(data[offset + 26]) | (Int(data[offset + 27]) << 8)
+            let extraLength = Int(data[offset + 28]) | (Int(data[offset + 29]) << 8)
+            let nameStart = offset + 30
+            let nameEnd = nameStart + nameLength
+            let payloadStart = nameEnd + extraLength
+            guard nameEnd <= data.count, payloadStart < data.count else { continue }
+            if data[nameStart..<nameEnd] == targetName {
+                data[payloadStart] ^= 0xff
+                corrupted = true
+                break
+            }
+        }
+        guard corrupted else { throw IPABootstrapLoadOrderError.invalidFileEntry }
+        try data.write(to: archiveURL)
     }
 
     private func summary(
