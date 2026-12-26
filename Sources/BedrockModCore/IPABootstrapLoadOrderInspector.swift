@@ -45,7 +45,8 @@ public enum IPABootstrapLoadOrderInspector {
         archive: Archive,
         appBundlePath: String,
         entriesByPath: [String: Entry],
-        embeddedFrameworks: [IPAEmbeddedFrameworkSummary]
+        embeddedFrameworks: [IPAEmbeddedFrameworkSummary],
+        requireSignedFrameworks: Bool = true
     ) throws -> [String]? {
         let path = appBundlePath + "/" + relativePath
         guard let entry = entriesByPath[path] else { return nil }
@@ -94,12 +95,14 @@ public enum IPABootstrapLoadOrderInspector {
             guard matches[0].hasModRegistrationExport else {
                 throw IPABootstrapLoadOrderError.missingRegistrationSymbol(id)
             }
-            guard matches[0].teamIdentifierMatchesHost == true else {
-                throw IPABootstrapLoadOrderError.teamIdentifierMismatch(id)
-            }
-            guard matches[0].hasCodeResources,
-                  matches[0].codeResourcesIsValidPropertyList == true else {
-                throw IPABootstrapLoadOrderError.invalidFrameworkCodeResources(id)
+            if requireSignedFrameworks {
+                guard matches[0].teamIdentifierMatchesHost == true else {
+                    throw IPABootstrapLoadOrderError.teamIdentifierMismatch(id)
+                }
+                guard matches[0].hasCodeResources,
+                      matches[0].codeResourcesIsValidPropertyList == true else {
+                    throw IPABootstrapLoadOrderError.invalidFrameworkCodeResources(id)
+                }
             }
         }
         return ids
