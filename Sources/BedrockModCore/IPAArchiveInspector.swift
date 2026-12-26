@@ -286,7 +286,8 @@ public enum IPAArchiveInspector {
                 archive: archive,
                 appBundlePath: appRoot,
                 entriesByPath: entryByPath,
-                hostTeamIdentifier: hostTeamIdentifier
+                hostTeamIdentifier: hostTeamIdentifier,
+                mainExecutableDependencies: mainExecutable.arm64Dependencies
             )
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(
