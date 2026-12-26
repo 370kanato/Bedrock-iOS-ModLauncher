@@ -9,3 +9,5 @@ The resulting plan exports `bootstrapLoadOrderText`, a newline-delimited list of
 The current C Bootstrap has a fixed capacity of 32 distinct MOD Frameworks per game process. The runtime plan enforces the same limit before loading begins. Disabled Framework mappings are retained for re-enable during the same process; the app process restart resets the table.
 
 The launcher and Minecraft are separate app sandboxes. The launcher stores selection in its own Documents; it cannot directly change a file in Minecraft's Documents. Therefore changing the signed load order currently requires regenerating, re-signing, and reinstalling the Minecraft IPA. Runtime disable/re-enable APIs exist, but no in-game UI or App Group sharing path is implemented.
+
+Before a plan entry is emitted, FrameworkBundleInspector re-validates the embedded bundle's FMWK Info.plist, CFBundleIdentifier == mod.json id, arm64 MH_DYLIB install name, and exported BIModGetRegistration symbol. This prevents a caller-supplied ID-to-URL map from silently pointing at an unrelated bundle.
