@@ -144,6 +144,8 @@ public enum MachOPatchReadinessInspector {
         }
         let tableEnd = 8 + count * entrySize
         var result: [(UInt32, Data)] = []
+        var seenCPUs = Set<UInt32>()
+        var sliceRanges: [Range<UInt64>] = []
         for index in 0..<count {
             let base = 8 + index * entrySize
             let cpu = try be32(data, base)
@@ -157,13 +159,19 @@ public enum MachOPatchReadinessInspector {
                 offset = UInt64(try be32(data, base + 8))
                 size = UInt64(try be32(data, base + 12))
             }
-            guard alignment <= 31, offset >= UInt64(tableEnd),
+            guard seenCPUs.insert(cpu).inserted,
+                  alignment <= 31, offset >= UInt64(tableEnd),
                   (offset & ((UInt64(1) << alignment) - 1)) == 0,
                   size >= 32, offset <= UInt64(data.count),
                   size <= UInt64(data.count) - offset else {
                 throw MachOPatchReadinessError.malformedUniversalBinary
             }
-            result.append((cpu, data.subdata(in: Int(offset)..<(Int(offset + size)))))
+            let range = offset..<(offset + size)
+            guard sliceRanges.allSatisfy({ range.upperBound <= $0.lowerBound || range.lowerBound >= $0.upperBound }) else {
+                throw MachOPatchReadinessError.malformedUniversalBinary
+            }
+            sliceRanges.append(range)
+            result.append((cpu, data.subdata(in: Int(offset)..<Int(offset + size))))
         }
         return result
     }
