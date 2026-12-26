@@ -375,3 +375,10 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 
 - Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the three new Mach-O UUID tests, the source inventory is 148 test-method declarations.
 - This is a source inventory only. None of the 148 tests has been executed in this pass; no pass/fail result is implied.
+
+
+## 2026-12-26 Parallel source audit — thread-safe MOD data directory API
+
+- `get_mod_data_directory`は呼び出しごとにstatic path bufferへsnprintfしており、MODがworker threadから同時呼び出しするとC data raceになり得るため、`pthread_once`による一回限りの初期化へ変更。
+- directory作成・lstat検査は一度だけ行い、成功時のhost-owned path bufferはprocess lifetime中不変。初期化に失敗した場合はNULLを返し、以後もfail closed。
+- C source only。Apple SDK compile / ThreadSanitizer / iOS runtime testは未実施。
