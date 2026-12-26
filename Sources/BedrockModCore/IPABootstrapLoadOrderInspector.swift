@@ -8,6 +8,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
     case duplicateModID(String)
     case tooManyMods
     case frameworkNotEmbedded(String)
+    case ambiguousFramework(String)
     case invalidFileEntry
 
     public var description: String {
@@ -18,6 +19,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
         case .duplicateModID(let id): return "Duplicate MOD ID in Bootstrap load-order file: \(id)"
         case .tooManyMods: return "Bootstrap load-order file contains more than 32 MODs"
         case .frameworkNotEmbedded(let id): return "Bootstrap load-order MOD has no matching embedded Framework: \(id)"
+        case .ambiguousFramework(let id): return "Multiple embedded Frameworks claim the same MOD ID: \(id)"
         case .invalidFileEntry: return "Bootstrap load-order path is not a regular ZIP file entry"
         }
     }
@@ -69,10 +71,14 @@ public enum IPABootstrapLoadOrderInspector {
             guard seen.insert(id).inserted else {
                 throw IPABootstrapLoadOrderError.duplicateModID(id)
             }
-            guard embeddedFrameworks.contains(where: {
+            let matches = embeddedFrameworks.filter {
                 $0.bundleIdentifier == id && $0.inspectionError == nil
-            }) else {
+            }
+            guard !matches.isEmpty else {
                 throw IPABootstrapLoadOrderError.frameworkNotEmbedded(id)
+            }
+            guard matches.count == 1 else {
+                throw IPABootstrapLoadOrderError.ambiguousFramework(id)
             }
         }
         return ids
