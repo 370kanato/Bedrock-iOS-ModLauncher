@@ -1,0 +1,202 @@
+import Foundation
+import ZIPFoundation
+
+public struct IPAEmbeddedFrameworkSummary: Equatable, Sendable {
+    public let bundlePath: String
+    public let bundleIdentifier: String?
+    public let executableName: String?
+    public let installName: String?
+    public let codeDirectoryIdentifier: String?
+    public let teamIdentifier: String?
+    public let teamIdentifierMatchesHost: Bool?
+    public let hasCodeResources: Bool
+    public let codeResourcesIsValidPropertyList: Bool?
+    public let inspectionError: String?
+}
+
+public struct IPAEmbeddedFrameworkInspection: Equatable, Sendable {
+    public let frameworksDirectoryPresent: Bool
+    public let appCodeResourcesPresent: Bool
+    public let appCodeResourcesIsValidPropertyList: Bool?
+    public let frameworks: [IPAEmbeddedFrameworkSummary]
+    public let misplacedFrameworkPaths: [String]
+    public let looseDynamicLibraryPaths: [String]
+    public var allFrameworksHaveCodeResources: Bool { frameworks.allSatisfy(\.hasCodeResources) }
+    public var allFrameworkTeamsMatchHost: Bool { frameworks.allSatisfy { $0.teamIdentifierMatchesHost == true } }
+}
+
+/// Static inspection of app-level embedded Framework bundles in an IPA.
+/// It never modifies the archive and does not cryptographically validate signatures or seals.
+public enum IPAEmbeddedFrameworkInspector {
+    public static let maximumFrameworkCount = 128
+    public static let maximumFrameworkInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
+    public static let maximumFrameworkExecutableBytes: UInt64 = 512 * 1_024 * 1_024
+    public static let maximumCodeResourcesBytes: UInt64 = 32 * 1_024 * 1_024
+
+    public static func inspect(
+        archive: Archive,
+        appBundlePath: String,
+        entriesByPath: [String: Entry],
+        hostTeamIdentifier: String?
+    ) throws -> IPAEmbeddedFrameworkInspection {
+        let frameworkPrefix = appBundlePath + "/Frameworks/"
+        let appCodeResourcesPath = appBundlePath + "/_CodeSignature/CodeResources"
+        let appCodeResources = try inspectCodeResources(archive: archive, entry: entriesByPath[appCodeResourcesPath])
+        let frameworkPaths = entriesByPath.keys.filter {
+            $0.hasPrefix(frameworkPrefix) && $0.hasSuffix(".framework")
+        }.sorted()
+        guard frameworkPaths.count <= maximumFrameworkCount else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("IPA contains too many embedded Framework bundles")
+        }
+
+        let misplaced = entriesByPath.keys.filter { path in
+            path.hasSuffix(".framework") &&
+            !path.hasPrefix(frameworkPrefix) &&
+            path.hasPrefix(appBundlePath + "/")
+        }.sorted()
+        let looseDylibs = entriesByPath.keys.filter { path in
+            path.hasPrefix(frameworkPrefix) && path.lowercased().hasSuffix(".dylib")
+        }.sorted()
+
+        var summaries: [IPAEmbeddedFrameworkSummary] = []
+        for frameworkPath in frameworkPaths {
+            let components = frameworkPath.dropFirst(frameworkPrefix.count).split(separator: "/")
+            guard components.count == 1 else { continue }
+            let frameworkName = String(components[0])
+            let infoPath = frameworkPath + "/Info.plist"
+            let infoEntry = entriesByPath[infoPath]
+            var bundleID: String?
+            var executableName: String?
+            var installName: String?
+            var codeDirectoryID: String?
+            var teamID: String?
+            var teamMatches: Bool?
+            var inspectionError: String?
+
+            do {
+                guard let infoEntry, infoEntry.type == .file,
+                      infoEntry.uncompressedSize <= maximumFrameworkInfoPlistBytes else {
+                    throw IPAArchiveInspectionError.invalidInfoPlist
+                }
+                let infoData = try extractData(archive: archive, entry: infoEntry, limit: maximumFrameworkInfoPlistBytes)
+                guard let info = try PropertyListSerialization.propertyList(from: infoData, options: [], format: nil) as? [String: Any],
+                      info["CFBundlePackageType"] as? String == "FMWK",
+                      let identifier = info["CFBundleIdentifier"] as? String,
+                      isValidBundleIdentifier(identifier),
+                      let executable = info["CFBundleExecutable"] as? String,
+                      isSafeComponent(executable) else {
+                    throw IPAArchiveInspectionError.invalidInfoPlist
+                }
+                bundleID = identifier
+                executableName = executable
+
+                let executablePath = frameworkPath + "/" + executable
+                guard let executableEntry = entriesByPath[executablePath],
+                      executableEntry.type == .file,
+                      executableEntry.uncompressedSize >= 32,
+                      executableEntry.uncompressedSize <= maximumFrameworkExecutableBytes else {
+                    throw IPAArchiveInspectionError.invalidMainExecutable("Framework executable is missing or outside size limits")
+                }
+                let binary = try extractData(archive: archive, entry: executableEntry, limit: maximumFrameworkExecutableBytes)
+                let machO = try MachOFrameworkInspector.inspect(data: binary)
+                installName = machO.arm64.installName
+                let expectedInstallName = "@rpath/\(frameworkName)/\(executable)"
+                guard installName == expectedInstallName else {
+                    throw IPAArchiveInspectionError.invalidMainExecutable(
+                        "Framework install name mismatch: expected \(expectedInstallName), got \(installName ?? "none")"
+                    )
+                }
+                if let signature = try MachOCodeSignatureBlobLocator.locate(in: binary) {
+                    let parsed = try CodeSignatureBlobInspector.inspect(signature)
+                    let primary = parsed.codeDirectories.first
+                    codeDirectoryID = primary?.identifier
+                    teamID = primary?.teamIdentifier
+                    if let hostTeamIdentifier, let teamID {
+                        teamMatches = hostTeamIdentifier == teamID
+                    }
+                    if let codeDirectoryID, codeDirectoryID != identifier {
+                        throw IPAArchiveInspectionError.invalidMainExecutable(
+                            "Framework CodeDirectory identifier does not match CFBundleIdentifier"
+                        )
+                    }
+                }
+            } catch {
+                inspectionError = String(describing: error)
+            }
+
+            let resourcesPath = frameworkPath + "/_CodeSignature/CodeResources"
+            let resources = try inspectCodeResources(archive: archive, entry: entriesByPath[resourcesPath])
+            summaries.append(IPAEmbeddedFrameworkSummary(
+                bundlePath: frameworkPath,
+                bundleIdentifier: bundleID,
+                executableName: executableName,
+                installName: installName,
+                codeDirectoryIdentifier: codeDirectoryID,
+                teamIdentifier: teamID,
+                teamIdentifierMatchesHost: teamMatches,
+                hasCodeResources: resources.present,
+                codeResourcesIsValidPropertyList: resources.valid,
+                inspectionError: inspectionError
+            ))
+        }
+
+        return IPAEmbeddedFrameworkInspection(
+            frameworksDirectoryPresent: entriesByPath[appBundlePath + "/Frameworks"] != nil ||
+                entriesByPath.keys.contains(where: { $0.hasPrefix(frameworkPrefix) }),
+            appCodeResourcesPresent: appCodeResources.present,
+            appCodeResourcesIsValidPropertyList: appCodeResources.valid,
+            frameworks: summaries,
+            misplacedFrameworkPaths: misplaced,
+            looseDynamicLibraryPaths: looseDylibs
+        )
+    }
+
+    private static func inspectCodeResources(archive: Archive, entry: Entry?) throws -> (present: Bool, valid: Bool?) {
+        guard let entry else { return (false, nil) }
+        guard entry.type == .file, entry.uncompressedSize <= maximumCodeResourcesBytes else { return (true, false) }
+        do {
+            let data = try extractData(archive: archive, entry: entry, limit: maximumCodeResourcesBytes)
+            guard let object = try PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+                  object["files"] != nil || object["files2"] != nil,
+                  object["rules"] != nil || object["rules2"] != nil else { return (true, false) }
+            return (true, true)
+        } catch { return (true, false) }
+    }
+
+    private static func extractData(archive: Archive, entry: Entry, limit: UInt64) throws -> Data {
+        guard entry.uncompressedSize <= limit else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Archive entry exceeds inspection limit")
+        }
+        var result = Data()
+        _ = try archive.extract(entry) { chunk in
+            let (next, overflow) = result.count.addingReportingOverflow(chunk.count)
+            guard !overflow, UInt64(next) <= limit else {
+                throw IPAArchiveInspectionError.invalidMainExecutable("Extracted entry exceeds inspection limit")
+            }
+            result.append(chunk)
+        }
+        guard UInt64(result.count) == entry.uncompressedSize else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Extracted entry size differs from ZIP metadata")
+        }
+        return result
+    }
+
+    private static func isSafeComponent(_ value: String) -> Bool {
+        !value.isEmpty && value.utf8.count <= 255 && value != "." && value != ".." &&
+        !value.contains("/") && !value.contains("\\") &&
+        !value.unicodeScalars.contains(where: { $0.value == 0 })
+    }
+
+    private static func isValidBundleIdentifier(_ value: String) -> Bool {
+        let parts = value.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count >= 2, value.utf8.count <= 255 else { return false }
+        return parts.allSatisfy { part in
+            !part.isEmpty && part.utf8.count <= 63 &&
+            part.first.map { ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") } == true &&
+            part.allSatisfy {
+                ($0 >= "A" && $0 <= "Z") || ($0 >= "a" && $0 <= "z") ||
+                ($0 >= "0" && $0 <= "9") || $0 == "-"
+            }
+        }
+    }
+}
