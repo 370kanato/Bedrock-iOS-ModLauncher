@@ -30,7 +30,7 @@ public struct ModRuntimeLoadPlan: Equatable, Sendable {
     public var dependencyFirstModIDs: [String] { entries.map(\.modID) }
     /// Plain-text file to embed at BedrockIOSMods/load-order.txt in the IPA before signing.
     public var bootstrapLoadOrderText: String {
-        entries.isEmpty ? "" : entries.map(\.modID).joined(separator: "\\n") + "\\n"
+        entries.isEmpty ? "" : entries.map(\.modID).joined(separator: "\n") + "\n"
     }
 }
 
