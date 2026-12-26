@@ -157,7 +157,7 @@ final class ModPackageInspectorTests: XCTestCase {
         try Data(contents.utf8).write(to: checksumDirectory.appendingPathComponent("SHA256SUMS"))
     }
 
-    private func writeValidFramework(at root: URL, name: String) throws {
+    private func writeValidFramework(at root: URL, name: String, bundleIdentifier: String = "org.example.sample") throws {
         let plist: [String: Any] = [
             "CFBundlePackageType": "FMWK",
             "CFBundleIdentifier": "org.example.\(name)",
