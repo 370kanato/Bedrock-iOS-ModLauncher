@@ -343,3 +343,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Reviewed the public BedrockOnMacOS iOS-backend report: it documents a Minecraft iOS 1.26.62 binary hosted on macOS via Mac Catalyst, not a native iPhone loader. Treat as reverse-engineering context only, not an iOS runtime proof or reusable implementation.
 - Updated IOS_NATIVE_MOD_RUNTIME_DESIGN.md to require per-installed-IPA executable UUID/hash and build fingerprint before version-specific hooks.
 - Sources: https://apps.apple.com/jp/app/minecraft-%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88-%E5%BB%BA%E7%AF%89-%E3%82%B5%E3%83%90%E3%82%A4%E3%83%90%E3%83%AB/id479516143 ; https://github.com/multision/BedrockOnMacOS/blob/main/docs/ios-backend-phase1.md
+
+
+## 2026-12-26 Parallel research — iPhone-only IPA tooling safety gate
+
+- Decryptonite latest release metadata: v0.8.44 published 2026-12-24, asset SHA-256 74d037f5e83799083473fe8fe19abb2e18d9c5ca73600258c1b47154cbaaa0f5. Public repo contains only README.md and version.json; app implementation is closed-source. README requires purchased-app Apple ID, pairing file, and tunnel. No credential entry or install recommended pending binary/privacy review.
+- BuildBox latest release v2.2.1 (2026-12-25) has no IPA asset; latest IPA asset is v2.2.0 (2026-12-18), SHA-256 8568902e63dd66f2a5fd905c31f7f1df0c605b4545829a76ebd9aeea956c68c8. Public repo tree contains README/docs/assets/version metadata, not implementation source. Release notes claim IPA injection/signing but not independently verified.
+- BuildBox v2.2.0 release notes state Backup & Restore includes certificate, provisioning profile, and password. Treat exported backup as private signing material; do not upload/share it.
+- Updated IOS_NATIVE_MOD_RUNTIME_DESIGN.md with current versions, hashes, audit limits, and safety gates. No IPA modified/signed/installed; no credentials requested; GitHub Actions unused.
