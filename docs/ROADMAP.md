@@ -48,6 +48,7 @@
 - [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（単体typecheck・合成実行済み）
 - [x] Thin/FAT Mach-OへLC_LOAD_DYLIBをzero header paddingに追加するeditor source（RPATH必須・encrypted拒否・再署名必須・署名処理なし）
 - [x] IPA内Framework配置・install name・CodeDirectory metadata・CodeResources構造のread-only inspection
+- [x] Bootstrap main executableのFramework search RPATH有無をinspection reportに反映
 - [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加（iOS IPA検査ではstandalone dylibを除外）
 - [x] MOD activation configの永続化・ON/OFF API
 - [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
