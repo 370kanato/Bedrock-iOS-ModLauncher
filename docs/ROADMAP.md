@@ -69,6 +69,7 @@
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
 - [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
+- [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。テスト未実行）
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
