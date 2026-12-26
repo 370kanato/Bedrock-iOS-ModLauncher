@@ -1,7 +1,9 @@
 # Embedded Bootstrap load order
 
-The launcher computes dependency-first MOD order and exports it as plain UTF-8 lines at BedrockIOSMods/load-order.txt inside the app bundle. The file is included before the final app signature is generated. The injected Bootstrap reads this immutable file from the main bundle during its constructor and loads matching Frameworks in that order.
+The launcher computes dependency-first MOD order and exports it as plain UTF-8 lines at BedrockIOSMods/load-order.txt inside the app bundle. The file is included before the final app signature is generated. The injected Bootstrap reads this immutable file from the main bundle during its constructor, finds matching top-level Frameworks by CFBundleIdentifier (which MOD package inspection requires to equal mod.json id), and loads them in that order.
 
 IPABootstrapLoadOrderInspector validates the file's UTF-8, size, ID syntax, uniqueness, 32-MOD limit, and existence of a matching app-level embedded Framework bundle whose CFBundleIdentifier equals the MOD ID.
 
 The load order is immutable after signing. Changing enabled MODs requires the launcher to rebuild the IPA, regenerate the load-order file, re-sign, and reinstall. This is not a live shared preference: the launcher and Minecraft have separate app sandboxes, and this project has not established a shared App Group entitlement. The runtime C API can disable/re-enable Frameworks once running, but no in-game toggle UI exists yet.
+
+The launcher cannot edit Minecraft's app container after installation. It must write this file into the IPA before signing. The file is therefore a build-time selection, not a shared live preference.
