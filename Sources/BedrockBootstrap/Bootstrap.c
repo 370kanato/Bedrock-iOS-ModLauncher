@@ -37,6 +37,23 @@ static struct BIModHostContext g_host_context = {0};
 static BIModLoadedRecord g_records[BI_BOOTSTRAP_MAX_MODS];
 static uint32_t g_record_count = 0;
 
+static bool bi_valid_mod_id(const char *value);
+
+static bool bi_bundle_identifier_matches(CFBundleRef bundle, const char *mod_id) {
+    if (bundle == NULL || mod_id == NULL) return false;
+    CFStringRef identifier = CFBundleGetIdentifier(bundle);
+    CFStringRef expected = CFStringCreateWithCString(
+        kCFAllocatorDefault, mod_id, kCFStringEncodingUTF8
+    );
+    if (identifier == NULL || expected == NULL) {
+        if (expected != NULL) CFRelease(expected);
+        return false;
+    }
+    bool matches = CFStringCompare(identifier, expected, 0) == kCFCompareEqualTo;
+    CFRelease(expected);
+    return matches;
+}
+
 static void bi_host_log(void *user_data, int level, const char *message) {
     (void)user_data;
     if (message == NULL) return;
@@ -218,6 +235,12 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
         !bi_valid_string(descriptor->display_name) ||
         callbacks->load == NULL || callbacks->enable == NULL ||
         callbacks->disable == NULL || callbacks->unload == NULL) {
+        CFRelease(bundle);
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+
+    if (!bi_valid_mod_id(descriptor->mod_id) ||
+        !bi_bundle_identifier_matches(bundle, descriptor->mod_id)) {
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
