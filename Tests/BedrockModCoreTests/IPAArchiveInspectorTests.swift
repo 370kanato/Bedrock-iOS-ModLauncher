@@ -57,7 +57,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
             .write(to: appSignature.appendingPathComponent("CodeResources"))
         try PropertyListSerialization.data(fromPropertyList: resources, format: .xml, options: 0)
             .write(to: frameworkSignature.appendingPathComponent("CodeResources"))
-        try Data("org.example.Sample\\n".utf8).write(to: loadOrderDirectory.appendingPathComponent("load-order.txt"))
+        try Data("org.example.Sample\n".utf8).write(to: loadOrderDirectory.appendingPathComponent("load-order.txt"))
         try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
         try makeMachODylib(installName: "@rpath/Sample.framework/Sample")
             .write(to: framework.appendingPathComponent("Sample"))
