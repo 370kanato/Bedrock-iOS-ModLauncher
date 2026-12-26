@@ -19,6 +19,7 @@ public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible
     case mainExecutableTooLarge
     case mainExecutableTooSmall
     case invalidMainExecutable(String)
+    case entryChecksumMismatch(String)
 
     public var description: String {
         switch self {
@@ -39,6 +40,7 @@ public enum IPAArchiveInspectionError: Error, Equatable, CustomStringConvertible
         case .mainExecutableTooLarge: return "IPA main executable exceeds the inspection limit"
         case .mainExecutableTooSmall: return "IPA main executable is too small to contain a Mach-O header"
         case .invalidMainExecutable(let reason): return "IPA main executable inspection failed: \(reason)"
+        case .entryChecksumMismatch(let path): return "IPA ZIP entry CRC32 does not match its central directory: \(path)"
         }
     }
 }
@@ -188,12 +190,15 @@ public enum IPAArchiveInspector {
 
         var infoData = Data()
         do {
-            _ = try archive.extract(infoEntry, consumer: { chunk in
+            let checksum = try archive.extract(infoEntry, consumer: { chunk in
                 guard UInt64(infoData.count) + UInt64(chunk.count) <= maximumInfoPlistBytes else {
                     throw IPAArchiveInspectionError.infoPlistTooLarge
                 }
                 infoData.append(chunk)
             })
+            guard checksum == infoEntry.checksum else {
+                throw IPAArchiveInspectionError.entryChecksumMismatch(infoEntry.path)
+            }
         } catch let error as IPAArchiveInspectionError {
             throw error
         } catch {
@@ -262,7 +267,7 @@ public enum IPAArchiveInspector {
 
         var extractedBytes: UInt64 = 0
         do {
-            _ = try archive.extract(executableEntry, consumer: { chunk in
+            let checksum = try archive.extract(executableEntry, consumer: { chunk in
                 let (nextBytes, overflow) = extractedBytes.addingReportingOverflow(UInt64(chunk.count))
                 guard !overflow, nextBytes <= maximumMainExecutableBytes else {
                     throw IPAArchiveInspectionError.mainExecutableTooLarge
@@ -271,6 +276,9 @@ public enum IPAArchiveInspector {
                 extractedBytes = nextBytes
             })
             try outputHandle.close()
+            guard checksum == executableEntry.checksum else {
+                throw IPAArchiveInspectionError.entryChecksumMismatch(executableEntry.path)
+            }
         } catch let error as IPAArchiveInspectionError {
             throw error
         } catch {
