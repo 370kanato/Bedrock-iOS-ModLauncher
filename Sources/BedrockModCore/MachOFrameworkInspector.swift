@@ -110,11 +110,11 @@ public enum MachOFrameworkInspector {
     public static func inspectExecutable(data: Data) throws -> MachOExecutableInspection {
         guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
         let magic = try readBE32(data, at: 0)
-        let slices: [(declaredCPU: UInt32?, data: Data)]
+        let slices: [(declaredCPU: UInt32?, declaredSubtype: UInt32?, data: Data)]
         if magic == fatMagic || magic == fatMagic64 {
             slices = try parseFat(data, is64: magic == fatMagic64)
         } else {
-            slices = [(nil, data)]
+            slices = [(nil, nil, data)]
         }
 
         var names = Set<String>()
