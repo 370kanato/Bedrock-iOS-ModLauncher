@@ -45,7 +45,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         ]
         let frameworkInfo: [String: Any] = [
             "CFBundlePackageType": "FMWK",
-            "CFBundleIdentifier": "org.example.Sample",
+            "CFBundleIdentifier": "org.example.sample",
             "CFBundleExecutable": "Sample"
         ]
         let resources: [String: Any] = ["files2": [:], "rules2": [:]]
@@ -57,7 +57,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
             .write(to: appSignature.appendingPathComponent("CodeResources"))
         try PropertyListSerialization.data(fromPropertyList: resources, format: .xml, options: 0)
             .write(to: frameworkSignature.appendingPathComponent("CodeResources"))
-        try Data("org.example.Sample\n".utf8).write(to: loadOrderDirectory.appendingPathComponent("load-order.txt"))
+        try Data("org.example.sample\n".utf8).write(to: loadOrderDirectory.appendingPathComponent("load-order.txt"))
         try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
         try makeMachODylib(installName: "@rpath/Sample.framework/Sample")
             .write(to: framework.appendingPathComponent("Sample"))
@@ -69,7 +69,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertTrue(result.embeddedFrameworks.appCodeResourcesPresent)
         XCTAssertTrue(result.embeddedFrameworks.appCodeResourcesIsValidPropertyList == true)
         XCTAssertEqual(result.embeddedFrameworks.frameworks.count, 1)
-        XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.bundleIdentifier, "org.example.Sample")
+        XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.bundleIdentifier, "org.example.sample")
         XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.installName, "@rpath/Sample.framework/Sample")
         XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.isReferencedByMainExecutable, false)
         XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.hasCodeResources == true)
@@ -77,7 +77,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertNil(result.embeddedFrameworks.frameworks.first?.inspectionError)
         XCTAssertEqual(result.signingPlan.steps.first?.kind, .framework)
         XCTAssertEqual(result.signingPlan.steps.last?.kind, .mainApp)
-        XCTAssertEqual(result.bootstrapLoadOrder, ["org.example.Sample"])
+        XCTAssertEqual(result.bootstrapLoadOrder, ["org.example.sample"])
     }
 
     func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
