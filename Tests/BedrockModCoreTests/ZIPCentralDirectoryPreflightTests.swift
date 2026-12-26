@@ -201,6 +201,7 @@ final class ZIPCentralDirectoryPreflightTests: XCTestCase {
             append16(0)
             append16(0)
             append32(0)
+            append32(0) // Relative offset of the local file header.
             data.append(name)
         }
         let centralSize = UInt32(data.count) - centralOffset
