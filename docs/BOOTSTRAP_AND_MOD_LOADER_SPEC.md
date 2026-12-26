@@ -42,7 +42,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - symlinkでないdirectoryであることを確認し、CFBundleGetFunctionPointerForNameでentry symbolを取得する（Appleは手動のCFBundleLoadExecutableよりこの方法を推奨）。
 - BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。さらにregistration descriptorのMOD IDがFrameworkのCFBundleIdentifierと完全一致し、MOD ID形式もmanifestと同じlowercase reverse-DNS patternであることを検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
-- game version APIは未確立のためNULLを返す。mod data pathはDocuments/BedrockIOSModsをrootに、MOD IDごとの0700 directoryを作成して返す。root初期化はpthread_once、MOD別path cacheはpthread_mutexで保護し、MOD間のデータ領域を分離する。ABIはper-instance path callbackへの変更に伴い1.0へ更新。
+- game version APIは未確立のためNULLを返す。mod data pathはDocuments/BedrockIOSModsをrootに、MOD IDごとの0700 directoryを作成して返す。root / childの両方でsymlinkではない実directoryかつgroup/other permission bitsが0であることを検査し、root初期化はpthread_once、MOD別path cacheはpthread_mutexで保護してMOD間のデータ領域を分離する。ABIはper-instance path callbackへの変更に伴い1.0へ更新。
 - constructorはログ出力後、署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
 - batch load失敗時は今回有効化したMODだけをreverse-orderでdisable/unloadする。
 - 一度disableしたFrameworkはCFBundleを保持し、同一ゲームプロセス内で再enableできる設計。32個のdistinct MOD Frameworkを上限とする。
