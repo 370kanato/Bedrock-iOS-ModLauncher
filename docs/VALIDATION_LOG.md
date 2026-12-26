@@ -134,3 +134,12 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIP中央ディレクトリ検査はlocal headerのCRC・圧縮/非圧縮サイズの完全一致までは確認していない。ZIPFoundationの抽出検証と実ZIP異常系テストを別途確認する必要がある。
 - Bootstrapの依存順はランチャー側が事前計算したload-orderに依存し、ゲーム内Bootstrap自身はMOD manifestや依存関係を再解決しない。
 - C Bootstrapはconstructorでload-orderを読むが、Minecraft実行ファイルからBootstrapへ到達するload command編集・署名再生成・実機起動は未実装。
+
+
+## 2026-12-26 Mach-O editor source audit follow-up
+
+- Recursive tree audit found a MachOLoadCommandEditor source/test/doc set that was not included in the previous summary. All three files were fetched and reviewed.
+- The editor now requires a matching Framework search LC_RPATH in every slice, validates install names as exactly two safe path components below @rpath, distinguishes encrypted slices, and preserves malformed-image error categories from patch preflight.
+- The editor checks MachOPatchReadinessInspector.canInsertIntoAllSlices before writing and only replaces zero-filled header padding. It never moves segment data.
+- Tests were updated with an explicit @executable_path/Frameworks LC_RPATH fixture, and now cover missing run path.
+- These changes and tests are source-only and remain unexecuted.
