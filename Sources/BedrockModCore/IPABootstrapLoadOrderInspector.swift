@@ -65,7 +65,7 @@ public enum IPABootstrapLoadOrderInspector {
         for id in ids {
             let range = NSRange(id.startIndex..<id.endIndex, in: id)
             guard id.utf8.count <= 128,
-                  idExpression.firstMatch(in: id, range: range) != nil else {
+                  idExpression.firstMatch(in: id, range: range)?.range == range else {
                 throw IPABootstrapLoadOrderError.invalidModID(id)
             }
             guard seen.insert(id).inserted else {
