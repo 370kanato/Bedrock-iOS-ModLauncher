@@ -113,6 +113,8 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
         let result = try MachOFrameworkInspector.inspect(data: fat, requiringExportedSymbol: "BIModGetRegistration")
         XCTAssertEqual(result.architectures, ["arm64"])
+        XCTAssertEqual(result.arm64Slices.map(\.cpuSubtype), [0, 2])
+        XCTAssertEqual(result.arm64Slices.map(\.buildUUID), ["00010203-0405-0607-0809-0A0B0C0D0E0F", "00010203-0405-0607-0809-0A0B0C0D0E0F"])
         XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
     }
 
