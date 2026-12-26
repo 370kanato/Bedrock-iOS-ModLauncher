@@ -55,6 +55,8 @@ public struct IPAArchiveInspection: Sendable {
     public let codeSignatureIdentifierMatchesBundleIdentifier: Bool?
     public let embeddedFrameworks: IPAEmbeddedFrameworkInspection
     public let signingPlan: IPASigningPlan
+    public let bootstrapPatchReadiness: MachOPatchReadiness?
+    public let bootstrapPatchReadinessError: String?
 }
 
 /// Read-only IPA inspection. It reads Info.plist and streams only the main executable
@@ -295,6 +297,21 @@ public enum IPAArchiveInspector {
             )
         }
 
+        let bootstrapInstallName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+        let bootstrapLoadCommandBytes = (24 + bootstrapInstallName.utf8.count + 1 + 7) & ~7
+        let bootstrapPatchReadiness: MachOPatchReadiness?
+        let bootstrapPatchReadinessError: String?
+        do {
+            bootstrapPatchReadiness = try MachOPatchReadinessInspector.inspect(
+                data: executableData,
+                requiredLoadCommandBytes: bootstrapLoadCommandBytes
+            )
+            bootstrapPatchReadinessError = nil
+        } catch {
+            bootstrapPatchReadiness = nil
+            bootstrapPatchReadinessError = String(describing: error)
+        }
+
         let signingPlan: IPASigningPlan
         do {
             signingPlan = try IPASigningPlanBuilder.build(
@@ -322,7 +339,9 @@ public enum IPAArchiveInspector {
             codeSignature: codeSignature,
             codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches,
             embeddedFrameworks: embeddedFrameworks,
-            signingPlan: signingPlan
+            signingPlan: signingPlan,
+            bootstrapPatchReadiness: bootstrapPatchReadiness,
+            bootstrapPatchReadinessError: bootstrapPatchReadinessError
         )
     }
 
