@@ -96,3 +96,23 @@ Therefore, all game-adapter work must key off the actual installed IPA's executa
 Sources:
 - https://apps.apple.com/jp/app/minecraft-%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88-%E5%BB%BA%E7%AF%89-%E3%82%B5%E3%83%90%E3%82%A4%E3%83%90%E3%83%AB/id479516143
 - https://github.com/multision/BedrockOnMacOS/blob/main/docs/ios-backend-phase1.md
+
+## 10. iPhone-only IPA pipeline candidate audit (2026-12-26)
+
+### Decryptonite 0.8.44
+
+- Latest GitHub release is v0.8.44, published 2026-12-24; release asset SHA-256 reported by GitHub: `74d037f5e83799083473fe8fe19abb2e18d9c5ca73600258c1b47154cbaaa0f5`.
+- Its public repository tree contains only README.md and version.json; no application implementation source is available for review.
+- README requires an Apple ID with purchased apps, a pairing file, and an on-device tunnel for decryption.
+- Conclusion: promising acquisition candidate, but not independently auditable. Do not ask the user to install it or enter Apple ID credentials until binary permissions, network behavior, pairing-file handling, and deletion behavior have been reviewed.
+
+### BuildBox 2.2.1 / 2.2.0
+
+- Latest release v2.2.1 was published 2026-12-25 and has no IPA asset. The latest direct IPA asset inspected in release metadata is v2.2.0, published 2026-12-18; GitHub reports SHA-256 `8568902e63dd66f2a5fd905c31f7f1df0c605b4545829a76ebd9aeea956c68c8`.
+- v2.2.0 release notes claim on-device signing and injection, but the public repository tree exposes README/docs/assets/version metadata rather than the implementation source. Its README also still describes older 2.0.0 behavior.
+- v2.2.0 release notes say Backup & Restore exports certificate, provisioning profile, and password together in one backup file. Treat that backup as containing private signing material; never upload it to the repo, send it in chat, or share it.
+- Conclusion: a possible iPhone-side packaging candidate, not a verified IPA injector/signer. Framework bundle placement, LC_LOAD_DYLIB, CodeResources regeneration, Team ID consistency, and install acceptance remain unproven.
+
+### Gate
+
+No IPA has been modified, signed, or installed. No Apple ID, pairing file, P12, provisioning profile, password, or private key has been requested. No GitHub Actions have been run.
