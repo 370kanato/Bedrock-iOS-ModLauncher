@@ -154,7 +154,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 最終棚卸し
 
-- GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
+- GitHub recursive treeでtracked file 90件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
 - XCTestソース内の `func test...` はtracked test file 20件に合計145件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
