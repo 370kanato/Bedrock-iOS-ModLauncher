@@ -60,7 +60,7 @@ final class ModArchiveInstallerTests: XCTestCase {
     private func writeValidFramework(at root: URL, name: String, bundleIdentifier: String) throws {
         let plist: [String: Any] = [
             "CFBundlePackageType": "FMWK",
-            "CFBundleIdentifier": "org.example.\(name)",
+            "CFBundleIdentifier": bundleIdentifier,
             "CFBundleExecutable": name
         ]
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
