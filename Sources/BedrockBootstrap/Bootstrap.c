@@ -39,6 +39,7 @@ typedef struct BIModLoadedRecord {
 static struct BIModHostContext g_host_context = {0};
 static BIModLoadedRecord g_records[BI_BOOTSTRAP_MAX_MODS];
 static uint32_t g_record_count = 0;
+static bool g_registry_mutating = false;
 
 static bool bi_valid_mod_id(const char *value);
 
@@ -183,9 +184,7 @@ static void bi_disable_record(BIModLoadedRecord *record) {
     record->active = false;
 }
 
-BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
-    /* The registry and callbacks are serialized on the process main thread. */
-    if (pthread_main_np() != 1) return BI_MOD_ERROR_INVALID_ARGUMENT;
+static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     if (frameworkURL == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
 
     CFBundleRef main_bundle = CFBundleGetMainBundle();
@@ -286,28 +285,40 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
     return BI_MOD_OK;
 }
 
+BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
+    /* Reject callback-driven reentrancy while a registry mutation is in progress. */
+    if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
+    g_registry_mutating = true;
+    BIModResult result = bi_load_framework(frameworkURL);
+    g_registry_mutating = false;
+    return result;
+}
+
 void BIModBootstrapDisableAll(void) {
-    if (pthread_main_np() != 1) return;
+    if (pthread_main_np() != 1 || g_registry_mutating) return;
+    g_registry_mutating = true;
     for (uint32_t index = g_record_count; index > 0; index--) {
         bi_disable_record(&g_records[index - 1]);
     }
+    g_registry_mutating = false;
 }
 
 BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
                                          uint32_t count) {
     /* Check before reading the shared registry snapshot below. */
-    if (pthread_main_np() != 1) return BI_MOD_ERROR_INVALID_ARGUMENT;
+    if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
     if (frameworkURLs == NULL || count == 0 || count > BI_BOOTSTRAP_MAX_MODS) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
+    g_registry_mutating = true;
     bool was_active[BI_BOOTSTRAP_MAX_MODS] = { false };
     for (uint32_t index = 0; index < g_record_count; index++) {
         was_active[index] = g_records[index].active;
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        BIModResult result = BIModBootstrapLoadFramework(frameworkURLs[index]);
+        BIModResult result = bi_load_framework(frameworkURLs[index]);
         if (result == BI_MOD_OK) continue;
 
         for (uint32_t rollback = g_record_count; rollback > 0; rollback--) {
@@ -316,8 +327,10 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
                 bi_disable_record(&g_records[slot]);
             }
         }
+        g_registry_mutating = false;
         return result;
     }
+    g_registry_mutating = false;
     return BI_MOD_OK;
 }
 
