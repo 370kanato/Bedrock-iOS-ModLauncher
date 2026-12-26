@@ -9,6 +9,7 @@
 - [x] BuildBox / SideSign / HyniSignの公開資料とSideSign/CodeSignKit署名コードを監査（実機互換性・ライセンス適合性は未検証）
 - [x] Apple DTSのiOS Framework実行時ロード手順を確認
 - [x] Bootstrap・ネイティブMODローダー仕様を作成
+- [ ] App Store FairPlay保護のない、合法的に編集可能なMinecraft IPAをiPhone単体で取得できる経路を確認
 - [ ] 通常のiOS環境でMinecraftゲームプロセス内コードを実行できる経路を実証
 
 現時点で通常の非脱獄iOSにおける再現可能なMinecraftネイティブMODロード経路は未実証。
@@ -29,7 +30,7 @@
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
-- [x] ZIP local headerとcentral directoryのflag / method / filename整合性検査
+- [x] ZIP local headerとcentral directoryのflag / method / filename / CRC / sizes整合性検査、data descriptorとlocal record overlap検査（テスト未実行）
 - [x] MOD archive 640 MiB、IPA archive 2 GiB / 50,000 entriesの上限設定
 - [x] case-folded implicit parent path collision検査
 - [x] symlinked package root拒否とテストソース追加（未実行）
@@ -73,6 +74,7 @@
 - [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
 - [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。テスト未実行）
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
+- [ ] App Store版MinecraftのFairPlay暗号化を含む実行ファイル取得・復号の問題を解決（通常の非脱獄iPhone単体では未解決）
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
 - [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
