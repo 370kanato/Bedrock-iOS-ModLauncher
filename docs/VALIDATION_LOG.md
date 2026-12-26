@@ -373,8 +373,8 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 
 ## 2026-12-26 XCTest source inventory after UUID coverage
 
-- Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the four new Mach-O UUID / slice-identity tests, the source inventory is 149 test-method declarations.
-- This is a source inventory only. None of the 148 tests has been executed in this pass; no pass/fail result is implied.
+- Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the four new Mach-O UUID / slice-identity tests, the source inventory was 149 test-method declarations before the ZIP symlink test was added.
+- This is a source inventory only. None of the 149 tests has been executed at that point; no pass/fail result is implied.
 
 
 ## 2026-12-26 Parallel source audit — thread-safe MOD data directory API
@@ -394,3 +394,11 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - 追加監査: per-MOD data directoryはroot / childの両方でsymlinkでないdirectoryかつgroup/other permission bitsが0であることを検査。既存ディレクトリの権限が広い場合はfail closed。
 
 - Mach-O slice identity now includes raw CPU subtype alongside UUID for both main executable and Frameworks; thin and FAT fixture tests cover extraction and subtype ordering. These tests remain unexecuted.
+
+
+## 2026-12-26 Follow-up audit — ZIP input and bounded MOD path cache
+
+- `ZIPCentralDirectoryPreflight` now rejects a symbolic-link archive URL before reading and compares mapped `Data.count` against the pre-read file size to detect size changes during the read. Added an XCTest source case for symlink rejection. Same-size replacement races between preflight and ZIPFoundation opening remain a residual TOCTOU limitation; this is not a cryptographic file identity guarantee.
+- Per-MOD data path cache is now indexed directly by the loader's stable MOD slot rather than linearly searching 32 entries. This makes lookup O(1) and prevents failed MOD load attempts with unique IDs from consuming all cache slots. Root directory still uses `pthread_once`; slot cache still uses `pthread_mutex`.
+- Current test-source inventory: 150 test method declarations across 20 XCTest files (149 previous declarations plus the new ZIP symlink test). No XCTest has been executed; this is not a passing test count.
+- C Bootstrap remains uncompiled against Apple SDK. No IPA injection/signing, no device runtime test, no GitHub Actions.
