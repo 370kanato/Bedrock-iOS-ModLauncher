@@ -6,6 +6,7 @@ public struct IPAEmbeddedFrameworkSummary: Equatable, Sendable {
     public let bundleIdentifier: String?
     public let executableName: String?
     public let installName: String?
+    public let hasModRegistrationExport: Bool
     public let isReferencedByMainExecutable: Bool
     public let codeDirectoryIdentifier: String?
     public let teamIdentifier: String?
@@ -102,6 +103,7 @@ public enum IPAEmbeddedFrameworkInspector {
             var bundleID: String?
             var executableName: String?
             var installName: String?
+            var hasModRegistrationExport = false
             var isReferencedByMainExecutable = false
             var codeDirectoryID: String?
             var teamID: String?
@@ -135,6 +137,7 @@ public enum IPAEmbeddedFrameworkInspector {
                 let binary = try extractMappedData(archive: archive, entry: executableEntry, limit: maximumFrameworkExecutableBytes)
                 let machO = try MachOFrameworkInspector.inspect(data: binary)
                 installName = machO.arm64.installName
+                hasModRegistrationExport = machO.arm64.exportedSymbols.contains("_BIModGetRegistration")
                 let expectedInstallName = "@rpath/\(frameworkName)/\(executable)"
                 isReferencedByMainExecutable = mainExecutableDependencies.contains(expectedInstallName)
                 guard installName == expectedInstallName else {
@@ -167,6 +170,7 @@ public enum IPAEmbeddedFrameworkInspector {
                 bundleIdentifier: bundleID,
                 executableName: executableName,
                 installName: installName,
+                hasModRegistrationExport: hasModRegistrationExport,
                 isReferencedByMainExecutable: isReferencedByMainExecutable,
                 codeDirectoryIdentifier: codeDirectoryID,
                 teamIdentifier: teamID,
