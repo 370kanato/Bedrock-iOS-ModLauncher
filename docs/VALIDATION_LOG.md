@@ -72,7 +72,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPAArchiveInspectionのBootstrap layout summaryに、Bootstrap LC_LOAD_DYLIB、`@executable_path/Frameworks`または`@loader_path/Frameworks` LC_RPATH、embedded Bootstrap Framework、署名metadata / CodeResources、load-order fileを含める。構造チェックのみ。
 - ModRuntimeLoadPlanにdependency-first ID列をload-order.txtとしてexportする機能を追加。選択変更はIPA再構築・再署名・再インストールが必要で、launcherとMinecraft間のlive sandbox共有ではない。
 - Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理、inactive Framework再enable、transactional batch load/rollback、署名済みload-order.txtからのconstructor自動起動sourceを追加。iOS compile / Minecraft runtimeは未検証。ゲームバージョン取得・Minecraft内部hook・in-game toggle UIは未実装。
-- BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
+- BedrockBootstrap C target / public headers / non-Apple stubとlink-level test sourceを追加。SwiftPM productはstatic libraryであり、iOS IPAへ埋め込むdynamic Frameworkは別のXcode Framework targetから生成する。
 
 ## 追加で実行したローカル検証
 
