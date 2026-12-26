@@ -23,7 +23,7 @@ final class CodeSignatureBlobInspectorTests: XCTestCase {
 
     func testRejectsOutOfBoundsCodeSlots() {
         var data = makeSignature()
-        put32(&data, 12 + 8 + 28, 0xffff)
+        put32(&data, 12 + 3 * 8 + 28, 0xffff)
         XCTAssertThrowsError(try CodeSignatureBlobInspector.inspect(data))
     }
 
