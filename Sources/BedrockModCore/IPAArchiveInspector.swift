@@ -51,6 +51,8 @@ public struct IPAArchiveInspection: Sendable {
     public let buildVersion: String?
     public let minimumOSVersion: String?
     public let mainExecutable: MachOExecutableInspection
+    public let codeSignature: EmbeddedCodeSignatureSummary?
+    public let codeSignatureIdentifierMatchesBundleIdentifier: Bool?
 }
 
 /// Read-only IPA inspection. It reads Info.plist and streams only the main executable
@@ -256,6 +258,25 @@ public enum IPAArchiveInspector {
             throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
         }
 
+        let codeSignature: EmbeddedCodeSignatureSummary?
+        let signatureIdentifierMatches: Bool?
+        do {
+            if let signatureBlob = try MachOCodeSignatureBlobLocator.locate(in: executableData) {
+                let summary = try CodeSignatureBlobInspector.inspect(signatureBlob)
+                codeSignature = summary
+                signatureIdentifierMatches = summary.codeDirectories
+                    .first(where: { $0.version == summary.codeDirectories.map(\.version).max() })?
+                    .identifier == bundleIdentifier
+            } else {
+                codeSignature = nil
+                signatureIdentifierMatches = nil
+            }
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(
+                "Embedded code-signature metadata is malformed: \(error)"
+            )
+        }
+
         return IPAArchiveInspection(
             appBundlePath: appRoot,
             bundleIdentifier: bundleIdentifier,
@@ -263,7 +284,9 @@ public enum IPAArchiveInspector {
             shortVersion: info["CFBundleShortVersionString"] as? String,
             buildVersion: info["CFBundleVersion"] as? String,
             minimumOSVersion: info["MinimumOSVersion"] as? String,
-            mainExecutable: mainExecutable
+            mainExecutable: mainExecutable,
+            codeSignature: codeSignature,
+            codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches
         )
     }
 
