@@ -78,15 +78,15 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 | 対象 | 検証 | 結果 | 範囲 |
 |---|---|---|---|
-| MachOPatchReadinessInspector + IPASigningPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundationのみ |
-| MachO patch readiness | 合成Mach-Oを使った実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化 |
-| MachOLoadCommandEditor | Swift 6.2.1 / Linuxでtypecheck + 合成thin/FAT実行時assert | PASS | load command追加・依存名・idempotence・RPATH必須・nonzero padding拒否・不足padding拒否・FAT sliceサイズ不変。XCTestは未実行 |
+| MachOPatchReadinessInspector + IPASigningPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundationのみ。隔離ソースのtypecheck |
+| MachO patch readiness algorithm | 合成Mach-O harnessの実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化。プロジェクト全体のXCTestではない |
+| MachOLoadCommandEditor algorithm | Swift 6.2.1 / Linuxの隔離typecheck + 合成thin/FAT harness | PASS | load command追加・依存名・idempotence・有効RPATH fixture・nonzero padding拒否・不足padding拒否・FAT sliceサイズ不変。実プロジェクトXCTestは未実行 |
 | IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 | ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
 | ModRuntimeLoadPlanBuilder | swiftc -typecheck（Foundation + Framework inspector stubs） | PASS | Source/test XCTest未実行。ZIPFoundation/実Framework fixtureを含むpackage testは未実行 |
 | IPABootstrapLoadOrderInspector / IPAEmbeddedFrameworkInspector | swiftc -typecheck（ZIPFoundation/署名parser stubs） | PASS | 実ZIP / actual package integrationは未実行 |
-| ModActivationStore / ModRuntimeLoadPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundation。テストソースのtypecheckのみ |
+
 | Bootstrap C auto-start / batch load | source review | 未実行 | Apple CoreFoundation branchのcompile/runtime未確認 |
 
 ## 未実施
@@ -154,8 +154,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 最終棚卸し
 
-- GitHub recursive treeでtracked file 86件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
-- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件。
+- GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
+- Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
 - XCTestソース内の `func test...` はtracked test file 20件に合計120件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
@@ -167,7 +167,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 manifest ID境界チェック追記
 
 - NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
-- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は116件。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は120件（現在のtracked test file 20件の再集計）。
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
 
 - IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
