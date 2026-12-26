@@ -70,7 +70,7 @@ final class ModRuntimeLoadPlanBuilderTests: XCTestCase {
         ]
         let plistData = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
         try plistData.write(to: root.appendingPathComponent("Info.plist"))
-        try makeMachO(installName: "@rpath/\\(name).framework/\\(name)")
+        try makeMachO(installName: "@rpath/\(name).framework/\(name)")
             .write(to: root.appendingPathComponent(name))
     }
 
