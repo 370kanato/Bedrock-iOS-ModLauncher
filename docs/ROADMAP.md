@@ -47,6 +47,7 @@
 - [x] Framework bundle内のsymlink列挙が失敗した場合に検査を継続せずfail closed（テスト未実行）
 - [x] Framework Info.plist / executableの検査サイズ上限を追加し、oversized入力拒否テストを追加（テスト未実行）
 - [x] iOS専用MOD runtimeとgame adapterの境界・安全ゲートを文書化（Minecraft hook未実装）
+- [x] iPhone-only IPA取得・注入候補（Decryptonite / BuildBox）の公開ソース有無・release hash・秘密情報リスクを監査（実機検証未実施）
 - [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
 - [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
 - [x] BIModGetRegistrationのexport有無をFramework検査に統合
