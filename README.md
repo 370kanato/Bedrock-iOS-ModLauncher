@@ -2,7 +2,7 @@
 
 目的はMinecraft Bedrock iOS版のゲームプロセス内でC/C++ネイティブMODを実行できる環境を作ることです。公式アドオン管理アプリは完成目標ではありません。
 
-## 現状（2026-12-25）
+## 現状（2026-12-26）
 
 **通常の非脱獄iOSで、独立ランチャーから別アプリのMinecraftプロセス内へ任意のネイティブMODをロードする、公開・公式・再現可能な経路はまだ確認できていません。** ローダー実装と並行して、IPA加工・署名条件の成立性を調べています。
 
@@ -55,6 +55,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Mach-O inspector](Sources/BedrockModCore/MachOFrameworkInspector.swift)
 - [Framework bundle inspector](Sources/BedrockModCore/FrameworkBundleInspector.swift)
 - [MOD package inspector](Sources/BedrockModCore/ModPackageInspector.swift)
+- [MOD package inspection contract](docs/MOD_PACKAGE_INSPECTION.md)
 - [SHA-256 implementation](Sources/BedrockModCore/SHA256Hasher.swift)
 - [Package checksum verifier](Sources/BedrockModCore/ModPackageChecksumVerifier.swift)
 - [ZIP archive installer](Sources/BedrockModCore/ModArchiveInstaller.swift)
