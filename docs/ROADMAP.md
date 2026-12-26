@@ -6,7 +6,7 @@
 - [x] iOSのApp Extension・コード署名制約をApple資料で確認
 - [x] HynisLoaderのREADMEとソースを解析（汎用MODローダーではない）
 - [x] Minecraft URLディープリンクとMicrosoft公式Bedrock拡張モデルを調査
-- [x] BuildBox / SideSign / HyniSignの公開資料を調査（実機互換性は未検証）
+- [x] BuildBox / SideSign / HyniSignの公開資料とSideSign/CodeSignKit署名コードを監査（実機互換性・ライセンス適合性は未検証）
 - [x] Apple DTSのiOS Framework実行時ロード手順を確認
 - [x] Bootstrap・ネイティブMODローダー仕様を作成
 - [ ] 通常のiOS環境でMinecraftゲームプロセス内コードを実行できる経路を実証
@@ -54,6 +54,7 @@
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
+- [ ] SideSign/CodeSignKitのライセンス条件とiPhone上のbuild可否を解決（GPL/AGPL依存のため導入保留）
 - [ ] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
@@ -64,7 +65,7 @@
 - [ ] iPhone上のIPA加工・署名ツールをソース監査
 - [ ] Minecraft IPA再署名後のMicrosoftサインイン互換性を確認
 
-詳細: [BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
+詳細: [SIDESIGN_CODE_AUDIT.md](SIDESIGN_CODE_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
 
 ## Phase 3 — ランチャー本体
 - [ ] iOSネイティブUI
