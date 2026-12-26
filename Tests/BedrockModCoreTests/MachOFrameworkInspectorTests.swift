@@ -341,7 +341,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         var commands = Data()
         appendLE32(0x1b, to: &commands) // LC_UUID
         appendLE32(24, to: &commands)
-        commands.append(contentsOf: Array(0...15).map(UInt8.init))
+        commands.append(contentsOf: (0...15).map { UInt8($0) })
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
         for dependency in dependencies { commands.append(dylibCommand(cmd: 0x0c, name: dependency)) }
 
