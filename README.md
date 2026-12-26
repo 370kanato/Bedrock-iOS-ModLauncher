@@ -63,6 +63,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [IPA inspection scope and limitations](docs/IPA_ARCHIVE_INSPECTION.md)
 - [Mach-O load-command patch preflight](docs/MACHO_PATCH_PREFLIGHT.md)
 - [Embedded code-signature metadata](docs/CODE_SIGNATURE_METADATA.md)
+- [SideSign / CodeSignKit source audit](docs/SIDESIGN_CODE_AUDIT.md)
 - [IPA inspector tests](Tests/BedrockModCoreTests/IPAArchiveInspectorTests.swift)
 - [Mach-O patch readiness inspector](Sources/BedrockModCore/MachOPatchReadinessInspector.swift)
 - [Mach-O patch readiness tests](Tests/BedrockModCoreTests/MachOPatchReadinessInspectorTests.swift)
