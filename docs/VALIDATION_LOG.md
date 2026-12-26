@@ -230,3 +230,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - BedrockBootstrap.xcodeprojを新規作成し、productType=com.apple.product-type.framework、MACH_O_TYPE=mh_dylib、@rpath/BedrockBootstrap.framework/BedrockBootstrap install name、CoreFoundation / OSLog link、iOS device / simulator SDK設定、公開headerとumbrella headerを定義。
 - shared Xcode schemeを追加。SwiftPMのBedrockBootstrap productはstandalone dynamic libraryを誤って利用しないようstatic productへ変更。実際のMinecraft同梱物はXcode Framework targetから作る方針に分離。
 - project object ID長とscheme参照を静的に確認したが、pbxprojをXcodeで開く検証・xcodebuild・codesign・Framework生成は未実施。project syntaxやbuild settingsが正しいとはまだ断定しない。
+
+## 2026-12-26 Framework project static review
+
+- Xcode projectの括弧バランス（brace/parenthesis）、24-character object ID長、rootObjectと全object参照先の存在を静的に確認。target IDの重複出現はPBXProject TargetAttributes keyとPBXNativeTarget定義の2箇所であり、意図した参照。
+- Xcode schemeのBlueprintIdentifierがFramework target IDと一致することを確認。
+- .gitignoreを追加し、build / DerivedData / Xcode user stateを除外。
+- pbxproj parserやXcodeでの実際のopen/buildは未実行。静的な括弧・ID確認だけでXcode projectの妥当性やビルド成功を保証しない。
