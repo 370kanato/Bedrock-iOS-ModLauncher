@@ -87,6 +87,67 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat))
     }
 
+    func testAllowsDistinctArm64FatSubtypes() throws {
+        let first = makeMachO(cpu: 0x0100000c, cpuSubtype: 0, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntry: true)
+        let second = makeMachO(cpu: 0x0100000c, cpuSubtype: 2, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntry: true)
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        let result = try MachOFrameworkInspector.inspect(data: fat, requiringExportedSymbol: "BIModGetRegistration")
+        XCTAssertEqual(result.architectures, ["arm64"])
+        XCTAssertTrue(result.arm64.exportedSymbols.contains("_BIModGetRegistration"))
+    }
+
+    func testRejectsDuplicateFatArchitecturePair() {
+        let first = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let second = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 0)], is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .malformedFatHeader)
+        }
+    }
+
+    func testRejectsFatCPUSubtypeMismatch() {
+        let thin = makeMachO(cpu: 0x0100000c, cpuSubtype: 2, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(thin: thin, cpu: 0x0100000c, is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .fatArchitectureMismatch)
+        }
+    }
+
+    func testRejectsOverlappingFatSlices() {
+        let first = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let second = makeMachO(cpu: 0x01000007, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x01000007, 0)], is64: false, overlapSecondSlice: true)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .malformedFatHeader)
+        }
+    }
+
+    func testRejectsNonzeroFat64ReservedField() {
+        let thin = makeMachO(cpu: 0x0100000c, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(slices: [(thin, 0x0100000c, 0)], is64: true, reservedValue: 1)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .malformedFatHeader)
+        }
+    }
+
+    func testRequiresRegistrationExportInEveryArm64Subtype() {
+        let first = makeMachO(cpu: 0x0100000c, cpuSubtype: 0, installName: "@rpath/X.framework/X", dependencies: [], exportsModEntry: true)
+        let second = makeMachO(cpu: 0x0100000c, cpuSubtype: 2, installName: "@rpath/X.framework/X", dependencies: [])
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat, requiringExportedSymbol: "BIModGetRegistration")) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .exportedSymbolMissing("BIModGetRegistration"))
+        }
+    }
+
+    func testRejectsDifferentDependenciesAcrossArm64Subtypes() {
+        let first = makeMachO(cpu: 0x0100000c, cpuSubtype: 0, installName: "@rpath/X.framework/X", dependencies: [])
+        let second = makeMachO(cpu: 0x0100000c, cpuSubtype: 2, installName: "@rpath/X.framework/X", dependencies: ["/System/Library/Frameworks/Foundation.framework/Foundation"])
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: fat)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .fatArchitectureMismatch)
+        }
+    }
+
     func testInspectsArm64MainExecutable() throws {
         let result = try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c))
         XCTAssertEqual(result.architectures, ["arm64"])
@@ -156,11 +217,11 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         return data
     }
 
-    private func makeExecutable(cpu: UInt32, fileType: UInt32 = 2) -> Data {
+    private func makeExecutable(cpu: UInt32, cpuSubtype: UInt32 = 0, fileType: UInt32 = 2) -> Data {
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(cpu, to: &data)
-        appendLE32(0, to: &data)
+        appendLE32(cpuSubtype, to: &data)
         appendLE32(fileType, to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
@@ -170,27 +231,54 @@ final class MachOFrameworkInspectorTests: XCTestCase {
     }
 
     private func makeFat(thin: Data, cpu: UInt32, is64: Bool) -> Data {
+        makeFat(slices: [(thin, cpu, 0)], is64: is64)
+    }
+
+    private func makeFat(
+        slices: [(Data, UInt32, UInt32)],
+        is64: Bool,
+        overlapSecondSlice: Bool = false,
+        reservedValue: UInt32 = 0
+    ) -> Data {
         let entrySize = is64 ? 32 : 20
-        let tableEnd = 8 + entrySize
+        let tableEnd = 8 + entrySize * slices.count
         let alignment: UInt32 = is64 ? 3 : 2
-        let sliceOffset = (tableEnd + ((1 << Int(alignment)) - 1)) & ~((1 << Int(alignment)) - 1)
+        let alignmentUnit = 1 << Int(alignment)
+        var offsets: [Int] = []
+        var nextOffset = (tableEnd + alignmentUnit - 1) & ~(alignmentUnit - 1)
+        for index in slices.indices {
+            if index == 1 && overlapSecondSlice {
+                offsets.append(offsets[0])
+            } else {
+                offsets.append(nextOffset)
+            }
+            nextOffset = (offsets[index] + slices[index].0.count + alignmentUnit - 1) & ~(alignmentUnit - 1)
+        }
         var data = Data()
         appendBE32(is64 ? 0xcafebabf : 0xcafebabe, to: &data)
-        appendBE32(1, to: &data)
-        appendBE32(cpu, to: &data)
-        appendBE32(0, to: &data)
-        if is64 {
-            appendBE64(UInt64(sliceOffset), to: &data)
-            appendBE64(UInt64(thin.count), to: &data)
-            appendBE32(alignment, to: &data)
-            appendBE32(0, to: &data)
-        } else {
-            appendBE32(UInt32(sliceOffset), to: &data)
-            appendBE32(UInt32(thin.count), to: &data)
-            appendBE32(alignment, to: &data)
+        appendBE32(UInt32(slices.count), to: &data)
+        for index in slices.indices {
+            let (thin, cpu, subtype) = slices[index]
+            appendBE32(cpu, to: &data)
+            appendBE32(subtype, to: &data)
+            if is64 {
+                appendBE64(UInt64(offsets[index]), to: &data)
+                appendBE64(UInt64(thin.count), to: &data)
+                appendBE32(alignment, to: &data)
+                appendBE32(reservedValue, to: &data)
+            } else {
+                appendBE32(UInt32(offsets[index]), to: &data)
+                appendBE32(UInt32(thin.count), to: &data)
+                appendBE32(alignment, to: &data)
+            }
         }
-        while data.count < sliceOffset { data.append(0) }
-        data.append(thin)
+        let totalSize = zip(offsets, slices).map { $0.0 + $0.1.0.count }.max() ?? data.count
+        data.append(Data(repeating: 0, count: totalSize - data.count))
+        for index in slices.indices {
+            let start = offsets[index]
+            let end = start + slices[index].0.count
+            data.replaceSubrange(start..<end, with: slices[index].0)
+        }
         return data
     }
 
@@ -208,6 +296,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
 
     private func makeMachO(
         cpu: UInt32,
+        cpuSubtype: UInt32 = 0,
         fileType: UInt32 = 6,
         installName: String?,
         dependencies: [String],
@@ -271,7 +360,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         var data = Data()
         appendLE32(0xfeedfacf, to: &data)
         appendLE32(cpu, to: &data)
-        appendLE32(0, to: &data)
+        appendLE32(cpuSubtype, to: &data)
         appendLE32(fileType, to: &data)
         appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0) + (exportsModEntryViaTrie ? 1 : 0)), to: &data)
         appendLE32(UInt32(commands.count), to: &data)
