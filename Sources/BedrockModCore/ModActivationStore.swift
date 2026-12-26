@@ -98,7 +98,7 @@ public final class ModActivationStore {
         }
         let attributes = try fileManager.attributesOfItem(atPath: fileURL.path)
         guard let size = attributes[.size] as? NSNumber,
-              size.intValue <= Self.maximumConfigurationBytes else {
+              size.uint64Value <= UInt64(Self.maximumConfigurationBytes) else {
             throw ModActivationStoreError.configurationTooLarge
         }
         let data = try Data(contentsOf: fileURL)
