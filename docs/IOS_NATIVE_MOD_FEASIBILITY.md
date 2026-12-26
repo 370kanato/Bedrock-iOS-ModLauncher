@@ -149,3 +149,10 @@ BuildBoxは候補となるon-device packaging/signing toolとして調査を継�
 - OWASP MASTG — Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
 - Example IPA injection project explicitly excluding App Store IPAs: https://github.com/gnithin/ios-dylib-inject
 - BuildBox release information (on-device signing / injection claims): https://github.com/mikevillarroel/buildbox-ios/releases
+## iOS実行中プロセスへの注入ツールの再確認（2026-12-26）
+
+opainjectはiOS 14〜27での動作を謳う公開リポジトリだが、README本文ではiOS 14〜17でのテストと記載が食い違っている。また、同梱entitlements.plistには `task_for_pid-allow`、`platform-application`、`com.apple.system-task-ports`、`com.apple.private.thread-set-state` など通常の第三者アプリが取得できないprivate entitlementが含まれる。arm64e端末ではTrust Cacheに入っていないdylibが注入後にクラッシュするという注意書きもある。
+
+したがって、opainjectは通常のSideStore署名アプリに組み込める汎用解決策とは判定しない。iOS 27対応という短い説明だけを根拠に、iPhone 16eの非脱獄環境で利用可能とは扱わない。
+
+参照: https://github.com/opa334/opainject
