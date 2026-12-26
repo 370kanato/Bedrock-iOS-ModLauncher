@@ -318,3 +318,13 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 旧Bootstrap constructorはconstructor内でload-orderを読み、CFBundleを走査してMOD Frameworkをロードしていた。dyldのimage-constructor実行中に追加のbundle executableをロードする再入性リスクを避けるため、constructorではログとmain queueへのdispatch_async_f登録だけを行い、MODロード本体をmain queue上へ延期。
 - dispatch_async_fを使いBlocks依存を追加せずに延期する実装。iOS SDKでのcompile、main queue実行タイミング、Minecraft起動時のゲーム初期化との順序、MOD load callbackは未検証。ゲーム内API hookは依然未実装。
 - 更新後にGitHubからBootstrap.cを再取得して変更を検証。GitHub Actions未使用。
+
+
+## 2026-12-26 Parallel audit — bound Framework inspection inputs and native API feasibility
+
+- FrameworkBundleInspectorがInfo.plistと実行ファイルをサイズ上限なしで読み込むことを確認。2 MiBのInfo.plist上限、512 MiBのFramework実行ファイル上限を追加し、属性上のサイズと読み込み後のData.count一致も検証。
+- oversized plist / executableをパース・mmap前に拒否するテストを2件追加。テストソースはGitHubから再取得して確認したが、Swift XCTestは未実行。
+- LeviLauncher Android docsを調査。Android native modsはPreloader SDK経由の.so、PL_REGISTER_MOD、C++ lifecycle、JavaVM等を使う。Lifecycle/dependency/event ownershipなど設計概念は参考にできるが、ELF/.so/JNI/Android ABI/game offsetsはiOSへ直接移植不可。
+- iOS専用runtime設計の調査結果とgame-adapterの安全ゲートをdocs/IOS_NATIVE_MOD_RUNTIME_DESIGN.mdに記録。
+- Apple DTSはbundled C codeのruntime importにCFBundleを推奨する場合があると説明。現在のCFBundle案は妥当な候補だが、iOS SDK build / test host / Minecraft runtimeは未検証。
+- Sources: https://levimc.org/LeviLamina/developer_guides/android/api/mod/ ; https://levimc.org/LeviLamina/concepts/events_and_hooks/ ; https://levimc.org/LeviLamina/developer_guides/how_to_guides/hook_guide/ ; https://developer.apple.com/forums/thread/820251
