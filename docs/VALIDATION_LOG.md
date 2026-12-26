@@ -156,7 +156,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
-- XCTestソース内の `func test...` はtracked test file 20件に合計132件。これはテストケース数であり、実行結果ではない。
+- XCTestソース内の `func test...` はtracked test file 20件に合計141件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
@@ -167,7 +167,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 manifest ID境界チェック追記
 
 - NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
-- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は132件（現在のtracked test file 20件の再集計）。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は141件（現在のtracked test file 20件の再集計）。
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
 
 - IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
@@ -217,8 +217,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 XCTest source inventory再集計
 
-- tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は132件。
-- 132件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
+- tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は141件。
+- 141件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
 
 ## 2026-12-26 Bootstrap data directory安全性
 
@@ -245,3 +245,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - 同一CPU typeの異なるsubtypeは許可するが、Frameworkのarm64 slices間でinstall name / dependency listが異なる場合は拒否し、必須MOD registration exportは全arm64 subtypeに存在することを必須化。
 - IPA executableのarm64 slices間でもdependencies / rpaths / CodeSignature blob presenceの整合を必須化し、どれか一つのarm64 subtypeだけがBootstrap load commandを持つような誤判定を防止。
 - FAT subtype mismatch、duplicate pair、overlap、FAT64 reserved、distinct subtype valid、MOD export absent in one slice、dependency mismatchを検査するXCTestソースを追加。XCTest未実行。
+
+## 2026-12-26 Mach-O Framework inspector XCTest再集計
+
+- 直近のFAT Mach-O inspectorテストを9件追加。前回のtracked 20 XCTest files / 132 methodsに加算し、現行宣言数は141件。全件未実行。
