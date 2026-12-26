@@ -43,7 +43,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Mach-O load command追加前のread-only preflightを追加。arm64 thin/fat slice、LC_SEGMENT_64 section table、header padding、LC_ENCRYPTION_INFO_64のcryptidを検査し、全sliceに必要な空きがある場合のみ候補とする。
 - MachOLoadCommandEditorを追加。thin / FAT 64-bit MH_EXECUTE各sliceへLC_LOAD_DYLIBを既存のzero header padding内に追加し、file offsetsを動かさずncmds/sizeofcmdsを更新。既存load commandとの重複・slice間不整合・非zero padding・不足容量を拒否。
 - load command追加後は必ず再署名が必要であることをresultに明示し、既存LC_CODE_SIGNATUREがあればinvalidatedと報告。署名blob生成・再署名は未実装。
-- IPAArchiveInspectionでBootstrap load command存在、Bootstrap Framework埋め込み、Team ID metadata / CodeResources plist / load-order fileの構造的なまとまりを表示するcomputed propertyを追加。暗号学的検証ではない。
+- IPAArchiveInspectionでBootstrap load command存在、Framework search RPATH、Bootstrap Framework埋め込み、Team ID metadata / CodeResources plist / load-order fileの構造的なまとまりを表示するcomputed propertyを追加。暗号学的検証ではない。
 - Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
 - IPA内のapp-level Framework bundleを走査し、Info.plist、arm64 MH_DYLIB、install name、CodeDirectory identifier / Team ID metadata、CodeResources plist構造を読む検査器を追加。
 - 各Frameworkのinstall nameがmain executableのLC_LOAD_DYLIB系依存に存在するかを報告。MOD FrameworkはBootstrapから動的ロードする設計なので、直接依存がないこと自体は不合格条件にしない。
@@ -80,7 +80,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 |---|---|---|---|
 | MachOPatchReadinessInspector + IPASigningPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundationのみ |
 | MachO patch readiness | 合成Mach-Oを使った実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化 |
-| MachOLoadCommandEditor | Swift 6.2.1 / Linuxでtypecheck + 合成thin/FAT実行時assert | PASS | load command追加・依存名・idempotence・nonzero padding拒否・不足padding拒否・FAT sliceサイズ不変。XCTestは未実行 |
+| MachOLoadCommandEditor | Swift 6.2.1 / Linuxでtypecheck + 合成thin/FAT実行時assert | PASS | load command追加・依存名・idempotence・RPATH必須・nonzero padding拒否・不足padding拒否・FAT sliceサイズ不変。XCTestは未実行 |
 | IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 | ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
