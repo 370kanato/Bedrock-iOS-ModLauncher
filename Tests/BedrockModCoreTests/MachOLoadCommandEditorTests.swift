@@ -1,0 +1,87 @@
+import Foundation
+import XCTest
+@testable import BedrockModCore
+
+final class MachOLoadCommandEditorTests: XCTestCase {
+    private let bootstrapName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+
+    func testInsertsLoadCommandIntoZeroHeaderPadding() throws {
+        let input = makeExecutable(firstSectionOffset: 0x1000)
+        let result = try MachOLoadCommandEditor.addDylibLoadCommand(to: input, installName: bootstrapName)
+        XCTAssertTrue(result.inserted)
+        XCTAssertTrue(result.requiresResign)
+        XCTAssertFalse(result.invalidatedExistingCodeSignature)
+        let inspection = try MachOFrameworkInspector.inspectExecutable(data: result.data)
+        XCTAssertTrue(inspection.arm64Dependencies.contains(bootstrapName))
+        XCTAssertEqual(readLE32(result.data, 16), 2)
+        XCTAssertEqual(readLE32(result.data, 20), 152 + UInt32(commandSize(bootstrapName)))
+    }
+
+    func testSecondInsertionIsIdempotent() throws {
+        let first = try MachOLoadCommandEditor.addDylibLoadCommand(
+            to: makeExecutable(firstSectionOffset: 0x1000),
+            installName: bootstrapName
+        )
+        let second = try MachOLoadCommandEditor.addDylibLoadCommand(to: first.data, installName: bootstrapName)
+        XCTAssertFalse(second.inserted)
+        XCTAssertFalse(second.requiresResign)
+        XCTAssertEqual(second.data, first.data)
+    }
+
+    func testRejectsInsufficientHeaderPadding() throws {
+        let longName = "@rpath/" + String(repeating: "a", count: 90) + ".framework/Bootstrap"
+        XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(
+            to: makeExecutable(firstSectionOffset: 0x100),
+            installName: longName
+        )) { error in
+            XCTAssertEqual(error as? MachOLoadCommandEditError, .insufficientHeaderPadding)
+        }
+    }
+
+    func testRejectsNonZeroHeaderPadding() throws {
+        var input = makeExecutable(firstSectionOffset: 0x1000)
+        input[190] = 0x7f
+        XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(to: input, installName: bootstrapName)) { error in
+            XCTAssertEqual(error as? MachOLoadCommandEditError, .nonZeroHeaderPadding)
+        }
+    }
+
+    func testRejectsUnsafeInstallName() {
+        XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(
+            to: makeExecutable(firstSectionOffset: 0x1000),
+            installName: "@rpath/../Bad.framework/Bad"
+        ))
+    }
+
+    private func commandSize(_ name: String) -> Int {
+        (24 + name.utf8.count + 1 + 7) & ~7
+    }
+
+    private func readLE32(_ data: Data, _ offset: Int) -> UInt32 {
+        data[offset..<(offset + 4)].enumerated().reduce(UInt32(0)) {
+            $0 | (UInt32($1.element) << (8 * $1.offset))
+        }
+    }
+
+    private func makeExecutable(firstSectionOffset: Int) -> Data {
+        var data = Data(repeating: 0, count: 0x1100)
+        func put32(_ value: UInt32, _ offset: Int) {
+            for index in 0..<4 { data[offset + index] = UInt8((value >> (8 * index)) & 0xff) }
+        }
+        func put64(_ value: UInt64, _ offset: Int) {
+            for index in 0..<8 { data[offset + index] = UInt8((value >> (8 * index)) & 0xff) }
+        }
+        put32(0xfeedfacf, 0)
+        put32(0x0100000c, 4)
+        put32(2, 12)
+        put32(1, 16)
+        put32(152, 20)
+        put32(0x19, 32)
+        put32(152, 36)
+        put64(0, 72)
+        put64(UInt64(data.count), 80)
+        put32(1, 96)
+        put32(UInt32(firstSectionOffset), 152)
+        return data
+    }
+}
