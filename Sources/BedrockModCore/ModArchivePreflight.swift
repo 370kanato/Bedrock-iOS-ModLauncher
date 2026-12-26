@@ -110,6 +110,8 @@ public enum ModArchivePreflight {
         let entriesByFoldedPath = Dictionary(
             uniqueKeysWithValues: normalized.map { ($0.path.lowercased(), $0) }
         )
+        // Check explicit ancestors first so a file used as a parent is
+        // reported as the conflicting file path, independent of entry order.
         for item in normalized {
             let components = try ModPackagePath.components(of: item.path)
             if components.count > 1 {
@@ -125,11 +127,13 @@ public enum ModArchivePreflight {
                     }
                 }
             }
-            if item.kind == .file {
-                let foldedPrefix = item.path.lowercased() + "/"
-                if let descendant = normalized.first(where: { $0.path.lowercased().hasPrefix(foldedPrefix) }) {
-                    throw ModArchivePreflightError.fileDirectoryCollision(descendant.path)
-                }
+        }
+        // Then detect files which shadow descendants when no explicit parent
+        // entry exists.
+        for item in normalized where item.kind == .file {
+            let foldedPrefix = item.path.lowercased() + "/"
+            if let descendant = normalized.first(where: { $0.path.lowercased().hasPrefix(foldedPrefix) }) {
+                throw ModArchivePreflightError.fileDirectoryCollision(descendant.path)
             }
         }
     }
