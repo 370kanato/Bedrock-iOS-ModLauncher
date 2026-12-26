@@ -66,6 +66,8 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [IPA inspector tests](Tests/BedrockModCoreTests/IPAArchiveInspectorTests.swift)
 - [Mach-O patch readiness inspector](Sources/BedrockModCore/MachOPatchReadinessInspector.swift)
 - [Mach-O patch readiness tests](Tests/BedrockModCoreTests/MachOPatchReadinessInspectorTests.swift)
+- [Mach-O code-signature blob locator](Sources/BedrockModCore/MachOCodeSignatureBlobLocator.swift)
+- [Mach-O code-signature locator tests](Tests/BedrockModCoreTests/MachOCodeSignatureBlobLocatorTests.swift)
 - [Code-signature blob inspector](Sources/BedrockModCore/CodeSignatureBlobInspector.swift)
 - [Code-signature inspector tests](Tests/BedrockModCoreTests/CodeSignatureBlobInspectorTests.swift)
 - [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift)
