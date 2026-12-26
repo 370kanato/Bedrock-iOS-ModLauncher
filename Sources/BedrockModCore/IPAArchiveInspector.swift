@@ -301,7 +301,8 @@ public enum IPAArchiveInspector {
                 appBundlePath: appRoot,
                 frameworkPaths: embeddedFrameworks.frameworks.map(\.bundlePath) +
                     embeddedFrameworks.extensionFrameworkPaths,
-                dynamicLibraryPaths: embeddedFrameworks.dynamicLibraryPaths,
+                // Standalone .dylib files are reported as unsupported iOS bundle content, not scheduled for signing.
+                dynamicLibraryPaths: [],
                 appExtensionPaths: embeddedFrameworks.appExtensionPaths
             )
         } catch {
