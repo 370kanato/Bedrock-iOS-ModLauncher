@@ -193,3 +193,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPAArchiveInspection.bootstrapBundleLayoutLooksCompleteに、埋め込みFramework全体のTeam ID一致を追加。
 - Team ID不一致・CodeResources欠落・CodeResources plist不正を拒否するXCTestソースを追加。
 - これらはCodeDirectory / CodeResourcesの構造metadata検査であり、署名hash・CMS・証明書チェーンの暗号学的検証ではない。テスト未実行。
+
+## 2026-12-26 CodeDirectory Team ID形式検査
+
+- CodeDirectoryのTeam ID metadataをAppleの10文字英数字形式に限定し、不正な文字・長さを拒否。
+- Team ID形式不正を拒否するXCTestソースを追加。
+- この検査は署名metadata内の文字列形式確認のみであり、CMS署名・証明書チェーン・署名hashの真正性検証ではない。テスト未実行。
