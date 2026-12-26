@@ -80,8 +80,9 @@ public enum IPAEmbeddedFrameworkInspector {
                 frameworkPath.hasPrefix(extensionRoot + "/Frameworks/")
             }
         }.sorted()
+        let inspectedRootFrameworks = Set(frameworkPaths)
         let misplaced = allFrameworkPaths.filter { frameworkPath in
-            !frameworkPath.hasPrefix(frameworkPrefix) && !extensionFrameworks.contains(frameworkPath)
+            !inspectedRootFrameworks.contains(frameworkPath) && !extensionFrameworks.contains(frameworkPath)
         }.sorted()
         let looseDylibs = entriesByPath.keys.filter { path in
             path.hasPrefix(frameworkPrefix) && path.lowercased().hasSuffix(".dylib")
@@ -127,7 +128,7 @@ public enum IPAEmbeddedFrameworkInspector {
                       executableEntry.uncompressedSize <= maximumFrameworkExecutableBytes else {
                     throw IPAArchiveInspectionError.invalidMainExecutable("Framework executable is missing or outside size limits")
                 }
-                let binary = try extractData(archive: archive, entry: executableEntry, limit: maximumFrameworkExecutableBytes)
+                let binary = try extractMappedData(archive: archive, entry: executableEntry, limit: maximumFrameworkExecutableBytes)
                 let machO = try MachOFrameworkInspector.inspect(data: binary)
                 installName = machO.arm64.installName
                 let expectedInstallName = "@rpath/\(frameworkName)/\(executable)"
@@ -196,6 +197,45 @@ public enum IPAEmbeddedFrameworkInspector {
                   object["rules"] != nil || object["rules2"] != nil else { return (true, false) }
             return (true, true)
         } catch { return (true, false) }
+    }
+
+    private static func extractMappedData(archive: Archive, entry: Entry, limit: UInt64) throws -> Data {
+        guard entry.uncompressedSize <= limit else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Framework executable exceeds inspection limit")
+        }
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ipa-framework-inspection-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: temporaryDirectory) }
+
+        let executableURL = temporaryDirectory.appendingPathComponent("framework-executable")
+        guard FileManager.default.createFile(atPath: executableURL.path, contents: nil) else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Could not create a temporary Framework executable file")
+        }
+        let handle = try FileHandle(forWritingTo: executableURL)
+        var extractedBytes: UInt64 = 0
+        do {
+            _ = try archive.extract(entry, consumer: { chunk in
+                let (next, overflow) = extractedBytes.addingReportingOverflow(UInt64(chunk.count))
+                guard !overflow, next <= limit else {
+                    throw IPAArchiveInspectionError.invalidMainExecutable("Extracted Framework executable exceeds inspection limit")
+                }
+                try handle.write(contentsOf: chunk)
+                extractedBytes = next
+            })
+            try handle.close()
+        } catch {
+            try? handle.close()
+            throw error
+        }
+        guard extractedBytes == entry.uncompressedSize else {
+            throw IPAArchiveInspectionError.invalidMainExecutable("Framework executable size differs from ZIP metadata")
+        }
+        do {
+            return try Data(contentsOf: executableURL, options: [.mappedIfSafe])
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
+        }
     }
 
     private static func extractData(archive: Archive, entry: Entry, limit: UInt64) throws -> Data {
