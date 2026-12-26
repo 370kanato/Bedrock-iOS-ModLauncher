@@ -156,3 +156,14 @@ opainjectはiOS 14〜27での動作を謳う公開リポジトリだが、README
 したがって、opainjectは通常のSideStore署名アプリに組み込める汎用解決策とは判定しない。iOS 27対応という短い説明だけを根拠に、iPhone 16eの非脱獄環境で利用可能とは扱わない。
 
 参照: https://github.com/opa334/opainject
+## Bootstrapロードとゲーム機能MODは別の成立条件
+
+現在のBIModHostAPIが提供するのはlog / get_game_version / get_mod_data_directoryのみであり、C Bootstrapのget_game_versionは現状NULLを返す。Minecraftの関数・クラス・イベント・registryへ接続するAPI、関数hook API、バージョン別offset resolverはまだ存在しない。BIModGetRegistrationとMOD lifecycle callbackが呼ばれるだけでは、Minecraftのゲーム状態を変更するMODが動作したことにはならない。
+
+したがって、将来の実証は次の段階を分ける。
+1. Frameworkがdyld/CFBundleでロードされ、登録関数が呼ばれる。
+2. MOD callbackがMinecraftプロセス内で実行される。
+3. Minecraft内部の既知API / 関数へ安全に接続し、ゲーム内で観測可能な変更が起きる。
+4. Minecraft versionごとの互換性・クラッシュ復旧を確認する。
+
+Android PreloaderのJNI / ELF / Android linker前提のoffsetやhook方式を、iOS arm64 Mach-Oへそのまま移植できるとは扱わない。Minecraftの編集可能な実行ファイルを確保した後、arm64 slice・symbol/export・version metadataを別途解析する必要がある。
