@@ -50,7 +50,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - standalone .dylibは検出・報告するが、iOS向けFramework bundle方式を維持するためsigning planには含めない。
 - MOD activation configをDocuments内にatomic writeするModActivationStoreを追加。ID / duplicate / schema / 64 KiB / 256 MOD上限を検査し、enabled root MOD IDのみ保存。
 - ModActivationStore.resolveEnabledModsでinstalled manifest catalogを検証し、required dependenciesを含むdependency-first load orderを生成。
-- ModRuntimeLoadPlanBuilderを追加。保存済みroot selectionsとinstalled manifestsを解決し、選択された全MODがapp bundleのtop-level Frameworks直下に既に埋め込まれていることを確認してからload planを生成。Documents配下の未署名package Frameworkはロード対象にしない。
+- ModRuntimeLoadPlanBuilderを追加。保存済みroot selectionsとinstalled manifestsを解決し、選択された全MODがapp bundleのtop-level Frameworks直下に既に埋め込まれていることを確認。さらにFrameworkBundleInspectorでCFBundleIdentifier == manifest ID、arm64 MH_DYLIB、install name、BIModGetRegistration exportを再検証してからload planを生成。Documents配下の未署名package Frameworkはロード対象にしない。
 - app extension配下のFrameworksと不正なFramework配置を区別し、loose dylibパスを報告。
 - IPA inspectorへFramework inspectionを統合し、nested codeの署名順序plan（Framework/dylib deepest-first → app extensions → main app）を添付。
 - IPA main executableに対して、想定Bootstrap FrameworkのLC_LOAD_DYLIB command size・全sliceのheader padding・暗号化状態をread-only preflightし、結果またはエラーをIPA reportへ添付。
