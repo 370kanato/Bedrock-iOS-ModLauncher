@@ -1,6 +1,6 @@
 # iOS Native MOD 実現性の検証結果
 
-最終確認日: 2026-12-25
+最終確認日: 2026-12-26
 
 ## 結論（現時点）
 
@@ -76,7 +76,7 @@ MicrosoftのBedrock Creator向け資料にはAdd-On、Resource Pack、Behavior P
 
 ## 制約
 
-- GitHub Actionsは使用しない。
+- GitHub ActionsはIPA作成の実行段階まで保留し、必要になった時だけユーザーへ通知して明示的に許可された一度だけ実行する。
 - Privateリポジトリのまま維持する。
 - 実機でのMinecraft起動・MOD実行は未検証。
 - この文書は公開資料に基づく技術調査であり、Apple/Microsoftから個別に許可を得たことを意味しない。
