@@ -48,6 +48,8 @@
 - [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（単体typecheck・合成実行済み）
 - [x] IPA内Framework配置・install name・CodeDirectory metadata・CodeResources構造のread-only inspection
 - [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加（iOS IPA検査ではstandalone dylibを除外）
+- [x] MOD activation configの永続化・ON/OFF API
+- [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
 - [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・テスト未実行）
 - [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
@@ -55,6 +57,7 @@
 - [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
 - [ ] IPAEmbeddedFrameworkInspector / IPAArchiveInspector統合テストを実行
 - [ ] IPASigningPlanBuilder XCTestを実行
+- [ ] ModActivationStore / ModRuntimeLoadPlanBuilder XCTestを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
