@@ -16,6 +16,8 @@ extern "C" {
 #endif
 
 /*
+ * All registry operations must be called on the process main thread. Calls from
+ * other threads are rejected (or ignored for void/count accessors).
  * Loads one signed MOD Framework already embedded directly in the host app's
  * private Frameworks directory. The caller is responsible for dependency order.
  */
