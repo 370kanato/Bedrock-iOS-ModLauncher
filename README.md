@@ -59,6 +59,8 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Package checksum verifier](Sources/BedrockModCore/ModPackageChecksumVerifier.swift)
 - [ZIP archive installer](Sources/BedrockModCore/ModArchiveInstaller.swift)
 - [ZIP metadata preflight](Sources/BedrockModCore/ModArchivePreflight.swift)
+- [Raw ZIP central-directory preflight](Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift)
+- [Raw ZIP preflight tests](Tests/BedrockModCoreTests/ZIPCentralDirectoryPreflightTests.swift)
 - [IPA read-only inspector](Sources/BedrockModCore/IPAArchiveInspector.swift)
 - [IPA inspection scope and limitations](docs/IPA_ARCHIVE_INSPECTION.md)
 - [Mach-O load-command patch preflight](docs/MACHO_PATCH_PREFLIGHT.md)
