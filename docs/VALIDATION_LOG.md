@@ -274,3 +274,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Apple TN2319のinstallation troubleshootingを確認。更新IPAのapplication-identifier entitlementがインストール済みアプリと一致しない場合、iOSはupgradeを拒否する。App Store版MinecraftをユーザーTeam IDで再署名した場合、元アプリへの上書きは期待せず、削除・再インストールが必要となる可能性を計画に追加。
 - HyniSign v1.0.0 source / README / releaseを確認。MIT、prebuilt arm64 dylibあり。Minecraft 1.26.13 / iPadOS 26.4.2でKeychain access group mismatchを修正すると説明。iOS 27.2.1 / 現行Minecraftでは未検証、App Attest / DeviceCheckは対象外。
 - Minecraftのローカルワールドexport / restoreを実証するまで、App Store版Minecraftの削除を案内しない。
+
+## 2026-12-26 Minecraftワールドデータ保全の調査
+
+- Microsoft公式HelpはiPhone/iPadのMinecraftワールドバックアップとしてFinder経由でgamesフォルダをMacへコピー、またはiCloud backupを案内。
+- Mojira MCPE-222327はApplication storage modeではワールドがファイルマネージャーから隠れ、モバイルでexport / backupできない問題を報告。FilesにminecraftWorldsが見える場合の手動コピー方法はcommunity guideにも記載されるが、全ユーザー環境で可能とは扱わない。
+- App Store版Minecraftのapplication-identifier prefix不一致で上書き更新が拒否される可能性があるため、ワールド退避・復元の実証を再署名版導入の必須ゲートにした。バックアップできない場合は元アプリ削除を案内しない。
