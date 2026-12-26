@@ -148,7 +148,7 @@ public final class ModActivationStore {
     private static func validateID(_ id: String) throws {
         let range = NSRange(id.startIndex..<id.endIndex, in: id)
         guard id.utf8.count <= 128,
-              idExpression.firstMatch(in: id, range: range) != nil else {
+              idExpression.firstMatch(in: id, range: range)?.range == range else {
             throw ModActivationStoreError.invalidModID(id)
         }
     }
