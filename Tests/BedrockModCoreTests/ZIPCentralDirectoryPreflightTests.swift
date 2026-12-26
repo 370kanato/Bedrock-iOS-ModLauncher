@@ -9,6 +9,16 @@ final class ZIPCentralDirectoryPreflightTests: XCTestCase {
         XCTAssertEqual(try ZIPCentralDirectoryPreflight.validate(archiveAt: archive), 1)
     }
 
+    func testRejectsSymbolicLinkArchiveURL() throws {
+        let (directory, archive) = try makeArchive()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let link = directory.appendingPathComponent("archive-link.zip")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: archive)
+        XCTAssertThrowsError(try ZIPCentralDirectoryPreflight.validate(archiveAt: link)) { error in
+            XCTAssertEqual(error as? ZIPCentralDirectoryPreflightError, .symbolicLinkArchive)
+        }
+    }
+
     func testRejectsEncryptedCentralDirectoryEntry() throws {
         let (directory, archive) = try makeArchive()
         defer { try? FileManager.default.removeItem(at: directory) }
