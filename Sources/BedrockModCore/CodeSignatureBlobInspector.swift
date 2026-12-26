@@ -63,6 +63,7 @@ public enum CodeSignatureBlobInspector {
             throw CodeSignatureInspectionError.malformedSuperBlob
         }
         var codeDirectories: [CodeDirectorySummary] = []
+        var hasPrimaryCodeDirectory = false
         var hasEntitlements = false
         var hasDerEntitlements = false
         var hasRequirements = false
@@ -83,7 +84,10 @@ public enum CodeSignatureBlobInspector {
             }
             switch magic {
             case codeDirectoryMagic:
-                guard slot == slotCodeDirectory else { throw CodeSignatureInspectionError.malformedIndex }
+                guard slot == slotCodeDirectory || (slot >= 0x1000 && slot <= 0x1005) else {
+                    throw CodeSignatureInspectionError.malformedIndex
+                }
+                if slot == slotCodeDirectory { hasPrimaryCodeDirectory = true }
                 codeDirectories.append(try parseCodeDirectory(data, offset: offset, length: blobLength))
             case requirementsMagic:
                 hasRequirements = true
@@ -97,7 +101,9 @@ public enum CodeSignatureBlobInspector {
                 break
             }
         }
-        guard !codeDirectories.isEmpty else { throw CodeSignatureInspectionError.codeDirectoryMissing }
+        guard hasPrimaryCodeDirectory, !codeDirectories.isEmpty else {
+            throw CodeSignatureInspectionError.codeDirectoryMissing
+        }
         return EmbeddedCodeSignatureSummary(
             codeDirectories: codeDirectories,
             hasEntitlementsBlob: hasEntitlements,
@@ -119,9 +125,15 @@ public enum CodeSignatureBlobInspector {
         let hashSize = data[offset + 36]
         let hashType = data[offset + 37]
         let pageSize = data[offset + 39]
-        guard hashSize > 0, pageSize <= 31,
-              identOffset >= 44, identOffset < length,
-              hashOffset >= 44, hashOffset <= length else {
+        let minimumHeaderSize: Int
+        if version >= 0x20400 { minimumHeaderSize = 64 }
+        else if version >= 0x20300 { minimumHeaderSize = 56 }
+        else if version >= 0x20200 { minimumHeaderSize = 52 }
+        else if version >= 0x20100 { minimumHeaderSize = 48 }
+        else { minimumHeaderSize = 44 }
+        guard length >= minimumHeaderSize, hashSize > 0, pageSize <= 31,
+              identOffset >= minimumHeaderSize, identOffset < length,
+              hashOffset >= minimumHeaderSize, hashOffset <= length else {
             throw CodeSignatureInspectionError.malformedCodeDirectory
         }
         let identifier = try cString(data, range: (offset + identOffset)..<(offset + length))
@@ -135,7 +147,11 @@ public enum CodeSignatureBlobInspector {
             if teamOffset == 0 {
                 teamIdentifier = nil
             } else {
-                guard teamOffset >= 52, teamOffset < length else {
+                guard teamOffset >= minimumHeaderSize, teamOffset < length else {
+                    throw CodeSignatureInspectionError.invalidTeamIdentifier
+                }
+                let teamOffset64 = UInt64(teamOffset)
+                guard teamOffset64 < hashStart || teamOffset64 >= hashEnd else {
                     throw CodeSignatureInspectionError.invalidTeamIdentifier
                 }
                 let team = try cString(data, range: (offset + teamOffset)..<(offset + length))
@@ -150,7 +166,14 @@ public enum CodeSignatureBlobInspector {
         let specialBytes = UInt64(specialSlots) * UInt64(hashSize)
         let codeBytes = UInt64(codeSlots) * UInt64(hashSize)
         guard UInt64(hashOffset) >= specialBytes,
+              UInt64(hashOffset) - specialBytes >= UInt64(minimumHeaderSize),
               UInt64(hashOffset) + codeBytes <= UInt64(length) else {
+            throw CodeSignatureInspectionError.malformedCodeDirectory
+        }
+        let hashStart = UInt64(hashOffset) - specialBytes
+        let hashEnd = UInt64(hashOffset) + codeBytes
+        let identifierOffset = UInt64(identOffset)
+        guard identifierOffset < hashStart || identifierOffset >= hashEnd else {
             throw CodeSignatureInspectionError.malformedCodeDirectory
         }
         let codeLimit: UInt64
