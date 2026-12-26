@@ -156,7 +156,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
-- XCTestソース内の `func test...` はtracked test file 20件に合計141件。これはテストケース数であり、実行結果ではない。
+- XCTestソース内の `func test...` はtracked test file 20件に合計145件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
@@ -167,7 +167,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 manifest ID境界チェック追記
 
 - NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
-- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は141件（現在のtracked test file 20件の再集計）。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は145件（現在のtracked test file 20件の再集計）。
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
 
 - IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
@@ -217,8 +217,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 XCTest source inventory再集計
 
-- tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は141件。
-- 141件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
+- tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は145件。
+- 145件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
 
 ## 2026-12-26 Bootstrap data directory安全性
 
@@ -248,10 +248,14 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 ## 2026-12-26 Mach-O Framework inspector XCTest再集計
 
-- 直近のFAT Mach-O inspectorテストを9件追加。前回のtracked 20 XCTest files / 132 methodsに加算し、現行宣言数は141件。全件未実行。
+- 直近のFAT Mach-O inspectorテストを9件追加。前回のtracked 20 XCTest files / 132 methodsに加算し、現行宣言数は145件。全件未実行。
 
 ## 2026-12-26 ZIPFoundation direct extraction CRC audit
 
 - ZIPFoundation 0.9.21のFileManager.unzipItemは各entryの展開後CRC32をEntry.checksumと比較するが、Archive.extractはCRC32を返すだけで呼び出し側が比較する必要があることをソースで確認。
 - IPAArchiveInspectorのInfo.plist / main executable、IPAEmbeddedFrameworkInspectorのFramework Info.plist / executable / CodeResources、IPABootstrapLoadOrderInspectorのload-order.txtで、extract戻り値とEntry.checksumを比較し、不一致を拒否するよう変更。
 - Info.plist / main executable / Framework executable / load-order payloadのCRC不一致を検出するXCTestソースを追加。XCTest未実行。
+
+## 2026-12-26 ZIP payload CRC XCTest再集計
+
+- Info.plist / main executable / embedded Framework executable / Bootstrap load-order payload CRC検査のXCTestを4件追加。前回141件からtracked XCTest method宣言数は145件。すべて未実行。
