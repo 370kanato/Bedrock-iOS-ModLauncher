@@ -280,3 +280,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Microsoft公式HelpはiPhone/iPadのMinecraftワールドバックアップとしてFinder経由でgamesフォルダをMacへコピー、またはiCloud backupを案内。
 - Mojira MCPE-222327はApplication storage modeではワールドがファイルマネージャーから隠れ、モバイルでexport / backupできない問題を報告。FilesにminecraftWorldsが見える場合の手動コピー方法はcommunity guideにも記載されるが、全ユーザー環境で可能とは扱わない。
 - App Store版Minecraftのapplication-identifier prefix不一致で上書き更新が拒否される可能性があるため、ワールド退避・復元の実証を再署名版導入の必須ゲートにした。バックアップできない場合は元アプリ削除を案内しない。
+
+## 2026-12-26 Bootstrap / packaging consistency review
+
+- 最新mainのPackage.swiftとBedrockBootstrap.xcodeprojを照合。SwiftPMのBedrockBootstrap productはstatic libraryであり、iOS IPAへ埋め込むdynamic Frameworkは別のXcode Framework targetで生成する構成であることを再確認。仕様書と本ログの誤解を招く表現を修正。
+- C Bootstrapのconstructorが読む `BedrockIOSMods/load-order.txt` と、SwiftのIPABootstrapLoadOrderInspector / ModRuntimeLoadPlanBuilderが生成・検査する相対パスが一致することを確認。
+- CFBundleCopyPrivateFrameworksURLによるapp-level Frameworks参照、load-order IDとCFBundleIdentifierの照合、32件上限、batch rollbackをソースレビュー。
+- このレビューはソース読解のみ。Apple CoreFoundation branchのcompile、Xcode build、Framework load、Minecraft起動・MOD実行は未実施。
