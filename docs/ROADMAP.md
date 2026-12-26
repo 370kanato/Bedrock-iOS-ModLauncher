@@ -12,6 +12,9 @@
 - [x] iPhone単体IPA取得候補を調査（Decryptonite 0.8.44は購入済みIPAのon-device取得をうたうがclosed-source beta・未実機検証）
 - [x] iPhone単体署名候補を調査（BuildBox 2.0.2 .deb injection、2.2.0 Apple ID / certificate pair signing、SideStore 0.7.0-alpha profile exportを確認。実出力は未検証）
 - [ ] Decryptoniteの配布物・権限・通信・pairing data取扱いを評価し、iOS 27.2.1 / Minecraftで安全に使えるか確認
+- [ ] App Store版Minecraftと再署名版のapplication-identifier prefix不一致による上書き不可 / 再インストール条件を実証
+- [ ] 既存ワールドのexport・削除後のrestore手順を確認（確認前に元アプリを削除しない）
+- [ ] HyniSignのKeychain互換パッチがiOS 27.2.1 / 現行Minecraftで必要・有効か検証。App Attest / DeviceCheckの回避とは扱わない
 - [ ] 通常のiOS環境でMinecraftゲームプロセス内コードを実行できる経路を実証
 
 現時点で通常の非脱獄iOSにおける再現可能なMinecraftネイティブMODロード経路は未実証。
