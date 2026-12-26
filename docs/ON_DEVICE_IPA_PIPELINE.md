@@ -75,3 +75,18 @@ Microsoft OAuth redirectを保つため、bundle IDは原則com.mojang.minecraft
 HyniSign v1.0.0（MIT）は、再署名Minecraftで発生するKeychain access group entitlement mismatchに対する互換パッチを公開している。Minecraft 1.26.13 / iPadOS 26.4.2での動作をREADMEに記載し、Security.frameworkのKeychain呼び出しからアクセスグループ属性を取り除いて、再署名アプリ自身の許可されたKeychain groupへフォールバックさせる。App Attest / DeviceCheckを回避するものではない。
 
 HyniSignは候補であり、iOS 27.2.1 / 現行Minecraftで未検証。必要ならBootstrap Frameworkへ統合するか、BuildBoxの別dylib/.deb注入で組み込むかをテストHostとMinecraftで検証する。Microsoftログインが成功する保証はない。
+
+## Minecraftワールドのバックアップは必須ゲート
+
+App Store版Minecraftを削除する前に、ワールドを失わずに退避・復元できることを実際に確認する。
+
+- Microsoft公式ヘルプはiPhone/iPadのワールドバックアップとして、FinderでMacへgamesフォルダをコピーする方法、またはiCloud backupを案内している。
+- Filesアプリで「このiPhone内 > Minecraft > games > com.mojang > minecraftWorlds」が見える場合、ワールドフォルダをiCloud Drive等へコピーして退避できる可能性がある。フォルダが見えない場合、MinecraftのFile Storage LocationがApplicationになっている可能性があり、iOSから直接アクセスできないケースが報告されている。
+- モバイル版にはPC版と同じExport Worldボタンがないバージョンがある。Application storageに保存されたワールドをiPhoneだけで取り出せると仮定しない。
+- 退避したワールドを別のMinecraft環境へ戻して開けることを確認するまで、元のApp Store版Minecraftを削除しない。バックアップが取れない場合は、アプリID変更・再署名のテストを中止する。
+
+参考:
+- Microsoft Help: https://help.minecraft.net/hc/en-us/articles/40399876673421-Save-a-Backup-of-Your-Minecraft-Bedrock-Edition-Worlds-on-Your-iPhone-or-iPad
+- Minecraft issue: https://bugs.mojang.com/browse/MCPE-222327
+- Community file-location guide: https://minecraft.wiki/w/Tutorial:Importing_and_exporting_worlds
+
