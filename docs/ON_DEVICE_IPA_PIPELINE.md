@@ -63,3 +63,15 @@ GitHub Actionsは未使用。ユーザーの許可はIPA作成段階での一度
 - BootstrapはロードするがMOD callbackが動かない: registration ABI / Framework metadata / load-orderを確認する。
 - callbackは動くがゲームが変わらない: Minecraft内部API / function hook / version-specific adapterの問題。
 - Minecraftは起動するがXboxログインが失敗する: entitlement / Keychain access group / signing identityを別ゲートとして調査。
+
+## App ID / installation identityとMinecraftデータの重要な注意
+
+BuildBoxで再署名すると、署名のapplication-identifier prefixはMojangのApp Store Team IDからユーザー側のTeam IDへ変わる。Apple TN2319は、既存アプリのapplication-identifierと更新IPAのapplication-identifierが一致しない場合、iOSがupgradeを拒否すると説明している。従って、App Store版Minecraftへそのまま上書きインストールできるとは扱わない。元アプリを削除してから再署名版を入れる必要が出る可能性が高く、その場合ローカルワールド等のアプリデータを失う危険がある。
+
+Microsoft OAuth redirectを保つため、bundle IDは原則com.mojang.minecraftpeのままにする。HyniSign READMEもbundle IDを変えるとOAuth redirect URL schemeが壊れると説明する。元アプリを削除する前に、Minecraft内のワールドを個別にexportし、再インストール後にimportできることを確認する。バックアップ手順を実機で確認できるまで、既存Minecraftを削除しない。
+
+## Xbox / Microsoftサインイン互換性
+
+HyniSign v1.0.0（MIT）は、再署名Minecraftで発生するKeychain access group entitlement mismatchに対する互換パッチを公開している。Minecraft 1.26.13 / iPadOS 26.4.2での動作をREADMEに記載し、Security.frameworkのKeychain呼び出しからアクセスグループ属性を取り除いて、再署名アプリ自身の許可されたKeychain groupへフォールバックさせる。App Attest / DeviceCheckを回避するものではない。
+
+HyniSignは候補であり、iOS 27.2.1 / 現行Minecraftで未検証。必要ならBootstrap Frameworkへ統合するか、BuildBoxの別dylib/.deb注入で組み込むかをテストHostとMinecraftで検証する。Microsoftログインが成功する保証はない。
