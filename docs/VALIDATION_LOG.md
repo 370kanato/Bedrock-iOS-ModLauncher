@@ -156,7 +156,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - GitHub recursive treeでtracked file 85件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件（新規リンク追加後の再集計は未実施）。
-- XCTestソース内の `func test...` はtracked test file 20件に合計120件。これはテストケース数であり、実行結果ではない。
+- XCTestソース内の `func test...` はtracked test file 20件に合計132件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
@@ -167,7 +167,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 manifest ID境界チェック追記
 
 - NSRegularExpressionの `$` は末尾改行の直前にも一致し得るため、MOD ID / version / activation ID / load-order IDの検査を、match rangeが入力全体と完全一致することまで確認するよう変更した。
-- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は120件（現在のtracked test file 20件の再集計）。
+- 末尾改行を含むmanifest ID/versionとactivation IDを拒否するテストを追加した。これによりXCTestソース上のテストメソッド数は132件（現在のtracked test file 20件の再集計）。
 - 追加テストは未実行。ソースレビューとGitHub再取得のみ。
 
 - IPAEmbeddedFrameworkInspectorがFrameworks直下の空Framework directory entryを見落とすケースを修正し、空Frameworkの検出テストを追加した（未実行）。
@@ -214,3 +214,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIP preflightの新しいdata descriptor処理について、署名付き16-byte descriptor、署名なし12-byte descriptorを含む最小ZIPを手組みするXCTestソースを追加。
 - 同一local recordを2つのcentral entryから参照する重複fixtureを追加し、local record overlap検査を直接通すケースを追加。
 - CRC32 fixture値は既知のCRC-32("hello")を使用。テストは未実行であり、ZIPFoundationとの統合やApple/Linux環境での実行結果は未確認。
+
+## 2026-12-26 XCTest source inventory再集計
+
+- tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は132件。
+- 132件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
