@@ -43,6 +43,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Mach-O load command追加前のread-only preflightを追加。arm64 thin/fat slice、LC_SEGMENT_64 section table、header padding、LC_ENCRYPTION_INFO_64のcryptidを検査し、全sliceに必要な空きがある場合のみ候補とする。
 - Mach-O patch preflightのheader room / insufficient room / encrypted imageテストソースを追加。
 - IPA内のapp-level Framework bundleを走査し、Info.plist、arm64 MH_DYLIB、install name、CodeDirectory identifier / Team ID metadata、CodeResources plist構造を読む検査器を追加。
+- 各Frameworkのinstall nameがmain executableのLC_LOAD_DYLIB系依存に存在するかを報告。MOD FrameworkはBootstrapから動的ロードする設計なので、直接依存がないこと自体は不合格条件にしない。
+- standalone .dylibは検出・報告するが、iOS向けFramework bundle方式を維持するためsigning planには含めない。
 - app extension配下のFrameworksと不正なFramework配置を区別し、loose dylibパスを報告。
 - IPA inspectorへFramework inspectionを統合し、nested codeの署名順序plan（Framework/dylib deepest-first → app extensions → main app）を添付。
 - SideSign / CodeSignKitの最新公開実装を再監査。SideSignはGPL-3.0、CodeSignKitはAGPL-3.0。CodeResourcesBuilderの全ファイル並列Data読み込みとread failure時の空Data hash、MachOSignerのload command空き容量不足時に失敗を返さない経路などを確認し、依存追加を保留。
@@ -56,6 +58,15 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - CFBundleGetFunctionPointerForNameでホストappのprivate Frameworks直下からMOD FrameworkのBIModGetRegistrationを解決し、ABI / callbackを確認するC Bootstrap初期ソースを追加。
 - Bootstrapにロード済みMODのload / enable / reverse-order disable / unload callback管理を追加。ゲームバージョン取得・Minecraft内部hook・自動起動設定は未実装。
 - BedrockBootstrap dynamic C target / public headers / non-Apple stubとlink-level test sourceを追加。
+
+## 追加で実行したローカル検証
+
+| 対象 | 検証 | 結果 | 範囲 |
+|---|---|---|---|
+| MachOPatchReadinessInspector + IPASigningPlanBuilder | swiftc -typecheck | PASS | Swift 6.2.1 / Linux / Foundationのみ |
+| MachO patch readiness | 合成Mach-Oを使った実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化 |
+| IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
+| 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
 
 ## 未実施
 
