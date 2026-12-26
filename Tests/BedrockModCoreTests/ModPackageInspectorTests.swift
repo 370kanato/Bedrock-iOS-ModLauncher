@@ -35,6 +35,24 @@ final class ModPackageInspectorTests: XCTestCase {
         XCTAssertEqual(result.frameworkURL.lastPathComponent, "Example.framework")
     }
 
+    func testInspectorRejectsFrameworkBundleIdentifierMismatch() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try writeValidFramework(at: framework, name: "Example", bundleIdentifier: "org.example.other")
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        """
+        try writeManifestAndChecksums(json, at: root)
+
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            guard case ModPackageInspectionError.invalidFramework = error else {
+                return XCTFail("Unexpected error: \\(error)")
+            }
+        }
+    }
+
     func testInspectorRejectsTamperedResourceChecksum() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
