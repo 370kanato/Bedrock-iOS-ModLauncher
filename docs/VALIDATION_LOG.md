@@ -373,7 +373,7 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 
 ## 2026-12-26 XCTest source inventory after UUID coverage
 
-- Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the three new Mach-O UUID tests, the source inventory is 148 test-method declarations.
+- Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the four new Mach-O UUID / slice-identity tests, the source inventory is 149 test-method declarations.
 - This is a source inventory only. None of the 148 tests has been executed in this pass; no pass/fail result is implied.
 
 
@@ -392,3 +392,5 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - C source only。Apple SDK compile、ThreadSanitizer、iOS runtime testは未実施。
 
 - 追加監査: per-MOD data directoryはroot / childの両方でsymlinkでないdirectoryかつgroup/other permission bitsが0であることを検査。既存ディレクトリの権限が広い場合はfail closed。
+
+- Mach-O slice identity now includes raw CPU subtype alongside UUID for both main executable and Frameworks; thin and FAT fixture tests cover extraction and subtype ordering. These tests remain unexecuted.
