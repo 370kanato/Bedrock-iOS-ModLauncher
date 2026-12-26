@@ -69,9 +69,14 @@ public enum CodeSignatureBlobInspector {
         var hasRequirements = false
         var hasCMS = false
         var seenOffsets = Set<Int>()
+        var seenSlots = Set<UInt32>()
+        var blobRanges: [Range<Int>] = []
         for index in 0..<count {
             let base = 12 + index * 8
             let slot = try be32(data, base)
+            guard seenSlots.insert(slot).inserted else {
+                throw CodeSignatureInspectionError.malformedIndex
+            }
             let offset = Int(try be32(data, base + 4))
             guard offset >= 12 + count * 8, offset <= length - 8,
                   seenOffsets.insert(offset).inserted else {
@@ -79,9 +84,14 @@ public enum CodeSignatureBlobInspector {
             }
             let magic = try be32(data, offset)
             let blobLength = Int(try be32(data, offset + 4))
-            guard blobLength >= 8, blobLength <= length - offset else {
+            guard blobLength >= 8, blobLength <= length - offset, offset % 4 == 0 else {
                 throw CodeSignatureInspectionError.malformedIndex
             }
+            let blobRange = offset..<(offset + blobLength)
+            guard blobRanges.allSatisfy({ blobRange.upperBound <= $0.lowerBound || blobRange.lowerBound >= $0.upperBound }) else {
+                throw CodeSignatureInspectionError.malformedIndex
+            }
+            blobRanges.append(blobRange)
             switch magic {
             case codeDirectoryMagic:
                 guard slot == slotCodeDirectory || (slot >= 0x1000 && slot <= 0x1005) else {
