@@ -16,8 +16,8 @@
 extern "C" {
 #endif
 
-#define BI_MOD_ABI_MAJOR 0u
-#define BI_MOD_ABI_MINOR 1u
+#define BI_MOD_ABI_MAJOR 1u
+#define BI_MOD_ABI_MINOR 0u
 
 typedef struct BIModHostContext BIModHostContext;
 typedef struct BIModInstance BIModInstance;
