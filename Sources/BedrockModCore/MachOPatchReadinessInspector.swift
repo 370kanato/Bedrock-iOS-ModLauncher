@@ -92,19 +92,26 @@ public enum MachOPatchReadinessInspector {
             if command == lcSegment64 {
                 guard size >= 72 else { throw MachOPatchReadinessError.malformedSegment }
                 let fileOffset = try le64(data, cursor + 40)
+                let fileSize = try le64(data, cursor + 48)
                 let sectionCount = Int(try le32(data, cursor + 64))
                 guard sectionCount <= 100_000, sectionCount <= (size - 72) / 80,
-                      72 + sectionCount * 80 == size else {
+                      72 + sectionCount * 80 == size,
+                      fileOffset <= UInt64(data.count),
+                      fileSize <= UInt64(data.count) - fileOffset else {
                     throw MachOPatchReadinessError.malformedSegment
                 }
-                if fileOffset > 0, fileOffset <= UInt64(data.count) {
+                if fileSize > 0, fileOffset > 0 {
                     firstPayloadOffset = min(firstPayloadOffset ?? Int(fileOffset), Int(fileOffset))
                 }
                 for sectionIndex in 0..<sectionCount {
                     let section = cursor + 72 + sectionIndex * 80
+                    let sectionSize = try le64(data, section + 40)
                     let offset = Int(try le32(data, section + 48))
                     if offset > 0 {
-                        guard offset <= data.count else { throw MachOPatchReadinessError.malformedSegment }
+                        guard offset <= data.count,
+                              sectionSize <= UInt64(data.count - offset) else {
+                            throw MachOPatchReadinessError.malformedSegment
+                        }
                         firstPayloadOffset = min(firstPayloadOffset ?? offset, offset)
                     }
                 }
