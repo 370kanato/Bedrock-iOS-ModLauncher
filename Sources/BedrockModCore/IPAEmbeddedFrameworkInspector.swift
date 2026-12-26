@@ -42,18 +42,27 @@ public enum IPAEmbeddedFrameworkInspector {
         let frameworkPrefix = appBundlePath + "/Frameworks/"
         let appCodeResourcesPath = appBundlePath + "/_CodeSignature/CodeResources"
         let appCodeResources = try inspectCodeResources(archive: archive, entry: entriesByPath[appCodeResourcesPath])
-        let frameworkPaths = entriesByPath.keys.filter {
-            $0.hasPrefix(frameworkPrefix) && $0.hasSuffix(".framework")
-        }.sorted()
+        let frameworkPaths = Set(entriesByPath.keys.compactMap { path -> String? in
+            guard path.hasPrefix(frameworkPrefix) else { return nil }
+            let remainder = path.dropFirst(frameworkPrefix.count)
+            guard let slash = remainder.firstIndex(of: "/") else { return nil }
+            let component = remainder[..<slash]
+            guard component.hasSuffix(".framework"), component.count > ".framework".count else { return nil }
+            return frameworkPrefix + component
+        }).sorted()
         guard frameworkPaths.count <= maximumFrameworkCount else {
             throw IPAArchiveInspectionError.invalidMainExecutable("IPA contains too many embedded Framework bundles")
         }
 
-        let misplaced = entriesByPath.keys.filter { path in
-            path.hasSuffix(".framework") &&
-            !path.hasPrefix(frameworkPrefix) &&
-            path.hasPrefix(appBundlePath + "/")
-        }.sorted()
+        let misplaced = Set(entriesByPath.keys.compactMap { path -> String? in
+            guard path.hasPrefix(appBundlePath + "/") else { return nil }
+            let components = path.split(separator: "/")
+            guard let index = components.firstIndex(where: { $0.hasSuffix(".framework") }),
+                  components[index].count > ".framework".count else { return nil }
+            let frameworkPath = components.prefix(index + 1).joined(separator: "/")
+            guard !frameworkPath.hasPrefix(frameworkPrefix) else { return nil }
+            return frameworkPath
+        }).sorted()
         let looseDylibs = entriesByPath.keys.filter { path in
             path.hasPrefix(frameworkPrefix) && path.lowercased().hasSuffix(".dylib")
         }.sorted()
@@ -106,7 +115,7 @@ public enum IPAEmbeddedFrameworkInspector {
                         "Framework install name mismatch: expected \(expectedInstallName), got \(installName ?? "none")"
                     )
                 }
-                if let signature = try MachOCodeSignatureBlobLocator.locate(in: binary) {
+                if let signature = try MachOCodeSignatureBlobLocator.locate(in: binary, expectedFileType: 6) {
                     let parsed = try CodeSignatureBlobInspector.inspect(signature)
                     let primary = parsed.codeDirectories.first
                     codeDirectoryID = primary?.identifier
