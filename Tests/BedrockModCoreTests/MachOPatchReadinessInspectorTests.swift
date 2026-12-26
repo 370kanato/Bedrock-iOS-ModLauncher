@@ -38,7 +38,7 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
     }
 
     private func makeFatBinary(secondCPU: UInt32, secondOffset: Int) -> Data {
-        var first = makeExecutable(firstSectionOffset: 0x1000)
+        let first = makeExecutable(firstSectionOffset: 0x1000)
         var second = first
         for index in 0..<4 {
             second[4 + index] = UInt8((secondCPU >> (8 * index)) & 0xff)
@@ -62,23 +62,10 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
         appendBE32(UInt32(secondOffset))
         appendBE32(UInt32(second.count))
         appendBE32(2)
-        fat.append(first)
-        if secondOffset > 48 + first.count {
-            fat.append(Data(repeating: 0, count: secondOffset - 48 - first.count))
-        }
-        if secondOffset < 48 + first.count {
-            // The overlapping fixture intentionally overlays the second slice.
-            let prefixCount = secondOffset - 48
-            fat.replaceSubrange(prefixCount..<prefixCount, with: Data())
-        }
-        if secondOffset >= 48 {
-            let expectedCount = secondOffset - 48
-            if fat.count < expectedCount {
-                fat.append(Data(repeating: 0, count: expectedCount - fat.count))
-            }
-            if fat.count == expectedCount { fat.append(second) }
-            else { fat.replaceSubrange(expectedCount..<(expectedCount + second.count), with: second) }
-        }
+        let totalSize = max(48 + first.count, secondOffset + second.count)
+        fat.append(Data(repeating: 0, count: totalSize - fat.count))
+        fat.replaceSubrange(48..<(48 + first.count), with: first)
+        fat.replaceSubrange(secondOffset..<(secondOffset + second.count), with: second)
         return fat
     }
 
