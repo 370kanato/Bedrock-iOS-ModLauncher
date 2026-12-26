@@ -87,10 +87,15 @@ public enum MachOLoadCommandEditor {
         }
 
         do {
-            _ = try MachOPatchReadinessInspector.inspect(
+            let readiness = try MachOPatchReadinessInspector.inspect(
                 data: input,
                 requiredLoadCommandBytes: command.count
             )
+            guard readiness.canInsertIntoAllSlices else {
+                throw MachOLoadCommandEditError.insufficientHeaderPadding
+            }
+        } catch let error as MachOLoadCommandEditError {
+            throw error
         } catch {
             throw MachOLoadCommandEditError.insufficientHeaderPadding
         }
