@@ -223,7 +223,7 @@ public enum IPAEmbeddedFrameworkInspector {
         let handle = try FileHandle(forWritingTo: executableURL)
         var extractedBytes: UInt64 = 0
         do {
-            _ = try archive.extract(entry, consumer: { chunk in
+            let checksum = try archive.extract(entry, consumer: { chunk in
                 let (next, overflow) = extractedBytes.addingReportingOverflow(UInt64(chunk.count))
                 guard !overflow, next <= limit else {
                     throw IPAArchiveInspectionError.invalidMainExecutable("Extracted Framework executable exceeds inspection limit")
@@ -232,6 +232,9 @@ public enum IPAEmbeddedFrameworkInspector {
                 extractedBytes = next
             })
             try handle.close()
+            guard checksum == entry.checksum else {
+                throw IPAArchiveInspectionError.entryChecksumMismatch(entry.path)
+            }
         } catch {
             try? handle.close()
             throw error
@@ -251,12 +254,15 @@ public enum IPAEmbeddedFrameworkInspector {
             throw IPAArchiveInspectionError.invalidMainExecutable("Archive entry exceeds inspection limit")
         }
         var result = Data()
-        _ = try archive.extract(entry) { chunk in
+        let checksum = try archive.extract(entry) { chunk in
             let (next, overflow) = result.count.addingReportingOverflow(chunk.count)
             guard !overflow, UInt64(next) <= limit else {
                 throw IPAArchiveInspectionError.invalidMainExecutable("Extracted entry exceeds inspection limit")
             }
             result.append(chunk)
+        }
+        guard checksum == entry.checksum else {
+            throw IPAArchiveInspectionError.entryChecksumMismatch(entry.path)
         }
         guard UInt64(result.count) == entry.uncompressedSize else {
             throw IPAArchiveInspectionError.invalidMainExecutable("Extracted entry size differs from ZIP metadata")
