@@ -102,6 +102,10 @@ public enum MachOPatchReadinessInspector {
                 }
                 if fileSize > 0, fileOffset > 0 {
                     firstPayloadOffset = min(firstPayloadOffset ?? Int(fileOffset), Int(fileOffset))
+                } else if fileSize > 0, fileOffset == 0, sectionCount == 0 {
+                    // A file-backed __TEXT segment beginning at byte zero with no section
+                    // metadata gives us no safe boundary for inserting into its contents.
+                    firstPayloadOffset = commandEnd
                 }
                 for sectionIndex in 0..<sectionCount {
                     let section = cursor + 72 + sectionIndex * 80
