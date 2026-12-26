@@ -50,7 +50,8 @@ The ABI does not yet expose Minecraft objects, game events, function hooks, rend
 ## 5. Required iOS game-adapter layer
 
 Do not add guessed offsets or copied Android addresses. Before any game hook is enabled, the adapter must be built for an exact Minecraft iOS build and must record:
-- app version/build number and executable UUID (per Mach-O slice);
+- app version/build number and executable UUID (per Mach-O slice); the read-only Mach-O inspector now exposes `LC_UUID` values for arm64 executable and Framework slices, preserving missing UUIDs as `nil`;
+- `LC_UUID` is a build-identity input only: it does not prove signature validity, hook safety, or compatibility on its own;
 - executable cryptographic hash where obtainable;
 - arm64 architecture and Mach-O load-command layout;
 - symbol/export evidence or reproducible signature evidence for every target;
