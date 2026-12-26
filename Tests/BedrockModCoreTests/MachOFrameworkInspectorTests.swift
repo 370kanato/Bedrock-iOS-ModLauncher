@@ -2,6 +2,12 @@ import XCTest
 @testable import BedrockModCore
 
 final class MachOFrameworkInspectorTests: XCTestCase {
+    func testReadsExecutableArm64BuildUUID() throws {
+        let data = makeMachO(cpu: 0x0100000c, fileType: 2, installName: nil, dependencies: [])
+        let result = try MachOFrameworkInspector.inspectExecutable(data: data)
+        XCTAssertEqual(result.arm64BuildUUIDs, ["00010203-0405-0607-0809-0A0B0C0D0E0F"])
+    }
+
     func testReadsArm64BuildUUID() throws {
         let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: [])
         let result = try MachOFrameworkInspector.inspect(data: data)
