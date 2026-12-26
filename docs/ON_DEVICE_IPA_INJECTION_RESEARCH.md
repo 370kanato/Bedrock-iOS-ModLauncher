@@ -116,3 +116,17 @@ v2.2.0 Releaseの配布assetはunsigned IPA 1件であり、Release本文にア�
 - https://github.com/mikevillarroel/buildbox-ios/releases/tag/v2.2.0
 - https://api.github.com/repos/mikevillarroel/buildbox-ios/releases/latest
 - https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles
+
+
+## 2026-12-26追記: BuildBoxの公開READMEとFramework要件の照合
+
+BuildBoxの公開GitHub READMEを再確認したところ、現行の説明はSign画面で `.dylib` を添付し、メイン実行ファイルへ `LC_LOAD_DYLIB` を追加して署名する機能を明記している。一方、READMEからはApple標準の `.framework` bundleを `Payload/<App>.app/Frameworks/` へ配置し、Frameworkのinstall name・Team ID・ネスト署名を正しく処理する機能までは確認できなかった。
+
+Appleの現行資料は、iOSでは第三者standalone dylibをサポートせず、Framework bundleをアプリ最上位の `Frameworks/` に置く方式を示している。したがってBuildBoxの一般的なdylib注入機能を、そのまま本プロジェクトのBootstrap/Mod Framework導入手段として採用しない。Framework対応を示す実際の出力IPAが得られるまでは「未確認」と扱う。
+
+BuildBoxのApple ID署名機能が利用できるバージョンが公開されていても、署名可能であることと、必要なFrameworkを正しく注入できることは別判定とする。Apple IDの認証情報や証明書秘密鍵をこちらへ送らせない。検証する場合は、まずテスト用アプリとテスト用Frameworkだけを対象にする。
+
+参照:
+- https://github.com/mikevillarroel/buildbox-ios
+- https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- https://support.apple.com/guide/security/sec7c917bf14/web
