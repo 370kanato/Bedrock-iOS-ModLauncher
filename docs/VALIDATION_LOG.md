@@ -224,3 +224,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - BIModHostAPI.get_mod_data_directoryがDocuments/BedrockIOSModsを初回アクセス時に0700で作成し、lstatで実ディレクトリであることを検査。既存の同名symlinkや非directoryは拒否するよう変更。
 - C source only。Apple SDKで未コンパイル・未実行のため、実機sandbox上のmkdir動作は未検証。
+
+## 2026-12-26 正規Bootstrap Framework build targetの追加
+
+- BedrockBootstrap.xcodeprojを新規作成し、productType=com.apple.product-type.framework、MACH_O_TYPE=mh_dylib、@rpath/BedrockBootstrap.framework/BedrockBootstrap install name、CoreFoundation / OSLog link、iOS device / simulator SDK設定、公開headerとumbrella headerを定義。
+- shared Xcode schemeを追加。SwiftPMのBedrockBootstrap productはstandalone dynamic libraryを誤って利用しないようstatic productへ変更。実際のMinecraft同梱物はXcode Framework targetから作る方針に分離。
+- project object ID長とscheme参照を静的に確認したが、pbxprojをXcodeで開く検証・xcodebuild・codesign・Framework生成は未実施。project syntaxやbuild settingsが正しいとはまだ断定しない。
