@@ -130,8 +130,11 @@ public enum ModPackageInspector {
             throw ModPackageInspectionError.malformedManifest
         }
 
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let binary = object["binary"] as? [String: Any],
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+        try validatePackageManifestShape(object)
+        guard let binary = object["binary"] as? [String: Any],
               let kind = binary["kind"] as? String,
               let relativeFrameworkPath = binary["path"] as? String,
               let entrySymbol = binary["entrySymbol"] as? String,
@@ -191,6 +194,99 @@ public enum ModPackageInspector {
         }
 
         return ModPackageInspection(manifest: manifest, frameworkURL: frameworkURL)
+    }
+
+    private static func validatePackageManifestShape(_ object: [String: Any]) throws {
+        let requiredKeys: Set<String> = [
+            "schemaVersion", "id", "name", "version", "target", "loader",
+            "binary", "dependencies", "capabilities", "signature", "checksums"
+        ]
+        let allowedKeys = requiredKeys.union(["description", "authors", "conflicts"])
+        let keys = Set(object.keys)
+        guard requiredKeys.isSubset(of: keys), keys.isSubset(of: allowedKeys) else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        if let description = object["description"] {
+            guard let value = description as? String, value.utf8.count <= 2_048 else {
+                throw ModPackageInspectionError.malformedManifest
+            }
+        }
+        if let authors = object["authors"] {
+            guard let values = authors as? [String], values.count <= 16,
+                  values.allSatisfy({ $0.utf8.count <= 128 }) else {
+                throw ModPackageInspectionError.malformedManifest
+            }
+        }
+
+        guard let target = object["target"] as? [String: Any],
+              Set(target.keys) == Set(["platform", "game", "architectures", "minecraftVersions"]),
+              target["platform"] as? String == "ios",
+              target["game"] as? String == "minecraft-bedrock",
+              let architectures = target["architectures"] as? [String],
+              !architectures.isEmpty, Set(architectures).count == architectures.count,
+              architectures.allSatisfy({ $0 == "arm64" }),
+              let versions = target["minecraftVersions"] as? [String],
+              !versions.isEmpty, versions.count <= 64,
+              versions.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 64 }) else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        guard let loader = object["loader"] as? [String: Any],
+              Set(loader.keys) == Set(["id", "apiVersion"]),
+              loader["id"] as? String == "bedrock-ios-native-loader",
+              let apiVersion = loader["apiVersion"] as? String,
+              !apiVersion.isEmpty, apiVersion.utf8.count <= 32 else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        guard let binary = object["binary"] as? [String: Any],
+              Set(binary.keys) == Set(["kind", "path", "entrySymbol"]) else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        guard let dependencies = object["dependencies"] as? [[String: Any]],
+              dependencies.count <= 128 else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+        for dependency in dependencies {
+            let dependencyKeys = Set(dependency.keys)
+            guard Set(["id", "version"]).isSubset(of: dependencyKeys),
+                  dependencyKeys.isSubset(of: Set(["id", "version", "optional"])),
+                  dependency["id"] is String,
+                  dependency["version"] is String,
+                  dependency["optional"] == nil || dependency["optional"] is Bool else {
+                throw ModPackageInspectionError.malformedManifest
+            }
+        }
+
+        guard let capabilities = object["capabilities"] as? [String],
+              capabilities.count <= 64,
+              Set(capabilities).count == capabilities.count,
+              capabilities.allSatisfy({ value in
+                  let bytes = Array(value.utf8)
+                  return !bytes.isEmpty && bytes.count <= 64 &&
+                      (97...122).contains(bytes[0]) &&
+                      bytes.dropFirst().allSatisfy {
+                          (97...122).contains($0) || (48...57).contains($0) || $0 == 46 || $0 == 45
+                      }
+              }) else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        guard let signature = object["signature"] as? [String: Any],
+              Set(signature.keys) == Set(["required", "teamIdPolicy"]),
+              signature["required"] as? Bool == true,
+              signature["teamIdPolicy"] as? String == "must-match-host-app-after-packaging" else {
+            throw ModPackageInspectionError.malformedManifest
+        }
+
+        guard let checksums = object["checksums"] as? [String: Any],
+              Set(checksums.keys) == Set(["algorithm", "file"]),
+              checksums["algorithm"] as? String == "sha256",
+              checksums["file"] as? String == ModPackageChecksumVerifier.defaultChecksumPath else {
+            throw ModPackageInspectionError.malformedManifest
+        }
     }
 
     private static func isRegularFile(_ url: URL) -> Bool {
