@@ -31,3 +31,5 @@ Status: source implementation and synthetic ZIP tests are present. They have not
 - Reject an unsafe CFBundleExecutable.
 - Accept a synthetic IPA with more than the .iosmod-specific 2,048-entry limit.
 - Mach-O executable parser tests for arm64, non-MH_EXECUTE, missing arm64, malformed load-command bounds, linked dylib names, runpaths, and signature-blob presence.
+
+The IPA report also exposes `bootstrapLoadCommandPresent`, `bootstrapFrameworkRunPathPresent`, `embeddedBootstrapFramework`, `bootstrapLoadOrder`, and `bootstrapBundleLayoutLooksComplete`. The latter is only a structural summary: it requires the Bootstrap LC_LOAD_DYLIB, an app-level Frameworks search path, exactly one embedded Bootstrap Framework with matching Team ID metadata, parseable CodeResources plists, and an embedded load-order file. It does not cryptographically verify signatures, entitlements, or provisioning authorization.
