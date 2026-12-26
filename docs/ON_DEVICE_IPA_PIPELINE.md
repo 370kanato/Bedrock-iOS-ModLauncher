@@ -1,0 +1,65 @@
+# iPhone単体 IPA取得・Framework注入候補
+
+Status: 技術候補を確認した段階。実機検証前。成功済みの手順として扱わない。
+
+## 候補となる流れ
+
+1. Decryptonite 0.8.44で、ユーザー自身がApp Storeで購入済みのMinecraftをiPhone上で取得し、clean IPAとして保存する。
+2. 本プロジェクトで生成するBootstrap.framework / MOD Framework群 / load-order情報を、BuildBoxの.deb / .zip package injection機能でMinecraft IPAへ組み込む。
+3. BuildBox 2.2.xのSigning Identity（Apple IDまたはcertificate pair）で再署名する。
+4. 出力IPAを再度読み取り専用Inspectorへ通し、Framework placement、LC_LOAD_DYLIB、LC_RPATH、Team ID、CodeResources、signature orderを確認する。
+5. テスト用アプリでロード成功を確認してからMinecraftで起動・MOD callback・ゲーム内効果・Xboxログインを別々に検証する。
+
+## 候補ツールの公開情報
+
+### Decryptonite
+
+- Release: v0.8.44（2026-12-24）
+- 購入済みApp StoreアプリをiPhone上で取得・復号し、IPAとして保存すると説明。
+- 条件: 対象アプリを購入したApple ID、pairing file、decrypt時のbuilt-in tunnel、iOS 17以降。
+- public beta。GitHub main treeにはREADME / version metadataのみで、実装ソースは公開されていない。
+- Apple IDとpairing dataを扱うため、資格情報・pairing fileの共有は禁止。開発者の「データをuploadしない」という説明は独立検証できていない。
+- iOS 27.2.1 / Minecraftでの成功は未確認。
+
+### BuildBox
+
+- v2.0.2 Release Notes（2026-10-23）は.deb / .zip tweak packからdylib / framework / bundleを注入し、rpathを修正して署名する機能を説明。
+- v2.2.0（2026-12-18）はApple ID署名またはcertificate pairのSigning Identity、backup/restoreを説明。
+- v2.2.1（2026-12-25）はinstall server domain修正を説明するが、GitHub ReleaseにIPA assetは添付されていない。直近で取得できるIPA assetはv2.2.0。
+- 注入・署名実装のソースは公開GitHub treeから確認できない。
+- v2.2.0で.deb injectionが維持されるか、Framework bundleを正しいtop-level Frameworksへ配置するか、署名順・Team ID・CodeResourcesがAppleの要件を満たすかは未検証。
+
+### SideStore
+
+- 0.7.0-alphaの公開ソースにはcertificate exportとDeveloper Portal profileの「Download Profile (.mobileprovision)」共有実装がある。
+- 0.6.4はsign-in brokenのため使用しない。0.7.0-alphaのRelease Notesは503 sign-in問題の修正を説明。
+- ユーザーの現在のSideStoreバージョンは不明。BuildBoxのcertificate pair方式を使う場合の補助候補。
+
+## AppleのFramework要件
+
+本プロジェクトはstandalone .dylibではなく、正規の.framework bundleをMinecraft.app/Frameworksへ配置する。Bootstrap / MOD FrameworkはMinecraft本体と同じTeam IDで署名する。BuildBoxの一般的なdylib injectionがこの要件を満たすかは、実際の出力IPAを検査するまで未確認。
+
+## 最初に通すテスト
+
+Minecraftではなく、こちらで作る小さなテストHostアプリを使う。
+
+- BuildBoxへ未改変のtest IPAとtest .debを渡す。
+- .deb内のBootstrap.frameworkがPayload/Test.app/Frameworks/BedrockBootstrap.frameworkへ配置されるか確認。
+- main executableに @rpath/BedrockBootstrap.framework/BedrockBootstrap のLC_LOAD_DYLIBが追加されるか確認。
+- @executable_path/Frameworks のLC_RPATHが各arm64 sliceに存在するか確認。
+- Bootstrap / MOD FrameworkのTeam IDがhostと一致し、CodeResourcesが生成されるか確認。
+- 起動後にFramework constructorとtest MOD callbackが動くか確認。
+- テスト成功後にだけMinecraftへ進む。
+
+## Actions policy
+
+GitHub Actionsは未使用。ユーザーの許可はIPA作成段階での一度だけ。上記テスト用Host IPAとFramework/.debをまとめて生成するworkflowを用意し、実行が本当に必要になった段階で事前通知する。それまではActionsを実行しない。
+
+## 失敗時の切り分け
+
+- DecryptoniteがIPAを出せない: Apple ID / pairing / tunnel / app availabilityの問題。Bootstrap実装と分けて扱う。
+- BuildBoxがFramework bundleを正しく配置できない: BuildBoxの注入形式の問題。独自IPA patcherを検討する。
+- Frameworkは配置されるがdyldがロードしない: load command / RPATH / code signature / Team ID / iOS loader compatibilityを確認する。
+- BootstrapはロードするがMOD callbackが動かない: registration ABI / Framework metadata / load-orderを確認する。
+- callbackは動くがゲームが変わらない: Minecraft内部API / function hook / version-specific adapterの問題。
+- Minecraftは起動するがXboxログインが失敗する: entitlement / Keychain access group / signing identityを別ゲートとして調査。
