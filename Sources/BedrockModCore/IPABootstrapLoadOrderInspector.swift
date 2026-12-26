@@ -13,6 +13,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
     case teamIdentifierMismatch(String)
     case invalidFrameworkCodeResources(String)
     case invalidFileEntry
+    case entryChecksumMismatch
 
     public var description: String {
         switch self {
@@ -27,6 +28,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
         case .teamIdentifierMismatch(let id): return "Embedded MOD Framework Team ID does not match the host app: \(id)"
         case .invalidFrameworkCodeResources(let id): return "Embedded MOD Framework CodeResources is missing or malformed: \(id)"
         case .invalidFileEntry: return "Bootstrap load-order path is not a regular ZIP file entry"
+        case .entryChecksumMismatch: return "Bootstrap load-order ZIP entry CRC32 does not match its central directory"
         }
     }
 }
@@ -51,13 +53,16 @@ public enum IPABootstrapLoadOrderInspector {
         guard entry.uncompressedSize <= maximumFileBytes else { throw IPABootstrapLoadOrderError.fileTooLarge }
 
         var data = Data()
-        _ = try archive.extract(entry, consumer: { chunk in
+        let checksum = try archive.extract(entry, consumer: { chunk in
             let (next, overflow) = data.count.addingReportingOverflow(chunk.count)
             guard !overflow, UInt64(next) <= maximumFileBytes else {
                 throw IPABootstrapLoadOrderError.fileTooLarge
             }
             data.append(chunk)
         })
+        guard checksum == entry.checksum else {
+            throw IPABootstrapLoadOrderError.entryChecksumMismatch
+        }
         guard UInt64(data.count) == entry.uncompressedSize else {
             throw IPABootstrapLoadOrderError.invalidFileEntry
         }
