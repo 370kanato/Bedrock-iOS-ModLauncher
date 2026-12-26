@@ -145,7 +145,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
             hasModRegistrationExport: hasModRegistrationExport,
             isReferencedByMainExecutable: false,
             codeDirectoryIdentifier: id,
-            teamIdentifier: teamMatchesHost == true ? "TEAMID12345" : (teamMatchesHost == false ? "OTHERTEAM1234" : nil),
+            teamIdentifier: teamMatchesHost == true ? "TEAMID1234" : (teamMatchesHost == false ? "OTHERTEAM1" : nil),
             teamIdentifierMatchesHost: teamMatchesHost,
             hasCodeResources: hasCodeResources,
             codeResourcesIsValidPropertyList: hasCodeResources ? codeResourcesValid : nil,
