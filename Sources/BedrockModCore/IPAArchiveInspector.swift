@@ -82,6 +82,7 @@ public struct IPAArchiveInspection: Sendable {
             bootstrapFrameworkRunPathPresent &&
             bootstrapLoadOrder != nil &&
             framework.teamIdentifierMatchesHost == true &&
+            embeddedFrameworks.allFrameworkTeamsMatchHost &&
             framework.hasCodeResources &&
             framework.codeResourcesIsValidPropertyList == true &&
             embeddedFrameworks.appCodeResourcesPresent &&
