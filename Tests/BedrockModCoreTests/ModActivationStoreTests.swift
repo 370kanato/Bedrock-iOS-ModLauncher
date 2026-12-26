@@ -52,6 +52,15 @@ final class ModActivationStoreTests: XCTestCase {
         XCTAssertEqual(result.map(\.id), [core.id, addon.id])
     }
 
+    func testRejectsIdentifierWithTrailingNewline() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = ModActivationStore(fileURL: root.appendingPathComponent("config.json"))
+        XCTAssertThrowsError(try store.setEnabled(true, for: "org.example.mod\n")) { error in
+            XCTAssertEqual(error as? ModActivationStoreError, .invalidModID("org.example.mod\n"))
+        }
+    }
+
     private func makeTemporaryDirectory() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
