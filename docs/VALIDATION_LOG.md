@@ -249,3 +249,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 ## 2026-12-26 Mach-O Framework inspector XCTest再集計
 
 - 直近のFAT Mach-O inspectorテストを9件追加。前回のtracked 20 XCTest files / 132 methodsに加算し、現行宣言数は141件。全件未実行。
+
+## 2026-12-26 ZIPFoundation direct extraction CRC audit
+
+- ZIPFoundation 0.9.21のFileManager.unzipItemは各entryの展開後CRC32をEntry.checksumと比較するが、Archive.extractはCRC32を返すだけで呼び出し側が比較する必要があることをソースで確認。
+- IPAArchiveInspectorのInfo.plist / main executable、IPAEmbeddedFrameworkInspectorのFramework Info.plist / executable / CodeResources、IPABootstrapLoadOrderInspectorのload-order.txtで、extract戻り値とEntry.checksumを比較し、不一致を拒否するよう変更。
+- Info.plist / main executable / Framework executable / load-order payloadのCRC不一致を検出するXCTestソースを追加。XCTest未実行。
