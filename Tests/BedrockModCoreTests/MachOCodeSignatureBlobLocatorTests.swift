@@ -9,6 +9,12 @@ final class MachOCodeSignatureBlobLocatorTests: XCTestCase {
         XCTAssertEqual(blob, Data([0xfa,0xde,0x0c,0xc0, 0,0,0,12, 0,0,0,0]))
     }
 
+    func testLocatesSignatureBlobInArm64FrameworkDylib() throws {
+        let data = makeExecutable(fileType: 6)
+        let blob = try MachOCodeSignatureBlobLocator.locate(in: data, expectedFileType: 6)
+        XCTAssertEqual(blob, Data([0xfa,0xde,0x0c,0xc0, 0,0,0,12, 0,0,0,0]))
+    }
+
     func testReturnsNilWhenSignatureCommandIsAbsent() throws {
         XCTAssertNil(try MachOCodeSignatureBlobLocator.locate(in: makeExecutable(includeSignature: false)))
     }
@@ -17,14 +23,14 @@ final class MachOCodeSignatureBlobLocatorTests: XCTestCase {
         XCTAssertThrowsError(try MachOCodeSignatureBlobLocator.locate(in: makeExecutable(signatureOffset: 0x2000)))
     }
 
-    private func makeExecutable(includeSignature: Bool = true, signatureOffset: Int = 0x100) -> Data {
+    private func makeExecutable(fileType: UInt32 = 2, includeSignature: Bool = true, signatureOffset: Int = 0x100) -> Data {
         var data = Data(repeating: 0, count: 0x200)
         func put32(_ value: UInt32, _ offset: Int) {
             for i in 0..<4 { data[offset + i] = UInt8((value >> (8 * i)) & 0xff) }
         }
         put32(0xfeedfacf, 0)
         put32(0x0100000c, 4)
-        put32(2, 12)
+        put32(fileType, 12)
         put32(includeSignature ? 1 : 0, 16)
         put32(includeSignature ? 16 : 0, 20)
         if includeSignature {
