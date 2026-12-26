@@ -78,6 +78,15 @@ public struct IPAArchiveInspection: Sendable {
     }
 
     /// Structural readiness only; code-signature cryptography and device acceptance are not verified.
+    /// Structural readiness before a signing tool regenerates CodeResources and Team ID signatures.
+    public var bootstrapBundleLayoutReadyForSigning: Bool {
+        guard embeddedBootstrapFramework != nil else { return false }
+        return bootstrapLoadCommandPresent &&
+            bootstrapFrameworkRunPathPresent &&
+            bootstrapLoadOrder != nil &&
+            embeddedFrameworks.frameworks.allSatisfy { $0.inspectionError == nil }
+    }
+
     public var bootstrapBundleLayoutLooksComplete: Bool {
         guard let framework = embeddedBootstrapFramework else { return false }
         return bootstrapLoadCommandPresent &&
@@ -101,7 +110,7 @@ public enum IPAArchiveInspector {
     public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
     public static let maximumMainExecutableBytes: UInt64 = 1_500 * 1_024 * 1_024
 
-    public static func inspect(ipaAt ipaURL: URL) throws -> IPAArchiveInspection {
+    public static func inspect(ipaAt ipaURL: URL, requireSignedFrameworks: Bool = true) throws -> IPAArchiveInspection {
         let expectedCount: Int
         do {
             expectedCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: ipaURL, maximumEntryCount: maximumArchiveEntries, maximumArchiveBytes: maximumArchiveBytes)
@@ -357,7 +366,8 @@ public enum IPAArchiveInspector {
                 archive: archive,
                 appBundlePath: appRoot,
                 entriesByPath: entryByPath,
-                embeddedFrameworks: embeddedFrameworks.frameworks
+                embeddedFrameworks: embeddedFrameworks.frameworks,
+                requireSignedFrameworks: requireSignedFrameworks
             )
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(
