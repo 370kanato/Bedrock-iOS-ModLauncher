@@ -20,6 +20,8 @@ public struct IPAEmbeddedFrameworkInspection: Equatable, Sendable {
     public let appCodeResourcesIsValidPropertyList: Bool?
     public let frameworks: [IPAEmbeddedFrameworkSummary]
     public let extensionFrameworkPaths: [String]
+    public let appExtensionPaths: [String]
+    public let dynamicLibraryPaths: [String]
     public let misplacedFrameworkPaths: [String]
     public let looseDynamicLibraryPaths: [String]
     public var allFrameworksHaveCodeResources: Bool { frameworks.allSatisfy(\.hasCodeResources) }
@@ -68,6 +70,9 @@ public enum IPAEmbeddedFrameworkInspector {
             guard let index = components.firstIndex(where: { $0.hasSuffix(".appex") }) else { return nil }
             return components.prefix(index + 1).joined(separator: "/")
         })
+        let allDynamicLibraries = entriesByPath.keys.filter {
+            $0.hasPrefix(appBundlePath + "/") && $0.lowercased().hasSuffix(".dylib")
+        }.sorted()
         let extensionFrameworks = allFrameworkPaths.filter { frameworkPath in
             extensionRoots.contains { extensionRoot in
                 frameworkPath.hasPrefix(extensionRoot + "/Frameworks/")
@@ -169,6 +174,8 @@ public enum IPAEmbeddedFrameworkInspector {
             appCodeResourcesIsValidPropertyList: appCodeResources.valid,
             frameworks: summaries,
             extensionFrameworkPaths: extensionFrameworks,
+            appExtensionPaths: extensionRoots.sorted(),
+            dynamicLibraryPaths: allDynamicLibraries,
             misplacedFrameworkPaths: misplaced,
             looseDynamicLibraryPaths: looseDylibs
         )
