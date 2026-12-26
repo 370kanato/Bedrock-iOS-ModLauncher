@@ -6,6 +6,7 @@
 @property(nonatomic, strong) UILabel *modCountValue;
 @property(nonatomic, strong) UILabel *integrationValue;
 @property(nonatomic, strong) UILabel *detailLabel;
+@property(nonatomic, strong) UILabel *lifecycleValue;
 @end
 
 @implementation BIDiagnosticViewController
@@ -38,8 +39,20 @@
     UILabel *integrationTitle = [self makeLabelWithText:@"Minecraft接続" font:[UIFont preferredFontForTextStyle:UIFontTextStyleHeadline]];
     self.integrationValue = [self makeLabelWithText:@"未接続（この診断IPAの対象外）" font:[UIFont preferredFontForTextStyle:UIFontTextStyleBody]];
 
-    self.detailLabel = [self makeLabelWithText:@"この画面はアプリ内に組み込まれたBootstrapの応答を確認します。MOD実ロードの成功を意味するものではありません。" font:[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]];
+    self.lifecycleValue = [self makeLabelWithText:@"テストMOD: 起動時ロード待機中" font:[UIFont preferredFontForTextStyle:UIFontTextStyleBody]];
+
+    self.detailLabel = [self makeLabelWithText:@"この診断アプリはMinecraftとは独立しています。テストMODのFrameworkロードとコールバックだけを検証します。" font:[UIFont preferredFontForTextStyle:UIFontTextStyleFootnote]];
     self.detailLabel.textColor = [UIColor secondaryLabelColor];
+
+    UIButton *disable = [UIButton buttonWithType:UIButtonTypeSystem];
+    disable.translatesAutoresizingMaskIntoConstraints = NO;
+    [disable setTitle:@"テストMODを停止" forState:UIControlStateNormal];
+    [disable addTarget:self action:@selector(disableTestMod) forControlEvents:UIControlEventTouchUpInside];
+
+    UIButton *reload = [UIButton buttonWithType:UIButtonTypeSystem];
+    reload.translatesAutoresizingMaskIntoConstraints = NO;
+    [reload setTitle:@"テストMODを再読み込み" forState:UIControlStateNormal];
+    [reload addTarget:self action:@selector(reloadTestMod) forControlEvents:UIControlEventTouchUpInside];
 
     UIButton *refresh = [UIButton buttonWithType:UIButtonTypeSystem];
     refresh.translatesAutoresizingMaskIntoConstraints = NO;
