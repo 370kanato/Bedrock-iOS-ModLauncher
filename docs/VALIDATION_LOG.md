@@ -219,3 +219,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - tracked XCTest Swift file 20件をGitHub上の現行mainから再取得し、func test... 宣言を数え直した結果は132件。
 - 132件はテストメソッド宣言数であり、実行・成功したテスト数ではない。全XCTestは引き続き未実行。
+
+## 2026-12-26 Bootstrap data directory安全性
+
+- BIModHostAPI.get_mod_data_directoryがDocuments/BedrockIOSModsを初回アクセス時に0700で作成し、lstatで実ディレクトリであることを検査。既存の同名symlinkや非directoryは拒否するよう変更。
+- C source only。Apple SDKで未コンパイル・未実行のため、実機sandbox上のmkdir動作は未検証。
