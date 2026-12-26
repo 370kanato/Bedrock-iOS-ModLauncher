@@ -37,6 +37,32 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         XCTAssertTrue(inspection.arm64Dependencies.contains(bootstrapName))
     }
 
+    func testPatchesSameCPUTypeWithDistinctSubtypes() throws {
+        let first = makeExecutable(firstSectionOffset: 0x1000)
+        var second = first
+        second[8] = 2
+        var fat = Data()
+        appendBE32(0xcafebabe, to: &fat)
+        appendBE32(2, to: &fat)
+        appendBE32(0x0100000c, to: &fat)
+        appendBE32(0, to: &fat)
+        appendBE32(48, to: &fat)
+        appendBE32(UInt32(first.count), to: &fat)
+        appendBE32(2, to: &fat)
+        appendBE32(0x0100000c, to: &fat)
+        appendBE32(2, to: &fat)
+        appendBE32(UInt32(48 + first.count), to: &fat)
+        appendBE32(UInt32(second.count), to: &fat)
+        appendBE32(2, to: &fat)
+        fat.append(first)
+        fat.append(second)
+
+        let result = try MachOLoadCommandEditor.addDylibLoadCommand(to: fat, installName: bootstrapName)
+        XCTAssertTrue(result.inserted)
+        XCTAssertTrue(result.requiresResign)
+        XCTAssertEqual(result.data.count, fat.count)
+    }
+
     func testRejectsDuplicateArchitectureSlices() {
         let thin = makeExecutable(firstSectionOffset: 0x1000)
         var fat = Data()
