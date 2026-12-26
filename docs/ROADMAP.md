@@ -76,6 +76,7 @@
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
 - [ ] App Store版MinecraftのFairPlay暗号化を含む実行ファイル取得・復号の問題を解決（通常の非脱獄iPhone単体では未解決）
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
+- [ ] Minecraft内部API / arm64 function hook / version-specific game adapterを設計・実証（Frameworkロードだけではゲーム機能MODの実行完了としない）
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
 - [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
 - [ ] iPhone上のIPA加工・署名ツールをソース監査
