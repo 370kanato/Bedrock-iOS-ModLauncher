@@ -281,14 +281,14 @@ static bool bi_valid_mod_id(const char *value) {
     if (!bi_valid_string(value) || strnlen(value, 129u) > 128u) return false;
     bool previous_separator = true;
     bool has_separator = false;
-    for (const char *cursor = value; *cursor != '\\0'; cursor++) {
+    for (const char *cursor = value; *cursor != '\0'; cursor++) {
         char c = *cursor;
         bool alpha_numeric = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9');
         if (alpha_numeric) {
             previous_separator = false;
             continue;
         }
-        if ((c == '.' || c == '-') && !previous_separator && cursor[1] != '\\0') {
+        if ((c == '.' || c == '-') && !previous_separator && cursor[1] != '\0') {
             previous_separator = true;
             has_separator = true;
             continue;
@@ -405,12 +405,12 @@ static void bi_load_startup_mods(void) {
 
     while (fgets(line, sizeof(line), file) != NULL) {
         size_t length = strlen(line);
-        if (length > 0 && line[length - 1] != '\\n' && !feof(file)) {
+        if (length > 0 && line[length - 1] != '\n' && !feof(file)) {
             valid = false;
             break;
         }
-        while (length > 0 && (line[length - 1] == '\\n' || line[length - 1] == '\\r')) {
-            line[--length] = '\\0';
+        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
+            line[--length] = '\0';
         }
         if (length == 0) continue;
         if (mod_count >= BI_BOOTSTRAP_MAX_MODS || !bi_valid_mod_id(line)) {
