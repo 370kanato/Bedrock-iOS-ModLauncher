@@ -97,8 +97,13 @@ public enum CodeSignatureBlobInspector {
                 guard slot == slotCodeDirectory || (slot >= 0x1000 && slot <= 0x1005) else {
                     throw CodeSignatureInspectionError.malformedIndex
                 }
-                if slot == slotCodeDirectory { hasPrimaryCodeDirectory = true }
-                codeDirectories.append(try parseCodeDirectory(data, offset: offset, length: blobLength))
+                let directory = try parseCodeDirectory(data, offset: offset, length: blobLength)
+                if slot == slotCodeDirectory {
+                    hasPrimaryCodeDirectory = true
+                    codeDirectories.insert(directory, at: 0)
+                } else {
+                    codeDirectories.append(directory)
+                }
             case requirementsMagic:
                 hasRequirements = true
             case entitlementsMagic:
