@@ -69,9 +69,11 @@ public struct SHA256Hasher {
 
     public static func hexDigest(fileAt url: URL) throws -> String {
         let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
+        defer { handle.closeFile() }
         var hasher = SHA256Hasher()
-        while let chunk = try handle.read(upToCount: 64 * 1_024), !chunk.isEmpty {
+        while true {
+            let chunk = handle.readData(ofLength: 64 * 1_024)
+            guard !chunk.isEmpty else { break }
             hasher.update(chunk)
         }
         return hasher.finalizeHexDigest()
