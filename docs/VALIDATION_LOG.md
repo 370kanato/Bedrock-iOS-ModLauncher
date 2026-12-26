@@ -50,6 +50,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ModRuntimeLoadPlanBuilderを追加。保存済みroot selectionsとinstalled manifestsを解決し、選択された全MODがapp bundleのtop-level Frameworks直下に既に埋め込まれていることを確認してからload planを生成。Documents配下の未署名package Frameworkはロード対象にしない。
 - app extension配下のFrameworksと不正なFramework配置を区別し、loose dylibパスを報告。
 - IPA inspectorへFramework inspectionを統合し、nested codeの署名順序plan（Framework/dylib deepest-first → app extensions → main app）を添付。
+- IPA main executableに対して、想定Bootstrap FrameworkのLC_LOAD_DYLIB command size・全sliceのheader padding・暗号化状態をread-only preflightし、結果またはエラーをIPA reportへ添付。
 - SideSign / CodeSignKitの最新公開実装を再監査。SideSignはGPL-3.0、CodeSignKitはAGPL-3.0。CodeResourcesBuilderの全ファイル並列Data読み込みとread failure時の空Data hash、MachOSignerのload command空き容量不足時に失敗を返さない経路などを確認し、依存追加を保留。
 - Embedded signature SuperBlob / CodeDirectoryのmetadata parserを追加。identifier / Team Identifier文字列 / flags / hash type / slot counts / code limit / entitlements・requirements・CMS blob presenceを読み取る。alternate CodeDirectory slotも扱う。hashes / CMS / certificate chain / entitlements authorizationの暗号学的検証は行わない。
 - Thin / Universal arm64 Mach-OからLC_CODE_SIGNATURE blobを抽出するread-only locatorを追加。
