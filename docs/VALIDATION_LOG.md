@@ -335,3 +335,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Bootstrapの公開registry関数が任意threadから呼び出せ、g_records / g_record_count / callback stateにmutexなしでアクセスしていたためdata raceの可能性を確認。
 - Load / DisableAll / LoadedCountにprocess main-thread gate（pthread_main_np）を追加し、ヘッダーにmain-thread-only contractを明記。起動時loadはmain queueへdispatchするため現行startup経路と整合。
 - iOS SDKでpthread_main_npのavailability・C compile・実機thread behaviorは未検証。非main threadのLoadedCountは0を返し、DisableAllはno-op、Loadはinvalid argumentを返す。
+
+
+## 2026-12-26 Parallel research — Minecraft build fingerprint baseline
+
+- Japanese App Store listing currently reports Minecraft 26.71 (2026-12-15). This is only the store-facing version label; target iPhone's installed app build and executable UUID/hash remain unknown.
+- Reviewed the public BedrockOnMacOS iOS-backend report: it documents a Minecraft iOS 1.26.62 binary hosted on macOS via Mac Catalyst, not a native iPhone loader. Treat as reverse-engineering context only, not an iOS runtime proof or reusable implementation.
+- Updated IOS_NATIVE_MOD_RUNTIME_DESIGN.md to require per-installed-IPA executable UUID/hash and build fingerprint before version-specific hooks.
+- Sources: https://apps.apple.com/jp/app/minecraft-%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88-%E5%BB%BA%E7%AF%89-%E3%82%B5%E3%83%90%E3%82%A4%E3%83%90%E3%83%AB/id479516143 ; https://github.com/multision/BedrockOnMacOS/blob/main/docs/ios-backend-phase1.md
