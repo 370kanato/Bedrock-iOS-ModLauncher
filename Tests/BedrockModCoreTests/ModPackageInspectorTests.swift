@@ -48,7 +48,7 @@ final class ModPackageInspectorTests: XCTestCase {
 
         XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
             guard case ModPackageInspectionError.invalidFramework = error else {
-                return XCTFail("Unexpected error: \\(error)")
+                return XCTFail("Unexpected error: \(error)")
             }
         }
     }
