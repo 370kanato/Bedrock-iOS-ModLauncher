@@ -21,6 +21,14 @@ final class CodeSignatureBlobInspectorTests: XCTestCase {
         ])))
     }
 
+    func testRejectsInvalidTeamIdentifierFormat() {
+        var data = makeSignature()
+        data[36 + 133] = 0x61
+        XCTAssertThrowsError(try CodeSignatureBlobInspector.inspect(data)) { error in
+            XCTAssertEqual(error as? CodeSignatureInspectionError, .invalidTeamIdentifier)
+        }
+    }
+
     func testRejectsOutOfBoundsCodeSlots() {
         var data = makeSignature()
         put32(&data, 12 + 3 * 8 + 28, 0xffff)
