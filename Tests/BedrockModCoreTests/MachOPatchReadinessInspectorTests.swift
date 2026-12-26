@@ -30,6 +30,13 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
         }
     }
 
+    func testAllowsDistinctSubtypesForSameCPUType() throws {
+        let fat = makeFatBinary(secondCPU: 0x0100000c, secondOffset: 0x1130, secondSubtype: 2)
+        let result = try MachOPatchReadinessInspector.inspect(data: fat, requiredLoadCommandBytes: 32)
+        XCTAssertEqual(result.slices.count, 2)
+        XCTAssertTrue(result.canInsertIntoAllSlices)
+    }
+
     func testRejectsOverlappingArchitectureSlices() throws {
         let fat = makeFatBinary(secondCPU: 0x01000007, secondOffset: 0x848)
         XCTAssertThrowsError(try MachOPatchReadinessInspector.inspect(data: fat, requiredLoadCommandBytes: 32)) { error in
@@ -37,11 +44,12 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
         }
     }
 
-    private func makeFatBinary(secondCPU: UInt32, secondOffset: Int) -> Data {
+    private func makeFatBinary(secondCPU: UInt32, secondOffset: Int, secondSubtype: UInt32 = 0) -> Data {
         let first = makeExecutable(firstSectionOffset: 0x1000)
         var second = first
         for index in 0..<4 {
             second[4 + index] = UInt8((secondCPU >> (8 * index)) & 0xff)
+            second[8 + index] = UInt8((secondSubtype >> (8 * index)) & 0xff)
         }
         var fat = Data()
         func appendBE32(_ value: UInt32) {
@@ -58,7 +66,7 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
         appendBE32(UInt32(first.count))
         appendBE32(2)
         appendBE32(secondCPU)
-        appendBE32(0)
+        appendBE32(secondSubtype)
         appendBE32(UInt32(secondOffset))
         appendBE32(UInt32(second.count))
         appendBE32(2)
