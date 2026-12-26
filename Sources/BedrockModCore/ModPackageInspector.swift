@@ -115,7 +115,7 @@ public enum ModPackageInspector {
         }
         let attributes = try FileManager.default.attributesOfItem(atPath: manifestURL.path)
         guard let size = attributes[.size] as? NSNumber,
-              size.intValue <= maximumManifestBytes else {
+              size.uint64Value <= UInt64(maximumManifestBytes) else {
             throw ModPackageInspectionError.manifestTooLarge
         }
         guard attributes[.type] as? FileAttributeType == .typeRegular else {
