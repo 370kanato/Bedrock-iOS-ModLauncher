@@ -38,6 +38,10 @@ public enum ModArchiveInstaller {
             throw ModArchiveInstallError.destinationAlreadyExists
         }
 
+        // Inspect the raw central directory before asking ZIPFoundation to parse
+        // or enumerate untrusted archive entries.
+        let expectedEntryCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: archiveURL)
+
         let archive: Archive
         do {
             archive = try Archive(url: archiveURL, accessMode: .read)
@@ -45,7 +49,6 @@ public enum ModArchiveInstaller {
             throw ModArchiveInstallError.unreadableArchive
         }
 
-        let expectedEntryCount = try ZIPCentralDirectoryPreflight.validate(archiveAt: archiveURL)
         let archiveEntries = Array(archive)
         guard archiveEntries.count == expectedEntryCount else {
             throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
