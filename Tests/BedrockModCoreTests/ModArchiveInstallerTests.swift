@@ -10,7 +10,7 @@ final class ModArchiveInstallerTests: XCTestCase {
         let source = parent.appendingPathComponent("source", isDirectory: true)
         let framework = source.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
-        try writeValidFramework(at: framework, name: "Example")
+        try writeValidFramework(at: framework, name: "Example", bundleIdentifier: "org.example.realzip")
         let manifest = """
         {"schemaVersion":1,"id":"org.example.realzip","name":"Real ZIP","version":"1.0.0","dependencies":[],"conflicts":[],"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
         """
@@ -57,7 +57,7 @@ final class ModArchiveInstallerTests: XCTestCase {
             .write(to: checksumDirectory.appendingPathComponent("SHA256SUMS"))
     }
 
-    private func writeValidFramework(at root: URL, name: String) throws {
+    private func writeValidFramework(at root: URL, name: String, bundleIdentifier: String) throws {
         let plist: [String: Any] = [
             "CFBundlePackageType": "FMWK",
             "CFBundleIdentifier": "org.example.\(name)",
