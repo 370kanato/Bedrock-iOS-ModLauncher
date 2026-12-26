@@ -13,6 +13,7 @@
 
 #define BI_BOOTSTRAP_MAX_MODS 32u
 #define BI_BOOTSTRAP_STRING_LIMIT 256u
+#define BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES 8192
 
 struct BIModHostContext {
     uint32_t reserved;
@@ -398,6 +399,15 @@ static void bi_load_startup_mods(void) {
         return;
     }
     CFRelease(order_url);
+
+    struct stat order_stat;
+    if (lstat(order_path, &order_stat) != 0 ||
+        !S_ISREG(order_stat.st_mode) || S_ISLNK(order_stat.st_mode) ||
+        order_stat.st_size < 0 ||
+        (uint64_t)order_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+        bi_host_log(&g_host_context, 0, "Embedded MOD load-order file is not a safe regular file");
+        return;
+    }
 
     FILE *file = fopen(order_path, "r");
     if (file == NULL) {
