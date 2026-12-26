@@ -35,7 +35,7 @@
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
-- [x] ZIP local headerとcentral directoryのflag / method / filename / CRC / sizes整合性検査、data descriptorとlocal record overlap検査（テスト未実行）
+- [x] ZIP local headerとcentral directoryのflag / method / filename / CRC / sizes整合性検査、data descriptor検査、local record overlap検査をO(n log n)で実施（テスト未実行）
 - [x] MOD archive 640 MiB、IPA archive 2 GiB / 50,000 entriesの上限設定
 - [x] case-folded implicit parent path collision検査
 - [x] symlinked package root拒否とテストソース追加（未実行）
