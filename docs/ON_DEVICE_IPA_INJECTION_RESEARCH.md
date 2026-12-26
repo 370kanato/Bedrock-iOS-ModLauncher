@@ -146,3 +146,35 @@ BuildBoxはiPhone上でIPAのimport・署名・インストールとdylib / twea
 - OWASP MASTG — Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
 - BuildBox public repository and releases: https://github.com/mikevillarroel/buildbox-ios
 - Example IPA injection project that explicitly excludes App Store IPAs: https://github.com/gnithin/ios-dylib-inject
+## 2026-12-26追記: FairPlayedとBuildBoxの再調査
+
+### FairPlayed
+
+morzelowski/FairPlayedは、stock iPhone / Developer Mode上の開発署名helper appでFairPlay暗号化済みIPAを扱う研究実装を公開し、iOS 27.0.1実機での動作を報告している。READMEはAppleへの報告後、Appleがsecurity issueではないと回答したと記載する。READMEの標準pipelineは対象IPAをFairPlayed.app/EmbeddedPayloadへビルド前に埋め込み、macOS上のXcode / xcodebuild / xcrun devicectl / otoolでhelperをビルド・署名・インストールし、iPhone上で処理してIPAを回収する構成。
+
+READMEが明示する条件はmacOS + Xcode CLI、Apple Developer account、Developer Mode、対象アプリを購入したApple IDでiPhoneにログインしていること、暗号化済みIPAまたはipatool。対象アプリをFairPlayedのbundle内にビルド時点で埋め込む必要があり、インストール後にIPAをDocumentsへコピーするだけの方法は標準pipelineの代替にならない。
+
+FairPlayedにはインストール済みアプリを列挙・検査する実験コードもあるが、READMEはiOS 27でLaunchServices列挙が制限されること、fairplaydがapp data containerを読めないことを記載し、標準exportはembedded payload方式を採用する。したがって、インストール済みMinecraftのパスを指定すれば必ず復号できるとは扱わない。
+
+本プロジェクトの対象端末はiOS 27.2.1。FairPlayedの公開検証は27.0.1のみであり、27.2.1での動作は未確認。さらにMac/Xcodeが必須のため、ユーザーのiPhone単体条件にはそのまま適合しない。FairPlayedの研究内容を本プロジェクトへ移植する作業や、FairPlay保護を回避する具体的手順は現時点の実装計画に含めず、利用条件・法令・Appleの規約に適合する取得経路の確認を先に行う。
+
+### BuildBox
+
+BuildBoxの公開READMEは、iPhone上でGitHub Actionsを使ってSwiftアプリをコンパイルし、端末内でIPAを署名・インストールし、Dylib injectionを行うと説明する。ただしSign機能の必要条件はApple Developer certificate (.p12) と matching provisioning profile (.mobileprovision)。BuildBoxのGitHub treeにはREADME・画像・version metadata等のみがあり、注入実装のソースコードは公開treeから確認できないため、Framework bundleへの正しい配置、Mach-O load command編集の安全性、iOS 27実機での動作は監査不能。
+
+AppleのiOS bundle規則では、third-party standalone `.dylib` はサポートされず、Framework bundle内のdynamic libraryが必要。READMEの「.dylib injection」説明だけではAppleが要求するFramework bundle形式を満たすか判断できない。したがってBuildBoxは現時点でMinecraft向け注入経路として採用しない。
+
+SideStore公式Release Notes 0.6.2はApple ID certificateのimport/exportを記載する一方、mobileprovision exportは同等に明記していない。SideStore issue #1190はmobileprovision exportをfeature requestとして公開している。よってSideStoreから出力できる証明書だけでBuildBoxの署名要件が満たせるとは見なさない。
+
+### 現時点の判断
+
+- FairPlayedは「非脱獄iPhoneでもFairPlay暗号化済みIPAを処理できる」という重要な研究だが、標準手順はMac/Xcodeとビルド時埋め込みを必要とする。iPhone単体で完結しない。
+- BuildBoxはiPhone上のIPA加工候補だが、署名用mobileprovisionが不足し、注入コードも監査できず、standalone dylibかFramework bundleか不明。採用保留。
+- GitHub ActionsはFairPlayed/BuildBoxの検証用に使用しない。ユーザー許可どおり、実際に本プロジェクトのIPAを作る必要が出た段階まで温存する。
+
+参照:
+- FairPlayed README: https://github.com/morzelowski/FairPlayed
+- BuildBox README: https://github.com/mikevillarroel/buildbox-ios
+- Apple: Placing content in a bundle: https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
+- SideStore Release Notes: https://docs.sidestore.io/docs/release-notes.html
+- SideStore mobileprovision export request: https://git.sidestore.io/SideStore/SideStore/issues/1190
