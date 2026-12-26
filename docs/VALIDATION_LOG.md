@@ -328,3 +328,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - iOS専用runtime設計の調査結果とgame-adapterの安全ゲートをdocs/IOS_NATIVE_MOD_RUNTIME_DESIGN.mdに記録。
 - Apple DTSはbundled C codeのruntime importにCFBundleを推奨する場合があると説明。現在のCFBundle案は妥当な候補だが、iOS SDK build / test host / Minecraft runtimeは未検証。
 - Sources: https://levimc.org/LeviLamina/developer_guides/android/api/mod/ ; https://levimc.org/LeviLamina/concepts/events_and_hooks/ ; https://levimc.org/LeviLamina/developer_guides/how_to_guides/hook_guide/ ; https://developer.apple.com/forums/thread/820251
+
+
+## 2026-12-26 Parallel audit — serialize Bootstrap registry on main thread
+
+- Bootstrapの公開registry関数が任意threadから呼び出せ、g_records / g_record_count / callback stateにmutexなしでアクセスしていたためdata raceの可能性を確認。
+- Load / DisableAll / LoadedCountにprocess main-thread gate（pthread_main_np）を追加し、ヘッダーにmain-thread-only contractを明記。起動時loadはmain queueへdispatchするため現行startup経路と整合。
+- iOS SDKでpthread_main_npのavailability・C compile・実機thread behaviorは未検証。非main threadのLoadedCountは0を返し、DisableAllはno-op、Loadはinvalid argumentを返す。
