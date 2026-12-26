@@ -89,6 +89,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
             bundleIdentifier: id,
             executableName: "MOD",
             installName: "@rpath/MOD.framework/MOD",
+            hasModRegistrationExport: true,
             isReferencedByMainExecutable: false,
             codeDirectoryIdentifier: id,
             teamIdentifier: nil,
