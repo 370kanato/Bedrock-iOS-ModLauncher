@@ -135,3 +135,17 @@ Apple Technical Note TN2435は、iOSアプリで標準Framework bundleを埋め�
 - Apple Core Foundation — CFBundleLoadExecutable: https://developer.apple.com/documentation/corefoundation/cfbundleloadexecutable
 
 これらは署名とbundle構造の一般条件を示す一次資料であり、Minecraft iOSの内部関数hook、任意C++ MOD ABI、iOS 27.2.1でのMinecraft起動・実行成功を保証するものではない。
+## IPA取得・復号の追加ブロッカー（2026-12-26）
+
+iPhone単体でMinecraft IPAを編集するには、Minecraftの実行ファイルを含む編集可能なIPAが必要になる。App Storeからインストールしたアプリの実行ファイルはFairPlay保護される場合があり、OWASP MASTGの非脱獄iOS動的解析手順では、App Store取得アプリをパッチして再パッケージする前に復号が必要で、その復号には一時的な脱獄環境が必要と説明されている。通常の非脱獄端末からインストール済みアプリの実行ファイルをそのまま取り出せるとは見なさない。
+
+BuildBoxはiPhone上でIPA署名・インストール・dylib / tweak package injectionを行う機能を公開しており、近年のリリースではApple Accountを使った署名も案内されている。ただし、BuildBoxの公開説明はApp Store FairPlay暗号化済みMinecraft実行ファイルの復号を保証していない。一般的なIPA injection toolにもApp Store IPAには使えないと明記するものがある。
+
+したがって、現時点の最大ブロッカーはBootstrapやMOD Frameworkのコードを書くことではなく、**合法かつ編集可能なMinecraft実行ファイルをiPhoneだけで入手できるか**である。非脱獄・iPhone単体・App Store版Minecraftという条件のままでは、ここを解決できる公開・再現可能な方法を確認できていない。暗号化済み実行ファイルへload commandを足すだけの処理は成功しないため、IPA作成や署名工程へ進める前にこの前提を解決する必要がある。
+
+BuildBoxは候補となるon-device packaging/signing toolとして調査を継続するが、現状ではMinecraft向けFramework bundle injection、FairPlay保護の扱い、Minecraft起動後のnative hook互換性を検証できていない。ユーザーの証明書秘密鍵やパスワードを外部サービスへ送る方法は採用しない。
+
+参照:
+- OWASP MASTG — Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
+- Example IPA injection project explicitly excluding App Store IPAs: https://github.com/gnithin/ios-dylib-inject
+- BuildBox release information (on-device signing / injection claims): https://github.com/mikevillarroel/buildbox-ios/releases
