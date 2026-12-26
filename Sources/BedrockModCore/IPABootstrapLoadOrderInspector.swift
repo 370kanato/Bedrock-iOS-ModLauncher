@@ -10,6 +10,8 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
     case frameworkNotEmbedded(String)
     case ambiguousFramework(String)
     case missingRegistrationSymbol(String)
+    case teamIdentifierMismatch(String)
+    case invalidFrameworkCodeResources(String)
     case invalidFileEntry
 
     public var description: String {
@@ -22,6 +24,8 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
         case .frameworkNotEmbedded(let id): return "Bootstrap load-order MOD has no matching embedded Framework: \(id)"
         case .ambiguousFramework(let id): return "Multiple embedded Frameworks claim the same MOD ID: \(id)"
         case .missingRegistrationSymbol(let id): return "Embedded Framework does not export BIModGetRegistration: \(id)"
+        case .teamIdentifierMismatch(let id): return "Embedded MOD Framework Team ID does not match the host app: \(id)"
+        case .invalidFrameworkCodeResources(let id): return "Embedded MOD Framework CodeResources is missing or malformed: \(id)"
         case .invalidFileEntry: return "Bootstrap load-order path is not a regular ZIP file entry"
         }
     }
@@ -84,6 +88,13 @@ public enum IPABootstrapLoadOrderInspector {
             }
             guard matches[0].hasModRegistrationExport else {
                 throw IPABootstrapLoadOrderError.missingRegistrationSymbol(id)
+            }
+            guard matches[0].teamIdentifierMatchesHost == true else {
+                throw IPABootstrapLoadOrderError.teamIdentifierMismatch(id)
+            }
+            guard matches[0].hasCodeResources,
+                  matches[0].codeResourcesIsValidPropertyList == true else {
+                throw IPABootstrapLoadOrderError.invalidFrameworkCodeResources(id)
             }
         }
         return ids
