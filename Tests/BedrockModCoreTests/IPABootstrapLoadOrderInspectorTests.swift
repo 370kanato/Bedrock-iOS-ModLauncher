@@ -56,7 +56,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsMissingRegistrationSymbol() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
@@ -65,7 +65,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsAmbiguousFrameworkIdentifier() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
