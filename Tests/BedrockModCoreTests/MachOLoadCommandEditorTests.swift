@@ -13,8 +13,8 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         XCTAssertFalse(result.invalidatedExistingCodeSignature)
         let inspection = try MachOFrameworkInspector.inspectExecutable(data: result.data)
         XCTAssertTrue(inspection.arm64Dependencies.contains(bootstrapName))
-        XCTAssertEqual(readLE32(result.data, 16), 2)
-        XCTAssertEqual(readLE32(result.data, 20), 152 + UInt32(commandSize(bootstrapName)))
+        XCTAssertEqual(readLE32(result.data, 16), 3)
+        XCTAssertEqual(readLE32(result.data, 20), 192 + UInt32(commandSize(bootstrapName)))
     }
 
     func testSecondInsertionIsIdempotent() throws {
@@ -40,7 +40,7 @@ final class MachOLoadCommandEditorTests: XCTestCase {
 
     func testRejectsNonZeroHeaderPadding() throws {
         var input = makeExecutable(firstSectionOffset: 0x1000)
-        input[190] = 0x7f
+        input[230] = 0x7f
         XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(to: input, installName: bootstrapName)) { error in
             XCTAssertEqual(error as? MachOLoadCommandEditError, .nonZeroHeaderPadding)
         }
@@ -74,14 +74,19 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         put32(0xfeedfacf, 0)
         put32(0x0100000c, 4)
         put32(2, 12)
-        put32(1, 16)
-        put32(152, 20)
+        put32(2, 16)
+        put32(192, 20)
         put32(0x19, 32)
         put32(152, 36)
         put64(0, 72)
         put64(UInt64(data.count), 80)
         put32(1, 96)
         put32(UInt32(firstSectionOffset), 152)
+        put32(0x8000001c, 184)
+        put32(40, 188)
+        put32(12, 192)
+        let runPath = Data("@executable_path/Frameworks".utf8) + Data([0])
+        data.replaceSubrange(196..<(196 + runPath.count), with: runPath)
         return data
     }
 }
