@@ -28,6 +28,10 @@ public struct ModRuntimeLoadPlan: Equatable, Sendable {
     public let selectedRootModIDs: [String]
     public let entries: [ModRuntimeLoadEntry]
     public var dependencyFirstModIDs: [String] { entries.map(\.modID) }
+    /// Plain-text file to embed at BedrockIOSMods/load-order.txt in the IPA before signing.
+    public var bootstrapLoadOrderText: String {
+        entries.isEmpty ? "" : entries.map(\.modID).joined(separator: "\\n") + "\\n"
+    }
 }
 
 /// Maps saved root selections and installed manifests to Frameworks already embedded
