@@ -37,6 +37,25 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         XCTAssertTrue(inspection.arm64Dependencies.contains(bootstrapName))
     }
 
+    func testRejectsDuplicateArchitectureSlices() {
+        let thin = makeExecutable(firstSectionOffset: 0x1000)
+        var fat = Data()
+        appendBE32(0xcafebabe, to: &fat)
+        appendBE32(2, to: &fat)
+        for _ in 0..<2 {
+            appendBE32(0x0100000c, to: &fat)
+            appendBE32(0, to: &fat)
+            appendBE32(UInt32(48 + (fat.count == 8 ? 0 : thin.count)), to: &fat)
+            appendBE32(UInt32(thin.count), to: &fat)
+            appendBE32(2, to: &fat)
+        }
+        fat.append(thin)
+        fat.append(thin)
+        XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(to: fat, installName: bootstrapName)) { error in
+            XCTAssertEqual(error as? MachOLoadCommandEditError, .malformedUniversalBinary)
+        }
+    }
+
     func testSecondInsertionIsIdempotent() throws {
         let first = try MachOLoadCommandEditor.addDylibLoadCommand(
             to: makeExecutable(firstSectionOffset: 0x1000),
