@@ -26,7 +26,7 @@ public enum MachOCodeSignatureBlobLocator {
     private static let cpuARM64: UInt32 = 0x0100000c
     private static let lcCodeSignature: UInt32 = 0x1d
 
-    public static func locate(in data: Data) throws -> Data? {
+    public static func locate(in data: Data, expectedFileType: UInt32 = 2) throws -> Data? {
         guard data.count >= 4 else { throw MachOCodeSignatureLocationError.malformedImage }
         let magic = try be32(data, 0)
         let slice: Data
@@ -35,12 +35,12 @@ public enum MachOCodeSignatureBlobLocator {
         } else {
             slice = data
         }
-        return try locateInThinArm64(slice)
+        return try locateInThinArm64(slice, expectedFileType: expectedFileType)
     }
 
-    private static func locateInThinArm64(_ data: Data) throws -> Data? {
+    private static func locateInThinArm64(_ data: Data, expectedFileType: UInt32) throws -> Data? {
         guard data.count >= 32, try be32(data, 0) == 0xcffaedfe,
-              try le32(data, 4) == cpuARM64, try le32(data, 12) == 2 else {
+              try le32(data, 4) == cpuARM64, try le32(data, 12) == expectedFileType else {
             throw MachOCodeSignatureLocationError.malformedImage
         }
         let count = Int(try le32(data, 16))
