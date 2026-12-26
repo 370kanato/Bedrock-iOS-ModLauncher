@@ -60,17 +60,9 @@ jobs:
           test -d "$FRAMEWORK"
           cp -R "$FRAMEWORK" "$APP/Frameworks/"
 
-          cat > "$RUNNER_TEMP/main.m" <<'EOF'
-          #import <UIKit/UIKit.h>
-          int main(int argc, char *argv[]) {
-              @autoreleasepool {
-                  return UIApplicationMain(argc, argv, nil, nil);
-              }
-          }
-          EOF
-
           xcrun --sdk iphoneos clang \
             -arch arm64 \
+            -fobjc-arc \
             -miphoneos-version-min=15.0 \
             -isysroot "$SDK" \
             -F "$APP/Frameworks" \
@@ -78,9 +70,8 @@ jobs:
             -framework BedrockBootstrap \
             -lobjc \
             -Wl,-rpath,@executable_path/Frameworks \
-            "$RUNNER_TEMP/main.m" \
+            "$GITHUB_WORKSPACE/prototype/ios-diagnostic-main.m" \
             -o "$APP/BedrockBootstrapTest"
-
           cat > "$APP/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
