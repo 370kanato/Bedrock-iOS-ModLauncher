@@ -8,7 +8,7 @@
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
-「iOSでは絶対に不可能」と断定しているわけではありません。通常のiOSアプリとして成立する正式なロード経路と、Minecraft実機でのMOD実行はまだ実証できていません。
+「iOSでは絶対に不可能」と断定しているわけではありません。FairPlayedはiOS 27.0.1 stock iPhone上のFairPlay処理研究を公開していますが、標準手順はMac/Xcodeと対象IPAの事前埋め込みを必要とします。BuildBoxは端末内IPA加工をうたいますが、公開ソースがなくFramework bundle形式も確認できないため、Minecraft向け経路としては未採用です。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
 
 ## 目標
 - Minecraft Bedrockを実際に起動する
@@ -22,7 +22,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - SideStoreで署名しても他アプリへのプロセスアクセス権は得られない
 - 脱獄や非公開APIを前提にしない。方式変更には別途判断が必要
 - UIやファイル管理だけで完成扱いにしない
-- GitHub Actionsは使用しない。ユーザーのActions利用枠を消費しない
+- GitHub Actionsは通常使わない。IPA作成段階で必要な場合だけ事前通知し、一度だけ使用する
 - Privateリポジトリを維持する
 
 ## ドキュメント
@@ -99,4 +99,6 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Minecraft URL handoff helper](Sources/BedrockModCore/MinecraftDeepLink.swift)
 - [native MOD ABI draft](include/BIModAPI.h)
 - [Bootstrap C loader source](Sources/BedrockBootstrap/Bootstrap.c)
+- [Bootstrap Framework Xcode project](BedrockBootstrap.xcodeproj/project.pbxproj)
+- [Bootstrap Framework umbrella header](Sources/BedrockBootstrap/include/BedrockBootstrap.h)
 - [Bootstrap public API](Sources/BedrockBootstrap/include/BIBootstrap.h)
