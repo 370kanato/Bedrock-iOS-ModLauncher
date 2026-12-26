@@ -45,7 +45,7 @@ Source: https://developer.apple.com/forums/thread/820251
 - load/enable/disable/unload callbacks;
 - host logging, game-version placeholder, and mod data-directory callback.
 
-The ABI does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
+The draft ABI is now version 1.0 and exposes a per-instance MOD data-directory callback, but it does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
 
 ## 5. Required iOS game-adapter layer
 
