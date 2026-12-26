@@ -32,14 +32,17 @@ final class ModArchiveInstallerTests: XCTestCase {
         let parent = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: parent) }
 
+        let temporaryDirectory = FileManager.default.temporaryDirectory
+        let snapshotsBefore = Set(try FileManager.default.contentsOfDirectory(atPath: temporaryDirectory.path)
+            .filter { $0.hasPrefix(".iosmod-archive-") })
         let archive = parent.appendingPathComponent("invalid.iosmod")
         try Data("not a ZIP archive".utf8).write(to: archive)
         let destination = parent.appendingPathComponent("InstalledMOD", isDirectory: true)
 
         XCTAssertThrowsError(try ModArchiveInstaller.install(archiveAt: archive, to: destination))
-        let remaining = try FileManager.default.contentsOfDirectory(atPath: parent.path)
-            .filter { $0.hasPrefix(".iosmod-archive-") }
-        XCTAssertTrue(remaining.isEmpty)
+        let snapshotsAfter = Set(try FileManager.default.contentsOfDirectory(atPath: temporaryDirectory.path)
+            .filter { $0.hasPrefix(".iosmod-archive-") })
+        XCTAssertEqual(snapshotsAfter, snapshotsBefore)
         XCTAssertFalse(FileManager.default.fileExists(atPath: destination.path))
     }
 
