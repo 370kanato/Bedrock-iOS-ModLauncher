@@ -21,7 +21,10 @@ extern "C" {
  */
 BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL);
 
-/* Disables and unloads MOD callbacks in reverse load order. Code remains mapped. */
+/* Loads a dependency-first sequence. If any load fails, MODs activated by this call are rolled back. */
+BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs, uint32_t count);
+
+/* Disables and unloads MOD callbacks in reverse load order. Framework mappings are retained for re-enable. */
 void BIModBootstrapDisableAll(void);
 
 uint32_t BIModBootstrapLoadedCount(void);
