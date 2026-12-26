@@ -60,6 +60,30 @@ final class FrameworkBundleInspectorTests: XCTestCase {
         }
     }
 
+    func testRejectsOversizedInfoPlistBeforeParsing() throws {
+        let root = makeFramework()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let infoURL = root.appendingPathComponent("Info.plist")
+        let handle = try FileHandle(forWritingTo: infoURL)
+        try handle.truncate(atOffset: FrameworkBundleInspector.maximumInfoPlistBytes + 1)
+        try handle.close()
+        XCTAssertThrowsError(try FrameworkBundleInspector.inspect(frameworkAt: root)) { error in
+            XCTAssertEqual(error as? FrameworkBundleInspectionError, .infoPlistTooLarge)
+        }
+    }
+
+    func testRejectsOversizedExecutableBeforeMapping() throws {
+        let root = makeFramework()
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let executableURL = root.appendingPathComponent("Sample")
+        let handle = try FileHandle(forWritingTo: executableURL)
+        try handle.truncate(atOffset: FrameworkBundleInspector.maximumExecutableBytes + 1)
+        try handle.close()
+        XCTAssertThrowsError(try FrameworkBundleInspector.inspect(frameworkAt: root)) { error in
+            XCTAssertEqual(error as? FrameworkBundleInspectionError, .executableTooLarge)
+        }
+    }
+
     private func makeFramework(
         installName: String = "@rpath/Sample.framework/Sample",
         dependencies: [String] = [],
