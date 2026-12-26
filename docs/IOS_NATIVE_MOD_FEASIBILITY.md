@@ -167,3 +167,12 @@ opainjectはiOS 14〜27での動作を謳う公開リポジトリだが、README
 4. Minecraft versionごとの互換性・クラッシュ復旧を確認する。
 
 Android PreloaderのJNI / ELF / Android linker前提のoffsetやhook方式を、iOS arm64 Mach-Oへそのまま移植できるとは扱わない。Minecraftの編集可能な実行ファイルを確保した後、arm64 slice・symbol/export・version metadataを別途解析する必要がある。
+## 2026-12-26: iPhone単体IPA取得・署名候補の再評価
+
+FairPlayed（https://github.com/morzelowski/FairPlayed）はiOS 27.0.1 stock iPhoneでFairPlay保護済みIPAを処理した研究実装だが、標準手順では対象IPAをhelper app bundleへ事前埋め込みし、macOS / Xcode / xcodebuild / xcrun devicectlでhelperをビルド・署名・インストールする。iOS 27.2.1での確認もなく、iPhone単体条件に適合しない。README内のinstalled-app probeは実験用であり、標準的な成功経路としては扱わない。
+
+BuildBox（https://github.com/mikevillarroel/buildbox-ios）はiPhone上でGitHub Actionsを使ったSwift compile、端末内IPA signing、Dylib injectionをうたう。しかし公開GitHub treeにはREADMEや画像等しかなく、注入実装は監査できない。READMEの署名要件は.p12とmatching .mobileprovisionであり、SideStore公式Release Notes 0.6.2が明記するのはcertificateのimport/exportで、mobileprovision exportは明記されていない（SideStore issue #1190はmobileprovision exportの要望）。
+
+さらにAppleはiOSでthird-party standalone dynamic libraryをサポートせず、dynamic libraryはFramework bundleに格納するよう要求する。BuildBox READMEの「.dylib injection」だけではFramework bundleに正しく変換するか確認できないため、Minecraft IPAの改変経路として採用しない。
+
+結論: iPhone単体でFairPlay復号からIPA再署名まで完結する検証済み経路はまだ確立していない。FairPlayedはMac/Xcodeが必要、BuildBoxはprovisioning profileと未監査の注入形式がブロッカー。Actions quotaを消費する実験は実施しない。
