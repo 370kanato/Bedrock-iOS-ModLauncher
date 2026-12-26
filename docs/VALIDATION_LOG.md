@@ -185,3 +185,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - local headerからcompressed payload / data descriptor末尾までのrecord範囲を追跡し、entry同士の重複領域を拒否するよう変更。
 - local CRC不一致・local size不一致を拒否するXCTestソースを追加。
 - XCTest未実行。ZIPFoundation 0.9.21が生成する通常ZIP・data descriptor付きZIP、異常な多重entry overlapを含む実ZIP検証は未実施。
+ 
+## 2026-12-26 MOD Framework署名メタデータ検査の強化
+
+- IPABootstrapLoadOrderInspectorが、load-orderに含まれる各MOD Frameworkについて、host appと同じTeam ID metadataであることを必須化。Team ID不一致または不明を拒否する。
+- 各MOD Frameworkの_CodeSignature/CodeResourcesが存在し、Property Listとして妥当であることも必須化。
+- IPAArchiveInspection.bootstrapBundleLayoutLooksCompleteに、埋め込みFramework全体のTeam ID一致を追加。
+- Team ID不一致・CodeResources欠落・CodeResources plist不正を拒否するXCTestソースを追加。
+- これらはCodeDirectory / CodeResourcesの構造metadata検査であり、署名hash・CMS・証明書チェーンの暗号学的検証ではない。テスト未実行。
