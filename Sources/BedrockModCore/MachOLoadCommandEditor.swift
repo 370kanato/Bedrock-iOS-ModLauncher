@@ -54,6 +54,7 @@ public enum MachOLoadCommandEditor {
         let offset: Int
         let size: Int
         let cpuType: UInt32
+        let cpuSubtype: UInt32
     }
 
     private struct SliceState {
@@ -73,7 +74,7 @@ public enum MachOLoadCommandEditor {
         let states = try slices.map { slice -> SliceState in
             let image = input.subdata(in: slice.offset..<(slice.offset + slice.size))
             let state = try inspectThin(image, installName: installName)
-            guard state.cpuType == slice.cpuType else {
+            guard state.cpuType == slice.cpuType, state.cpuSubtype == slice.cpuSubtype else {
                 throw MachOLoadCommandEditError.malformedUniversalBinary
             }
             return SliceState(slice: slice, alreadyPresent: state.alreadyPresent, hasCodeSignature: state.hasCodeSignature, hasFrameworkRunPath: state.hasFrameworkRunPath)
@@ -185,7 +186,8 @@ public enum MachOLoadCommandEditor {
         let magic = try be32(data, 0)
         if magic != fatMagic && magic != fatMagic64 {
             let cpu = try le32(data, 4)
-            return [Slice(offset: 0, size: data.count, cpuType: cpu)]
+            let subtype = try le32(data, 8)
+            return [Slice(offset: 0, size: data.count, cpuType: cpu, cpuSubtype: subtype)]
         }
 
         guard data.count >= 8 else { throw MachOLoadCommandEditError.malformedUniversalBinary }
@@ -196,10 +198,11 @@ public enum MachOLoadCommandEditor {
         }
         let tableEnd = 8 + count * entrySize
         var slices: [Slice] = []
-        var seenCPUs = Set<UInt32>()
+        var seenArchitectures = Set<UInt64>()
         for index in 0..<count {
             let base = 8 + index * entrySize
             let cpu = try be32(data, base)
+            let cpuSubtype = try be32(data, base + 4)
             let alignment = try be32(data, base + (magic == fatMagic64 ? 24 : 16))
             let offset: UInt64
             let size: UInt64
@@ -210,7 +213,10 @@ public enum MachOLoadCommandEditor {
                 offset = UInt64(try be32(data, base + 8))
                 size = UInt64(try be32(data, base + 12))
             }
-            guard seenCPUs.insert(cpu).inserted,
+            let architectureKey = (UInt64(cpu) << 32) | UInt64(cpuSubtype)
+            let reservedIsValid = magic != fatMagic64 || (try be32(data, base + 28)) == 0
+            guard seenArchitectures.insert(architectureKey).inserted,
+                  reservedIsValid,
                   alignment <= 31,
                   offset >= UInt64(tableEnd),
                   (offset & ((UInt64(1) << alignment) - 1)) == 0,
@@ -224,7 +230,7 @@ public enum MachOLoadCommandEditor {
             if slices.contains(where: { lower < $0.offset + $0.size && $0.offset < upper }) {
                 throw MachOLoadCommandEditError.malformedUniversalBinary
             }
-            slices.append(Slice(offset: lower, size: Int(size), cpuType: cpu))
+            slices.append(Slice(offset: lower, size: Int(size), cpuType: cpu, cpuSubtype: cpuSubtype))
         }
         return slices
     }
@@ -232,11 +238,12 @@ public enum MachOLoadCommandEditor {
     private static func inspectThin(
         _ data: Data,
         installName: String
-    ) throws -> (cpuType: UInt32, alreadyPresent: Bool, hasCodeSignature: Bool, hasFrameworkRunPath: Bool) {
+    ) throws -> (cpuType: UInt32, cpuSubtype: UInt32, alreadyPresent: Bool, hasCodeSignature: Bool, hasFrameworkRunPath: Bool) {
         guard data.count >= 32, try be32(data, 0) == 0xcffaedfe else {
             throw MachOLoadCommandEditError.unsupportedImage
         }
         let cpu = try le32(data, 4)
+        let cpuSubtype = try le32(data, 8)
         guard try le32(data, 12) == 2 else { throw MachOLoadCommandEditError.unsupportedImage }
         let commandCount = try le32(data, 16)
         let commandBytes = Int(try le32(data, 20))
@@ -298,7 +305,7 @@ public enum MachOLoadCommandEditor {
             cursor += size
         }
         guard cursor == commandEnd else { throw MachOLoadCommandEditError.malformedLoadCommand }
-        return (cpu, alreadyPresent, hasCodeSignature, hasFrameworkRunPath)
+        return (cpu, cpuSubtype, alreadyPresent, hasCodeSignature, hasFrameworkRunPath)
     }
 
     private static func patchThin(_ input: Data, command: Data) throws -> Data {
