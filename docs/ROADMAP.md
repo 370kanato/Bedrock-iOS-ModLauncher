@@ -47,13 +47,14 @@
 - [x] IPA main executableのLC_LOAD_DYLIB / LC_RPATH / LC_CODE_SIGNATURE blob metadata検査
 - [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（テスト未実行）
 - [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・テスト未実行）
+- [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
 - [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
-- [ ] CodeSignatureBlobInspectorをIPA main executable / Framework signature blobへ統合
+- [ ] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
 - [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
