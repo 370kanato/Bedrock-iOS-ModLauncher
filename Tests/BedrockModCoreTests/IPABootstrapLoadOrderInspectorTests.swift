@@ -5,7 +5,7 @@ import ZIPFoundation
 
 final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     func testMissingLoadOrderIsNil() throws {
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("load-order-empty-\\(UUID().uuidString).zip")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("load-order-empty-\(UUID().uuidString).zip")
         defer { try? FileManager.default.removeItem(at: url) }
         let archive = try Archive(url: url, accessMode: .create)
         XCTAssertNil(try IPABootstrapLoadOrderInspector.inspect(
@@ -17,7 +17,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testAcceptsValidDependencyFirstLoadOrder() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("org.example.base\\norg.example.addon\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.base\norg.example.addon\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         let result = try IPABootstrapLoadOrderInspector.inspect(
             archive: archive,
@@ -29,7 +29,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsInvalidMODID() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("invalid\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("invalid\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
@@ -38,7 +38,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsDuplicateMODID() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\\norg.example.mod\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\norg.example.mod\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
@@ -47,7 +47,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsMissingEmbeddedFramework() throws {
-        let (root, archive, entries) = try makeArchive(with: Data("org.example.missing\\n".utf8))
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.missing\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
@@ -56,8 +56,8 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
     }
 
     func testRejectsMoreThanMaximumMODs() throws {
-        let ids = (0...IPABootstrapLoadOrderInspector.maximumMods).map { "org.example.mod\\($0)" }
-        let (root, archive, entries) = try makeArchive(with: Data((ids.joined(separator: "\\n") + "\\n").utf8))
+        let ids = (0...IPABootstrapLoadOrderInspector.maximumMods).map { "org.example.mod\($0)" }
+        let (root, archive, entries) = try makeArchive(with: Data((ids.joined(separator: "\n") + "\n").utf8))
         defer { try? FileManager.default.removeItem(at: root) }
         XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
             archive: archive, appBundlePath: "Payload/Game.app",
@@ -85,7 +85,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
 
     private func summary(_ id: String) -> IPAEmbeddedFrameworkSummary {
         IPAEmbeddedFrameworkSummary(
-            bundlePath: "Payload/Game.app/Frameworks/\\(id).framework",
+            bundlePath: "Payload/Game.app/Frameworks/\(id).framework",
             bundleIdentifier: id,
             executableName: "MOD",
             installName: "@rpath/MOD.framework/MOD",
