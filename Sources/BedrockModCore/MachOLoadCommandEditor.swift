@@ -228,7 +228,17 @@ public enum MachOLoadCommandEditor {
             guard size >= 8, size % 8 == 0, size <= commandEnd - cursor else {
                 throw MachOLoadCommandEditError.malformedLoadCommand
             }
-            if command == lcCodeSignature { hasCodeSignature = true }
+            if command == lcCodeSignature {
+                guard size >= 16 else { throw MachOLoadCommandEditError.malformedLoadCommand }
+                let signatureOffset = try le32(data, cursor + 8)
+                let signatureSize = try le32(data, cursor + 12)
+                guard signatureSize > 0,
+                      signatureOffset <= UInt32(data.count),
+                      signatureSize <= UInt32(data.count) - signatureOffset else {
+                    throw MachOLoadCommandEditError.malformedLoadCommand
+                }
+                hasCodeSignature = true
+            }
             if command == lcRpath {
                 guard size >= 12 else { throw MachOLoadCommandEditError.malformedLoadCommand }
                 let pathOffset = Int(try le32(data, cursor + 8))
