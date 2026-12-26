@@ -17,6 +17,26 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         XCTAssertEqual(readLE32(result.data, 20), 192 + UInt32(commandSize(bootstrapName)))
     }
 
+    func testPatchesFatBinarySliceWithoutChangingContainerSize() throws {
+        let thin = makeExecutable(firstSectionOffset: 0x1000)
+        var fat = Data()
+        appendBE32(0xcafebabe, to: &fat)
+        appendBE32(1, to: &fat)
+        appendBE32(0x0100000c, to: &fat)
+        appendBE32(0, to: &fat)
+        appendBE32(32, to: &fat)
+        appendBE32(UInt32(thin.count), to: &fat)
+        appendBE32(2, to: &fat)
+        fat.append(contentsOf: [0, 0, 0, 0])
+        fat.append(thin)
+
+        let result = try MachOLoadCommandEditor.addDylibLoadCommand(to: fat, installName: bootstrapName)
+        XCTAssertEqual(result.data.count, fat.count)
+        XCTAssertTrue(result.inserted)
+        let inspection = try MachOFrameworkInspector.inspectExecutable(data: result.data)
+        XCTAssertTrue(inspection.arm64Dependencies.contains(bootstrapName))
+    }
+
     func testSecondInsertionIsIdempotent() throws {
         let first = try MachOLoadCommandEditor.addDylibLoadCommand(
             to: makeExecutable(firstSectionOffset: 0x1000),
@@ -65,6 +85,13 @@ final class MachOLoadCommandEditorTests: XCTestCase {
 
     private func commandSize(_ name: String) -> Int {
         (24 + name.utf8.count + 1 + 7) & ~7
+    }
+
+    private func appendBE32(_ value: UInt32, to data: inout Data) {
+        data.append(UInt8((value >> 24) & 0xff))
+        data.append(UInt8((value >> 16) & 0xff))
+        data.append(UInt8((value >> 8) & 0xff))
+        data.append(UInt8(value & 0xff))
     }
 
     private func readLE32(_ data: Data, _ offset: Int) -> UInt32 {
