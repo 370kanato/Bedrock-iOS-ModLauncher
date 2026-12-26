@@ -45,6 +45,8 @@
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
 - [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
 - [x] Framework bundle内のsymlink列挙が失敗した場合に検査を継続せずfail closed（テスト未実行）
+- [x] Framework Info.plist / executableの検査サイズ上限を追加し、oversized入力拒否テストを追加（テスト未実行）
+- [x] iOS専用MOD runtimeとgame adapterの境界・安全ゲートを文書化（Minecraft hook未実装）
 - [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
 - [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
 - [x] BIModGetRegistrationのexport有無をFramework検査に統合
