@@ -212,16 +212,23 @@ public enum ZIPCentralDirectoryPreflight {
             }
 
             let localRange = localOffset..<recordEnd
-            guard localRecordRanges.allSatisfy({
-                localRange.upperBound <= $0.lowerBound || localRange.lowerBound >= $0.upperBound
-            }) else {
-                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
-            }
             localRecordRanges.append(localRange)
             cursor += fixedCentralLength + fullVariableLength
         }
         guard cursor == endOffset else {
             throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+        }
+
+        // Sort once and compare adjacent ranges. Checking every new range against
+        // all previous ranges is quadratic and lets a valid-looking 50k-entry
+        // archive consume excessive CPU during preflight.
+        let sortedLocalRanges = localRecordRanges.sorted {
+            $0.lowerBound < $1.lowerBound
+        }
+        for (previous, next) in zip(sortedLocalRanges, sortedLocalRanges.dropFirst()) {
+            guard previous.upperBound <= next.lowerBound else {
+                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+            }
         }
         return count
     }
