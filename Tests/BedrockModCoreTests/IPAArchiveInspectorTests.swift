@@ -65,6 +65,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertEqual(result.embeddedFrameworks.frameworks.count, 1)
         XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.bundleIdentifier, "org.example.Sample")
         XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.installName, "@rpath/Sample.framework/Sample")
+        XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.isReferencedByMainExecutable, false)
         XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.hasCodeResources == true)
         XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.codeResourcesIsValidPropertyList == true)
         XCTAssertNil(result.embeddedFrameworks.frameworks.first?.inspectionError)
