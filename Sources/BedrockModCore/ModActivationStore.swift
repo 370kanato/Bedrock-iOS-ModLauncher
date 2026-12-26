@@ -55,7 +55,7 @@ public final class ModActivationStore {
     }
 
     public func setEnabled(_ enabled: Bool, for modID: String) throws -> ModActivationConfiguration {
-        try validateID(modID)
+        try Self.validateID(modID)
         lock.lock()
         defer { lock.unlock() }
         var ids = Set(try loadUnlocked().enabledModIDs)
@@ -138,7 +138,7 @@ public final class ModActivationStore {
         }
         var seen = Set<String>()
         for id in configuration.enabledModIDs {
-            try validateID(id)
+            try Self.validateID(id)
             guard seen.insert(id).inserted else {
                 throw ModActivationStoreError.duplicateModID(id)
             }
