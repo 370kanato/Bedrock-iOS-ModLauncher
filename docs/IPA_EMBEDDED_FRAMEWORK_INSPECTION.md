@@ -7,3 +7,6 @@ It reports each direct child .framework bundle's Info.plist identity, executable
 The app-level _CodeSignature/CodeResources file is checked for the expected resource-seal plist structure. These are structural checks only. They do not calculate CodeDirectory page hashes, verify CMS signatures/certificate chains, validate entitlements against a provisioning profile, establish Team ID trust, or prove dyld can load the binary. A matching Team Identifier string is not cryptographic proof.
 
 An IPA with no embedded Frameworks is valid input to this inspector; missing CodeResources is reported rather than silently treated as verified. A future patcher must re-sign nested code from the inside out and then sign the containing app, regenerating resource seals.
+
+
+IPAArchiveInspector now includes this report and attaches an IPASigningPlan. The plan orders embedded Frameworks and dylibs deepest-first, then app extensions, then the main app. It does not sign anything. See SIGNING_BACKEND_AUDIT.md for why SideSign/CodeSignKit are not currently adopted as dependencies.
