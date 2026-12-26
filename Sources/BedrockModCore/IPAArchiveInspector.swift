@@ -312,6 +312,20 @@ public enum IPAArchiveInspector {
             bootstrapPatchReadinessError = String(describing: error)
         }
 
+        let bootstrapLoadOrder: [String]?
+        do {
+            bootstrapLoadOrder = try IPABootstrapLoadOrderInspector.inspect(
+                archive: archive,
+                appBundlePath: appRoot,
+                entriesByPath: entryByPath,
+                embeddedFrameworks: embeddedFrameworks.frameworks
+            )
+        } catch {
+            throw IPAArchiveInspectionError.invalidMainExecutable(
+                "Bootstrap load-order inspection failed: \\(error)"
+            )
+        }
+
         let signingPlan: IPASigningPlan
         do {
             signingPlan = try IPASigningPlanBuilder.build(
