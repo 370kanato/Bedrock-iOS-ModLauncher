@@ -8,7 +8,7 @@
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
-「iOSでは絶対に不可能」と断定しているわけではありません。FairPlayedはiOS 27.0.1 stock iPhone上のFairPlay処理研究を公開していますが、標準手順はMac/Xcodeと対象IPAの事前埋め込みを必要とします。BuildBoxは端末内IPA加工をうたいますが、公開ソースがなくFramework bundle形式も確認できないため、Minecraft向け経路としては未採用です。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
+「iOSでは絶対に不可能」と断定しているわけではありません。Decryptonite 0.8.44は購入済みIPAのiPhone上での取得・復号をうたいますが、closed-source public betaでiOS 27.2.1 / Minecraftでは未検証です。BuildBoxは.debからFramework / bundleを注入して署名する機能をうたい、Apple ID署名にも対応しますが、公開ソースがなくMinecraft向けFramework bundle形式は未検証です。FairPlayedの標準手順はMac/Xcodeを必要とします。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
 
 ## 目標
 - Minecraft Bedrockを実際に起動する
