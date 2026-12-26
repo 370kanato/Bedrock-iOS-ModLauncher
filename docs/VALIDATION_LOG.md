@@ -358,3 +358,14 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Apple open-source libpthread header declares pthread_main_np with availability macOS 10.4 / iOS 2.0, so the chosen main-thread guard is available on the project's iOS deployment target 15.0.
 - This confirms API declaration/availability only; it does not replace compiling Bootstrap.c against the actual iOS 27 SDK.
 - Source: https://github.com/apple-oss-distributions/libpthread/blob/main/include/pthread/pthread.h
+
+
+## 2026-12-26 Parallel source audit — Bootstrap reentrancy and Mach-O build UUID
+
+- `pthread_main_np()`の戻り値を`== 1`で厳密判定し、`-1`など不確かな状態を拒否。複数MOD batch APIも共有registry snapshotを読む前にmain-thread gateを通す。
+- MOD lifecycle callbackからregistry mutation APIを再入呼び出しすると、main thread上でもrecord slot / rollback stateを壊し得るため、registry mutation guardを追加。単体load / batch load / disableの各transaction中は再入mutationを拒否し、batchは内部load関数を直接呼ぶ。
+- Mach-O Framework / main executable inspectorがarm64 sliceごとの`LC_UUID`を抽出するよう追加。欠落はnilとして保持し、UUID commandのサイズ不正・重複を拒否。UUIDはbuild identityであり、署名検証・hook互換性の証明ではない。
+- 合成Mach-O fixtureへ`LC_UUID`を追加し、Framework / executable UUID読み取りと不正command拒否のXCTest sourceを追加。全テスト未実行。Swift 6.2.1 Linuxは利用可能だが、GitHub上の実プロジェクトを取得・依存解決してビルドしたわけではない。
+- C Bootstrapは引き続きApple SDK未コンパイル。ゲームスレッドがprocess main threadと同一かも未確認。GitHub Actions未使用。
+
+Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for-and-resolving-build-uuid-problems ; https://github.com/apple/darwin-xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h
