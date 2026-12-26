@@ -6,7 +6,7 @@ let package = Package(
     platforms: [.iOS(.v15)],
     products: [
         .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
-        .library(name: "BedrockBootstrap", type: .dynamic, targets: ["BedrockBootstrap"])
+        .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"])
     ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
