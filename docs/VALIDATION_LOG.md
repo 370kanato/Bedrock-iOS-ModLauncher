@@ -208,3 +208,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - C Bootstrapに、BIModRegistration.descriptor.mod_idとCFBundleIdentifierの完全一致、および既存manifestと同じMOD ID形式の検査を追加。これによりload-order側のFramework IDと登録descriptorのIDの不一致を実行時に拒否する。
 - Cソースは未コンパイル、XCTestも未実行。Apple Frameworkの署名・ロードやMinecraft実機での動作は未検証。
 - GitHub Actionsは未使用。IPA作成段階の一度だけの許可まで温存。
+ 
+## 2026-12-26 ZIP data descriptor fixture追加
+
+- ZIP preflightの新しいdata descriptor処理について、署名付き16-byte descriptor、署名なし12-byte descriptorを含む最小ZIPを手組みするXCTestソースを追加。
+- 同一local recordを2つのcentral entryから参照する重複fixtureを追加し、local record overlap検査を直接通すケースを追加。
+- CRC32 fixture値は既知のCRC-32("hello")を使用。テストは未実行であり、ZIPFoundationとの統合やApple/Linux環境での実行結果は未確認。
