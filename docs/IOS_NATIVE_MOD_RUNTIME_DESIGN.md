@@ -84,3 +84,15 @@ Do not test hooks against the user's only world. Do not remove or replace the Ap
 ## 8. Decision
 
 Continue the independent iOS loader and package-management implementation, but keep game hooks disabled until the exact-build adapter and test-host gates pass. Treat Android Preloader as a source of architectural ideas, not a drop-in iOS solution.
+
+## 9. Minecraft build targeting (current research)
+
+The Japanese App Store listing currently shows Minecraft version 26.71 (listed December 15, 2026). This is a store-facing version label, not a verified executable build fingerprint, and it does not establish which build is installed on the target iPhone.
+
+A separate public Mac Catalyst research project reports running a decrypted Minecraft iOS 1.26.62 build on macOS through a Catalyst runtime. That is useful evidence that a specific iOS build can be inspected and hosted on macOS, but it is not evidence of native iPhone runtime injection, iOS 27 compatibility, or a reusable iOS MOD loader. Its version 1.26.62 must not be treated as equivalent proof for the current 26.71 listing.
+
+Therefore, all game-adapter work must key off the actual installed IPA's executable UUID/hash and version metadata, not a guessed version string or Android offsets.
+
+Sources:
+- https://apps.apple.com/jp/app/minecraft-%E3%82%AF%E3%83%A9%E3%83%95%E3%83%88-%E5%BB%BA%E7%AF%89-%E3%82%B5%E3%83%90%E3%82%A4%E3%83%90%E3%83%AB/id479516143
+- https://github.com/multision/BedrockOnMacOS/blob/main/docs/ios-backend-phase1.md
