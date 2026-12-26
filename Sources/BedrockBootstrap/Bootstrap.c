@@ -90,14 +90,20 @@ static bool bi_is_direct_framework_child(const char *frameworks_path,
     while (root_length > 1 && frameworks_path[root_length - 1] == '/') {
         root_length--;
     }
-    if (strncmp(frameworks_path, candidate_path, root_length) != 0 ||
+    size_t candidate_length = strlen(candidate_path);
+    while (candidate_length > root_length + 1 &&
+           candidate_path[candidate_length - 1] == '/') {
+        candidate_length--;
+    }
+    if (candidate_length <= root_length + 1 ||
+        strncmp(frameworks_path, candidate_path, root_length) != 0 ||
         candidate_path[root_length] != '/') {
         return false;
     }
 
     const char *component = candidate_path + root_length + 1;
-    if (component[0] == '\0' || strchr(component, '/') != NULL) return false;
-    size_t component_length = strlen(component);
+    size_t component_length = candidate_length - root_length - 1;
+    if (component_length == 0 || memchr(component, '/', component_length) != NULL) return false;
     const char suffix[] = ".framework";
     return component_length > sizeof(suffix) - 1 &&
            strcmp(component + component_length - (sizeof(suffix) - 1), suffix) == 0;
