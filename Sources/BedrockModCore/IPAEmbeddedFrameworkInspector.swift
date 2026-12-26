@@ -228,15 +228,15 @@ public enum IPAEmbeddedFrameworkInspector {
                 guard !overflow, next <= limit else {
                     throw IPAArchiveInspectionError.invalidMainExecutable("Extracted Framework executable exceeds inspection limit")
                 }
-                try handle.write(contentsOf: chunk)
+                handle.write(chunk)
                 extractedBytes = next
             })
-            try handle.close()
+            handle.closeFile()
             guard checksum == entry.checksum else {
                 throw IPAArchiveInspectionError.entryChecksumMismatch(entry.path)
             }
         } catch {
-            try? handle.close()
+            handle.closeFile()
             throw error
         }
         guard extractedBytes == entry.uncompressedSize else {
