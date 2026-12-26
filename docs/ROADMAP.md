@@ -80,6 +80,7 @@
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
 - [x] Bootstrap constructorからのMOD実ロードをmain queueへ延期し、dyld constructor中の追加Framework loadを回避（iOS実機タイミング未検証）
+- [x] Bootstrap registryのLoad / DisableAll / LoadedCountをmain threadに限定し、header contractを明記（iOS SDK build未実施）
 - [x] 正規iOS Framework product typeのXcode project / shared scheme / umbrella headerを追加（source only、未ビルド）
 - [ ] BedrockBootstrap.xcodeprojをApple toolchainでbuildし、正規Framework bundleのInfo.plist / Mach-O install name / public headersを検査
 - [ ] Bootstrapを正規Framework形式でMinecraftへ組み込み、Minecraft内で起動実証
