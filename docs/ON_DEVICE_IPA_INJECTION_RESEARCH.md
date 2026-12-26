@@ -130,3 +130,19 @@ BuildBoxのApple ID署名機能が利用できるバージョンが公開され�
 - https://github.com/mikevillarroel/buildbox-ios
 - https://developer.apple.com/documentation/bundleresources/placing-content-in-a-bundle
 - https://support.apple.com/guide/security/sec7c917bf14/web
+## 2026-12-26追記: FairPlay保護されたApp Store IPAの取得
+
+IPA注入ツールとオンデバイス署名が存在しても、App Store版Minecraftの実行ファイルを編集できるとは限らない。OWASP MASTGの非脱獄iOS動的解析手順は、App Storeから取得したアプリをパッチして再パッケージするには、まず実行ファイルの復号が必要であり、その復号には一時的な脱獄端末へのアクセスが必要と説明する。App Storeから取得したままのFairPlay暗号化バイナリへMach-O load commandを追加しても、通常のIPA patcherが編集可能な実行ファイルとして扱えるとは考えない。
+
+BuildBoxはiPhone上でIPAのimport・署名・インストールとdylib / tweak package injectionを行う機能を公開しており、Apple Accountを使った端末内署名も案内している。しかし公開説明からFairPlay暗号化済みApp Store実行ファイルの復号機能は確認できない。BuildBoxを使えばこの問題も解決する、とは判断しない。
+
+現時点の結論:
+- iPhone単体でIPAを注入・再署名する道具は存在する。
+- しかし、通常の非脱獄iPhoneからApp Store版Minecraftの編集可能な実行ファイルを入手・復号する道は未確認。
+- 開発IPA / 自作アプリ / 適法に入手した非暗号化IPAを使ったテストアプリでのFramework注入検証は可能性があるが、それはMinecraft本体を改変できることの証明にはならない。
+- IPA作成工程へ進む前に、このFairPlay取得条件を解決する必要がある。Actions利用枠はまだ使わない。
+
+参照:
+- OWASP MASTG — Dynamic Analysis on Non-Jailbroken Devices: https://mas.owasp.org/MASTG/techniques/ios/MASTG-TECH-0146/
+- BuildBox public repository and releases: https://github.com/mikevillarroel/buildbox-ios
+- Example IPA injection project that explicitly excludes App Store IPAs: https://github.com/gnithin/ios-dylib-inject
