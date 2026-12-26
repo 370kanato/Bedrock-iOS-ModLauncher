@@ -9,7 +9,9 @@
 - [x] BuildBox / SideSign / HyniSignの公開資料とSideSign/CodeSignKit署名コードを監査（実機互換性・ライセンス適合性は未検証）
 - [x] Apple DTSのiOS Framework実行時ロード手順を確認
 - [x] Bootstrap・ネイティブMODローダー仕様を作成
-- [ ] iPhone単体でMinecraft IPAを取得・編集可能にする経路を確認（FairPlayedはMac/Xcodeが必要、BuildBoxは署名profileとFramework形式が未確認）
+- [x] iPhone単体IPA取得候補を調査（Decryptonite 0.8.44は購入済みIPAのon-device取得をうたうがclosed-source beta・未実機検証）
+- [x] iPhone単体署名候補を調査（BuildBox 2.0.2 .deb injection、2.2.0 Apple ID / certificate pair signing、SideStore 0.7.0-alpha profile exportを確認。実出力は未検証）
+- [ ] Decryptoniteの配布物・権限・通信・pairing data取扱いを評価し、iOS 27.2.1 / Minecraftで安全に使えるか確認
 - [ ] 通常のiOS環境でMinecraftゲームプロセス内コードを実行できる経路を実証
 
 現時点で通常の非脱獄iOSにおける再現可能なMinecraftネイティブMODロード経路は未実証。
@@ -75,13 +77,13 @@
 - [ ] BedrockBootstrap.xcodeprojをApple toolchainでbuildし、正規Framework bundleのInfo.plist / Mach-O install name / public headersを検査
 - [ ] Bootstrapを正規Framework形式でMinecraftへ組み込み、Minecraft内で起動実証
 - [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。テスト未実行）
-- [ ] IPA patcherが正規Framework bundleとLC_LOAD_DYLIBを扱えるか検証（BuildBoxは公開実装がなく監査保留）
-- [ ] FairPlayed研究のiOS 27.2.1適合性とiPhone単体でのビルド可否を調査（公開手順はMac/Xcode必須）
+- [ ] BuildBox 2.2.xの.deb injectionが正規Framework bundle・load-order resource・LC_LOAD_DYLIBを正しく扱うか、テストアプリで出力IPAを検査
+- [x] FairPlayed研究を調査（stock iPhone iOS 27.0.1の実績はあるが、標準pipelineはMac/Xcode必須のためiPhone単体条件には不適合）
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] Minecraft内部API / arm64 function hook / version-specific game adapterを設計・実証（Frameworkロードだけではゲーム機能MODの実行完了としない）
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
 - [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
-- [ ] iPhone上のIPA加工・署名ツールをソース監査
+- [ ] Decryptonite / BuildBoxのclosed-source配布物を安全性・署名・権限・出力IPAの観点で評価（ソース監査不可の範囲を明記）
 - [ ] Minecraft IPA再署名後のMicrosoftサインイン互換性を確認
 
 詳細: [SIGNING_BACKEND_AUDIT.md](SIGNING_BACKEND_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
