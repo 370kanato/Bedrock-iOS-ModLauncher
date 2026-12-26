@@ -5,6 +5,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
     case frameworkOutsideAppBundle(String)
     case invalidFrameworkPath(String)
     case duplicateFrameworkPath(String)
+    case invalidEmbeddedFramework(String)
     case tooManyRuntimeMods
 
     public var description: String {
@@ -13,6 +14,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
         case .frameworkOutsideAppBundle(let path): return "MOD Framework is not a direct child of the app Frameworks directory: \(path)"
         case .invalidFrameworkPath(let path): return "MOD Framework path is missing, unsafe, or not a directory: \(path)"
         case .duplicateFrameworkPath(let path): return "Multiple MODs resolve to the same Framework path: \(path)"
+        case .invalidEmbeddedFramework(let reason): return "Embedded MOD Framework failed validation: \(reason)"
         case .tooManyRuntimeMods: return "The runtime Bootstrap supports at most 32 distinct MOD Frameworks per game process"
         }
     }
@@ -81,6 +83,18 @@ public enum ModRuntimeLoadPlanBuilder {
             guard let values = try? standardized.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
                   values.isDirectory == true, values.isSymbolicLink != true else {
                 throw ModRuntimeLoadPlanError.invalidFrameworkPath(standardized.path)
+            }
+            do {
+                let inspection = try FrameworkBundleInspector.inspect(frameworkAt: standardized)
+                guard inspection.bundleIdentifier == manifest.id else {
+                    throw ModRuntimeLoadPlanError.invalidEmbeddedFramework(
+                        "Framework CFBundleIdentifier does not match MOD ID \\(manifest.id)"
+                    )
+                }
+            } catch let error as ModRuntimeLoadPlanError {
+                throw error
+            } catch {
+                throw ModRuntimeLoadPlanError.invalidEmbeddedFramework(String(describing: error))
             }
             entries.append(ModRuntimeLoadEntry(
                 modID: manifest.id,
