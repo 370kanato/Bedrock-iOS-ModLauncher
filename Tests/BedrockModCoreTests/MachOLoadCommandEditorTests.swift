@@ -46,6 +46,16 @@ final class MachOLoadCommandEditorTests: XCTestCase {
         }
     }
 
+    func testRejectsMissingFrameworkRunPath() throws {
+        var input = makeExecutable(firstSectionOffset: 0x1000)
+        let badPath = Data("@executable_path/Other".utf8) + Data([0])
+        let padded = badPath + Data(repeating: 0, count: 28 - badPath.count)
+        input.replaceSubrange(196..<224, with: padded)
+        XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(to: input, installName: bootstrapName)) { error in
+            XCTAssertEqual(error as? MachOLoadCommandEditError, .missingFrameworkRunPath)
+        }
+    }
+
     func testRejectsUnsafeInstallName() {
         XCTAssertThrowsError(try MachOLoadCommandEditor.addDylibLoadCommand(
             to: makeExecutable(firstSectionOffset: 0x1000),
