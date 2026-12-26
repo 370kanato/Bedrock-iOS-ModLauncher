@@ -55,6 +55,25 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .frameworkNotEmbedded("org.example.missing")) }
     }
 
+    func testRejectsMissingRegistrationSymbol() throws {
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\\n".utf8))
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
+            archive: archive, appBundlePath: "Payload/Game.app",
+            entriesByPath: entries, embeddedFrameworks: [summary("org.example.mod", hasModRegistrationExport: false)]
+        )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .missingRegistrationSymbol("org.example.mod")) }
+    }
+
+    func testRejectsAmbiguousFrameworkIdentifier() throws {
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\\n".utf8))
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
+            archive: archive, appBundlePath: "Payload/Game.app",
+            entriesByPath: entries,
+            embeddedFrameworks: [summary("org.example.mod"), summary("org.example.mod")]
+        )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .ambiguousFramework("org.example.mod")) }
+    }
+
     func testRejectsMoreThanMaximumMODs() throws {
         let ids = (0...IPABootstrapLoadOrderInspector.maximumMods).map { "org.example.mod\($0)" }
         let (root, archive, entries) = try makeArchive(with: Data((ids.joined(separator: "\n") + "\n").utf8))
@@ -83,13 +102,13 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .fileTooLarge) }
     }
 
-    private func summary(_ id: String) -> IPAEmbeddedFrameworkSummary {
+    private func summary(_ id: String, hasModRegistrationExport: Bool = true) -> IPAEmbeddedFrameworkSummary {
         IPAEmbeddedFrameworkSummary(
             bundlePath: "Payload/Game.app/Frameworks/\(id).framework",
             bundleIdentifier: id,
             executableName: "MOD",
             installName: "@rpath/MOD.framework/MOD",
-            hasModRegistrationExport: true,
+            hasModRegistrationExport: hasModRegistrationExport,
             isReferencedByMainExecutable: false,
             codeDirectoryIdentifier: id,
             teamIdentifier: nil,
