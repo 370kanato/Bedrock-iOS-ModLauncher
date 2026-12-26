@@ -237,3 +237,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Xcode schemeのBlueprintIdentifierがFramework target IDと一致することを確認。
 - .gitignoreを追加し、build / DerivedData / Xcode user stateを除外。
 - pbxproj parserやXcodeでの実際のopen/buildは未実行。静的な括弧・ID確認だけでXcode projectの妥当性やビルド成功を保証しない。
+
+## 2026-12-26 MachOFrameworkInspector FAT再監査
+
+- Framework / IPA executable inspectorもFAT architecture tableのCPU typeとsubtypeをthin headerと照合するよう強化。
+- FAT32/FAT64で重複CPU type/subtypeペア、slice領域overlap、FAT64 reserved field非zeroを拒否。
+- 同一CPU typeの異なるsubtypeは許可するが、Frameworkのarm64 slices間でinstall name / dependency listが異なる場合は拒否し、必須MOD registration exportは全arm64 subtypeに存在することを必須化。
+- IPA executableのarm64 slices間でもdependencies / rpaths / CodeSignature blob presenceの整合を必須化し、どれか一つのarm64 subtypeだけがBootstrap load commandを持つような誤判定を防止。
+- FAT subtype mismatch、duplicate pair、overlap、FAT64 reserved、distinct subtype valid、MOD export absent in one slice、dependency mismatchを検査するXCTestソースを追加。XCTest未実行。
