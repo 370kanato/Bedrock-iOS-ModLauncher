@@ -10,3 +10,4 @@ An IPA with no embedded Frameworks is valid input to this inspector; missing Cod
 
 
 IPAArchiveInspector now includes this report and attaches an IPASigningPlan. The plan orders embedded Frameworks and dylibs deepest-first, then app extensions, then the main app. It does not sign anything. See SIGNING_BACKEND_AUDIT.md for why SideSign/CodeSignKit are not currently adopted as dependencies.
+Standalone .dylib paths are reported but intentionally excluded from the iOS signing plan; the project uses proper .framework bundles for third-party native code. The signing plan is not proof that a framework is actually loaded by the game. A MOD Framework may be loaded by the Bootstrap via CFBundle after startup and therefore need not be a direct dependency of the Minecraft executable.
