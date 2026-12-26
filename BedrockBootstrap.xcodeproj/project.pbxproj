@@ -127,7 +127,7 @@
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
-		A000000000000000000000001 /* Project object */ = {
+		A00000000000000000000001 /* Project object */ = {
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
@@ -168,7 +168,7 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin XCBuildConfiguration section */
-		A100000000000000000000001 /* Project Debug */ = {
+		A10000000000000000000001 /* Project Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -183,7 +183,7 @@
 			};
 			name = Debug;
 		};
-		A100000000000000000000002 /* Project Release */ = {
+		A10000000000000000000002 /* Project Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
@@ -198,7 +198,7 @@
 			};
 			name = Release;
 		};
-		A100000000000000000000003 /* Target Debug */ = {
+		A10000000000000000000003 /* Target Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
@@ -224,7 +224,7 @@
 			};
 			name = Debug;
 		};
-		A100000000000000000000004 /* Target Release */ = {
+		A10000000000000000000004 /* Target Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CLANG_ENABLE_MODULES = YES;
@@ -256,8 +256,8 @@
 		800000000000000000000001 /* Build configuration list for PBXProject "BedrockBootstrap" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A100000000000000000000001 /* Project Debug */,
-				A100000000000000000000002 /* Project Release */,
+				A10000000000000000000001 /* Project Debug */,
+				A10000000000000000000002 /* Project Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -265,13 +265,13 @@
 		800000000000000000000002 /* Build configuration list for PBXNativeTarget "BedrockBootstrap" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				A100000000000000000000003 /* Target Debug */,
-				A100000000000000000000004 /* Target Release */,
+				A10000000000000000000003 /* Target Debug */,
+				A10000000000000000000004 /* Target Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
 	};
-	rootObject = A000000000000000000000001 /* Project object */;
+	rootObject = A00000000000000000000001 /* Project object */;
 }
