@@ -82,6 +82,16 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .invalidFrameworkCodeResources("org.example.mod")) }
     }
 
+    func testRejectsMalformedFrameworkCodeResources() throws {
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertThrowsError(try IPABootstrapLoadOrderInspector.inspect(
+            archive: archive, appBundlePath: "Payload/Game.app",
+            entriesByPath: entries,
+            embeddedFrameworks: [summary("org.example.mod", codeResourcesValid: false)]
+        )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .invalidFrameworkCodeResources("org.example.mod")) }
+    }
+
     func testRejectsAmbiguousFrameworkIdentifier() throws {
         let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
@@ -124,7 +134,8 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         _ id: String,
         hasModRegistrationExport: Bool = true,
         teamMatchesHost: Bool? = true,
-        hasCodeResources: Bool = true
+        hasCodeResources: Bool = true,
+        codeResourcesValid: Bool = true
     ) -> IPAEmbeddedFrameworkSummary {
         IPAEmbeddedFrameworkSummary(
             bundlePath: "Payload/Game.app/Frameworks/\(id).framework",
@@ -137,7 +148,7 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
             teamIdentifier: teamMatchesHost == true ? "TEAMID12345" : (teamMatchesHost == false ? "OTHERTEAM1234" : nil),
             teamIdentifierMatchesHost: teamMatchesHost,
             hasCodeResources: hasCodeResources,
-            codeResourcesIsValidPropertyList: hasCodeResources ? true : nil,
+            codeResourcesIsValidPropertyList: hasCodeResources ? codeResourcesValid : nil,
             inspectionError: nil
         )
     }
