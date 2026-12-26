@@ -2,6 +2,20 @@ import XCTest
 @testable import BedrockModCore
 
 final class MachOFrameworkInspectorTests: XCTestCase {
+    func testReadsArm64BuildUUID() throws {
+        let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: [])
+        let result = try MachOFrameworkInspector.inspect(data: data)
+        XCTAssertEqual(result.arm64BuildUUIDs, ["00010203-0405-0607-0809-0A0B0C0D0E0F"])
+    }
+
+    func testRejectsMalformedUUIDLoadCommand() {
+        var data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: [])
+        data[36] = 16 // LC_UUID must be exactly 24 bytes.
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspect(data: data)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .invalidLoadCommand)
+        }
+    }
+
     func testReadsArm64FrameworkInstallNameAndDependencies() throws {
         let data = makeMachO(cpu: 0x0100000c, installName: "@rpath/Example.framework/Example", dependencies: ["/System/Library/Frameworks/Foundation.framework/Foundation"], exportsModEntry: true)
         let result = try MachOFrameworkInspector.inspect(data: data)
@@ -325,6 +339,9 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         usesDyldInfoOnly: Bool = false
     ) -> Data {
         var commands = Data()
+        appendLE32(0x1b, to: &commands) // LC_UUID
+        appendLE32(24, to: &commands)
+        commands.append(contentsOf: Array(0...15).map(UInt8.init))
         if let installName { commands.append(dylibCommand(cmd: 0x0d, name: installName)) }
         for dependency in dependencies { commands.append(dylibCommand(cmd: 0x0c, name: dependency)) }
 
@@ -382,7 +399,7 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         appendLE32(cpu, to: &data)
         appendLE32(cpuSubtype, to: &data)
         appendLE32(fileType, to: &data)
-        appendLE32(UInt32((installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0) + (exportsModEntryViaTrie ? 1 : 0)), to: &data)
+        appendLE32(UInt32(1 + (installName == nil ? 0 : 1) + dependencies.count + (exportsModEntry ? 1 : 0) + (exportsModEntryViaTrie ? 1 : 0)), to: &data)
         appendLE32(UInt32(commands.count), to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
