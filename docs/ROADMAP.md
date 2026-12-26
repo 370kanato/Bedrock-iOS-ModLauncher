@@ -71,7 +71,9 @@
 - [x] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合（暗号学的検証ではない）
 - [ ] iOSの実行モデルとローダー境界を確定
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
-- [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
+- [x] 正規iOS Framework product typeのXcode project / shared scheme / umbrella headerを追加（source only、未ビルド）
+- [ ] BedrockBootstrap.xcodeprojをApple toolchainでbuildし、正規Framework bundleのInfo.plist / Mach-O install name / public headersを検査
+- [ ] Bootstrapを正規Framework形式でMinecraftへ組み込み、Minecraft内で起動実証
 - [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。テスト未実行）
 - [ ] IPA patcherが正規Framework bundleとLC_LOAD_DYLIBを扱えるか検証（BuildBoxは公開実装がなく監査保留）
 - [ ] FairPlayed研究のiOS 27.2.1適合性とiPhone単体でのビルド可否を調査（公開手順はMac/Xcode必須）
@@ -104,4 +106,4 @@
 - SideStore署名は他アプリへのプロセスアクセス権を与えない。
 - 脱獄や非公開APIを前提にしない。方式変更にはユーザーの明示的な選択が必要。
 - 未検証機能を実装済みと表現しない。
-- GitHub Actionsは使用しない。ユーザーのActions利用枠を消費しない。iOS SDK / Xcode buildをローカルで実行できない場合は未検証と明記する。
+- GitHub Actionsは通常使用しない。IPA作成段階で必要になった場合だけ、ユーザーへ事前通知して一度だけ使用する。それまでは利用枠を温存する。iOS SDK / Xcode buildを実行できない場合は未検証と明記する。
