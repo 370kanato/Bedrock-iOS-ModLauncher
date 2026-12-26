@@ -21,6 +21,54 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertFalse(result.embeddedFrameworks.appCodeResourcesPresent)
     }
 
+    func testInspectsEmbeddedFrameworkPlacementAndResourceSeals() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = root.appendingPathComponent("Payload/Minecraft.app", isDirectory: true)
+        let framework = app.appendingPathComponent("Frameworks/Sample.framework", isDirectory: true)
+        let appSignature = app.appendingPathComponent("_CodeSignature", isDirectory: true)
+        let frameworkSignature = framework.appendingPathComponent("_CodeSignature", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: appSignature, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: frameworkSignature, withIntermediateDirectories: true)
+
+        let appInfo: [String: Any] = [
+            "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": "com.mojang.minecraftpe",
+            "CFBundleExecutable": "Minecraft"
+        ]
+        let frameworkInfo: [String: Any] = [
+            "CFBundlePackageType": "FMWK",
+            "CFBundleIdentifier": "org.example.Sample",
+            "CFBundleExecutable": "Sample"
+        ]
+        let resources: [String: Any] = ["files2": [:], "rules2": [:]]
+        try PropertyListSerialization.data(fromPropertyList: appInfo, format: .xml, options: 0)
+            .write(to: app.appendingPathComponent("Info.plist"))
+        try PropertyListSerialization.data(fromPropertyList: frameworkInfo, format: .xml, options: 0)
+            .write(to: framework.appendingPathComponent("Info.plist"))
+        try PropertyListSerialization.data(fromPropertyList: resources, format: .xml, options: 0)
+            .write(to: appSignature.appendingPathComponent("CodeResources"))
+        try PropertyListSerialization.data(fromPropertyList: resources, format: .xml, options: 0)
+            .write(to: frameworkSignature.appendingPathComponent("CodeResources"))
+        try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
+        try makeMachODylib(installName: "@rpath/Sample.framework/Sample")
+            .write(to: framework.appendingPathComponent("Sample"))
+
+        let ipa = root.appendingPathComponent("framework-test.ipa")
+        try FileManager.default.zipItem(at: root.appendingPathComponent("Payload"), to: ipa, shouldKeepParent: true)
+        let result = try IPAArchiveInspector.inspect(ipaAt: ipa)
+        XCTAssertTrue(result.embeddedFrameworks.frameworksDirectoryPresent)
+        XCTAssertTrue(result.embeddedFrameworks.appCodeResourcesPresent)
+        XCTAssertTrue(result.embeddedFrameworks.appCodeResourcesIsValidPropertyList == true)
+        XCTAssertEqual(result.embeddedFrameworks.frameworks.count, 1)
+        XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.bundleIdentifier, "org.example.Sample")
+        XCTAssertEqual(result.embeddedFrameworks.frameworks.first?.installName, "@rpath/Sample.framework/Sample")
+        XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.hasCodeResources == true)
+        XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.codeResourcesIsValidPropertyList == true)
+        XCTAssertNil(result.embeddedFrameworks.frameworks.first?.inspectionError)
+    }
+
     func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -98,6 +146,54 @@ final class IPAArchiveInspectorTests: XCTestCase {
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
         appendLE32(0, to: &data)
+        return data
+    }
+
+    private func makeMachODylib(installName: String) -> Data {
+        var name = Data(installName.utf8)
+        name.append(0)
+        let commandSize = (24 + name.count + 7) & ~7
+        var commands = Data()
+        appendLE32(0x0d, to: &commands)
+        appendLE32(UInt32(commandSize), to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        appendLE32(0, to: &commands)
+        commands.append(name)
+        while commands.count < commandSize { commands.append(0) }
+
+        let symbolOffset = UInt32(32 + commands.count + 24)
+        let stringsOffset = symbolOffset + 16
+        var symbol = Data()
+        appendLE32(1, to: &symbol)
+        symbol.append(0x0f)
+        symbol.append(1)
+        symbol.append(contentsOf: [0, 0])
+        appendLE32(0x1000, to: &symbol)
+        appendLE32(0, to: &symbol)
+        var symbolStrings = Data([0])
+        symbolStrings.append(Data("_BIModGetRegistration".utf8))
+        symbolStrings.append(0)
+        appendLE32(0x2, to: &commands)
+        appendLE32(24, to: &commands)
+        appendLE32(symbolOffset, to: &commands)
+        appendLE32(1, to: &commands)
+        appendLE32(stringsOffset, to: &commands)
+        appendLE32(UInt32(symbolStrings.count), to: &commands)
+
+        var data = Data()
+        appendLE32(0xfeedfacf, to: &data)
+        appendLE32(0x0100000c, to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(6, to: &data)
+        appendLE32(2, to: &data)
+        appendLE32(UInt32(commands.count), to: &data)
+        appendLE32(0, to: &data)
+        appendLE32(0, to: &data)
+        data.append(commands)
+        data.append(symbol)
+        data.append(symbolStrings)
         return data
     }
 
