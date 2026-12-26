@@ -88,6 +88,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [IPA embedded Framework tests](Tests/BedrockModCoreTests/IPAEmbeddedFrameworkInspectorTests.swift)
 - [MOD activation store](Sources/BedrockModCore/ModActivationStore.swift)
 - [MOD activation tests](Tests/BedrockModCoreTests/ModActivationStoreTests.swift)
+- [MOD manifest validator tests](Tests/BedrockModCoreTests/ModManifestValidatorTests.swift)
 - [MOD runtime load plan builder](Sources/BedrockModCore/ModRuntimeLoadPlanBuilder.swift)
 - [MOD runtime load plan tests](Tests/BedrockModCoreTests/ModRuntimeLoadPlanBuilderTests.swift)
 - [Bootstrap load-order inspector](Sources/BedrockModCore/IPABootstrapLoadOrderInspector.swift)
