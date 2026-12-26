@@ -95,6 +95,21 @@ final class IPABootstrapLoadOrderInspectorTests: XCTestCase {
         )) { XCTAssertEqual($0 as? IPABootstrapLoadOrderError, .missingRegistrationSymbol("org.example.mod")) }
     }
 
+    func testAllowsUnsignedFrameworkDuringPreSigningValidation() throws {
+        let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
+        defer { try? FileManager.default.removeItem(at: root) }
+        let result = try IPABootstrapLoadOrderInspector.inspect(
+            archive: archive,
+            appBundlePath: "Payload/Game.app",
+            entriesByPath: entries,
+            embeddedFrameworks: [
+                summary("org.example.mod", teamMatchesHost: nil, hasCodeResources: false)
+            ],
+            requireSignedFrameworks: false
+        )
+        XCTAssertEqual(result, ["org.example.mod"])
+    }
+
     func testRejectsFrameworkWithMismatchedTeamIdentifier() throws {
         let (root, archive, entries) = try makeArchive(with: Data("org.example.mod\n".utf8))
         defer { try? FileManager.default.removeItem(at: root) }
