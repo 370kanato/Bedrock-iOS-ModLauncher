@@ -45,6 +45,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPA内のapp-level Framework bundleを走査し、Info.plist、arm64 MH_DYLIB、install name、CodeDirectory identifier / Team ID metadata、CodeResources plist構造を読む検査器を追加。
 - 各Frameworkのinstall nameがmain executableのLC_LOAD_DYLIB系依存に存在するかを報告。MOD FrameworkはBootstrapから動的ロードする設計なので、直接依存がないこと自体は不合格条件にしない。
 - standalone .dylibは検出・報告するが、iOS向けFramework bundle方式を維持するためsigning planには含めない。
+- MOD activation configをDocuments内にatomic writeするModActivationStoreを追加。ID / duplicate / schema / 64 KiB / 256 MOD上限を検査し、enabled root MOD IDのみ保存。
+- ModActivationStore.resolveEnabledModsでinstalled manifest catalogを検証し、required dependenciesを含むdependency-first load orderを生成。
+- ModRuntimeLoadPlanBuilderを追加。保存済みroot selectionsとinstalled manifestsを解決し、選択された全MODがapp bundleのtop-level Frameworks直下に既に埋め込まれていることを確認してからload planを生成。Documents配下の未署名package Frameworkはロード対象にしない。
 - app extension配下のFrameworksと不正なFramework配置を区別し、loose dylibパスを報告。
 - IPA inspectorへFramework inspectionを統合し、nested codeの署名順序plan（Framework/dylib deepest-first → app extensions → main app）を添付。
 - SideSign / CodeSignKitの最新公開実装を再監査。SideSignはGPL-3.0、CodeSignKitはAGPL-3.0。CodeResourcesBuilderの全ファイル並列Data読み込みとread failure時の空Data hash、MachOSignerのload command空き容量不足時に失敗を返さない経路などを確認し、依存追加を保留。
@@ -67,6 +70,8 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 | MachO patch readiness | 合成Mach-Oを使った実行時assert 3ケース | PASS | header余白あり / 不足 / 暗号化 |
 | IPASigningPlanBuilder | 合成パスを使った実行時assert | PASS | Framework深い順・extension後・main app最後 |
 | 2つの上記テストソース | swiftc -typecheck | PASS | XCTest型の構文・型チェックのみ。XCTest実行ではない |
+| ModActivationStore | swiftc -typecheck + 合成設定の実行時assert | PASS | Swift 6.2.1 / Linux / Foundation。初期値・保存・ON/OFF・不正ID拒否 |
+| ModRuntimeLoadPlanBuilder | 追加テストソースのみ | 未実行 | 依存解決・embedded Framework URLの実機/Packageテストは未実行 |
 
 ## 未実施
 
