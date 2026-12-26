@@ -302,3 +302,11 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - overlap判定をrange収集後のsort + 隣接range比較へ変更し、O(n²)からO(n log n)へ改善。重複・部分重複の拒否条件は維持。
 - 既存の重複local record拒否テストソースは確認したが、今回の更新後にSwiftテストは実行していない。GitHubから更新ファイルを再取得して差分内容を検証。
 - ZIP64は引き続き未対応として明示的に拒否。Apple SDK / iOS実機検証は未実施。
+
+
+## 2026-12-26 Apple DTS — iOS bundled Framework loading guidance
+
+- Apple Developer ForumsのApple DTS回答（2026年3月・5月）を確認。Apple platformsでは一般にload-time importを推奨する一方、実行時にパスが分かる同梱コードではbundle APIが選択肢となり、C関数・データの取得にはCFBundleを使うと説明。
+- iOSではstandalone .dylib ではなくFrameworkを使い、Framework bundleから内部実行ファイルを解決する必要があると明示。現行設計の「host app内Framework + CFBundle API」はこの指針と整合する。
+- ただし、これはAPI選択の根拠であって、現在のBootstrap.cがiOS 27 SDKでcompileできることやMinecraft上でロードできることの証明ではない。Apple toolchain / 実機検証は引き続き未実施。
+- Source: https://developer.apple.com/forums/thread/820251 （Apple DTS engineer、lines 60–90, 151–163, 256–269）
