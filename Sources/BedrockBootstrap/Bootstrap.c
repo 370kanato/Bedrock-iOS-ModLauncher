@@ -95,7 +95,8 @@ static void bi_initialize_mod_data_root(void) {
     if (mkdir(g_mod_data_root_path, 0700) != 0 && errno != EEXIST) return;
     struct stat directory_stat;
     if (lstat(g_mod_data_root_path, &directory_stat) != 0 ||
-        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode) ||
+        (directory_stat.st_mode & 077) != 0) {
         return;
     }
     g_mod_data_root_ready = true;
@@ -139,7 +140,8 @@ static const char *bi_host_mod_data_directory(const BIModInstance *instance,
                 (mkdir(g_mod_data_paths[selected], 0700) == 0 || errno == EEXIST)) {
                 struct stat directory_stat;
                 if (lstat(g_mod_data_paths[selected], &directory_stat) == 0 &&
-                    S_ISDIR(directory_stat.st_mode) && !S_ISLNK(directory_stat.st_mode)) {
+                    S_ISDIR(directory_stat.st_mode) && !S_ISLNK(directory_stat.st_mode) &&
+                    (directory_stat.st_mode & 077) == 0) {
                     size_t id_length = strlen(instance->mod_id);
                     memcpy(g_mod_data_ids[selected], instance->mod_id, id_length + 1);
                     g_mod_data_path_ready[selected] = true;
