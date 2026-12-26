@@ -283,7 +283,10 @@ public enum IPAArchiveInspector {
         } catch {
             throw IPAArchiveInspectionError.invalidMainExecutable(String(describing: error))
         }
-        defer { try? outputHandle.close() }
+        var outputHandleIsOpen = true
+        defer {
+            if outputHandleIsOpen { outputHandle.closeFile() }
+        }
 
         var extractedBytes: UInt64 = 0
         do {
@@ -292,10 +295,11 @@ public enum IPAArchiveInspector {
                 guard !overflow, nextBytes <= maximumMainExecutableBytes else {
                     throw IPAArchiveInspectionError.mainExecutableTooLarge
                 }
-                try outputHandle.write(contentsOf: chunk)
+                outputHandle.write(chunk)
                 extractedBytes = nextBytes
             })
-            try outputHandle.close()
+            outputHandle.closeFile()
+            outputHandleIsOpen = false
             guard checksum == executableEntry.checksum else {
                 throw IPAArchiveInspectionError.entryChecksumMismatch(executableEntry.path)
             }
