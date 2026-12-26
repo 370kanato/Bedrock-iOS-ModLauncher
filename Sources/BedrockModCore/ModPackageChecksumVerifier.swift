@@ -43,11 +43,15 @@ public enum ModPackageChecksumVerifier {
         packageRoot: URL,
         checksumFilePath: String
     ) throws {
-        let root = packageRoot.standardizedFileURL
-        let rootValues = try root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        let candidateRoot = packageRoot.standardizedFileURL
+        let rootValues = try candidateRoot.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard rootValues.isDirectory == true, rootValues.isSymbolicLink != true else {
-            throw ModPackageChecksumError.unsafePackageEntry(root.path)
+            throw ModPackageChecksumError.unsafePackageEntry(candidateRoot.path)
         }
+        // Foundation may enumerate a temporary directory through a different
+        // symlink spelling than the URL originally supplied. Canonicalize both
+        // sides before deriving relative paths; never slice paths by character count.
+        let root = candidateRoot.resolvingSymlinksInPath().standardizedFileURL
         let checksumURL = try ModPackagePath.resolve(checksumFilePath, under: root)
         try rejectSymlinkComponents(from: root, to: checksumURL)
         guard isRegularFile(checksumURL) else {
@@ -108,7 +112,14 @@ public enum ModPackageChecksumVerifier {
                 let relative = String(itemURL.path.dropFirst(root.path.count + 1))
                 throw ModPackageChecksumError.unsafePackageEntry(relative)
             }
-            let relativePath = String(itemURL.path.dropFirst(root.path.count + 1))
+            let canonicalItemURL = itemURL.resolvingSymlinksInPath().standardizedFileURL
+            let rootParts = root.pathComponents
+            let itemParts = canonicalItemURL.pathComponents
+            guard itemParts.count > rootParts.count,
+                  Array(itemParts.prefix(rootParts.count)) == rootParts else {
+                throw ModPackageChecksumError.unsafePackageEntry(itemURL.path)
+            }
+            let relativePath = itemParts.dropFirst(rootParts.count).joined(separator: "/")
             do {
                 _ = try ModPackagePath.components(of: relativePath)
             } catch {
