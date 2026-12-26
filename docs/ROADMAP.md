@@ -45,12 +45,16 @@
 - [x] IPA ZIP構造・Info.plist・bundle ID・main executableの読み取り専用検査器を追加（テスト未実行）
 - [x] IPA main executableのMH_EXECUTE / arm64検査を追加
 - [x] IPA main executableのLC_LOAD_DYLIB / LC_RPATH / LC_CODE_SIGNATURE blob metadata検査
-- [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（テスト未実行）
+- [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（単体typecheck・合成実行済み）
+- [x] IPA内Framework配置・install name・CodeDirectory metadata・CodeResources構造のread-only inspection
+- [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加
 - [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・テスト未実行）
 - [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
 - [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
+- [ ] IPAEmbeddedFrameworkInspector / IPAArchiveInspector統合テストを実行
+- [ ] IPASigningPlanBuilder XCTestを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
