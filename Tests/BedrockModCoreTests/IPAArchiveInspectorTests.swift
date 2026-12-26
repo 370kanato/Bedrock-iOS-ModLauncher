@@ -20,6 +20,8 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertTrue(result.embeddedFrameworks.frameworks.isEmpty)
         XCTAssertFalse(result.embeddedFrameworks.appCodeResourcesPresent)
         XCTAssertEqual(result.signingPlan.orderedPaths, ["Payload/Minecraft.app"])
+        XCTAssertNotNil(result.bootstrapPatchReadiness)
+        XCTAssertFalse(result.bootstrapPatchReadiness?.canInsertIntoAllSlices ?? true)
     }
 
     func testInspectsEmbeddedFrameworkPlacementAndResourceSeals() throws {
