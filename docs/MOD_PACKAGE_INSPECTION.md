@@ -44,3 +44,5 @@ The earlier 24-test Linux run predates the ZIPFoundation dependency. Separate Ma
 ## 2026-12-26 manifest contract audit
 
 The package inspector now validates the complete required schema shape before accepting a native MOD package: target platform/game/arm64 architecture and non-empty game-version declarations; loader ID/API version; exact binary metadata keys; dependency object shape; unique capability identifiers; required same-Team-ID signing policy; SHA-256 checksum metadata; and unknown top-level/nested keys. The JSON Schema MOD version grammar was narrowed to the numeric three-part form actually accepted by the Swift validator. These are source changes and new tests; the package test suite has not been executed in this environment.
+
+The Framework bundle's CFBundleIdentifier must exactly equal the MOD manifest `id`. The Bootstrap discovers MOD Frameworks by CFBundleIdentifier, so this identity binding is required for startup selection and avoids ambiguous name-to-package mapping.
