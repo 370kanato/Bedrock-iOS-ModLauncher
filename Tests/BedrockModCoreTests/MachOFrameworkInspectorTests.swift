@@ -2,6 +2,14 @@ import XCTest
 @testable import BedrockModCore
 
 final class MachOFrameworkInspectorTests: XCTestCase {
+    func testExecutablePreservesDistinctArm64SliceSubtypes() throws {
+        let first = makeMachO(cpu: 0x0100000c, cpuSubtype: 0, fileType: 2, installName: nil, dependencies: [])
+        let second = makeMachO(cpu: 0x0100000c, cpuSubtype: 2, fileType: 2, installName: nil, dependencies: [])
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        let result = try MachOFrameworkInspector.inspectExecutable(data: fat)
+        XCTAssertEqual(result.arm64Slices.map(\.cpuSubtype), [0, 2])
+    }
+
     func testReadsExecutableArm64BuildUUID() throws {
         let data = makeMachO(cpu: 0x0100000c, fileType: 2, installName: nil, dependencies: [])
         let result = try MachOFrameworkInspector.inspectExecutable(data: data)
