@@ -45,6 +45,11 @@ public enum ModRuntimeLoadPlanBuilder {
         )
 
         let frameworksRoot = appFrameworksDirectory.standardizedFileURL
+        guard let rootValues = try? frameworksRoot.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              rootValues.isDirectory == true,
+              rootValues.isSymbolicLink != true else {
+            throw ModRuntimeLoadPlanError.invalidFrameworkPath(frameworksRoot.path)
+        }
         var usedPaths = Set<String>()
         var entries: [ModRuntimeLoadEntry] = []
 
@@ -62,8 +67,8 @@ public enum ModRuntimeLoadPlanBuilder {
             guard usedPaths.insert(standardized.path).inserted else {
                 throw ModRuntimeLoadPlanError.duplicateFrameworkPath(standardized.path)
             }
-            let values = try standardized.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard values.isDirectory == true, values.isSymbolicLink != true else {
+            guard let values = try? standardized.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  values.isDirectory == true, values.isSymbolicLink != true else {
                 throw ModRuntimeLoadPlanError.invalidFrameworkPath(standardized.path)
             }
             entries.append(ModRuntimeLoadEntry(
