@@ -60,6 +60,33 @@ jobs:
           test -d "$FRAMEWORK"
           cp -R "$FRAMEWORK" "$APP/Frameworks/"
 
+          # Build a separate signed test MOD Framework with the same C ABI.
+          HELLO="$APP/Frameworks/HelloMod.framework"
+          mkdir -p "$HELLO" "$APP/BedrockIOSMods"
+          xcrun --sdk iphoneos clang \\
+            -arch arm64 \\
+            -dynamiclib \\
+            -fvisibility=hidden \\
+            -miphoneos-version-min=15.0 \\
+            -isysroot "$SDK" \\
+            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \\
+            "$GITHUB_WORKSPACE/prototype/HelloMod.c" \\
+            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \\
+            -o "$HELLO/HelloMod"
+          cat > "$HELLO/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>HelloMod</string>
+            <key>CFBundleIdentifier</key><string>org.bedrockios.test.hello</string>
+            <key>CFBundleName</key><string>HelloMod</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>1.0.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+          </dict></plist>
+          EOF
+          printf 'org.bedrockios.test.hello\\n' > "$APP/BedrockIOSMods/load-order.txt"
+
           xcrun --sdk iphoneos clang \
             -arch arm64 \
             -fobjc-arc \
@@ -88,6 +115,7 @@ jobs:
           EOF
 
           # Ad-hoc signatures are for structural validation only, not installation.
+          codesign --force --sign - "$APP/Frameworks/HelloMod.framework"
           codesign --force --sign - "$APP/Frameworks/BedrockBootstrap.framework"
           codesign --force --deep --sign - "$APP"
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
