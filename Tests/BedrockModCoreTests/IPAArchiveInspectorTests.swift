@@ -20,6 +20,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertTrue(result.embeddedFrameworks.frameworks.isEmpty)
         XCTAssertFalse(result.embeddedFrameworks.appCodeResourcesPresent)
         XCTAssertEqual(result.signingPlan.orderedPaths, ["Payload/Minecraft.app"])
+        XCTAssertNil(result.bootstrapLoadOrder)
         XCTAssertNotNil(result.bootstrapPatchReadiness)
         XCTAssertFalse(result.bootstrapPatchReadiness?.canInsertIntoAllSlices ?? true)
     }
@@ -30,9 +31,11 @@ final class IPAArchiveInspectorTests: XCTestCase {
         let app = root.appendingPathComponent("Payload/Minecraft.app", isDirectory: true)
         let framework = app.appendingPathComponent("Frameworks/Sample.framework", isDirectory: true)
         let appSignature = app.appendingPathComponent("_CodeSignature", isDirectory: true)
+        let loadOrderDirectory = app.appendingPathComponent("BedrockIOSMods", isDirectory: true)
         let frameworkSignature = framework.appendingPathComponent("_CodeSignature", isDirectory: true)
         try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: appSignature, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: loadOrderDirectory, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: frameworkSignature, withIntermediateDirectories: true)
 
         let appInfo: [String: Any] = [
@@ -54,6 +57,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
             .write(to: appSignature.appendingPathComponent("CodeResources"))
         try PropertyListSerialization.data(fromPropertyList: resources, format: .xml, options: 0)
             .write(to: frameworkSignature.appendingPathComponent("CodeResources"))
+        try Data("org.example.Sample\\n".utf8).write(to: loadOrderDirectory.appendingPathComponent("load-order.txt"))
         try makeMachOExecutable(fileType: 2).write(to: app.appendingPathComponent("Minecraft"))
         try makeMachODylib(installName: "@rpath/Sample.framework/Sample")
             .write(to: framework.appendingPathComponent("Sample"))
@@ -73,6 +77,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertNil(result.embeddedFrameworks.frameworks.first?.inspectionError)
         XCTAssertEqual(result.signingPlan.steps.first?.kind, .framework)
         XCTAssertEqual(result.signingPlan.steps.last?.kind, .mainApp)
+        XCTAssertEqual(result.bootstrapLoadOrder, ["org.example.Sample"])
     }
 
     func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
