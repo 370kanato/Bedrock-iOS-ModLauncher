@@ -19,6 +19,7 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertNil(result.codeSignatureIdentifierMatchesBundleIdentifier)
         XCTAssertTrue(result.embeddedFrameworks.frameworks.isEmpty)
         XCTAssertFalse(result.embeddedFrameworks.appCodeResourcesPresent)
+        XCTAssertEqual(result.signingPlan.orderedPaths, ["Payload/Minecraft.app"])
     }
 
     func testInspectsEmbeddedFrameworkPlacementAndResourceSeals() throws {
@@ -67,6 +68,8 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.hasCodeResources == true)
         XCTAssertTrue(result.embeddedFrameworks.frameworks.first?.codeResourcesIsValidPropertyList == true)
         XCTAssertNil(result.embeddedFrameworks.frameworks.first?.inspectionError)
+        XCTAssertEqual(result.signingPlan.steps.first?.kind, .framework)
+        XCTAssertEqual(result.signingPlan.steps.last?.kind, .mainApp)
     }
 
     func testAcceptsIPAWithMoreEntriesThanMODPackageLimit() throws {
