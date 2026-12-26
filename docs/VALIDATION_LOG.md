@@ -268,3 +268,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - iPhone単体の候補pipeline（Decryptonite → BuildBox .deb injection / re-sign → output IPA static inspection）をdocs/ON_DEVICE_IPA_PIPELINE.mdに整理。Minecraftへ進む前に小さなtest Host app + Frameworkで検証する。
 - Decryptonite / BuildBoxはclosed-sourceのため安全性・出力形式は未検証。Apple ID password / pairing file / private keyをチャットへ共有させない。
 - Actions未使用。ユーザー許可の一度だけのActions実行枠は温存。
+
+## 2026-12-26 App ID prefix / Xbox sign-in gate
+
+- Apple TN2319のinstallation troubleshootingを確認。更新IPAのapplication-identifier entitlementがインストール済みアプリと一致しない場合、iOSはupgradeを拒否する。App Store版MinecraftをユーザーTeam IDで再署名した場合、元アプリへの上書きは期待せず、削除・再インストールが必要となる可能性を計画に追加。
+- HyniSign v1.0.0 source / README / releaseを確認。MIT、prebuilt arm64 dylibあり。Minecraft 1.26.13 / iPadOS 26.4.2でKeychain access group mismatchを修正すると説明。iOS 27.2.1 / 現行Minecraftでは未検証、App Attest / DeviceCheckは対象外。
+- Minecraftのローカルワールドexport / restoreを実証するまで、App Store版Minecraftの削除を案内しない。
