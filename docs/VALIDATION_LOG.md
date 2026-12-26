@@ -390,3 +390,5 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - root初期化は`pthread_once`、MOD ID / path cacheは`pthread_mutex`で保護。返却pathはhost-ownedでfree禁止とheaderに記載。
 - callback signature変更は既存0.1 draftと非互換のためABI majorを1へ更新し、1.0 draftとして明示。公開・配布済みMODは存在せず、ABIは依然ドラフト。
 - C source only。Apple SDK compile、ThreadSanitizer、iOS runtime testは未実施。
+
+- 追加監査: per-MOD data directoryはroot / childの両方でsymlinkでないdirectoryかつgroup/other permission bitsが0であることを検査。既存ディレクトリの権限が広い場合はfail closed。
