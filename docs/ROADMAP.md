@@ -46,6 +46,7 @@
 - [x] IPA main executableのMH_EXECUTE / arm64検査を追加
 - [x] IPA main executableのLC_LOAD_DYLIB / LC_RPATH / LC_CODE_SIGNATURE blob metadata検査
 - [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（単体typecheck・合成実行済み）
+- [x] Thin/FAT Mach-OへLC_LOAD_DYLIBをzero header paddingに追加するeditor source（再署名必須・署名処理なし）
 - [x] IPA内Framework配置・install name・CodeDirectory metadata・CodeResources構造のread-only inspection
 - [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加（iOS IPA検査ではstandalone dylibを除外）
 - [x] MOD activation configの永続化・ON/OFF API
@@ -57,9 +58,9 @@
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
 - [x] IPA inspectorにBootstrap LC_LOAD_DYLIB追加サイズ・全slice header padding・暗号化状態のread-only preflightを統合（テスト未実行）
-- [ ] Mach-O patch preflightが実際のMinecraft実行ファイルを正しく判定するか確認
+- [ ] Mach-O patch preflight/editorが実際のMinecraft実行ファイルを正しく判定・編集できるか確認
 - [ ] IPAEmbeddedFrameworkInspector / IPAArchiveInspector統合テストを実行
-- [ ] IPASigningPlanBuilder XCTestを実行
+- [ ] MachOPatchReadinessInspector / MachOLoadCommandEditor / IPASigningPlanBuilder XCTestを実行
 - [ ] ModActivationStore / ModRuntimeLoadPlanBuilder XCTestを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
 - [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
