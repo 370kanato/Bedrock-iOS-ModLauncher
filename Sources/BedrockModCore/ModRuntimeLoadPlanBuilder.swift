@@ -13,6 +13,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
         case .frameworkOutsideAppBundle(let path): return "MOD Framework is not a direct child of the app Frameworks directory: \(path)"
         case .invalidFrameworkPath(let path): return "MOD Framework path is missing, unsafe, or not a directory: \(path)"
         case .duplicateFrameworkPath(let path): return "Multiple MODs resolve to the same Framework path: \(path)"
+        case .tooManyRuntimeMods: return "The runtime Bootstrap supports at most 32 distinct MOD Frameworks per game process"
         }
     }
 }
