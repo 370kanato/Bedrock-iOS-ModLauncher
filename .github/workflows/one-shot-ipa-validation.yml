@@ -76,6 +76,7 @@ jobs:
             -F "$APP/Frameworks" \
             -framework UIKit \
             -framework BedrockBootstrap \
+            -lobjc \
             -Wl,-rpath,@executable_path/Frameworks \
             "$RUNNER_TEMP/main.m" \
             -o "$APP/BedrockBootstrapTest"
