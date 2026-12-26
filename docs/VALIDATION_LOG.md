@@ -156,7 +156,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - GitHub recursive treeでtracked file 86件を確認。Sources、Tests、docs、README、Package.swift、公開ヘッダー、schema、example、prototypeを一巡した。
 - Markdown 33件の相対リンクをtracked treeと照合し、欠落リンク0件。README内ローカルリンク66件も欠落0件。
-- XCTestソース内の `func test...` は合計111件。これはテストケース数であり、実行結果ではない。
+- XCTestソース内の `func test...` はtracked test file 20件に合計120件。これはテストケース数であり、実行結果ではない。
 - ModActivationStore / ModPackageInspectorのファイルサイズ判定で `NSNumber.intValue` を使っていた箇所を `uint64Value` に変更し、大きな値の符号付き変換による誤判定を避けた。
 - GitHub repository visibilityはprivate、default branchはmainであることを確認。GitHub Actionsは使用しない方針であり、実行・再実行は行っていない。
 - 変更したファイルはGitHubから再取得し、更新内容の反映を確認した。
