@@ -23,7 +23,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - ZIPFoundation 0.9.21による実ZIP読込・staging展開・manifest検査・配置アダプター。
 - ZIPFoundationが暗号化エントリーをEntry sequenceから除外する挙動への対策として、raw central directoryを別途走査するZIPCentralDirectoryPreflightを追加。
 - raw ZIP検査で暗号化フラグ、圧縮方式（store/deflateのみ）、multi-disk、entry count、central-directory構造の整合性を確認。ZIP64は現時点で明示的に拒否。
-- ZIP central directoryと各local file headerの圧縮方式・暗号化フラグ・ファイル名を照合し、不一致を拒否。
+- ZIP central directoryと各local file headerの圧縮方式・暗号化フラグ・ファイル名・CRC・圧縮/非圧縮サイズを照合し、不一致を拒否。bit 3 data descriptorもCRC/sizeを検証。
 - ZIPファイル自体を最大640 MiBに制限し、Data mapping前にファイル属性で確認。IPA検査では別途最大2 GiB / 50,000 entriesを設定。
 - 大文字小文字を無視した暗黙の親ディレクトリ衝突、およびファイル/ディレクトリ衝突の検査を強化。
 - ModPackageInspectorがsymlinkであるpackage rootを解決前に拒否するよう修正。
@@ -138,7 +138,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - Manifest targetのMinecraft version文字列は形式・範囲の検証までは行わず、現状は非空宣言を確認するのみ。実際のMinecraftバージョン互換性判定は未実装。
 - CodeSignatureBlobInspectorとIPAEmbeddedFrameworkInspectorは署名blob・CodeResources plistの構造を読むだけで、CodeDirectory hash、CMS、証明書チェーン、entitlement/provisioningの暗号学的検証をしない。
 - IPAEmbeddedFrameworkInspectorはアプリ最上位Frameworkを詳細検査するが、App Extension内Frameworkは配置・署名計画の対象として列挙するだけで詳細検査していない。
-- ZIP中央ディレクトリ検査はlocal headerのCRC・圧縮/非圧縮サイズの完全一致までは確認していない。ZIPFoundationの抽出検証と実ZIP異常系テストを別途確認する必要がある。
+- ZIP中央ディレクトリ検査はlocal recordのCRC/size/data descriptorとentry間overlapを検査するよう強化したが、ZIPFoundation抽出との統合テスト・data descriptor異常系・多重entry overlap fixtureの実行は未確認。
 - Bootstrapの依存順はランチャー側が事前計算したload-orderに依存し、ゲーム内Bootstrap自身はMOD manifestや依存関係を再解決しない。
 - C Bootstrapはconstructorでload-orderを読むが、Minecraft実行ファイルからBootstrapへ到達するload command編集・署名再生成・実機起動は未実装。
 
@@ -178,3 +178,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - MachOLoadCommandEditor側にも同一CPU typeの重複拒否を追加。従来のslice境界・alignment・重複領域チェックと合わせ、editorとread-only preflightの判定差を縮小。
 - 重複architecture / overlapping sliceを拒否するXCTestソースを追加。Mach-O editor側にも重複architecture拒否テストを追加。
 - テストfixtureは合成Universal Mach-Oであり、XCTest未実行。FAT32/FAT64実データ、Apple toolchain、Minecraft実バイナリでの検証は未実施。
+
+## 2026-12-26 ZIP local record hardening
+
+- ZIP central directoryの値とlocal headerのCRC、圧縮サイズ、非圧縮サイズを照合し、bit 3が有効な場合はdata descriptor（signature有無の両形式）も照合するよう変更。
+- local headerからcompressed payload / data descriptor末尾までのrecord範囲を追跡し、entry同士の重複領域を拒否するよう変更。
+- local CRC不一致・local size不一致を拒否するXCTestソースを追加。
+- XCTest未実行。ZIPFoundation 0.9.21が生成する通常ZIP・data descriptor付きZIP、異常な多重entry overlapを含む実ZIP検証は未実施。
