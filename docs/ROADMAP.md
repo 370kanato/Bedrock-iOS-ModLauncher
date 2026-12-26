@@ -78,6 +78,8 @@
 
 詳細: [SIGNING_BACKEND_AUDIT.md](SIGNING_BACKEND_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
 
+- [x] MOD manifestのtarget / loader / capability / signature metadataをpackage inspectorで検証（ソース追加・テスト未実行）
+
 ## Phase 3 — ランチャー本体
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
