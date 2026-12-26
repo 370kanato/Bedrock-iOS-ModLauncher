@@ -104,6 +104,24 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertEqual(result.bundleIdentifier, "com.mojang.minecraftpe")
     }
 
+    func testRejectsInfoPlistPayloadWithMismatchedCRC32() throws {
+        let (root, ipa) = try makeUncompressedIPA()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try corruptStoredEntryPayload("Payload/Minecraft.app/Info.plist", in: ipa)
+        XCTAssertThrowsError(try IPAArchiveInspector.inspect(ipaAt: ipa)) { error in
+            XCTAssertEqual(error as? IPAArchiveInspectionError, .entryChecksumMismatch("Payload/Minecraft.app/Info.plist"))
+        }
+    }
+
+    func testRejectsMainExecutablePayloadWithMismatchedCRC32() throws {
+        let (root, ipa) = try makeUncompressedIPA()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try corruptStoredEntryPayload("Payload/Minecraft.app/Minecraft", in: ipa)
+        XCTAssertThrowsError(try IPAArchiveInspector.inspect(ipaAt: ipa)) { error in
+            XCTAssertEqual(error as? IPAArchiveInspectionError, .entryChecksumMismatch("Payload/Minecraft.app/Minecraft"))
+        }
+    }
+
     func testRejectsDylibAsMainExecutable() throws {
         let ipa = makeIPA(executableName: "Minecraft", fileType: 6)
         defer { try? FileManager.default.removeItem(at: ipa.deletingLastPathComponent()) }
@@ -122,6 +140,63 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertThrowsError(try IPAArchiveInspector.inspect(ipaAt: ipa)) { error in
             XCTAssertEqual(error as? IPAArchiveInspectionError, .invalidExecutableName)
         }
+    }
+
+    private func makeUncompressedIPA() throws -> (URL, URL) {
+        let root = makeTemporaryDirectory()
+        let app = root.appendingPathComponent("Payload/Minecraft.app", isDirectory: true)
+        try FileManager.default.createDirectory(at: app, withIntermediateDirectories: true)
+        let plist: [String: Any] = [
+            "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": "com.mojang.minecraftpe",
+            "CFBundleExecutable": "Minecraft",
+            "CFBundleShortVersionString": "1.0",
+            "CFBundleVersion": "100",
+            "MinimumOSVersion": "15.0"
+        ]
+        let plistURL = app.appendingPathComponent("Info.plist")
+        try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0).write(to: plistURL)
+        let executableURL = app.appendingPathComponent("Minecraft")
+        try makeMachOExecutable(fileType: 2).write(to: executableURL)
+        let ipa = root.appendingPathComponent("crc-test.ipa")
+        let archive = try Archive(url: ipa, accessMode: .create)
+        try archive.addEntry(with: "Payload/Minecraft.app/Info.plist", fileURL: plistURL, compressionMethod: .none)
+        try archive.addEntry(with: "Payload/Minecraft.app/Minecraft", fileURL: executableURL, compressionMethod: .none)
+        return (root, ipa)
+    }
+
+    private func corruptStoredEntryPayload(_ path: String, in archiveURL: URL) throws {
+        var data = try Data(contentsOf: archiveURL)
+        let targetName = Data(path.utf8)
+        var corrupted = false
+        guard data.count >= 30 else { throw IPAArchiveInspectionError.malformedArchive }
+        for offset in 0...(data.count - 30) {
+            guard readLE32(data, offset) == 0x04034b50 else { continue }
+            let nameLength = Int(readLE16(data, offset + 26))
+            let extraLength = Int(readLE16(data, offset + 28))
+            let nameStart = offset + 30
+            let nameEnd = nameStart + nameLength
+            let payloadStart = nameEnd + extraLength
+            guard nameEnd <= data.count, payloadStart < data.count else { continue }
+            if data[nameStart..<nameEnd] == targetName {
+                data[payloadStart] ^= 0xff
+                corrupted = true
+                break
+            }
+        }
+        guard corrupted else { throw IPAArchiveInspectionError.malformedArchive }
+        try data.write(to: archiveURL)
+    }
+
+    private func readLE16(_ data: Data, _ offset: Int) -> UInt16 {
+        UInt16(data[offset]) | (UInt16(data[offset + 1]) << 8)
+    }
+
+    private func readLE32(_ data: Data, _ offset: Int) -> UInt32 {
+        UInt32(data[offset]) |
+            (UInt32(data[offset + 1]) << 8) |
+            (UInt32(data[offset + 2]) << 16) |
+            (UInt32(data[offset + 3]) << 24)
     }
 
     private func makeIPA(executableName: String, fileType: UInt32) -> URL {
