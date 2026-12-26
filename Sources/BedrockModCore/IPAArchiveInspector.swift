@@ -63,6 +63,11 @@ public struct IPAArchiveInspection: Sendable {
         mainExecutable.arm64Dependencies.contains(IPAArchiveInspector.bootstrapInstallName)
     }
 
+    public var bootstrapFrameworkRunPathPresent: Bool {
+        mainExecutable.arm64RunPaths.contains("@executable_path/Frameworks") ||
+            mainExecutable.arm64RunPaths.contains("@loader_path/Frameworks")
+    }
+
     public var embeddedBootstrapFramework: IPAEmbeddedFrameworkSummary? {
         let matches = embeddedFrameworks.frameworks.filter {
             $0.installName == IPAArchiveInspector.bootstrapInstallName && $0.inspectionError == nil
@@ -74,6 +79,7 @@ public struct IPAArchiveInspection: Sendable {
     public var bootstrapBundleLayoutLooksComplete: Bool {
         guard let framework = embeddedBootstrapFramework else { return false }
         return bootstrapLoadCommandPresent &&
+            bootstrapFrameworkRunPathPresent &&
             bootstrapLoadOrder != nil &&
             framework.teamIdentifierMatchesHost == true &&
             framework.hasCodeResources &&
