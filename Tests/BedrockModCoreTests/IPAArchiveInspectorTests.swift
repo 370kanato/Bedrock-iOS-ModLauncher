@@ -104,6 +104,19 @@ final class IPAArchiveInspectorTests: XCTestCase {
         XCTAssertEqual(result.bundleIdentifier, "com.mojang.minecraftpe")
     }
 
+    func testRejectsExcessiveTotalUncompressedSizeBeforeExtraction() throws {
+        let ipa = makeIPA(executableName: "Minecraft", fileType: 2)
+        defer { try? FileManager.default.removeItem(at: ipa.deletingLastPathComponent()) }
+        try setDeclaredUncompressedSize(
+            "Payload/Minecraft.app/Minecraft",
+            to: UInt32(IPAArchiveInspector.maximumTotalUncompressedBytes + 1),
+            in: ipa
+        )
+        XCTAssertThrowsError(try IPAArchiveInspector.inspect(ipaAt: ipa)) { error in
+            XCTAssertEqual(error as? IPAArchiveInspectionError, .archiveUncompressedSizeTooLarge)
+        }
+    }
+
     func testRejectsInfoPlistPayloadWithMismatchedCRC32() throws {
         let (root, ipa) = try makeUncompressedIPA()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -186,6 +199,43 @@ final class IPAArchiveInspectorTests: XCTestCase {
         }
         guard corrupted else { throw IPAArchiveInspectionError.malformedArchive }
         try data.write(to: archiveURL)
+    }
+
+    private func setDeclaredUncompressedSize(_ path: String, to size: UInt32, in archiveURL: URL) throws {
+        var data = try Data(contentsOf: archiveURL)
+        let targetName = Data(path.utf8)
+        var updated = false
+        guard data.count >= 46 else { throw IPAArchiveInspectionError.malformedArchive }
+        for offset in 0...(data.count - 46) {
+            guard readLE32(data, offset) == 0x02014b50 else { continue }
+            let nameLength = Int(readLE16(data, offset + 28))
+            let extraLength = Int(readLE16(data, offset + 30))
+            let commentLength = Int(readLE16(data, offset + 32))
+            let nameStart = offset + 46
+            let nameEnd = nameStart + nameLength
+            guard nameEnd <= data.count,
+                  extraLength <= data.count - nameEnd,
+                  commentLength <= data.count - nameEnd - extraLength else { continue }
+            if data[nameStart..<nameEnd] == targetName {
+                let localOffset = Int(readLE32(data, offset + 42))
+                guard localOffset <= data.count - 30,
+                      readLE32(data, localOffset) == 0x04034b50 else {
+                    throw IPAArchiveInspectionError.malformedArchive
+                }
+                putLE32(size, in: &data, at: offset + 24)
+                putLE32(size, in: &data, at: localOffset + 22)
+                updated = true
+                break
+            }
+        }
+        guard updated else { throw IPAArchiveInspectionError.malformedArchive }
+        try data.write(to: archiveURL)
+    }
+
+    private func putLE32(_ value: UInt32, in data: inout Data, at offset: Int) {
+        for index in 0..<4 {
+            data[offset + index] = UInt8((value >> (index * 8)) & 0xff)
+        }
     }
 
     private func readLE16(_ data: Data, _ offset: Int) -> UInt16 {
