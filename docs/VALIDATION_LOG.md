@@ -118,8 +118,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - IPAArchiveInspectorの統合経路、Framework配置検査、署名順序計画、Mach-O patch readiness、CodeDirectory metadata parser、ZIP中央ディレクトリ検査、MOD package抽出・checksum・manifest検証、依存解決、activation store、runtime load plan、Bootstrap C loaderをソースレビューした。
 - IPAArchiveInspectorTestsのload-order fixtureが改行ではなく文字列\\nを含んでいたため、実際の改行を使うよう修正した。
 - IPABootstrapLoadOrderInspectorTestsに正常順序、無効ID、重複ID、未同梱Framework、32件上限超過、UTF-8不正、サイズ超過のケースを追加した。
-- JSON SchemaがMOD versionのprerelease/build metadataを許していた一方、Swift validatorは数値3要素のみを許可していたため、Schemaを実装に合わせた。
+- JSON SchemaがMOD versionのprerelease/build metadataを許していた一方、Swift validatorは数値3要素のみを許可していたため、Schemaを実装に合わせ、version/id/name/dependencyの文字数上限も一致させた。
 - ModPackageInspectorがtarget/loader/capabilities/signatureなどSchema必須項目を十分に検査していなかったため、必須項目・許可キー・値の制約を検証する処理を追加し、テストfixtureとAndroid target拒否テストを更新した。
+- IPABootstrapLoadOrderInspectorTestsに正常順序と6種類の異常系を追加。IPAArchiveInspectorTestsのload-order改行fixtureとModPackageInspectorTestsの失敗診断interpolationを修正した。
 - Bootstrap仕様書のGitHub Actions方針を「IPA作成時にユーザーへ通知し、許可された一度だけ」に統一した。READMEの実装索引と現状日付も更新した。
 - 変更はGitHub上で保存後に再取得し、内容反映を確認した。
 - **この監査ではswift test、Xcode build、Apple CoreFoundation branch compile、iPhone実機テストを実行していない。** 新規テストも未実行であり、PASSとは扱わない。
