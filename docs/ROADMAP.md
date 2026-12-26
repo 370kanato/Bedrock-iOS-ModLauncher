@@ -50,6 +50,8 @@
 - [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加（iOS IPA検査ではstandalone dylibを除外）
 - [x] MOD activation configの永続化・ON/OFF API
 - [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
+- [x] signed IPA内のload-order.txtを検査するBootstrap load-order inspector
+- [x] C Bootstrap constructorのload-order自動起動・batch rollback・disable後の再enable source追加（iOS compile未確認）
 - [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・テスト未実行）
 - [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
@@ -69,11 +71,12 @@
 - [ ] Bootstrapを正規Framework形式でbuildしMinecraft内で起動実証
 - [ ] IPA patcherがFramework bundleとLC_LOAD_DYLIBを扱えるか検証
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
-- [ ] Documents設定によるMOD ON/OFFを実証
+- [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
+- [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
 - [ ] iPhone上のIPA加工・署名ツールをソース監査
 - [ ] Minecraft IPA再署名後のMicrosoftサインイン互換性を確認
 
-詳細: [SIDESIGN_CODE_AUDIT.md](SIDESIGN_CODE_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
+詳細: [SIGNING_BACKEND_AUDIT.md](SIGNING_BACKEND_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
 
 ## Phase 3 — ランチャー本体
 - [ ] iOSネイティブUI
