@@ -3,6 +3,8 @@ import Foundation
 public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringConvertible {
     case malformedEndRecord
     case archiveFileTooLarge
+    case symbolicLinkArchive
+    case archiveChangedDuringRead
     case multiDiskArchive
     case zip64NotSupported
     case tooManyEntries
@@ -14,6 +16,8 @@ public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringCon
         switch self {
         case .malformedEndRecord: return "ZIP end-of-central-directory record is malformed"
         case .archiveFileTooLarge: return "Compressed ZIP archive exceeds the file-size limit"
+        case .symbolicLinkArchive: return "ZIP archive URL must not be a symbolic link"
+        case .archiveChangedDuringRead: return "ZIP archive size changed while it was being read"
         case .multiDiskArchive: return "Multi-disk ZIP archives are not supported"
         case .zip64NotSupported: return "ZIP64 archives are not supported by the current MOD package format"
         case .tooManyEntries: return "ZIP archive contains too many entries"
@@ -49,6 +53,15 @@ public enum ZIPCentralDirectoryPreflight {
         maximumEntryCount: Int,
         maximumArchiveBytes: UInt64
     ) throws -> Int {
+        let resourceValues: URLResourceValues
+        do {
+            resourceValues = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+        } catch {
+            throw ZIPCentralDirectoryPreflightError.malformedEndRecord
+        }
+        guard resourceValues.isSymbolicLink != true else {
+            throw ZIPCentralDirectoryPreflightError.symbolicLinkArchive
+        }
         guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
               let fileSize = attributes[.size] as? NSNumber,
@@ -60,6 +73,9 @@ public enum ZIPCentralDirectoryPreflight {
             data = try Data(contentsOf: url, options: [.mappedIfSafe])
         } catch {
             throw ZIPCentralDirectoryPreflightError.malformedEndRecord
+        }
+        guard UInt64(data.count) == fileSize.uint64Value else {
+            throw ZIPCentralDirectoryPreflightError.archiveChangedDuringRead
         }
         guard data.count >= fixedEOCDLength else {
             throw ZIPCentralDirectoryPreflightError.malformedEndRecord
