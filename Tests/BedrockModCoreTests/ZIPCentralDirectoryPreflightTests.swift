@@ -83,6 +83,32 @@ final class ZIPCentralDirectoryPreflightTests: XCTestCase {
         }
     }
 
+    func testAcceptsSignedDataDescriptor() throws {
+        let archive = makeDataDescriptorArchive(signed: true)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try archive.write(to: url)
+        XCTAssertEqual(try ZIPCentralDirectoryPreflight.validate(archiveAt: url), 1)
+    }
+
+    func testAcceptsUnsignedDataDescriptor() throws {
+        let archive = makeDataDescriptorArchive(signed: false)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try archive.write(to: url)
+        XCTAssertEqual(try ZIPCentralDirectoryPreflight.validate(archiveAt: url), 1)
+    }
+
+    func testRejectsOverlappingLocalRecords() throws {
+        let archive = makeDataDescriptorArchive(signed: true, duplicateCentralEntry: true)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".zip")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try archive.write(to: url)
+        XCTAssertThrowsError(try ZIPCentralDirectoryPreflight.validate(archiveAt: url)) { error in
+            XCTAssertEqual(error as? ZIPCentralDirectoryPreflightError, .malformedCentralDirectory)
+        }
+    }
+
     func testRejectsZIP64SentinelInsteadOfSilentlyTruncatingCount() throws {
         let (directory, archive) = try makeArchive()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -107,6 +133,76 @@ final class ZIPCentralDirectoryPreflightTests: XCTestCase {
         let archive = directory.appendingPathComponent("test.iosmod")
         try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
         return (directory, archive)
+    }
+
+    private func makeDataDescriptorArchive(
+        signed: Bool,
+        duplicateCentralEntry: Bool = false
+    ) -> Data {
+        let name = Data("file.txt".utf8)
+        let payload = Data("hello".utf8)
+        let crc: UInt32 = 0x3610a686
+        var data = Data()
+        func append16(_ value: UInt16) {
+            data.append(UInt8(value & 0xff))
+            data.append(UInt8((value >> 8) & 0xff))
+        }
+        func append32(_ value: UInt32) {
+            data.append(UInt8(value & 0xff))
+            data.append(UInt8((value >> 8) & 0xff))
+            data.append(UInt8((value >> 16) & 0xff))
+            data.append(UInt8((value >> 24) & 0xff))
+        }
+
+        append32(0x04034b50)
+        append16(20)
+        append16(1 << 3)
+        append16(0)
+        append16(0)
+        append16(0)
+        append32(0)
+        append32(0)
+        append32(0)
+        append16(UInt16(name.count))
+        append16(0)
+        data.append(name)
+        data.append(payload)
+        if signed { append32(0x08074b50) }
+        append32(crc)
+        append32(UInt32(payload.count))
+        append32(UInt32(payload.count))
+
+        let centralOffset = UInt32(data.count)
+        let entryCount: UInt16 = duplicateCentralEntry ? 2 : 1
+        for _ in 0..<entryCount {
+            append32(0x02014b50)
+            append16(20)
+            append16(20)
+            append16(1 << 3)
+            append16(0)
+            append16(0)
+            append16(0)
+            append32(crc)
+            append32(UInt32(payload.count))
+            append32(UInt32(payload.count))
+            append16(UInt16(name.count))
+            append16(0)
+            append16(0)
+            append16(0)
+            append16(0)
+            append32(0)
+            data.append(name)
+        }
+        let centralSize = UInt32(data.count) - centralOffset
+        append32(0x06054b50)
+        append16(0)
+        append16(0)
+        append16(entryCount)
+        append16(entryCount)
+        append32(centralSize)
+        append32(centralOffset)
+        append16(0)
+        return data
     }
 
     private func findSignature(_ signature: UInt32, in data: Data) -> Int? {
