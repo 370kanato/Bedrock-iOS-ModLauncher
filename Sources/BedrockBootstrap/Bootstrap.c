@@ -3,6 +3,7 @@
 #if defined(__APPLE__)
 
 #include <dirent.h>
+#include <errno.h>
 #include <limits.h>
 #include <os/log.h>
 #include <stdbool.h>
@@ -79,6 +80,12 @@ static const char *bi_host_mod_data_directory(void *user_data) {
     if (home == NULL || home[0] == '\0') return NULL;
     int written = snprintf(path, sizeof(path), "%s/Documents/BedrockIOSMods", home);
     if (written <= 0 || (size_t)written >= sizeof(path)) return NULL;
+    if (mkdir(path, 0700) != 0 && errno != EEXIST) return NULL;
+    struct stat directory_stat;
+    if (lstat(path, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
+        return NULL;
+    }
     return path;
 }
 
