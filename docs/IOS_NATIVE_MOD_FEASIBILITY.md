@@ -185,3 +185,12 @@ Android PreloaderのJNI / ELF / Android linker前提のoffsetやhook方式を、
 
 GitHub Actionsは未使用。ユーザー許可どおり、実際に本プロジェクトのIPAを作る必要が出た段階まで一度だけの実行枠を温存する。
 
+## 再署名後のApp ID prefix・インストール・Xbox login（2026-12-26）
+
+BuildBoxでMinecraft IPAをユーザーのTeam IDで再署名すると、application-identifier prefixがMojangのApp Store signing identityから変わる。Apple TN2319は、更新IPAのapplication-identifier entitlementがインストール済みアプリと一致しない場合、iOSがupgradeを拒否すると説明している。よってApp Store版Minecraftにそのまま上書きできるとは扱わない。元のMinecraftを削除してから再署名版をインストールする必要が生じる可能性が高い。削除するとローカルアプリデータが消えるため、ワールドexport / backup / restoreを事前に実機確認するまで削除しない。
+
+Bundle IDはcom.mojang.minecraftpeを維持する方針。HyniSign READMEも、bundle IDを変更するとMicrosoft OAuth redirect URL schemeが壊れると説明する。
+
+HyniSign（https://github.com/vanhoof/HyniSign）はMITのKeychain互換パッチ。再署名後、Minecraft / Xal.frameworkがMojangの元Keychain access groupを指定してKeychain操作を行うとerrSecMissingEntitlementになる問題に対し、fishhookでSecurity.framework関数をrebindし、kSecAttrAccessGroupを取り除いて再署名アプリ自身の許可されたgroupへフォールバックさせる。READMEの実機条件はiPadOS 26.4.2 / Minecraft 1.26.13 / arm64。App Attest / DeviceCheckは回避しない。iOS 27.2.1と現在のMinecraftでの互換性は未確認。
+
+HyniSignはBootstrap Frameworkに統合するか、別のsupport patchとして注入する候補。ただしKeychain呼び出し全体へ影響するため、まずIPAのentitlementsとXal.frameworkのimportsを検査し、必要性を確認する。Microsoft login成功は別ゲートとして実証する。
