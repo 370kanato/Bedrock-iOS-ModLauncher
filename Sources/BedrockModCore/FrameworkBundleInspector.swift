@@ -11,6 +11,8 @@ public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConver
     case symbolicLinkNotAllowed(String)
     case unableToEnumerateBundle
     case invalidInfoPlist
+    case infoPlistTooLarge
+    case executableTooLarge
 
     public var description: String {
         switch self {
@@ -25,6 +27,8 @@ public enum FrameworkBundleInspectionError: Error, Equatable, CustomStringConver
         case .symbolicLinkNotAllowed(let path): return "Framework bundle contains a symbolic link: \(path)"
         case .unableToEnumerateBundle: return "Framework bundle contents could not be enumerated safely"
         case .invalidInfoPlist: return "Framework Info.plist is malformed"
+        case .infoPlistTooLarge: return "Framework Info.plist exceeds the inspection limit"
+        case .executableTooLarge: return "Framework executable exceeds the inspection limit"
         }
     }
 }
@@ -40,6 +44,9 @@ public struct FrameworkBundleInspection: Sendable {
 /// This is static inspection only: it does not validate code signatures,
 /// provisioning, Team ID, ABI function signatures, or runtime loadability.
 public enum FrameworkBundleInspector {
+    public static let maximumInfoPlistBytes: UInt64 = 2 * 1_024 * 1_024
+    public static let maximumExecutableBytes: UInt64 = 512 * 1_024 * 1_024
+
     public static func inspect(frameworkAt frameworkURL: URL) throws -> FrameworkBundleInspection {
         let fileManager = FileManager.default
         let root = frameworkURL.standardizedFileURL
@@ -55,7 +62,16 @@ public enum FrameworkBundleInspector {
 
         let infoURL = root.appendingPathComponent("Info.plist")
         try rejectSymlink(at: infoURL)
+        guard let infoAttributes = try? fileManager.attributesOfItem(atPath: infoURL.path),
+              infoAttributes[.type] as? FileAttributeType == .typeRegular,
+              let infoSize = (infoAttributes[.size] as? NSNumber)?.uint64Value else {
+            throw FrameworkBundleInspectionError.invalidInfoPlist
+        }
+        guard infoSize <= maximumInfoPlistBytes else {
+            throw FrameworkBundleInspectionError.infoPlistTooLarge
+        }
         guard let infoData = try? Data(contentsOf: infoURL),
+              UInt64(infoData.count) == infoSize,
               let info = try? PropertyListSerialization.propertyList(from: infoData, options: [], format: nil) as? [String: Any] else {
             throw FrameworkBundleInspectionError.invalidInfoPlist
         }
@@ -82,7 +98,17 @@ public enum FrameworkBundleInspector {
         guard isRegularFile(executableURL) else {
             throw FrameworkBundleInspectionError.executableMissing
         }
+        guard let executableAttributes = try? fileManager.attributesOfItem(atPath: executableURL.path),
+              let executableSize = (executableAttributes[.size] as? NSNumber)?.uint64Value else {
+            throw FrameworkBundleInspectionError.executableMissing
+        }
+        guard executableSize <= maximumExecutableBytes else {
+            throw FrameworkBundleInspectionError.executableTooLarge
+        }
         let data = try Data(contentsOf: executableURL, options: [.mappedIfSafe])
+        guard UInt64(data.count) == executableSize else {
+            throw FrameworkBundleInspectionError.executableMissing
+        }
         let machO = try MachOFrameworkInspector.inspect(data: data, requiringExportedSymbol: "BIModGetRegistration")
         let expectedInstallName = "@rpath/\(root.lastPathComponent)/\(executableName)"
         guard machO.arm64.installName == expectedInstallName else {
