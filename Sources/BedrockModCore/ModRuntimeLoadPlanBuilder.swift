@@ -5,6 +5,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
     case frameworkOutsideAppBundle(String)
     case invalidFrameworkPath(String)
     case duplicateFrameworkPath(String)
+    case tooManyRuntimeMods
 
     public var description: String {
         switch self {
@@ -32,6 +33,8 @@ public struct ModRuntimeLoadPlan: Equatable, Sendable {
 /// Maps saved root selections and installed manifests to Frameworks already embedded
 /// in the host app. Writable package directories are deliberately not load locations.
 public enum ModRuntimeLoadPlanBuilder {
+    public static let maximumRuntimeMods = 32
+
     public static func build(
         configuration: ModActivationConfiguration,
         installedManifests: [String: ModManifest],
@@ -43,6 +46,9 @@ public enum ModRuntimeLoadPlanBuilder {
             enabledModIDs: configuration.enabledModIDs,
             manifests: installedManifests
         )
+        guard orderedManifests.count <= maximumRuntimeMods else {
+            throw ModRuntimeLoadPlanError.tooManyRuntimeMods
+        }
 
         let frameworksRoot = appFrameworksDirectory.standardizedFileURL
         guard let rootValues = try? frameworksRoot.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
