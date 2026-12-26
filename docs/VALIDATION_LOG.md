@@ -369,3 +369,9 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - C Bootstrapは引き続きApple SDK未コンパイル。ゲームスレッドがprocess main threadと同一かも未確認。GitHub Actions未使用。
 
 Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for-and-resolving-build-uuid-problems ; https://github.com/apple/darwin-xnu/blob/main/EXTERNAL_HEADERS/mach-o/loader.h
+
+
+## 2026-12-26 XCTest source inventory after UUID coverage
+
+- Current tracked tree contains 20 XCTest Swift source files. Based on the previously audited 145 test-method declarations plus the three new Mach-O UUID tests, the source inventory is 148 test-method declarations.
+- This is a source inventory only. None of the 148 tests has been executed in this pass; no pass/fail result is implied.
