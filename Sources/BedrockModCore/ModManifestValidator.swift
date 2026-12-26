@@ -86,6 +86,6 @@ public enum ModManifestValidator {
 
     private static func matches(_ value: String, expression: NSRegularExpression) -> Bool {
         let range = NSRange(value.startIndex..<value.endIndex, in: value)
-        return expression.firstMatch(in: value, range: range) != nil
+        return expression.firstMatch(in: value, range: range)?.range == range
     }
 }
