@@ -50,8 +50,12 @@ public enum IPAEmbeddedFrameworkInspector {
         let frameworkPaths = Set(entriesByPath.keys.compactMap { path -> String? in
             guard path.hasPrefix(frameworkPrefix) else { return nil }
             let remainder = path.dropFirst(frameworkPrefix.count)
-            guard let slash = remainder.firstIndex(of: "/") else { return nil }
-            let component = remainder[..<slash]
+            let component: Substring
+            if let slash = remainder.firstIndex(of: "/") {
+                component = remainder[..<slash]
+            } else {
+                component = remainder
+            }
             guard component.hasSuffix(".framework"), component.count > ".framework".count else { return nil }
             return frameworkPrefix + component
         }).sorted()
