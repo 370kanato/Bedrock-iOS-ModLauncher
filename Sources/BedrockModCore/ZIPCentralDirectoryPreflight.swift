@@ -109,6 +109,7 @@ public enum ZIPCentralDirectoryPreflight {
         }
 
         var cursor = start
+        var localRecordRanges: [Range<Int>] = []
         for _ in 0..<count {
             guard cursor <= endOffset - fixedCentralLength,
                   readUInt32(data, cursor) == centralSignature else {
@@ -167,6 +168,56 @@ public enum ZIPCentralDirectoryPreflight {
                     == data[localNameStart..<(localNameStart + localNameLength)] else {
                 throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
             }
+
+            let centralCRC = readUInt32(data, cursor + 16)
+            let localCRC = readUInt32(data, localOffset + 14)
+            let localCompressedSize = readUInt32(data, localOffset + 18)
+            let localUncompressedSize = readUInt32(data, localOffset + 22)
+            let usesDataDescriptor = (flags & (1 << 3)) != 0
+            let recordEnd: Int
+            if usesDataDescriptor {
+                guard (localCRC == 0 || localCRC == centralCRC),
+                      (localCompressedSize == 0 || localCompressedSize == compressedSize),
+                      (localUncompressedSize == 0 || localUncompressedSize == uncompressedSize) else {
+                    throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+                }
+                let descriptorStart = localDataStart + Int(compressedSize)
+                let descriptorCandidates = [descriptorStart, descriptorStart + 4]
+                var matchedEnd: Int?
+                for crcOffset in descriptorCandidates {
+                    guard crcOffset >= descriptorStart,
+                          crcOffset <= start - 12,
+                          (crcOffset == descriptorStart ||
+                           readUInt32(data, descriptorStart) == 0x08074b50) else {
+                        continue
+                    }
+                    if readUInt32(data, crcOffset) == centralCRC,
+                       readUInt32(data, crcOffset + 4) == compressedSize,
+                       readUInt32(data, crcOffset + 8) == uncompressedSize {
+                        matchedEnd = crcOffset + 12
+                        break
+                    }
+                }
+                guard let matchedEnd else {
+                    throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+                }
+                recordEnd = matchedEnd
+            } else {
+                guard localCRC == centralCRC,
+                      localCompressedSize == compressedSize,
+                      localUncompressedSize == uncompressedSize else {
+                    throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+                }
+                recordEnd = localDataStart + Int(compressedSize)
+            }
+
+            let localRange = localOffset..<recordEnd
+            guard localRecordRanges.allSatisfy({
+                localRange.upperBound <= $0.lowerBound || localRange.lowerBound >= $0.upperBound
+            }) else {
+                throw ZIPCentralDirectoryPreflightError.malformedCentralDirectory
+            }
+            localRecordRanges.append(localRange)
             cursor += fixedCentralLength + fullVariableLength
         }
         guard cursor == endOffset else {
