@@ -9,6 +9,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
     case tooManyMods
     case frameworkNotEmbedded(String)
     case ambiguousFramework(String)
+    case missingRegistrationSymbol(String)
     case invalidFileEntry
 
     public var description: String {
@@ -20,6 +21,7 @@ public enum IPABootstrapLoadOrderError: Error, Equatable, CustomStringConvertibl
         case .tooManyMods: return "Bootstrap load-order file contains more than 32 MODs"
         case .frameworkNotEmbedded(let id): return "Bootstrap load-order MOD has no matching embedded Framework: \(id)"
         case .ambiguousFramework(let id): return "Multiple embedded Frameworks claim the same MOD ID: \(id)"
+        case .missingRegistrationSymbol(let id): return "Embedded Framework does not export BIModGetRegistration: \(id)"
         case .invalidFileEntry: return "Bootstrap load-order path is not a regular ZIP file entry"
         }
     }
@@ -79,6 +81,9 @@ public enum IPABootstrapLoadOrderInspector {
             }
             guard matches.count == 1 else {
                 throw IPABootstrapLoadOrderError.ambiguousFramework(id)
+            }
+            guard matches[0].hasModRegistrationExport else {
+                throw IPABootstrapLoadOrderError.missingRegistrationSymbol(id)
             }
         }
         return ids
