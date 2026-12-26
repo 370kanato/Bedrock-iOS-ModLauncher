@@ -153,6 +153,21 @@ final class ModPackageInspectorTests: XCTestCase {
         }
     }
 
+    func testInspectorRejectsUnsupportedTargetPlatform() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let framework = root.appendingPathComponent("Frameworks/Example.framework", isDirectory: true)
+        try FileManager.default.createDirectory(at: framework, withIntermediateDirectories: true)
+        try writeValidFramework(at: framework, name: "Example")
+        let json = """
+        {"schemaVersion":1,"id":"org.example.sample","name":"Sample","version":"1.0.0","target":{"platform":"android","game":"minecraft-bedrock","architectures":["arm64"],"minecraftVersions":["1.x.y"]},"loader":{"id":"bedrock-ios-native-loader","apiVersion":"0.1"},"binary":{"kind":"framework","path":"Frameworks/Example.framework","entrySymbol":"BIModGetRegistration"},"dependencies":[],"capabilities":[],"signature":{"required":true,"teamIdPolicy":"must-match-host-app-after-packaging"},"checksums":{"algorithm":"sha256","file":"Checksums/SHA256SUMS"}}
+        """
+        try writeManifestAndChecksums(json, at: root)
+        XCTAssertThrowsError(try ModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            XCTAssertEqual(error as? ModPackageInspectionError, .malformedManifest)
+        }
+    }
+
     private func writeManifestAndChecksums(
         _ manifest: String,
         at root: URL,
