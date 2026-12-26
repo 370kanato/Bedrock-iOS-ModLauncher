@@ -7,6 +7,7 @@
 #include <errno.h>
 #include <limits.h>
 #include <os/log.h>
+#include <pthread.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -183,6 +184,8 @@ static void bi_disable_record(BIModLoadedRecord *record) {
 }
 
 BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
+    /* The registry and callbacks are serialized on the process main thread. */
+    if (!pthread_main_np()) return BI_MOD_ERROR_INVALID_ARGUMENT;
     if (frameworkURL == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
 
     CFBundleRef main_bundle = CFBundleGetMainBundle();
@@ -284,6 +287,7 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
 }
 
 void BIModBootstrapDisableAll(void) {
+    if (!pthread_main_np()) return;
     for (uint32_t index = g_record_count; index > 0; index--) {
         bi_disable_record(&g_records[index - 1]);
     }
@@ -512,6 +516,7 @@ static void bi_load_startup_mods(void) {
 }
 
 uint32_t BIModBootstrapLoadedCount(void) {
+    if (!pthread_main_np()) return 0;
     uint32_t active_count = 0;
     for (uint32_t index = 0; index < g_record_count; index++) {
         if (g_records[index].active) active_count++;
