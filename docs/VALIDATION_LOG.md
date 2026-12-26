@@ -351,3 +351,10 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 - BuildBox latest release v2.2.1 (2026-12-25) has no IPA asset; latest IPA asset is v2.2.0 (2026-12-18), SHA-256 8568902e63dd66f2a5fd905c31f7f1df0c605b4545829a76ebd9aeea956c68c8. Public repo tree contains README/docs/assets/version metadata, not implementation source. Release notes claim IPA injection/signing but not independently verified.
 - BuildBox v2.2.0 release notes state Backup & Restore includes certificate, provisioning profile, and password. Treat exported backup as private signing material; do not upload/share it.
 - Updated IOS_NATIVE_MOD_RUNTIME_DESIGN.md with current versions, hashes, audit limits, and safety gates. No IPA modified/signed/installed; no credentials requested; GitHub Actions unused.
+
+
+## 2026-12-26 API availability check — pthread_main_np
+
+- Apple open-source libpthread header declares pthread_main_np with availability macOS 10.4 / iOS 2.0, so the chosen main-thread guard is available on the project's iOS deployment target 15.0.
+- This confirms API declaration/availability only; it does not replace compiling Bootstrap.c against the actual iOS 27 SDK.
+- Source: https://github.com/apple-oss-distributions/libpthread/blob/main/include/pthread/pthread.h
