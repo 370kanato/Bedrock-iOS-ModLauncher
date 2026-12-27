@@ -48,6 +48,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
     public var activeCount: Int { entries.filter { $0.state == .active }.count }
     public var inactiveCount: Int { entries.filter { $0.state == .inactive }.count }
     public var failedCount: Int { entries.filter { $0.state == .failed }.count }
+    public var unavailableCount: Int { entries.filter { $0.state == .unavailable }.count }
 }
 
 #if canImport(SwiftUI)
@@ -81,6 +82,7 @@ public struct ModMenuView: View {
                         summary("Inactive", value: snapshot.inactiveCount)
                         Spacer()
                         summary("Failed", value: snapshot.failedCount)
+                        summary("Not registered", value: snapshot.unavailableCount)
                     }
                 }
                 Section("Native MODs") {
