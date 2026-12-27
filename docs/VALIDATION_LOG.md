@@ -428,3 +428,11 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - GitHub source files were re-fetched after updates. **No Swift test, iOS SDK compile, Xcode build, signing, IPA packaging or device runtime test has been run for this change.**
 
 - Added `ModActivationOrderCodec` as the shared bounded Swift format implementation with round-trip, empty selection, CRLF, duplicate, NUL, invalid UTF-8, 32-entry and 8 KiB tests. Bootstrap's C parser was changed from `fgets/strlen` to a bounded `fread` buffer so embedded NUL bytes cannot truncate a valid-looking MOD ID line.
+
+
+## 2026-12-27 Local isolated activation-flow checks
+
+- Swift 6.2.1 / Linuxで ModActivationOrderCodec のisolated compile + runtime harnessを実施。dependency-first round-trip、empty selection、CRLF、embedded NUL、invalid UTF-8、duplicate ID、33件、8 KiB超過の各ケースを確認。
+- Foundationベースのactivation workflow logicをisolated compile + runtime harnessで確認。dependency-first resolution、必須依存OFF拒否、未同梱dependency拒否、empty order、0600 config file、activation-order / JSON symlink rejectionを確認。
+- CRLF fixtureでSwiftのCharacter splitがCRLFを1 grapheme clusterとして扱い、LF分割が成立しない不具合を検出。"\r\n" を "\n" に正規化してから分割する修正をGitHubへ反映し、再実行でPASS。
+- **これはisolated harnessであり、SwiftPM全体のXCTest、Apple SDK / SwiftUI build、Xcode framework build、C Bootstrap compile、IPA signing、iPhone runtimeを通したものではない。**
