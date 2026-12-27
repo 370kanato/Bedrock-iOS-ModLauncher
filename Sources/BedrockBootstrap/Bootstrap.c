@@ -5,6 +5,7 @@
 #include <dirent.h>
 #include <dispatch/dispatch.h>
 #include <errno.h>
+#include <fcntl.h>
 #include <limits.h>
 #include <os/log.h>
 #include <pthread.h>
@@ -13,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define BI_BOOTSTRAP_MAX_MODS 32u
 #define BI_BOOTSTRAP_STRING_LIMIT 256u
@@ -489,35 +491,80 @@ static void bi_load_startup_mods(void) {
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return;
 
-    CFURLRef order_url = CFBundleCopyResourceURL(
-        main_bundle, CFSTR("load-order"), CFSTR("txt"), CFSTR("BedrockIOSMods")
-    );
-    if (order_url == NULL) {
-        bi_host_log(&g_host_context, 1, "No embedded MOD load-order file; starting without native MODs");
-        return;
+    /*
+     * A user selection is a dependency-first plain-text list written atomically
+     * by the embedded ModMenu. Missing means "use the signed IPA default";
+     * an existing but unsafe/invalid file fails closed and never falls back.
+     */
+    FILE *file = NULL;
+    bool using_user_order = false;
+    const char *home = getenv("HOME");
+    if (home != NULL && home[0] != '\0') {
+        char activation_path[PATH_MAX];
+        int written = snprintf(
+            activation_path, sizeof(activation_path),
+            "%s/Library/Application Support/BedrockIOSMods/activation-order.txt", home
+        );
+        if (written <= 0 || (size_t)written >= sizeof(activation_path)) {
+            bi_host_log(&g_host_context, 0, "User MOD activation path is too long");
+            return;
+        }
+
+        int descriptor = open(activation_path, O_RDONLY | O_NOFOLLOW);
+        if (descriptor >= 0) {
+            struct stat activation_stat;
+            if (fstat(descriptor, &activation_stat) != 0 ||
+                !S_ISREG(activation_stat.st_mode) ||
+                activation_stat.st_size < 0 ||
+                (uint64_t)activation_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+                close(descriptor);
+                bi_host_log(&g_host_context, 0, "User MOD activation order is not a safe regular file");
+                return;
+            }
+            file = fdopen(descriptor, "r");
+            if (file == NULL) {
+                close(descriptor);
+                bi_host_log(&g_host_context, 0, "Could not open user MOD activation order stream");
+                return;
+            }
+            using_user_order = true;
+        } else if (errno != ENOENT) {
+            bi_host_log(&g_host_context, 0, "Could not safely open user MOD activation order");
+            return;
+        }
     }
 
-    char order_path[PATH_MAX];
-    if (!bi_copy_url_path(order_url, order_path, sizeof(order_path))) {
-        CFRelease(order_url);
-        bi_host_log(&g_host_context, 0, "Could not resolve embedded MOD load-order path");
-        return;
-    }
-    CFRelease(order_url);
-
-    struct stat order_stat;
-    if (lstat(order_path, &order_stat) != 0 ||
-        !S_ISREG(order_stat.st_mode) || S_ISLNK(order_stat.st_mode) ||
-        order_stat.st_size < 0 ||
-        (uint64_t)order_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
-        bi_host_log(&g_host_context, 0, "Embedded MOD load-order file is not a safe regular file");
-        return;
-    }
-
-    FILE *file = fopen(order_path, "r");
     if (file == NULL) {
-        bi_host_log(&g_host_context, 0, "Could not open embedded MOD load-order file");
-        return;
+        CFURLRef order_url = CFBundleCopyResourceURL(
+            main_bundle, CFSTR("load-order"), CFSTR("txt"), CFSTR("BedrockIOSMods")
+        );
+        if (order_url == NULL) {
+            bi_host_log(&g_host_context, 1, "No user or embedded MOD load-order file; starting without native MODs");
+            return;
+        }
+
+        char order_path[PATH_MAX];
+        if (!bi_copy_url_path(order_url, order_path, sizeof(order_path))) {
+            CFRelease(order_url);
+            bi_host_log(&g_host_context, 0, "Could not resolve embedded MOD load-order path");
+            return;
+        }
+        CFRelease(order_url);
+
+        struct stat order_stat;
+        if (lstat(order_path, &order_stat) != 0 ||
+            !S_ISREG(order_stat.st_mode) || S_ISLNK(order_stat.st_mode) ||
+            order_stat.st_size < 0 ||
+            (uint64_t)order_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+            bi_host_log(&g_host_context, 0, "Embedded MOD load-order file is not a safe regular file");
+            return;
+        }
+
+        file = fopen(order_path, "r");
+        if (file == NULL) {
+            bi_host_log(&g_host_context, 0, "Could not open embedded MOD load-order file");
+            return;
+        }
     }
 
     CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
