@@ -18,6 +18,48 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.unavailableCount, 0)
     }
 
+
+    func testEmbeddedMODCatalogDecodesAndSortsValidatedManifests() throws {
+        let manifests = [
+            ModManifest(id: "org.example.z", name: "Zulu", version: "1.0.0"),
+            ModManifest(id: "org.example.a", name: "Alpha", version: "1.2.3")
+        ]
+        let data = try JSONEncoder().encode(manifests)
+
+        let decoded = try EmbeddedModCatalog.decode(data)
+
+        XCTAssertEqual(decoded.map(\\.id), ["org.example.a", "org.example.z"])
+    }
+
+    func testEmbeddedMODCatalogRejectsDuplicateIDs() throws {
+        let manifest = ModManifest(id: "org.example.same", name: "Same", version: "1.0.0")
+        let data = try JSONEncoder().encode([manifest, manifest])
+
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .duplicateMODID(manifest.id))
+        }
+    }
+
+    func testEmbeddedMODCatalogRejectsOversizedAndExcessiveCatalogs() throws {
+        XCTAssertThrowsError(
+            try EmbeddedModCatalog.decode(Data(repeating: 0x20, count: EmbeddedModCatalog.maximumBytes + 1))
+        ) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .catalogTooLarge)
+        }
+
+        let manifests = (0..<33).map { index in
+            ModManifest(
+                id: "org.example.mod\\(index)",
+                name: "MOD \\(index)",
+                version: "1.0.0"
+            )
+        }
+        let data = try JSONEncoder().encode(manifests)
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .tooManyMODs)
+        }
+    }
+
     func testBootstrapBridgeReturnsEmptySnapshotWhenNoMODsAreRegistered() {
         let snapshot = BootstrapSnapshotBridge.readSnapshot()
         XCTAssertTrue(snapshot.entries.isEmpty)
