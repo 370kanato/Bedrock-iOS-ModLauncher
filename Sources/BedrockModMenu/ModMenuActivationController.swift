@@ -41,7 +41,7 @@ public final class ModMenuActivationController {
     /// callers should initialize the view with loadSelection().enabledModIDs.
     public func selectionChangeHandler() -> (String, Bool) throws -> Void {
         { [self] modID, enabled in
-            _ = try setEnabled(enabled, for: modID)
+            _ = try self.setEnabled(enabled, for: modID)
         }
     }
 
