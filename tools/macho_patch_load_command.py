@@ -16,6 +16,7 @@ MH_MAGIC_64 = 0xFEEDFACF
 MH_EXECUTE = 2
 CPU_TYPE_ARM64 = 0x0100000C
 LC_LOAD_DYLIB = 0x0C
+LC_SEGMENT_64 = 0x19
 LC_CODE_SIGNATURE = 0x1D
 LC_RPATH = 0x8000001C
 LC_ENCRYPTION_INFO_64 = 0x2C
@@ -48,13 +49,33 @@ def inspect(path):
         signature = None
         has_rpath = False
         already_present = False
+        first_payload = None
         for index in range(ncmds):
             if cursor + 8 > len(commands):
                 fail("truncated load-command header")
             cmd, cmdsize = struct.unpack_from("<II", commands, cursor)
             if cmdsize < 8 or cmdsize % 8 or cursor + cmdsize > len(commands):
                 fail("invalid load-command size at index %d" % index)
-            if cmd == LC_RPATH:
+            if cmd == LC_SEGMENT_64:
+                if cmdsize < 72:
+                    fail("short LC_SEGMENT_64")
+                segment = struct.unpack_from("<II16sQQQQiiII", commands, cursor)
+                fileoff, filesize, nsects = segment[5], segment[6], segment[9]
+                if fileoff > size or filesize > size - fileoff:
+                    fail("segment file range exceeds executable")
+                if fileoff and filesize:
+                    first_payload = fileoff if first_payload is None else min(first_payload, fileoff)
+                if nsects > (cmdsize - 72) // 80 or 72 + nsects * 80 != cmdsize:
+                    fail("invalid LC_SEGMENT_64 section table")
+                for section_index in range(nsects):
+                    section = cursor + 72 + section_index * 80
+                    section_size = struct.unpack_from("<Q", commands, section + 40)[0]
+                    section_offset = struct.unpack_from("<I", commands, section + 48)[0]
+                    if section_offset:
+                        if section_offset > size or section_size > size - section_offset:
+                            fail("section range exceeds executable")
+                        first_payload = section_offset if first_payload is None else min(first_payload, section_offset)
+            elif cmd == LC_RPATH:
                 if cmdsize < 12:
                     fail("short LC_RPATH")
                 nameoff = struct.unpack_from("<I", commands, cursor + 8)[0]
@@ -93,6 +114,8 @@ def inspect(path):
         proposed_end = command_end + command_size
         if proposed_end > size:
             fail("insufficient file space for new load command")
+        if first_payload is None or proposed_end > first_payload:
+            fail("new load command would overlap the first file-backed segment or section")
         f.seek(command_end)
         insertion = f.read(command_size)
         if len(insertion) != command_size or any(insertion):
@@ -140,6 +163,7 @@ def patch(source, output):
 
     output.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, output)
+    shutil.copymode(source, output)
     try:
         with open(output, "r+b") as f:
             f.seek(report["command_end"])
