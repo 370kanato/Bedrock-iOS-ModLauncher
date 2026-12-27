@@ -51,7 +51,7 @@ The declarations and C implementation are source changes only; no Apple toolchai
 
 ## First UI source slice
 
-A SwiftPM module named `BedrockModMenu` now contains a read-only SwiftUI list view and a platform-neutral snapshot model. It can display name, MOD ID, version and runtime state (active / inactive / failed / unavailable), with summary counts. The view intentionally has no enable/disable control yet: user selection is not the same as actual runtime state, and the Bootstrap registry interface is currently read-only.
+A SwiftPM module named `BedrockModMenu` now contains a read-only SwiftUI list view, a platform-neutral snapshot model, and `BootstrapSnapshotBridge`, which reads the Bootstrap C registry on the main thread and copies borrowed C strings into Swift-owned values. It can display name, MOD ID, version and runtime state (active / inactive / failed / unavailable), with summary counts. The current C registry only reports successfully registered MODs, so failed/unavailable rows are reserved model states rather than fully populated diagnostics. The view intentionally has no enable/disable control yet: user selection is not the same as actual runtime state, and the Bootstrap registry interface is currently read-only.
 
 This source is not yet a standalone `BedrockModMenu.framework` bundle, is not linked into Minecraft, and has no in-game presentation/entry point. The next build step must create a proper iOS Framework target and a safe Bootstrap bridge before it can be embedded.
 
