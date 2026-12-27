@@ -1,6 +1,6 @@
 # BedrockBootstrap.framework build target
 
-Status: Xcode project source added; not yet opened or built with Xcode. This document describes the expected output and checks, not a verified build procedure.
+Status: The Xcode target was successfully built for generic iOS arm64 in GitHub Actions run #6 (commit 6673562fbd1cd2a15d523a37dc51883cb042b9bb). Subsequent Bootstrap diagnostic changes on PR #4 have not yet been rebuilt. This document records the build contract and checks; it is not evidence that the current PR head has passed Xcode.
 
 ## Project
 
@@ -47,7 +47,7 @@ xcodebuild \
   build
 ```
 
-This command is documented only; it has not been executed. It requires Xcode and the iOS SDK. Do not spend the user's single authorized GitHub Actions run on this isolated framework build. The Actions run is reserved for the actual IPA creation stage if it becomes necessary.
+This command is documented for local reproduction; the equivalent project/scheme build did execute successfully in Actions run #6, but the latest PR changes still require a fresh Apple-toolchain build. It requires Xcode and the iOS SDK. Do not spend the user's single authorized GitHub Actions run on this isolated framework build. The Actions run is reserved for the actual IPA creation stage if it becomes necessary.
 
 ## Required post-build checks
 
