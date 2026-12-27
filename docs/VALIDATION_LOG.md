@@ -6,6 +6,10 @@
 
 ## 2026-12-27 追加（未実行）
 
+- SwiftPMにBedrockModMenuモジュールとテストターゲットを追加。read-only snapshot modelとSwiftUIのMOD一覧画面（active / inactive / failed / unavailable、概要カウント）をソース追加。UI表示・Bootstrap bridge・iOS Framework化・実機統合は未検証。
+- HelloMod手動workflowの重複コンパイルを削除し、存在しない `$RUNNER_TEMP/HelloMod.c` 参照を除去。Info.plist versionをHelloMod source descriptorの0.2.0 / build 2へ一致させた。workflow未実行。
+- Package.swift / workflow / Bootstrap registry header・C実装の整合を静的に再取得確認。Swift compilation / XCTestは未実行。
+
 - 手動workflow `.github/workflows/build-hello-mod.yml` に `swift test` とiOS SDK / arm64 / C11 / `-Werror=incompatible-function-pointer-types` を使うBootstrap構文検査を集約。Bootstrap compile stepの重複を除去。
 - このworkflowは `workflow_dispatch` 専用。今回の編集ではActionsを起動していない。次回の一度の実行でSwiftテスト、Bootstrap compile、HelloMod build/export/signature検査をまとめて確認する。
 - [初回実機MOD runtime検証チェックリスト](FIRST_RUNTIME_TEST_CHECKLIST.md) を追加。constructor / load-order / Framework解決 / MOD callbacks / ゲーム内APIの合格条件を分離。
