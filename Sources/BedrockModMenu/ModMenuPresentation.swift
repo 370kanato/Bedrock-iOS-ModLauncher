@@ -7,6 +7,11 @@ import SwiftUI
 @available(macOS 12.0, *)
 @MainActor
 public enum ModMenuPresentation {
+    public enum PresentationError: Error, Equatable {
+        case presenterNotInWindowHierarchy
+        case presenterAlreadyPresenting
+    }
+
     public static func makeViewController(
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String>,
@@ -19,6 +24,27 @@ public enum ModMenuPresentation {
                 onSelectionChange: onSelectionChange
             )
         )
+    }
+
+    /// Presents the bundled menu from a caller-supplied, currently visible host
+    /// controller. This deliberately avoids global UIWindow/root-controller lookup:
+    /// a Minecraft integration must supply a verified presenter from its own UI path.
+    @discardableResult
+    public static func presentBundledMenu(
+        from presenter: UIViewController,
+        animated: Bool = true,
+        bundle: Bundle = EmbeddedModCatalog.frameworkBundle
+    ) throws -> UIViewController {
+        guard presenter.viewIfLoaded?.window != nil else {
+            throw PresentationError.presenterNotInWindowHierarchy
+        }
+        guard presenter.presentedViewController == nil else {
+            throw PresentationError.presenterAlreadyPresenting
+        }
+
+        let menu = try makeBundledViewController(bundle: bundle)
+        presenter.present(menu, animated: animated)
+        return menu
     }
 
     /// Builds the menu from the signed app-bundle catalog and the live Bootstrap
