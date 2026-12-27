@@ -105,7 +105,15 @@ public enum MachOLoadCommandEditor {
             if readiness.slices.contains(where: \.encrypted) {
                 throw MachOLoadCommandEditError.encryptedImage
             }
-            guard readiness.canInsertIntoAllSlices else {
+            // Report the precise refusal reason before the combined readiness flag.
+            // This keeps non-zero bytes distinct from genuinely insufficient space.
+            if readiness.slices.contains(where: { $0.headerPaddingBytes < $0.requiredLoadCommandBytes }) {
+                throw MachOLoadCommandEditError.insufficientHeaderPadding
+            }
+            if readiness.slices.contains(where: { !$0.paddingIsZero }) {
+                throw MachOLoadCommandEditError.nonZeroHeaderPadding
+            }
+            guard readiness.slices.allSatisfy({ $0.signatureDoesNotOverlapInsertion }) else {
                 throw MachOLoadCommandEditError.insufficientHeaderPadding
             }
         } catch let error as MachOLoadCommandEditError {
