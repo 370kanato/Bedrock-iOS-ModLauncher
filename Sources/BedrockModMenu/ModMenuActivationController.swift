@@ -97,14 +97,14 @@ public final class ModMenuActivationController {
 
         let previous = try store.load()
         let orderText = ordered.map(\.id).joined(separator: "\n")
-        let data = Data(orderText.isEmpty ? [] : Array((orderText + "\n").utf8))
+        let data = Data((orderText.isEmpty ? "" : orderText + "\n").utf8)
         try writeActivationOrder(data)
         do {
             return try store.replaceEnabledModIDs(rootIDs)
         } catch {
             // Restore the previous effective order if JSON persistence fails.
             let oldOrder = try resolveOrder(for: previous.enabledModIDs)
-            try writeActivationOrder(Data(oldOrder.isEmpty ? [] : Array((oldOrder.joined(separator: "\n") + "\n").utf8)))
+            try writeActivationOrder(Data((oldOrder.isEmpty ? "" : oldOrder.joined(separator: "\n") + "\n").utf8))
             throw error
         }
     }
@@ -127,7 +127,15 @@ public final class ModMenuActivationController {
     private func writeActivationOrder(_ data: Data) throws {
         let manager = FileManager.default
         let directory = activationOrderURL.deletingLastPathComponent()
-        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try manager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
         if manager.fileExists(atPath: activationOrderURL.path) {
             let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
             guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -136,6 +144,7 @@ public final class ModMenuActivationController {
         }
         guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
         try data.write(to: activationOrderURL, options: [.atomic])
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: activationOrderURL.path)
     }
 
     private func validateEmbedded(_ modIDs: [String]) throws {
