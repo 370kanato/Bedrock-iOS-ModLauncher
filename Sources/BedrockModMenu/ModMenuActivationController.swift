@@ -105,7 +105,7 @@ public final class ModMenuActivationController {
             throw ModMenuActivationError.dependencyNotEmbedded(manifest.id)
         }
 
-        let previous = try store.load()
+        _ = try store.load()
         let data = try ModActivationOrderCodec.encode(dependencyFirstIDs: ordered.map(\.id))
         let manager = FileManager.default
         let hadPreviousOrder = manager.fileExists(atPath: activationOrderURL.path)
@@ -152,7 +152,7 @@ public final class ModMenuActivationController {
             throw ModMenuActivationError.unsafeActivationOrderFile
         }
         let attributes = try manager.attributesOfItem(atPath: activationOrderURL.path)
-        guard let size = attributes[.size] as? NSNumber, size.uint64Value <= 8192 else {
+        guard let size = attributes[.size] as? NSNumber, size.uint64Value <= UInt64(ModActivationOrderCodec.maximumBytes) else {
             throw ModMenuActivationError.tooManyRuntimeMods
         }
         let data = try Data(contentsOf: activationOrderURL)
@@ -180,7 +180,7 @@ public final class ModMenuActivationController {
                 throw ModMenuActivationError.unsafeActivationOrderFile
             }
         }
-        guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        guard data.count <= ModActivationOrderCodec.maximumBytes else { throw ModMenuActivationError.tooManyRuntimeMods }
         try data.write(to: activationOrderURL, options: [.atomic])
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: activationOrderURL.path)
     }
