@@ -575,41 +575,49 @@ static void bi_load_startup_mods(void) {
     CFURLRef framework_urls[BI_BOOTSTRAP_MAX_MODS] = { NULL };
     char mod_ids[BI_BOOTSTRAP_MAX_MODS][BI_BOOTSTRAP_STRING_LIMIT];
     uint32_t mod_count = 0;
-    bool valid = true;
-    char line[BI_BOOTSTRAP_STRING_LIMIT];
-
-    while (fgets(line, sizeof(line), file) != NULL) {
-        size_t length = strlen(line);
-        if (length > 0 && line[length - 1] != '\n' && !feof(file)) {
-            valid = false;
-            break;
-        }
-        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
-            line[--length] = '\0';
-        }
-        if (length == 0) continue;
-        if (mod_count >= BI_BOOTSTRAP_MAX_MODS || !bi_valid_mod_id(line)) {
-            valid = false;
-            break;
-        }
-        for (uint32_t index = 0; index < mod_count; index++) {
-            if (strcmp(mod_ids[index], line) == 0) valid = false;
-        }
-        if (!valid) break;
-
-        CFURLRef framework_url = NULL;
-        if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
-            bi_host_log(&g_host_context, 0, "Enabled MOD has no matching embedded Framework");
-            valid = false;
-            break;
-        }
-        memcpy(mod_ids[mod_count], line, length + 1);
-        framework_urls[mod_count] = framework_url;
-        mod_count++;
-    }
-
-    if (ferror(file)) valid = false;
+    char order_data[BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 1];
+    size_t order_bytes = fread(order_data, 1, sizeof(order_data), file);
+    bool valid = !ferror(file) &&
+                 order_bytes <= BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES &&
+                 memchr(order_data, '\0', order_bytes) == NULL;
     fclose(file);
+
+    size_t offset = 0;
+    while (valid && offset < order_bytes) {
+        size_t line_end = offset;
+        while (line_end < order_bytes && order_data[line_end] != '\n') line_end++;
+        size_t length = line_end - offset;
+        if (length > 0 && order_data[offset + length - 1] == '\r') length--;
+        if (length >= BI_BOOTSTRAP_STRING_LIMIT) {
+            valid = false;
+            break;
+        }
+
+        char line[BI_BOOTSTRAP_STRING_LIMIT];
+        if (length > 0) memcpy(line, order_data + offset, length);
+        line[length] = '\0';
+        if (length > 0) {
+            if (mod_count >= BI_BOOTSTRAP_MAX_MODS || !bi_valid_mod_id(line)) {
+                valid = false;
+                break;
+            }
+            for (uint32_t index = 0; index < mod_count; index++) {
+                if (strcmp(mod_ids[index], line) == 0) valid = false;
+            }
+            if (!valid) break;
+
+            CFURLRef framework_url = NULL;
+            if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
+                bi_host_log(&g_host_context, 0, "Enabled MOD has no matching embedded Framework");
+                valid = false;
+                break;
+            }
+            memcpy(mod_ids[mod_count], line, length + 1);
+            framework_urls[mod_count] = framework_url;
+            mod_count++;
+        }
+        offset = line_end < order_bytes ? line_end + 1 : order_bytes;
+    }
     CFRelease(frameworks_url);
 
     if (valid && mod_count > 0) {
