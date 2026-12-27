@@ -21,6 +21,35 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.activeCount, 0)
     }
 
+    func testActivationControllerPersistsNextLaunchSelection() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let fileURL = directory.appendingPathComponent("activation.json")
+        let controller = ModMenuActivationController(
+            configurationURL: fileURL,
+            embeddedModIDs: ["org.example.hellomod"]
+        )
+
+        let saved = try controller.setEnabled(true, for: "org.example.hellomod")
+        XCTAssertEqual(saved.enabledModIDs, ["org.example.hellomod"])
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
+    }
+
+    func testActivationControllerRejectsMODNotEmbeddedInIPA() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: []
+        )
+
+        XCTAssertThrowsError(try controller.setEnabled(true, for: "org.example.external")) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .modNotEmbedded("org.example.external"))
+        }
+    }
+
     func testEmptySnapshotHasZeroCounts() {
         let snapshot = ModMenuSnapshot(entries: [])
         XCTAssertTrue(snapshot.entries.isEmpty)
