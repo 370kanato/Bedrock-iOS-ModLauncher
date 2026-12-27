@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Conservative, copy-only thin arm64 Mach-O LC_LOAD_DYLIB patcher.
 
+The section-boundary preflight is intentionally exercised by the synthetic tests.
+
 The output is deliberately unsigned. Re-sign the complete containing app before
 installation. The input file is never modified.
 """
