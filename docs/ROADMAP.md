@@ -91,7 +91,7 @@
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] Minecraft内部API / arm64 function hook / version-specific game adapterを設計・実証（Frameworkロードだけではゲーム機能MODの実行完了としない）
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
-- [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
+- [x] BootstrapからModMenu向けの読み取り専用MOD registry API（ID / 表示名 / version / active状態）を追加（Apple toolchain build・実機未検証）\n- [ ] Bootstrap registry APIのiOS SDK compileとABI検証\n- [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
 - [ ] Decryptonite / BuildBoxのclosed-source配布物を安全性・署名・権限・出力IPAの観点で評価（ソース監査不可の範囲を明記）
 - [ ] Minecraft IPA再署名後のMicrosoftサインイン互換性を確認
 
@@ -107,7 +107,7 @@
 - [ ] ModActivationStoreと依存解決を接続し、選択MODのload-orderを出力
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
-- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから別工程で実装
+- [ ] IPA内蔵ModMenu Frameworkを実装（registry API接続後）\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
