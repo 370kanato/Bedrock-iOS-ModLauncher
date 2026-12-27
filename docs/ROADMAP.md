@@ -118,6 +118,8 @@
 - [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）
 - [x] IPA内蔵MOD manifest catalog resource形式・サンプル・署名済みBundleからの安全な読込providerと検証test sourceを追加（XCTest未実行、IPAへのresource配置は未実装）
 - [x] catalog / runtime registry / activation controllerを結ぶModMenu composition factoryを実装（Minecraft側の呼び出し元は未特定）
+- [x] iOS arm64 ModMenu framework build workflowへcatalog resourceを同梱し、framework自身のBundleから読むよう修正（Actions未実行）
+- [x] Bootstrapのmain-queue startup到達・load-order結果をDocuments/BedrockIOSMods/bootstrap-status.txtへ安全に記録するdiagnostic breadcrumbを追加（未実機検証）
 - [ ] catalog.jsonをMinecraft IPAへ配置し、Minecraft側からcomposition factoryを安全に呼び出す入口を実証
 - [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む
 - [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
