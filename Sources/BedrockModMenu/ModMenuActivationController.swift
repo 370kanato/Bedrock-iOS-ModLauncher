@@ -7,6 +7,7 @@ public enum ModMenuActivationError: Error, Equatable {
     case dependencyNotEmbedded(String)
     case tooManyRuntimeMods
     case unsafeActivationOrderFile
+    case requiredDependency(String)
 }
 
 /// Persists the user's root selections and a dependency-first plain-text order
@@ -51,6 +52,11 @@ public final class ModMenuActivationController {
         return configuration
     }
 
+    /// Includes dependencies that will be enabled automatically for the selected roots.
+    public func loadEffectiveSelection() throws -> Set<String> {
+        Set(try resolveOrder(for: loadSelection().enabledModIDs))
+    }
+
     /// Adapter for ModMenuView. Each successful change updates both the JSON
     /// preference and the dependency-first order consumed by native Bootstrap.
     public func selectionChangeHandler() -> (String, Bool) throws -> Void {
@@ -67,6 +73,9 @@ public final class ModMenuActivationController {
             if !proposed.contains(modID) { proposed.append(modID) }
         } else {
             proposed.removeAll { $0 == modID }
+            if try resolveOrder(for: proposed).contains(modID) {
+                throw ModMenuActivationError.requiredDependency(modID)
+            }
         }
         return try persist(proposed)
     }
