@@ -25,7 +25,7 @@ let package = Package(
         ),
         .target(
             name: "BedrockModMenu",
-            dependencies: [],
+            dependencies: ["BedrockBootstrap"],
             path: "Sources/BedrockModMenu"
         ),
         .target(
