@@ -104,6 +104,52 @@ static void bi_initialize_mod_data_root(void) {
     g_mod_data_root_ready = true;
 }
 
+/*
+ * Device-verification breadcrumb. This file is deliberately kept inside the
+ * app's private Documents container, opened without following symlinks, and
+ * contains only fixed diagnostic event strings (never user or game data).
+ */
+static void bi_write_bootstrap_status(const char *event) {
+    if (event == NULL || pthread_once(&g_mod_data_root_once, bi_initialize_mod_data_root) != 0 ||
+        !g_mod_data_root_ready) {
+        return;
+    }
+
+    char status_path[PATH_MAX];
+    int written = snprintf(status_path, sizeof(status_path), "%s/bootstrap-status.txt",
+                           g_mod_data_root_path);
+    if (written <= 0 || (size_t)written >= sizeof(status_path)) return;
+
+    int descriptor = open(status_path, O_WRONLY | O_CREAT | O_APPEND | O_NOFOLLOW, 0600);
+    if (descriptor < 0) return;
+
+    struct stat status_stat;
+    if (fstat(descriptor, &status_stat) != 0 || !S_ISREG(status_stat.st_mode)) {
+        close(descriptor);
+        return;
+    }
+    (void)fchmod(descriptor, 0600);
+
+    size_t length = strnlen(event, 160u);
+    if (length == 0 || length >= 160u) {
+        close(descriptor);
+        return;
+    }
+    char line[162];
+    memcpy(line, event, length);
+    line[length] = '\\n';
+    line[length + 1] = '\\0';
+
+    size_t offset = 0;
+    while (offset < length + 1) {
+        ssize_t count = write(descriptor, line + offset, length + 1 - offset);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) break;
+        offset += (size_t)count;
+    }
+    close(descriptor);
+}
+
 static const char *bi_host_mod_data_directory(const BIModInstance *instance,
                                                void *user_data) {
     (void)user_data;
@@ -488,6 +534,7 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
 }
 
 static void bi_load_startup_mods(void) {
+    bi_write_bootstrap_status("startup callback reached");
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return;
 
@@ -538,6 +585,7 @@ static void bi_load_startup_mods(void) {
         );
         if (order_url == NULL) {
             bi_host_log(&g_host_context, 1, "No user or embedded MOD load-order file; starting without native MODs");
+            bi_write_bootstrap_status("no load-order file; no native MODs requested");
             return;
         }
 
@@ -624,10 +672,14 @@ static void bi_load_startup_mods(void) {
         BIModResult result = BIModBootstrapLoadFrameworks(framework_urls, mod_count);
         if (result != BI_MOD_OK) {
             bi_host_log(&g_host_context, 0, "Native MOD startup sequence failed and was rolled back");
+            bi_write_bootstrap_status("native MOD startup failed; rollback completed");
             valid = false;
+        } else {
+            bi_write_bootstrap_status("native MOD startup sequence succeeded");
         }
     } else if (valid) {
         bi_host_log(&g_host_context, 1, "Embedded MOD load order is empty");
+        bi_write_bootstrap_status("load-order file is empty; no native MODs requested");
     }
 
     for (uint32_t index = 0; index < mod_count; index++) {
@@ -635,6 +687,7 @@ static void bi_load_startup_mods(void) {
     }
     if (!valid) {
         bi_host_log(&g_host_context, 0, "Native MOD startup configuration rejected");
+        bi_write_bootstrap_status("native MOD startup configuration rejected");
     }
 }
 
@@ -670,6 +723,7 @@ uint32_t BIModBootstrapLoadedCount(void) {
 
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
+    bi_write_bootstrap_status("Bootstrap main-queue startup reached");
     bi_load_startup_mods();
 }
 
