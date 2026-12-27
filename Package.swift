@@ -38,7 +38,7 @@ let package = Package(
         ),
         .testTarget(
             name: "BedrockModMenuTests",
-            dependencies: ["BedrockModMenu"]
+            dependencies: ["BedrockModMenu", "BedrockModCore"]
         )
     ]
 )
