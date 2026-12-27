@@ -37,6 +37,14 @@ public final class ModMenuActivationController {
         return configuration
     }
 
+    /// Adapter for ModMenuView. Each successful change is persisted atomically;
+    /// callers should initialize the view with loadSelection().enabledModIDs.
+    public func selectionChangeHandler() -> (String, Bool) throws -> Void {
+        { [self] modID, enabled in
+            _ = try setEnabled(enabled, for: modID)
+        }
+    }
+
     @discardableResult
     public func setEnabled(_ enabled: Bool, for modID: String) throws -> ModActivationConfiguration {
         try validateEmbedded([modID])
