@@ -2,7 +2,7 @@ name: One-shot iOS Bootstrap IPA validation
 
 on:
   push:
-    branches: [main, hello-mod-runtime-proof]
+    branches: [main, hello-mod-runtime-proof, work/phase-1-4-hardening-20261227]
     paths:
       - ".github/workflows/one-shot-ipa-validation.yml"
       - "Sources/BedrockModCore/**"
