@@ -128,6 +128,11 @@ static void bi_write_bootstrap_status(const char *event) {
         close(descriptor);
         return;
     }
+    /* Keep the diagnostic breadcrumb bounded across repeated game launches. */
+    if (status_stat.st_size > 16384 && ftruncate(descriptor, 0) != 0) {
+        close(descriptor);
+        return;
+    }
     (void)fchmod(descriptor, 0600);
 
     size_t length = strnlen(event, 160u);
