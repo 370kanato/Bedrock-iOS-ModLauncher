@@ -26,6 +26,23 @@ The loader may read a configuration file from its own container to choose among 
 
 The app must explicitly expose a document-import location or document picker workflow. Do not assume the Files app can browse Minecraft's private container automatically. Imported data packages should be copied into a loader-managed directory and tracked by manifest. Native module installation is handled by IPA rebuild, not by ordinary file copy.
 
+## Verified Minecraft 1.26.71 Info.plist findings
+
+The user-supplied `Info.plist` for the target app was parsed directly. It reports:
+
+- `CFBundleIdentifier = com.mojang.minecraftpe`
+- `CFBundleExecutable = minecraftpe`
+- `CFBundleShortVersionString = 1.26.71`
+- `CFBundleVersion = 1.26.71.01`
+- `MinimumOSVersion = 14.0`
+- `DTSDKName = iphoneos26.1`
+- `UIFileSharingEnabled = true`
+- `LSSupportsOpeningDocumentsInPlace = true`
+
+This is positive evidence that the app opts into Files file sharing and opening documents in place. Therefore the existing bootstrap data path `Documents/BedrockIOSMods` is a reasonable Files-facing location for configuration and data packages; a custom document picker is not a prerequisite for the basic shared-Documents workflow. The actual appearance and read/write behavior in Files still require an on-device check. These plist keys do not grant access to the app bundle's `Frameworks` directory and do not permit executable MODs to be installed from Documents.
+
+The supplied plist does not include `UISupportsDocumentBrowser`; this project does not depend on that key for the basic file-sharing design.
+
 ## Security and reliability requirements
 
 - Never execute code from an arbitrary user-writable directory.
@@ -49,4 +66,4 @@ The app must explicitly expose a document-import location or document picker wor
 
 ## Current status
 
-This document defines the intended boundary. It does not assert that the bootstrap has been built, that Minecraft IPA modification/re-signing works, that Files can access the app container, or that any Minecraft native hook has been proven.
+This document defines the intended boundary. The supplied Minecraft 1.26.71 Info.plist confirms file-sharing/open-in-place opt-ins, but actual Files visibility and read/write behavior remain untested. The bootstrap has been built as a diagnostic framework, but Minecraft IPA modification/re-signing, bootstrap execution inside Minecraft, and all Minecraft native hooks remain unproven.
