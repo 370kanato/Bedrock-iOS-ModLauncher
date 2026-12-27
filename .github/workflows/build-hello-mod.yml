@@ -68,6 +68,10 @@ jobs:
           ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
           MODULES="$ROOT/Modules"
           mkdir -p "$ROOT" "$MODULES/BedrockModMenu.swiftmodule" "$MODULES/BedrockModCore.swiftmodule"
+          mkdir -p "$ROOT/BedrockIOSMods"
+          cp "$GITHUB_WORKSPACE/Examples/BedrockIOSMods/catalog.json" "$ROOT/BedrockIOSMods/catalog.json"
+          python3 -m json.tool "$ROOT/BedrockIOSMods/catalog.json" > /dev/null
+          test -s "$ROOT/BedrockIOSMods/catalog.json"
 
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
@@ -131,6 +135,8 @@ jobs:
 
           codesign --force --sign - --timestamp=none "$ROOT"
           codesign --verify --strict --verbose=2 "$ROOT"
+          test -s "$ROOT/BedrockIOSMods/catalog.json"
+          plutil -lint "$ROOT/Info.plist"
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/BedrockModMenu")" = "arm64"
           xcrun --sdk iphoneos otool -L "$ROOT/BedrockModMenu" | tee "$RUNNER_TEMP/modmenu-dependencies.txt"
           grep -F '@rpath/BedrockBootstrap.framework/BedrockBootstrap' "$RUNNER_TEMP/modmenu-dependencies.txt"
