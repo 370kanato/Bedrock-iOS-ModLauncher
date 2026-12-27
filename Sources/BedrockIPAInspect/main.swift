@@ -1,6 +1,17 @@
 import Foundation
 import BedrockModCore
 
+struct FrameworkReport: Encodable {
+    let bundlePath: String
+    let bundleIdentifier: String?
+    let installName: String?
+    let hasModRegistrationExport: Bool
+    let isReferencedByMainExecutable: Bool
+    let teamIdentifierMatchesHost: Bool?
+    let hasCodeResources: Bool
+    let inspectionError: String?
+}
+
 struct IPAInspectionReport: Encodable {
     let schemaVersion: Int
     let inputFileName: String
@@ -14,11 +25,13 @@ struct IPAInspectionReport: Encodable {
     let arm64RunPaths: [String]
     let hasCodeSignatureBlob: Bool
     let embeddedFrameworkCount: Int
+    let embeddedFrameworks: [FrameworkReport]
     let bootstrapLoadCommandPresent: Bool
     let bootstrapFrameworkRunPathPresent: Bool
     let bootstrapBundleLayoutReadyForSigning: Bool
     let bootstrapBundleLayoutLooksComplete: Bool
     let bootstrapLoadOrder: [String]?
+    let signingOrder: [String]
     let note: String
 }
 
@@ -27,15 +40,14 @@ enum BedrockIPAInspect {
     static func main() {
         do {
             guard CommandLine.arguments.count == 2 else {
-                fputs("Usage: bedrock-ipa-inspect <input.ipa>\n", stderr)
+                fputs("Usage: bedrock-ipa-inspect <input.ipa>\\n", stderr)
                 exit(EXIT_FAILURE)
             }
             let input = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
-            var isDirectory: ObjCBool = false
-            guard FileManager.default.fileExists(atPath: input.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue else {
+            let attributes = try FileManager.default.attributesOfItem(atPath: input.path)
+            guard attributes[.type] as? FileAttributeType == .typeRegular else {
                 throw NSError(domain: "BedrockIPAInspect", code: 2, userInfo: [
-                    NSLocalizedDescriptionKey: "Input IPA does not exist or is not a regular file"
+                    NSLocalizedDescriptionKey: "Input IPA must be a regular file"
                 ])
             }
 
@@ -53,12 +65,25 @@ enum BedrockIPAInspect {
                 arm64RunPaths: result.mainExecutable.arm64RunPaths,
                 hasCodeSignatureBlob: result.mainExecutable.hasCodeSignature,
                 embeddedFrameworkCount: result.embeddedFrameworks.frameworks.count,
+                embeddedFrameworks: result.embeddedFrameworks.frameworks.map {
+                    FrameworkReport(
+                        bundlePath: $0.bundlePath,
+                        bundleIdentifier: $0.bundleIdentifier,
+                        installName: $0.installName,
+                        hasModRegistrationExport: $0.hasModRegistrationExport,
+                        isReferencedByMainExecutable: $0.isReferencedByMainExecutable,
+                        teamIdentifierMatchesHost: $0.teamIdentifierMatchesHost,
+                        hasCodeResources: $0.hasCodeResources,
+                        inspectionError: $0.inspectionError
+                    )
+                },
                 bootstrapLoadCommandPresent: result.bootstrapLoadCommandPresent,
                 bootstrapFrameworkRunPathPresent: result.bootstrapFrameworkRunPathPresent,
                 bootstrapBundleLayoutReadyForSigning: result.bootstrapBundleLayoutReadyForSigning,
                 bootstrapBundleLayoutLooksComplete: result.bootstrapBundleLayoutLooksComplete,
                 bootstrapLoadOrder: result.bootstrapLoadOrder,
-                note: "Read-only structural inspection. This does not verify signature cryptography, decrypt binaries, modify the IPA, or prove on-device runtime behavior."
+                signingOrder: result.signingPlan.orderedPaths,
+                note: "Read-only structural inspection. A code-signature blob is not proof of cryptographic validity. This tool does not decrypt binaries, modify or re-sign the IPA, or prove on-device runtime behavior."
             )
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -66,7 +91,7 @@ enum BedrockIPAInspect {
             FileHandle.standardOutput.write(data)
             FileHandle.standardOutput.write(Data([0x0A]))
         } catch {
-            fputs("IPA inspection failed: \(error)\n", stderr)
+            fputs("IPA inspection failed: \\(error)\\n", stderr)
             exit(EXIT_FAILURE)
         }
     }
