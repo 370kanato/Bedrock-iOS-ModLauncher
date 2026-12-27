@@ -1,6 +1,7 @@
 name: One-shot iOS Bootstrap IPA validation
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
@@ -15,12 +16,12 @@ permissions:
 
 concurrency:
   group: one-shot-ios-ipa-validation
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate-and-package:
     # Intentionally a single job to minimize Actions minutes.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - name: Check out source
