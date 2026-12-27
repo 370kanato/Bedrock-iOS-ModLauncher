@@ -11,7 +11,7 @@ final class ModMenuSnapshotTests: XCTestCase {
             ModMenuEntry(modID: "org.example.f", displayName: "Failed", version: "0.1", state: .failed)
         ])
 
-        XCTAssertEqual(snapshot.entries.map(\\.displayName), ["Alpha", "Failed", "Zulu"])
+        XCTAssertEqual(snapshot.entries.map(\.displayName), ["Alpha", "Failed", "Zulu"])
         XCTAssertEqual(snapshot.activeCount, 1)
         XCTAssertEqual(snapshot.inactiveCount, 1)
         XCTAssertEqual(snapshot.failedCount, 1)
@@ -28,7 +28,7 @@ final class ModMenuSnapshotTests: XCTestCase {
 
         let decoded = try EmbeddedModCatalog.decode(data)
 
-        XCTAssertEqual(decoded.map(\\.id), ["org.example.a", "org.example.z"])
+        XCTAssertEqual(decoded.map(\.id), ["org.example.a", "org.example.z"])
     }
 
     func testEmbeddedMODCatalogRejectsDuplicateIDs() throws {
@@ -49,8 +49,8 @@ final class ModMenuSnapshotTests: XCTestCase {
 
         let manifests = (0..<33).map { index in
             ModManifest(
-                id: "org.example.mod\\(index)",
-                name: "MOD \\(index)",
+                id: "org.example.mod\(index)",
+                name: "MOD \(index)",
                 version: "1.0.0"
             )
         }
@@ -139,7 +139,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.hellomod\\n"
+            "org.example.hellomod\n"
         )
     }
 
@@ -182,7 +182,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         try controller.setEnabled(true, for: addon.id)
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.core\\norg.example.addon\\n"
+            "org.example.core\norg.example.addon\n"
         )
         XCTAssertEqual(try controller.loadEffectiveSelection(), [core.id, addon.id])
         XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
