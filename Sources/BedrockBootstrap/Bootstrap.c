@@ -256,7 +256,13 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    /* Embedded iOS frameworks live in <App>.app/Frameworks, not
+       <App>.app/Contents/Frameworks or a macOS-style PrivateFrameworks folder. */
+    CFURLRef main_bundle_url = CFBundleCopyBundleURL(main_bundle);
+    if (main_bundle_url == NULL) return BI_MOD_ERROR_INITIALIZATION;
+    CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, main_bundle_url, CFSTR("Frameworks"), true);
+    CFRelease(main_bundle_url);
     if (frameworks_url == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
     char frameworks_path[PATH_MAX];
