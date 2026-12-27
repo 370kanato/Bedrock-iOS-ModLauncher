@@ -137,8 +137,8 @@ static void bi_write_bootstrap_status(const char *event) {
     }
     char line[162];
     memcpy(line, event, length);
-    line[length] = '\\n';
-    line[length + 1] = '\\0';
+    line[length] = '\n';
+    line[length + 1] = '\0';
 
     size_t offset = 0;
     while (offset < length + 1) {
