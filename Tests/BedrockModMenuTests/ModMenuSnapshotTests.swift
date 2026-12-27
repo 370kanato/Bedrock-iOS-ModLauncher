@@ -37,6 +37,22 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
     }
 
+    func testViewSelectionHandlerPersistsOnlyEmbeddedMODs() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: ["org.example.hellomod"]
+        )
+
+        let handler = controller.selectionChangeHandler()
+        try handler("org.example.hellomod", true)
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
+        XCTAssertThrowsError(try handler("org.example.notembedded", true))
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
+    }
+
     func testActivationControllerRejectsMODNotEmbeddedInIPA() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
