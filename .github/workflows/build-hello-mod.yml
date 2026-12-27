@@ -53,73 +53,18 @@ jobs:
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           mkdir -p "$ROOT"
 
-          cat > "$RUNNER_TEMP/HelloMod.c" <<'EOF'
-          #include "BIModAPI.h"
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=15.0 \
+            -std=c11 \
+            -fvisibility=hidden \
+            -I "$GITHUB_WORKSPACE/include" \
+            -dynamiclib \
+            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \
+            "$GITHUB_WORKSPACE/Examples/HelloMod/HelloMod.c" \
+            -o "$ROOT/HelloMod"
 
-          static const BIModHostAPI *g_host_api = 0;
-
-          static BIModResult hello_load(BIModInstance *instance,
-                                        const BIModHostAPI *host,
-                                        void **mod_state) {
-              (void)instance;
-              if (mod_state != 0) *mod_state = 0;
-              g_host_api = host;
-              if (host != 0 && host->log != 0) {
-                  host->log(host->user_data, 1, "[HelloMod] load callback reached");
-              }
-              return BI_MOD_OK;
-          }
-
-          static BIModResult hello_enable(BIModInstance *instance, void *mod_state) {
-              (void)instance;
-              (void)mod_state;
-              if (g_host_api != 0 && g_host_api->log != 0) {
-                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] enable callback reached");
-              }
-              return BI_MOD_OK;
-          }
-
-          static void hello_disable(BIModInstance *instance, void *mod_state) {
-              (void)instance;
-              (void)mod_state;
-              if (g_host_api != 0 && g_host_api->log != 0) {
-                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] disable callback reached");
-              }
-          }
-
-          static void hello_unload(BIModInstance *instance, void *mod_state) {
-              (void)instance;
-              (void)mod_state;
-              if (g_host_api != 0 && g_host_api->log != 0) {
-                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] unload callback reached");
-              }
-              g_host_api = 0;
-          }
-
-          static const BIModRegistration g_registration = {
-              .struct_size = sizeof(BIModRegistration),
-              .descriptor = {
-                  .struct_size = sizeof(BIModDescriptor),
-                  .abi_major = BI_MOD_ABI_MAJOR,
-                  .abi_minor = BI_MOD_ABI_MINOR,
-                  .mod_id = "org.bedrockios.hellomod",
-                  .version = "0.1.0",
-                  .display_name = "Hello MOD (diagnostic)"
-              },
-              .callbacks = {
-                  .struct_size = sizeof(BIModCallbacks),
-                  .load = hello_load,
-                  .enable = hello_enable,
-                  .disable = hello_disable,
-                  .unload = hello_unload
-              }
-          };
-
-          __attribute__((visibility("default")))
-          const BIModRegistration *BIModGetRegistration(void) {
-              return &g_registration;
-          }
-          EOF
 
           xcrun --sdk iphoneos clang \
             -arch arm64 \
