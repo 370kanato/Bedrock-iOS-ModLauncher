@@ -3,7 +3,7 @@ name: One-shot iOS Bootstrap IPA validation
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [rebuild/clean-official-ipa-pipeline-20261228]
     paths:
       - "Sources/BedrockModCore/**"
       - "Sources/BedrockBootstrap/**"
