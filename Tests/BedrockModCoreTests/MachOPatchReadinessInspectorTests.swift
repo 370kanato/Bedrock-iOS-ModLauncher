@@ -23,6 +23,36 @@ final class MachOPatchReadinessInspectorTests: XCTestCase {
         XCTAssertFalse(result.arm64?.hasHeaderRoom ?? true)
     }
 
+    func testRejectsNonZeroInsertionPadding() throws {
+        var data = makeExecutable(firstSectionOffset: 0x1000)
+        data[184] = 0x7f
+        let result = try MachOPatchReadinessInspector.inspect(data: data, requiredLoadCommandBytes: 32)
+        XCTAssertFalse(result.arm64?.paddingIsZero ?? true)
+        XCTAssertFalse(result.arm64?.hasHeaderRoom ?? true)
+    }
+
+    func testRejectsInsertionOverlappingCodeSignatureRange() throws {
+        var data = makeExecutable(firstSectionOffset: 0x1000)
+        // Append LC_CODE_SIGNATURE to the load-command table. Its blob starts
+        // exactly where the proposed new load command would be inserted.
+        putLE32(2, at: 16, in: &data)
+        putLE32(168, at: 20, in: &data)
+        putLE32(0x1d, at: 184, in: &data)
+        putLE32(16, at: 188, in: &data)
+        putLE32(200, at: 192, in: &data)
+        putLE32(64, at: 196, in: &data)
+        let result = try MachOPatchReadinessInspector.inspect(data: data, requiredLoadCommandBytes: 32)
+        XCTAssertEqual(result.arm64?.signatureRange, 200..<264)
+        XCTAssertFalse(result.arm64?.signatureDoesNotOverlapInsertion ?? true)
+        XCTAssertFalse(result.arm64?.hasHeaderRoom ?? true)
+    }
+
+    private func putLE32(_ value: UInt32, at offset: Int, in data: inout Data) {
+        for index in 0..<4 {
+            data[offset + index] = UInt8((value >> (8 * index)) & 0xff)
+        }
+    }
+
     func testRejectsDuplicateArchitectureSlices() throws {
         let fat = makeFatBinary(secondCPU: 0x0100000c, secondOffset: 0x1130)
         XCTAssertThrowsError(try MachOPatchReadinessInspector.inspect(data: fat, requiredLoadCommandBytes: 32)) { error in
