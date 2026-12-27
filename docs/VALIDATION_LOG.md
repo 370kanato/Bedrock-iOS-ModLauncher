@@ -1,6 +1,6 @@
 # 検証ログ
 
-最終更新: 2026-12-26
+最終更新: 2026-12-27
 
 このファイルは実行した検証と未実施の検証を分けて記録する。
 
@@ -14,6 +14,17 @@
 - このworkflowは `workflow_dispatch` 専用。今回の編集ではActionsを起動していない。次回の一度の実行でSwiftテスト、Bootstrap compile、HelloMod build/export/signature検査をまとめて確認する。
 - [初回実機MOD runtime検証チェックリスト](FIRST_RUNTIME_TEST_CHECKLIST.md) を追加。constructor / load-order / Framework解決 / MOD callbacks / ゲーム内APIの合格条件を分離。
 - 未確認のままの項目: iOS SDKでのBootstrap compile、今回のSwift package tests、Minecraftと同じTeam IDでの署名、Minecraft上でのBootstrap constructor、HelloMod callback、ゲーム内API hook。
+
+## 2026-12-27: ModMenu catalog / presentation / Bootstrap diagnostics (一部実施)
+
+- PR #4のsource変更を追加。catalog reader、framework bundle内catalog resource、composition factory、明示的なhost UIViewControllerからのpresentation API、Bootstrap startup breadcrumbを実装。
+- .github/workflows/build-hello-mod.yml にcatalog resourceをBedrockModMenu.frameworkへコピーし、署名後に存在を確認する処理を追加。workflowは未実行。
+- EmbeddedModCatalogのdecode test sourceを追加。空catalog、invalid JSON / schema、duplicate ID、上限超過を含む。
+- Bootstrap diagnostic writerを隔離したPOSIX C harnessで -Wall -Wextra -Werror compile / execute。期待event、16 KiB超過時のtruncate、regular file、mode 0600を確認。
+- EmbeddedModCatalogのFoundation / Bundle / JSON部分をSwift 6.2.1隔離harnessでtypecheck。
+- これらは部分的なisolated smoke checks。フルSwiftPM swift test、Apple SDK / Xcode build、実Frameworkのcodesign検証、Minecraft IPA組み込み、iPhone実機テストは未実施。
+- Actions run #6 (commit 6673562fbd1cd2a15d523a37dc51883cb042b9bb) は成功済みだが、今回の追加変更を含まない。Actionsを再実行していない。
+- GitHub PR #4はDraftのまま。現在のGitHub接続ではworkflow_dispatchを開始する操作が提供されていないため、mainへマージしてpush workflowを強制起動する方法は取っていない。
 
 ## 実施済み
 
@@ -134,7 +145,7 @@ Mach-O確認済み項目: arm64 dylibヘッダー、install name、依存Framewo
 
 - リポジトリのrecursive treeを取得し、Package.swift、Sources、Tests、schemas、examples、docs、prototype、公開ヘッダーのファイル一覧を確認した。
 - IPAArchiveInspectorの統合経路、Framework配置検査、署名順序計画、Mach-O patch readiness、CodeDirectory metadata parser、ZIP中央ディレクトリ検査、MOD package抽出・checksum・manifest検証、依存解決、activation store、runtime load plan、Bootstrap C loaderをソースレビューした。
-- IPAArchiveInspectorTestsのload-order fixtureが改行ではなく文字列\\nを含んでいたため、実際の改行を使うよう修正した。
+- IPAArchiveInspectorTestsのload-order fixtureが改行ではなく文字列\nを含んでいたため、実際の改行を使うよう修正した。
 - IPABootstrapLoadOrderInspectorTestsに正常順序、無効ID、重複ID、未同梱Framework、32件上限超過、UTF-8不正、サイズ超過のケースを追加した。
 - JSON SchemaがMOD versionのprerelease/build metadataを許していた一方、Swift validatorは数値3要素のみを許可していたため、Schemaを実装に合わせ、version/id/name/dependencyの文字数上限も一致させた。
 - ModPackageInspectorがtarget/loader/capabilities/signatureなどSchema必須項目を十分に検査していなかったため、必須項目・許可キー・値の制約を検証する処理を追加し、テストfixtureとAndroid target拒否テストを更新した。

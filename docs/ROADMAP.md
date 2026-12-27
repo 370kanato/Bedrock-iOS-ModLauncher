@@ -95,7 +95,9 @@
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
 - [ ] Minecraft内部API / arm64 function hook / version-specific game adapterを設計・実証（Frameworkロードだけではゲーム機能MODの実行完了としない）
 - [ ] launcher設定→load-order.txt埋め込み→IPA再署名・再インストールによるMOD ON/OFFを実証
-- [x] BootstrapからModMenu向けの読み取り専用MOD registry API（ID / 表示名 / version / active状態）を追加（Apple toolchain build・実機未検証）\n- [ ] Bootstrap registry APIのiOS SDK compileとABI検証\n- [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
+- [x] BootstrapからModMenu向けの読み取り専用MOD registry API（ID / 表示名 / version / active状態）を追加（Apple toolchain build・実機未検証）
+- [ ] Bootstrap registry APIのiOS SDK compileとABI検証
+- [ ] runtime disable/re-enable callbackを呼ぶin-game UIまたは安全な制御経路を実装
 - [ ] Decryptonite / BuildBoxのclosed-source配布物を安全性・署名・権限・出力IPAの観点で評価（ソース監査不可の範囲を明記）
 - [ ] Minecraft IPA再署名後のMicrosoftサインイン互換性を確認
 
@@ -112,7 +114,17 @@
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
 - [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（build未実行）
-- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）
+- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）
+- [x] IPA内蔵MOD manifest catalog resource形式・サンプル・署名済みBundleからの安全な読込providerと検証test sourceを追加（XCTest未実行、IPAへのresource配置は未実装）
+- [x] catalog / runtime registry / activation controllerを結ぶModMenu composition factoryと、可視のhost UIViewControllerを明示的に受け取るpresentation APIを実装（Minecraft側の呼び出し元は未特定）
+- [x] iOS arm64 ModMenu framework build workflowへcatalog resourceを同梱し、framework自身のBundleから読むよう修正（Actions未実行）
+- [x] Bootstrapのmain-queue startup到達・load-order結果をDocuments/BedrockIOSMods/bootstrap-status.txtへ安全に記録するdiagnostic breadcrumbを追加（未実機検証）
+- [ ] catalog.jsonをMinecraft IPAへ配置し、Minecraft側からcomposition factoryを安全に呼び出す入口を実証
+- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む
+- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] リポジトリ全体を調査し、MinecraftのAppDelegate / SceneDelegate / UIWindow所有者 / ゲームUI callbackが未実装であることを確認。UIHostingController adapter単体は表示入口ではないと設計文書へ記録
+- [ ] 対象Minecraft実行ファイルのLC_UUID / hashを固定し、公開symbol・class metadata・再現可能なcall siteから安全なUI入口を調査
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理

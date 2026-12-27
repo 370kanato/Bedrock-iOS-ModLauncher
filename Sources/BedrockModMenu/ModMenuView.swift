@@ -48,6 +48,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
     public var activeCount: Int { entries.filter { $0.state == .active }.count }
     public var inactiveCount: Int { entries.filter { $0.state == .inactive }.count }
     public var failedCount: Int { entries.filter { $0.state == .failed }.count }
+    public var unavailableCount: Int { entries.filter { $0.state == .unavailable }.count }
 }
 
 #if canImport(SwiftUI)
@@ -75,12 +76,17 @@ public struct ModMenuView: View {
         NavigationView {
             List {
                 Section {
-                    HStack {
-                        summary("Active now", value: snapshot.activeCount)
-                        Spacer()
-                        summary("Inactive", value: snapshot.inactiveCount)
-                        Spacer()
-                        summary("Failed", value: snapshot.failedCount)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            summary("Active now", value: snapshot.activeCount)
+                            Spacer()
+                            summary("Inactive", value: snapshot.inactiveCount)
+                        }
+                        HStack {
+                            summary("Failed", value: snapshot.failedCount)
+                            Spacer()
+                            summary("Not registered", value: snapshot.unavailableCount)
+                        }
                     }
                 }
                 Section("Native MODs") {
@@ -93,7 +99,7 @@ public struct ModMenuView: View {
                             HStack {
                                 Text(entry.displayName).font(.headline)
                                 Spacer()
-                                Text(entry.state.rawValue.uppercased())
+                                Text(stateLabel(for: entry.state))
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(color(for: entry.state))
                             }
@@ -149,6 +155,10 @@ public struct ModMenuView: View {
             Text(title).font(.caption).foregroundColor(.secondary)
             Text(String(value)).font(.title3.weight(.semibold))
         }
+    }
+
+    private func stateLabel(for state: ModMenuRuntimeState) -> String {
+        state == .unavailable ? "NOT REGISTERED" : state.rawValue.uppercased()
     }
 
     private func color(for state: ModMenuRuntimeState) -> Color {

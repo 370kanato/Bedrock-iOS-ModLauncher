@@ -2,6 +2,20 @@
 
 Status: 技術候補を確認した段階。実機検証前。成功済みの手順として扱わない。
 
+## 最新の検証状況（2026-12-27）
+
+- GitHub Actions run #59（branch `feature/embedded-mod-inventory`, commit `d74895f`）で `swift test`、iOS Bootstrap.framework build、HelloMod arm64 Frameworkの生成、診断用IPAのZIP作成・artifact uploadが成功。
+- Artifact: `BedrockBootstrap-diagnostic-ipa`。run ID `52111088332`、artifact ID `17976942068`、有効期限は2026-12-30 12:53 UTC。
+- IPAは診断Hostアプリであり、Minecraftを含まない。FrameworkとHostはad-hoc署名で、一般のiPhoneへそのままインストールできるユーザー署名済みIPAではない。
+- run #59は構造ビルド成功を示すだけで、Bootstrap constructor / HelloMod callbackの実機到達、Minecraftへの注入、ModMenu表示を証明しない。
+
+## 次の安全なゲート
+
+1. run #59の診断IPAを取得する。
+2. ユーザー自身の端末上で、ユーザーが管理する署名ツールを使って診断IPAを別アプリIDで署名・インストールできるか確認する。元Minecraftの削除・上書きは禁止。
+3. 診断アプリの `bootstrap-status.txt` とHelloModの `diagnostics.log` を確認し、constructor / load / enableの到達を別々に記録する。
+4. ここが通るまでMinecraft IPAへの注入は行わない。
+
 ## 候補となる流れ
 
 1. Decryptonite 0.8.44で、ユーザー自身がApp Storeで購入済みのMinecraftをiPhone上で取得し、clean IPAとして保存する。
@@ -53,7 +67,7 @@ Minecraftではなく、こちらで作る小さなテストHostアプリを使�
 
 ## Actions policy
 
-GitHub Actionsは未使用。ユーザーの許可はIPA作成段階での一度だけ。上記テスト用Host IPAとFramework/.debをまとめて生成するworkflowを用意し、実行が本当に必要になった段階で事前通知する。それまではActionsを実行しない。
+診断IPA生成のActions run #59は完了済み。追加Actionsは、署名済み診断Hostの次の検証物が揃うまで実行しない。ユーザーの秘密鍵・P12・パスワードは受け取らない。
 
 ## 失敗時の切り分け
 

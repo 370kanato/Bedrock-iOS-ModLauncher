@@ -15,12 +15,127 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.activeCount, 1)
         XCTAssertEqual(snapshot.inactiveCount, 1)
         XCTAssertEqual(snapshot.failedCount, 1)
+        XCTAssertEqual(snapshot.unavailableCount, 0)
+    }
+
+
+    func testEmbeddedMODCatalogDecodesAndSortsValidatedManifests() throws {
+        let manifests = [
+            ModManifest(id: "org.example.z", name: "Zulu", version: "1.0.0"),
+            ModManifest(id: "org.example.a", name: "Alpha", version: "1.2.3")
+        ]
+        let data = try JSONEncoder().encode(manifests)
+
+        let decoded = try EmbeddedModCatalog.decode(data)
+
+        XCTAssertEqual(decoded.map(\.id), ["org.example.a", "org.example.z"])
+    }
+
+    func testEmbeddedMODCatalogRejectsDuplicateIDs() throws {
+        let manifest = ModManifest(id: "org.example.same", name: "Same", version: "1.0.0")
+        let data = try JSONEncoder().encode([manifest, manifest])
+
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .duplicateMODID(manifest.id))
+        }
+    }
+
+    func testEmbeddedMODCatalogRejectsOversizedAndExcessiveCatalogs() throws {
+        XCTAssertThrowsError(
+            try EmbeddedModCatalog.decode(Data(repeating: 0x20, count: EmbeddedModCatalog.maximumBytes + 1))
+        ) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .catalogTooLarge)
+        }
+
+        let manifests = (0..<33).map { index in
+            ModManifest(
+                id: "org.example.mod\(index)",
+                name: "MOD \(index)",
+                version: "1.0.0"
+            )
+        }
+        let data = try JSONEncoder().encode(manifests)
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .tooManyMODs)
+        }
+    }
+
+
+    func testEmbeddedMODCatalogAcceptsEmptyCatalogAndRejectsInvalidManifest() throws {
+        XCTAssertTrue(try EmbeddedModCatalog.decode(Data("[]".utf8)).isEmpty)
+
+        let invalidManifest = ModManifest(
+            schemaVersion: 2,
+            id: "org.example.invalid",
+            name: "Invalid",
+            version: "1.0.0"
+        )
+        let data = try JSONEncoder().encode([invalidManifest])
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .invalidCatalog)
+        }
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(Data("{".utf8))) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .invalidCatalog)
+        }
     }
 
     func testBootstrapBridgeReturnsEmptySnapshotWhenNoMODsAreRegistered() {
         let snapshot = BootstrapSnapshotBridge.readSnapshot()
         XCTAssertTrue(snapshot.entries.isEmpty)
         XCTAssertEqual(snapshot.activeCount, 0)
+    }
+
+    func testEmbeddedMODsMissingFromRuntimeAreShownAsUnavailable() {
+        let manifest = ModManifest(
+            id: "org.example.embedded",
+            name: "Embedded MOD",
+            version: "1.2.3"
+        )
+
+        let snapshot = BootstrapSnapshotBridge.makeSnapshot(
+            registeredEntries: [],
+            embeddedManifests: [manifest]
+        )
+
+        XCTAssertEqual(snapshot.entries.count, 1)
+        XCTAssertEqual(snapshot.entries[0].modID, manifest.id)
+        XCTAssertEqual(snapshot.entries[0].displayName, manifest.name)
+        XCTAssertEqual(snapshot.entries[0].version, manifest.version)
+        XCTAssertEqual(snapshot.entries[0].state, .unavailable)
+        XCTAssertEqual(snapshot.unavailableCount, 1)
+        XCTAssertEqual(
+            snapshot.entries[0].detail,
+            "Embedded in this IPA, but not registered by Bootstrap."
+        )
+    }
+
+    func testRuntimeStateWinsOverEmbeddedCatalogAndUnknownRuntimeMODIsPreserved() {
+        let manifest = ModManifest(
+            id: "org.example.enabled",
+            name: "Catalog Name",
+            version: "1.0"
+        )
+        let active = ModMenuEntry(
+            modID: manifest.id,
+            displayName: "Runtime Name",
+            version: "2.0",
+            state: .active
+        )
+        let external = ModMenuEntry(
+            modID: "org.example.runtime-only",
+            displayName: "Runtime Only",
+            version: "0.5",
+            state: .inactive
+        )
+
+        let snapshot = BootstrapSnapshotBridge.makeSnapshot(
+            registeredEntries: [active, external],
+            embeddedManifests: [manifest]
+        )
+
+        XCTAssertEqual(snapshot.entries.count, 2)
+        XCTAssertEqual(snapshot.entries.first { $0.modID == manifest.id }, active)
+        XCTAssertEqual(snapshot.entries.first { $0.modID == external.modID }, external)
     }
 
     func testActivationControllerPersistsNextLaunchSelection() throws {
@@ -178,5 +293,6 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.activeCount, 0)
         XCTAssertEqual(snapshot.inactiveCount, 0)
         XCTAssertEqual(snapshot.failedCount, 0)
+        XCTAssertEqual(snapshot.unavailableCount, 0)
     }
 }

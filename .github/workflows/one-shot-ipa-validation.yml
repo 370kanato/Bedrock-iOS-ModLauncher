@@ -7,6 +7,7 @@ on:
     paths:
       - "Sources/BedrockModCore/**"
       - "Sources/BedrockBootstrap/**"
+      - "Examples/HelloMod/**"
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
 
@@ -15,12 +16,12 @@ permissions:
 
 concurrency:
   group: one-shot-ios-ipa-validation
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   validate-and-package:
     # Intentionally a single job to minimize Actions minutes.
-    runs-on: macos-26
+    runs-on: macos-26-intel
     timeout-minutes: 15
     steps:
       - name: Check out source
@@ -60,6 +61,31 @@ jobs:
           test -d "$FRAMEWORK"
           cp -R "$FRAMEWORK" "$APP/Frameworks/"
 
+          # Embed a real diagnostic MOD and test the Bootstrap registration path.
+          HELLO="$RUNNER_TEMP/HelloMod.framework"
+          mkdir -p "$HELLO"
+          xcrun --sdk iphoneos clang -arch arm64 -isysroot "$SDK" -miphoneos-version-min=15.0 -std=c11 -fvisibility=hidden -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" -dynamiclib -Wl,-install_name,@rpath/HelloMod.framework/HelloMod "$GITHUB_WORKSPACE/Examples/HelloMod/HelloMod.c" -o "$HELLO/HelloMod"
+          cat > "$HELLO/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>HelloMod</string>
+            <key>CFBundleIdentifier</key><string>org.bedrockios.hellomod</string>
+            <key>CFBundleName</key><string>HelloMod</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>0.2.0</string>
+            <key>CFBundleVersion</key><string>2</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+          </dict></plist>
+          EOF
+          codesign --force --sign - --timestamp=none "$HELLO"
+          mkdir -p "$APP/BedrockIOSMods"
+          cp -R "$HELLO" "$APP/Frameworks/"
+          printf '%s\n' 'org.bedrockios.hellomod' > "$APP/BedrockIOSMods/load-order.txt"
+          test -s "$APP/BedrockIOSMods/load-order.txt"
+          xcrun --sdk iphoneos nm -gU "$HELLO/HelloMod" | grep -F '_BIModGetRegistration'
+
           xcrun --sdk iphoneos clang \
             -arch arm64 \
             -fobjc-arc \
@@ -98,6 +124,8 @@ jobs:
           xcrun --sdk iphoneos otool -L "$APP/BedrockBootstrapTest"
           xcrun --sdk iphoneos lipo -archs "$APP/BedrockBootstrapTest"
           xcrun --sdk iphoneos lipo -archs "$APP/Frameworks/BedrockBootstrap.framework/BedrockBootstrap"
+          xcrun --sdk iphoneos lipo -archs "$APP/Frameworks/HelloMod.framework/HelloMod"
+          xcrun --sdk iphoneos otool -L "$APP/Frameworks/HelloMod.framework/HelloMod"
           unzip -l "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa"
 
       - name: Upload diagnostic IPA

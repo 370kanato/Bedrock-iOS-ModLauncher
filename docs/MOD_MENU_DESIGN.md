@@ -24,7 +24,7 @@ The eventual IPA layout is expected to contain:
 - `Frameworks/<ModID>.framework` for each included native MOD
 - `BedrockIOSMods/load-order.txt` as the signed default/fallback load order
 
-The exact menu framework bundle ID, ABI and resource contract must be specified before implementation. The menu must not be treated as a MOD itself unless its lifecycle and permissions are intentionally exposed through the public MOD ABI.
+The current framework bundle identifier is `org.bedrockios.BedrockModMenu`; the catalog resource path inside that framework is `BedrockIOSMods/catalog.json`. The menu is a host UI framework, not a MOD, and is not registered through the native MOD ABI.
 
 ## Runtime architecture
 
@@ -35,6 +35,12 @@ The exact menu framework bundle ID, ABI and resource contract must be specified 
 5. User activation choices are saved to the Minecraft app's own persistent Documents/Application Support storage.
 6. Before saving a selection, ModMenu resolves the selected root IDs through the validated manifest catalog, verifies every dependency is embedded, and atomically writes a dependency-first `Library/Application Support/BedrockIOSMods/activation-order.txt`. On the next launch, Bootstrap opens that file without following a symlink, enforces the 8 KiB / 32-MOD / ID / duplicate / embedded-framework checks, and loads exactly that order. A missing user file falls back to the signed IPA `BedrockIOSMods/load-order.txt`; an existing empty file explicitly disables all MODs; an existing invalid file fails closed without fallback.
 7. A MOD not embedded in the IPA cannot be enabled by a settings toggle; adding/removing native frameworks still requires IPA rebuild, signing and reinstall.
+
+## Embedded MOD catalog resource
+
+The runtime inventory catalog is a UTF-8 JSON array of `ModManifest` values at the app-bundle resource path `BedrockIOSMods/catalog.json`. A starter catalog matching the diagnostic HelloMod is provided at [`Examples/BedrockIOSMods/catalog.json`](../Examples/BedrockIOSMods/catalog.json).
+
+`EmbeddedModCatalog` reads this resource from `Bundle.main` (or an injected bundle for tests), requires a regular file, limits it to 64 KiB and 32 MOD entries, rejects duplicate IDs, and validates each manifest with `ModManifestValidator`. `ModMenuPresentation.makeBundledViewController` composes that catalog with the Bootstrap registry and next-launch activation controller. The IPA packaging step must still copy the resource into the app bundle; the current GitHub Actions framework build does not package a Minecraft IPA or install this resource.
 
 ## Bootstrap-to-menu registry interface (initial read-only slice)
 
@@ -51,9 +57,9 @@ The declarations and C implementation are source changes only; no Apple toolchai
 
 ## First UI source slice
 
-A SwiftPM module named `BedrockModMenu` now contains a SwiftUI list view, a platform-neutral snapshot model, and `BootstrapSnapshotBridge`, which reads the Bootstrap C registry on the main thread and copies borrowed C strings into Swift-owned values. `ModMenuActivationController` stores selected root IDs as JSON and writes the dependency-first effective load order to the same Minecraft app container. It rejects missing manifests, dependencies not embedded in the IPA, more than 32 runtime MODs, and attempts to turn off a MOD still required by another selected MOD. The view has next-launch ON/OFF switches wired through the controller, with save-error display; initialize its checked state using `loadEffectiveSelection()` so dependencies appear enabled. These switches do not hot-toggle a running MOD. A conditional UIKit `ModMenuPresentation.makeViewController` adapter now wraps the SwiftUI view in a `UIHostingController`; this is only a host-app presentation API, not a proven Minecraft in-game entry point. The current C registry only reports successfully registered MODs, so failed/unavailable rows are reserved model states rather than fully populated diagnostics; an embedded-but-not-registered MOD is not yet discoverable in this view and therefore cannot be switched on here. The SwiftUI view and handler are source-only and have not yet passed an Apple toolchain build.
+A SwiftPM module named `BedrockModMenu` now contains a SwiftUI list view, a platform-neutral snapshot model, and `BootstrapSnapshotBridge`, which reads the Bootstrap C registry on the main thread and copies borrowed C strings into Swift-owned values. `ModMenuActivationController` stores selected root IDs as JSON and writes the dependency-first effective load order to the same Minecraft app container. It rejects missing manifests, dependencies not embedded in the IPA, more than 32 runtime MODs, and attempts to turn off a MOD still required by another selected MOD. The view has next-launch ON/OFF switches wired through the controller, with save-error display; initialize its checked state using `loadEffectiveSelection()` so dependencies appear enabled. These switches do not hot-toggle a running MOD. A conditional UIKit `ModMenuPresentation.makeViewController` adapter now wraps the SwiftUI view in a `UIHostingController`; this is only a host-app presentation API, not a proven Minecraft in-game entry point. The current C registry only reports successfully registered MODs, so it cannot identify why an embedded MOD is missing. The inventory bridge now merges a separately supplied embedded manifest catalog with runtime registrations and labels catalog entries absent from the registry as `NOT REGISTERED` (not `FAILED`). This row can be selected for the next launch only when its MOD ID is confirmed as embedded by the activation controller; the registry still does not provide failure diagnostics. The catalog provider and composition factory now exist. The GitHub Actions framework packaging step now copies the sample catalog into the signed `BedrockModMenu.framework` artifact, and the loader resolves it from that framework bundle rather than `Bundle.main`. The catalog is not yet copied into a Minecraft IPA, and no Minecraft-side caller invokes the factory or presents the view; this remains an integration-ready framework artifact, not an end-to-end in-game feature. The SwiftUI view and handler are source-only and have not yet passed an Apple toolchain build.
 
-This source is not yet a standalone `BedrockModMenu.framework` bundle, is not linked into Minecraft, and has no in-game presentation/entry point. The next build step must create a proper iOS Framework target and a safe Bootstrap bridge before it can be embedded.
+The workflow builds a standalone arm64 `BedrockModMenu.framework` artifact and includes the catalog resource. It is not yet linked into a Minecraft IPA and has no proven in-game presentation/entry point. The artifact still requires re-signing with the same signing identity as the host app before embedding.
 
 ## UI integration gate
 
@@ -89,3 +95,24 @@ Before building the visible menu, prove a version-specific and reversible UI ent
 - Runtime disable/re-enable callbacks in the draft ABI are not proof of a safe user-facing live toggle.
 - The current HelloMod is a diagnostic test MOD, not a game-content MOD.
 - Minecraft internal gameplay APIs and safe hooks remain unimplemented and unverified.
+
+
+## In-game entry-point investigation (2026-12-27)
+
+A repository-wide source-tree inspection found no Minecraft host application target, `UIApplicationDelegate`, `SceneDelegate`, `UIWindow` owner, game UI controller, or existing Minecraft-specific presentation callback. The embedded catalog provider and composition factory are now implemented in source, but the IPA packaging step does not yet install `BedrockIOSMods/catalog.json`, and no Minecraft-side caller invokes the factory or presents the view. The repository currently builds reusable Swift/C modules; it does not own Minecraft's application lifecycle. `ModMenuPresentation.makeViewController` only constructs a `UIHostingController`; `presentBundledMenu(from:)` can present it only when a caller supplies a visible host controller. No Minecraft-side caller or verified controller has been identified.
+
+This rules out wiring the menu through an app delegate in this repository. It does **not** prove that Minecraft has no usable entry point; it means one has not been identified from the available project sources.
+
+Investigation order:
+1. First prove the Bootstrap constructor and harmless HelloMod callbacks in the exact target app. A UI experiment before this gate would be testing a different/unproven execution path.
+2. Record the installed Minecraft app version, executable `LC_UUID`, architecture and hash from the user's own working IPA. Do not identify a build by the App Store marketing version alone.
+3. Inspect only evidence tied to that exact executable: exported symbols, linked frameworks, class metadata where available, and reproducible call sites. Keep a record of the evidence and build fingerprint.
+4. Prefer a documented/public callback or an app-owned view-controller route if one exists. A UIKit overlay is only a candidate after proving the game uses a compatible UIKit scene/window and that presentation/dismissal does not interfere with render/input.
+5. Do not add guessed offsets, private selector calls, global-window hacks, or render/input hooks. If no safe route is proven, retain an external diagnostics fallback and mark the in-game menu blocked.
+
+Acceptance criteria for a future entry point: exact-build fingerprint match; explicit user activation; presentation and dismissal tested; no startup dependency; no input/render regression; game-sensitive work dispatched on a verified thread; and a safe fallback if the menu cannot be shown.
+
+
+## Bootstrap device diagnostic
+
+The Bootstrap writes fixed event strings to the app-private file `Documents/BedrockIOSMods/bootstrap-status.txt` after its deferred main-queue startup callback runs. It uses `O_NOFOLLOW`, checks that the opened target is a regular file, sets mode 0600, and truncates the log after it exceeds 16 KiB. Events distinguish the startup callback, absent/empty load order, successful MOD sequence, rollback, and rejected configuration. This breadcrumb is diagnostic only; it does not prove Minecraft hooks or game-content functionality. If the file is absent, that alone is not conclusive evidence that the constructor did not run (the app container may be inaccessible or the write may fail).
