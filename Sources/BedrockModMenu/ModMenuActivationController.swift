@@ -3,18 +3,32 @@ import BedrockModCore
 
 public enum ModMenuActivationError: Error, Equatable {
     case modNotEmbedded(String)
+    case missingManifest(String)
+    case dependencyNotEmbedded(String)
+    case tooManyRuntimeMods
+    case unsafeActivationOrderFile
 }
 
-/// Persists next-launch selection inside the Minecraft app's own container.
-/// This does not hot-toggle a running MOD; Bootstrap must consume the saved
-/// selection on a future launch after validating it against embedded Frameworks.
+/// Persists the user's root selections and a dependency-first plain-text order
+/// consumed by the native Bootstrap on the next Minecraft launch.
 public final class ModMenuActivationController {
     private let store: ModActivationStore
     private let embeddedModIDs: Set<String>
+    private let installedManifests: [String: ModManifest]
+    public let activationOrderURL: URL
 
-    public init(configurationURL: URL, embeddedModIDs: Set<String>) {
+    public init(
+        configurationURL: URL,
+        embeddedModIDs: Set<String>,
+        installedManifests: [String: ModManifest],
+        activationOrderURL: URL? = nil
+    ) {
         self.store = ModActivationStore(fileURL: configurationURL)
         self.embeddedModIDs = embeddedModIDs
+        self.installedManifests = installedManifests
+        self.activationOrderURL = activationOrderURL
+            ?? configurationURL.deletingLastPathComponent()
+                .appendingPathComponent("activation-order.txt", isDirectory: false)
     }
 
     public static func defaultConfigurationURL(
@@ -37,8 +51,8 @@ public final class ModMenuActivationController {
         return configuration
     }
 
-    /// Adapter for ModMenuView. Each successful change is persisted atomically;
-    /// callers should initialize the view with loadSelection().enabledModIDs.
+    /// Adapter for ModMenuView. Each successful change updates both the JSON
+    /// preference and the dependency-first order consumed by native Bootstrap.
     public func selectionChangeHandler() -> (String, Bool) throws -> Void {
         { [self] modID, enabled in
             _ = try self.setEnabled(enabled, for: modID)
@@ -48,13 +62,80 @@ public final class ModMenuActivationController {
     @discardableResult
     public func setEnabled(_ enabled: Bool, for modID: String) throws -> ModActivationConfiguration {
         try validateEmbedded([modID])
-        return try store.setEnabled(enabled, for: modID)
+        var proposed = try store.load().enabledModIDs
+        if enabled {
+            if !proposed.contains(modID) { proposed.append(modID) }
+        } else {
+            proposed.removeAll { $0 == modID }
+        }
+        return try persist(proposed)
     }
 
     @discardableResult
     public func replaceSelection(_ modIDs: [String]) throws -> ModActivationConfiguration {
         try validateEmbedded(modIDs)
-        return try store.replaceEnabledModIDs(modIDs)
+        return try persist(modIDs)
+    }
+
+    private func persist(_ rootIDs: [String]) throws -> ModActivationConfiguration {
+        try validateEmbedded(rootIDs)
+        try ModManifestValidator.validateCatalog(installedManifests)
+        for id in rootIDs where installedManifests[id] == nil {
+            throw ModMenuActivationError.missingManifest(id)
+        }
+
+        let ordered = try ModDependencyResolver.resolve(
+            enabledModIDs: rootIDs,
+            manifests: installedManifests
+        )
+        guard ordered.count <= 32 else {
+            throw ModMenuActivationError.tooManyRuntimeMods
+        }
+        for manifest in ordered where !embeddedModIDs.contains(manifest.id) {
+            throw ModMenuActivationError.dependencyNotEmbedded(manifest.id)
+        }
+
+        let previous = try store.load()
+        let orderText = ordered.map(\.id).joined(separator: "\n")
+        let data = Data(orderText.isEmpty ? [] : Array((orderText + "\n").utf8))
+        try writeActivationOrder(data)
+        do {
+            return try store.replaceEnabledModIDs(rootIDs)
+        } catch {
+            // Restore the previous effective order if JSON persistence fails.
+            let oldOrder = try resolveOrder(for: previous.enabledModIDs)
+            try writeActivationOrder(Data(oldOrder.isEmpty ? [] : Array((oldOrder.joined(separator: "\n") + "\n").utf8)))
+            throw error
+        }
+    }
+
+    private func resolveOrder(for rootIDs: [String]) throws -> [String] {
+        for id in rootIDs where installedManifests[id] == nil {
+            throw ModMenuActivationError.missingManifest(id)
+        }
+        let ordered = try ModDependencyResolver.resolve(
+            enabledModIDs: rootIDs,
+            manifests: installedManifests
+        ).map(\.id)
+        guard ordered.count <= 32 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        for id in ordered where !embeddedModIDs.contains(id) {
+            throw ModMenuActivationError.dependencyNotEmbedded(id)
+        }
+        return ordered
+    }
+
+    private func writeActivationOrder(_ data: Data) throws {
+        let manager = FileManager.default
+        let directory = activationOrderURL.deletingLastPathComponent()
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        if manager.fileExists(atPath: activationOrderURL.path) {
+            let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw ModMenuActivationError.unsafeActivationOrderFile
+            }
+        }
+        guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        try data.write(to: activationOrderURL, options: [.atomic])
     }
 
     private func validateEmbedded(_ modIDs: [String]) throws {
