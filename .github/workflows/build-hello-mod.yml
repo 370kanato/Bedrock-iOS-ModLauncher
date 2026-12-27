@@ -66,17 +66,7 @@ jobs:
             -o "$ROOT/HelloMod"
 
 
-          xcrun --sdk iphoneos clang \
-            -arch arm64 \
-            -isysroot "$SDK" \
-            -miphoneos-version-min=15.0 \
-            -std=c11 \
-            -fvisibility=hidden \
-            -I "$GITHUB_WORKSPACE/include" \
-            -dynamiclib \
-            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \
-            "$RUNNER_TEMP/HelloMod.c" \
-            -o "$ROOT/HelloMod"
+
 
           cat > "$ROOT/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -88,8 +78,8 @@ jobs:
             <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
             <key>CFBundleName</key><string>HelloMod</string>
             <key>CFBundlePackageType</key><string>FMWK</string>
-            <key>CFBundleShortVersionString</key><string>0.1.0</string>
-            <key>CFBundleVersion</key><string>1</string>
+            <key>CFBundleShortVersionString</key><string>0.2.0</string>
+            <key>CFBundleVersion</key><string>2</string>
             <key>MinimumOSVersion</key><string>15.0</string>
             <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
           </dict></plist>
