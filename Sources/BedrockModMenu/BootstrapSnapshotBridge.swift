@@ -12,14 +12,21 @@ public enum EmbeddedModCatalogError: Error, Equatable {
     case invalidCatalog
 }
 
-/// Reads the signed, IPA-embedded manifest catalog at
+/// Marker used to resolve resources from the embedded BedrockModMenu.framework,
+/// rather than incorrectly assuming the catalog is in the Minecraft main bundle.
+private final class EmbeddedModCatalogBundleToken: NSObject {}
+
+/// Reads the signed, framework-embedded manifest catalog at
 /// `BedrockIOSMods/catalog.json`. The catalog is metadata only: a manifest
 /// never authorizes loading a Framework that is not separately embedded and validated.
 public enum EmbeddedModCatalog {
     public static let maximumBytes = 64 * 1024
     public static let maximumMODs = 32
+    public static var frameworkBundle: Bundle {
+        Bundle(for: EmbeddedModCatalogBundleToken.self)
+    }
 
-    public static func load(from bundle: Bundle = .main) throws -> [ModManifest] {
+    public static func load(from bundle: Bundle = EmbeddedModCatalog.frameworkBundle) throws -> [ModManifest] {
         guard let url = bundle.url(
             forResource: "catalog",
             withExtension: "json",
@@ -85,7 +92,7 @@ public enum EmbeddedModCatalog {
 /// C strings into Swift-owned values before returning to the caller.
 public enum BootstrapSnapshotBridge {
     /// Loads the signed bundle catalog and merges it with the current runtime registry.
-    public static func readBundleSnapshot(from bundle: Bundle = .main) throws -> ModMenuSnapshot {
+    public static func readBundleSnapshot(from bundle: Bundle = EmbeddedModCatalog.frameworkBundle) throws -> ModMenuSnapshot {
         let manifests = try EmbeddedModCatalog.load(from: bundle)
         return readSnapshot(embeddedManifests: manifests)
     }
