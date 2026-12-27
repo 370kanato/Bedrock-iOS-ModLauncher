@@ -1,19 +1,23 @@
-name: Build Hello MOD framework (manual)
+name: Build and validate iOS MOD components
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/build-hello-mod.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: hello-mod-framework-build
-  cancel-in-progress: true
+  group: ios-mod-components-build
+  cancel-in-progress: false
 
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -24,28 +28,108 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
-      - name: Run Swift package tests
+      - name: Run full Swift package tests
         run: |
           set -euo pipefail
           swift test
 
-      - name: Compile Bootstrap source (ABI check)
+      - name: Build the shared Bootstrap framework
+        shell: bash
+        run: |
+          set -euo pipefail
+          DERIVED="$RUNNER_TEMP/BedrockDerivedData"
+          xcodebuild \
+            -project BedrockBootstrap.xcodeproj \
+            -scheme BedrockBootstrap \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath "$DERIVED" \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+          PRODUCTS="$DERIVED/Build/Products/Release-iphoneos"
+          BOOTSTRAP="$PRODUCTS/BedrockBootstrap.framework"
+          test -d "$BOOTSTRAP"
+          test -f "$BOOTSTRAP/BedrockBootstrap"
+          test "$(xcrun --sdk iphoneos lipo -archs "$BOOTSTRAP/BedrockBootstrap")" = "arm64"
+          xcrun --sdk iphoneos otool -L "$BOOTSTRAP/BedrockBootstrap"
+          echo "BOOTSTRAP_PRODUCTS=$PRODUCTS" >> "$GITHUB_ENV"
+
+      - name: Build IPA-embeddable BedrockModMenu framework
         shell: bash
         run: |
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
-          xcrun --sdk iphoneos clang \
-            -arch arm64 \
-            -isysroot "$SDK" \
-            -miphoneos-version-min=15.0 \
-            -std=c11 \
-            -Werror=incompatible-function-pointer-types \
-            -fsyntax-only \
-            -I "$GITHUB_WORKSPACE/include" \
-            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \
-            "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/Bootstrap.c"
+          PRODUCTS="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos"
+          ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
+          MODULES="$ROOT/Modules"
+          mkdir -p "$ROOT" "$MODULES/BedrockModMenu.swiftmodule" "$MODULES/BedrockModCore.swiftmodule"
 
-      - name: Build minimal arm64 MOD framework
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK" \
+            -parse-as-library \
+            -emit-library -static \
+            -emit-module \
+            -module-name BedrockModCore \
+            -emit-module-path "$RUNNER_TEMP/BedrockModCore.swiftmodule" \
+            -o "$RUNNER_TEMP/libBedrockModCore.a" \
+            Sources/BedrockModCore/ModManifest.swift \
+            Sources/BedrockModCore/ModManifestValidator.swift \
+            Sources/BedrockModCore/DependencyResolver.swift \
+            Sources/BedrockModCore/ModActivationStore.swift
+
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK" \
+            -parse-as-library \
+            -F "$PRODUCTS" \
+            -I "$RUNNER_TEMP" \
+            -framework BedrockBootstrap \
+            -emit-library \
+            -emit-module \
+            -module-name BedrockModMenu \
+            -emit-module-path "$RUNNER_TEMP/BedrockModMenu.swiftmodule" \
+            -Xlinker -install_name -Xlinker @rpath/BedrockModMenu.framework/BedrockModMenu \
+            -Xlinker -rpath -Xlinker @loader_path/.. \
+            -o "$ROOT/BedrockModMenu" \
+            "$RUNNER_TEMP/libBedrockModCore.a" \
+            Sources/BedrockModMenu/ModMenuView.swift \
+            Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
+            Sources/BedrockModMenu/ModMenuActivationController.swift
+
+          cp "$RUNNER_TEMP/BedrockModMenu.swiftmodule" "$MODULES/BedrockModMenu.swiftmodule/arm64-apple-ios.swiftmodule"
+          cp "$RUNNER_TEMP/BedrockModCore.swiftmodule" "$MODULES/BedrockModCore.swiftmodule/arm64-apple-ios.swiftmodule"
+          for module in BedrockModMenu BedrockModCore; do
+            if [ -f "$RUNNER_TEMP/$module.swiftdoc" ]; then
+              cp "$RUNNER_TEMP/$module.swiftdoc" "$MODULES/$module.swiftmodule/arm64-apple-ios.swiftdoc"
+            fi
+          done
+
+          cat > "$ROOT/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleExecutable</key><string>BedrockModMenu</string>
+            <key>CFBundleIdentifier</key><string>org.bedrockios.BedrockModMenu</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleName</key><string>BedrockModMenu</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+          </dict></plist>
+          EOF
+
+          codesign --force --sign - --timestamp=none "$ROOT"
+          codesign --verify --strict --verbose=2 "$ROOT"
+          test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/BedrockModMenu")" = "arm64"
+          xcrun --sdk iphoneos otool -L "$ROOT/BedrockModMenu" | tee "$RUNNER_TEMP/modmenu-dependencies.txt"
+          grep -F '@rpath/BedrockBootstrap.framework/BedrockBootstrap' "$RUNNER_TEMP/modmenu-dependencies.txt"
+          ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/BedrockModMenu-framework.zip"
+
+      - name: Build and verify minimal arm64 HelloMod framework
         shell: bash
         run: |
           set -euo pipefail
@@ -59,14 +143,11 @@ jobs:
             -miphoneos-version-min=15.0 \
             -std=c11 \
             -fvisibility=hidden \
-            -I "$GITHUB_WORKSPACE/include" \
+            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \
             -dynamiclib \
             -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \
             "$GITHUB_WORKSPACE/Examples/HelloMod/HelloMod.c" \
             -o "$ROOT/HelloMod"
-
-
-
 
           cat > "$ROOT/Info.plist" <<'EOF'
           <?xml version="1.0" encoding="UTF-8"?>
@@ -90,10 +171,17 @@ jobs:
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/HelloMod")" = "arm64"
           xcrun --sdk iphoneos nm -gU "$ROOT/HelloMod" | grep -F '_BIModGetRegistration'
           xcrun --sdk iphoneos otool -L "$ROOT/HelloMod"
-
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
 
-      - name: Upload framework artifact
+      - name: Upload ModMenu framework artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockModMenu-framework
+          path: BedrockModMenu-framework.zip
+          if-no-files-found: error
+          retention-days: 3
+
+      - name: Upload HelloMod test framework artifact
         uses: actions/upload-artifact@v4
         with:
           name: HelloMod-framework
