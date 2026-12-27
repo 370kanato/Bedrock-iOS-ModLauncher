@@ -31,6 +31,32 @@ final class ModActivationStoreTests: XCTestCase {
         }
     }
 
+    func testReplaceRejectsExistingSymlinkConfigFile() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let target = root.appendingPathComponent("target.json")
+        try Data("{}".utf8).write(to: target)
+        let link = root.appendingPathComponent("config.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        let store = ModActivationStore(fileURL: link)
+
+        XCTAssertThrowsError(try store.replaceEnabledModIDs(["org.example.mod"])) { error in
+            XCTAssertEqual(error as? ModActivationStoreError, .unsafeConfigurationFile)
+        }
+        XCTAssertEqual(try Data(contentsOf: target), Data("{}".utf8))
+    }
+
+    func testSavedConfigUsesPrivateFilePermissions() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("config.json")
+        let store = ModActivationStore(fileURL: file)
+        _ = try store.setEnabled(true, for: "org.example.mod")
+        let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
+        let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue
+        XCTAssertEqual(permissions.map { $0 & 0o777 }, 0o600)
+    }
+
     func testRejectsInvalidID() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
