@@ -89,6 +89,45 @@ final class ModMenuSnapshotTests: XCTestCase {
         )
     }
 
+    func testDisablingLastMODWritesEmptyOrderInsteadOfFallingBack() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let manifest = ModManifest(id: "org.example.hellomod", name: "HelloMod", version: "0.2.0")
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: [manifest.id],
+            installedManifests: [manifest.id: manifest]
+        )
+
+        try controller.setEnabled(true, for: manifest.id)
+        try controller.setEnabled(false, for: manifest.id)
+        XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: controller.activationOrderURL), Data())
+    }
+
+    func testRejectsSelectedMODWhenRequiredDependencyIsNotEmbedded() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.0.0")
+        let addon = ModManifest(
+            id: "org.example.addon", name: "Addon", version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: ">=1.0.0")]
+        )
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: [addon.id],
+            installedManifests: [core.id: core, addon.id: addon]
+        )
+
+        XCTAssertThrowsError(try controller.setEnabled(true, for: addon.id)) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .dependencyNotEmbedded(core.id))
+        }
+        XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: controller.activationOrderURL.path))
+    }
+
     func testActivationControllerRejectsMODNotEmbeddedInIPA() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
