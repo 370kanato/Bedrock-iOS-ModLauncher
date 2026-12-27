@@ -15,6 +15,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.activeCount, 1)
         XCTAssertEqual(snapshot.inactiveCount, 1)
         XCTAssertEqual(snapshot.failedCount, 1)
+        XCTAssertEqual(snapshot.unavailableCount, 0)
     }
 
     func testBootstrapBridgeReturnsEmptySnapshotWhenNoMODsAreRegistered() {
@@ -40,6 +41,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.entries[0].displayName, manifest.name)
         XCTAssertEqual(snapshot.entries[0].version, manifest.version)
         XCTAssertEqual(snapshot.entries[0].state, .unavailable)
+        XCTAssertEqual(snapshot.unavailableCount, 1)
         XCTAssertEqual(
             snapshot.entries[0].detail,
             "Embedded in this IPA, but not registered by Bootstrap."
@@ -230,5 +232,6 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.activeCount, 0)
         XCTAssertEqual(snapshot.inactiveCount, 0)
         XCTAssertEqual(snapshot.failedCount, 0)
+        XCTAssertEqual(snapshot.unavailableCount, 0)
     }
 }
