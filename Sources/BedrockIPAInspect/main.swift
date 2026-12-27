@@ -40,6 +40,9 @@ struct IPAInspectionReport: Encodable {
     let bootstrapBundleLayoutLooksComplete: Bool
     let bootstrapLoadOrder: [String]?
     let signingOrder: [String]
+    let patchReadiness: [SliceReadinessReport]?
+    let patchReadinessError: String?
+    let canInsertIntoAllSlices: Bool
     let note: String
 }
 
@@ -91,6 +94,17 @@ enum BedrockIPAInspect {
                 bootstrapBundleLayoutLooksComplete: result.bootstrapBundleLayoutLooksComplete,
                 bootstrapLoadOrder: result.bootstrapLoadOrder,
                 signingOrder: result.signingPlan.orderedPaths,
+                patchReadiness: result.bootstrapPatchReadiness?.slices.map {
+                    SliceReadinessReport(
+                        architecture: $0.architecture,
+                        encrypted: $0.encrypted,
+                        headerPaddingBytes: $0.headerPaddingBytes,
+                        requiredLoadCommandBytes: $0.requiredLoadCommandBytes,
+                        hasHeaderRoom: $0.hasHeaderRoom
+                    )
+                },
+                patchReadinessError: result.bootstrapPatchReadinessError,
+                canInsertIntoAllSlices: result.bootstrapPatchReadiness?.canInsertIntoAllSlices ?? false,
                 note: "Read-only structural inspection. A code-signature blob is not proof of cryptographic validity. This tool does not decrypt binaries, modify or re-sign the IPA, or prove on-device runtime behavior."
             )
             let encoder = JSONEncoder()
