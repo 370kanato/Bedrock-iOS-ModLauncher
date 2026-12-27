@@ -9,7 +9,7 @@
 - Minecraftの作業用コピーにはBootstrap Frameworkへのload commandが追加済み。
 - 作業用IPAはLiveContainerへ取り込めて、Minecraftのタイトル画面まで起動する。
 - タイトル画面表示だけでは、Bootstrapのdyldロード・constructor実行・MOD callback実行は証明されない。
-- HelloMod Frameworkと `BedrockIOSMods/load-order.txt` の構造確認用ZIPは作成済み。
+- HelloMod 0.2.0のソースは `Examples/HelloMod/HelloMod.c`。ログに加え、MOD専用データフォルダへcallback記録を残す設計。Framework ZIPは次回の手動Actions実行で再生成が必要。
 - HelloModはGitHub Actions上でad-hoc署名されたもの。Minecraftと同じTeam IDで再署名されるまでは、Minecraftへ組み込んで実機テストしてはいけない。
 - BIModAPIはDRAFT ONLY。現状のHelloModはログを出すだけで、Minecraftのゲーム状態や描画・入力・ワールドデータを変更しない。
 
@@ -22,7 +22,7 @@
 | C. Bundle layout | Frameworkが `Payload/<app>.app/Frameworks/HelloMod.framework`、ロード順が `Payload/<app>.app/BedrockIOSMods/load-order.txt` | Bootstrapが探索する配置とIDが一致 |
 | D. Signing | Bootstrap / HelloMod / host appの署名とTeam IDが整合し、CodeResourcesが生成済み | 署名構造が候補として整っている。端末受理は別判定 |
 | E. Bootstrap load | 起動ログに `Bedrock native MOD Bootstrap constructor reached` | Bootstrap constructorまで到達 |
-| F. MOD callbacks | `[HelloMod] load callback reached` と `[HelloMod] enable callback reached` | MOD Framework解決・entry symbol・登録検査・2 callbackまで到達 |
+| F. MOD callbacks | `[HelloMod] load callback reached` と `[HelloMod] enable callback reached`。可能なら `Documents/BedrockIOSMods/org.bedrockios.hellomod/diagnostics.log` に両記録が存在 | MOD Framework解決・entry symbol・登録検査・2 callbackまで到達。ログファイルはプロセス外からの確認用補助証拠 |
 | G. In-game API | 安定したMinecraft APIを使う実MODで、再現可能なゲーム内変化を確認 | ゲーム機能に作用するMOD runtimeが成立 |
 
 Gate E/Fのログが取れない場合、タイトル画面が表示されてもMOD成功とは判定しない。
@@ -35,6 +35,7 @@ Gate E/Fのログが取れない場合、タイトル画面が表示されても
 - `Native MOD startup configuration rejected` または `Native MOD startup sequence failed and was rolled back`: MOD descriptor、ABI、callback、Team ID、bundleロードエラーを確認。
 - `[HelloMod] load callback reached` のみ: load成功後のenable callbackを確認。enableが失敗していないかBootstrap側ログを調べる。
 - loadとenableの両方がある: Gate F合格。ただしゲームAPI hookやゲーム内効果の成立はまだ証明しない。
+- `diagnostics.log` が作成される: MOD専用データディレクトリAPIとファイル書き込みも動作。ファイルが見えない場合でも、ログのcallback記録は別に評価する。
 
 ## 安全上のルール
 
