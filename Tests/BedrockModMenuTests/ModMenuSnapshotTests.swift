@@ -87,6 +87,11 @@ final class ModMenuSnapshotTests: XCTestCase {
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
             "org.example.core\norg.example.addon\n"
         )
+        XCTAssertEqual(try controller.loadEffectiveSelection(), [core.id, addon.id])
+        XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .requiredDependency(core.id))
+        }
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [addon.id])
     }
 
     func testDisablingLastMODWritesEmptyOrderInsteadOfFallingBack() throws {
