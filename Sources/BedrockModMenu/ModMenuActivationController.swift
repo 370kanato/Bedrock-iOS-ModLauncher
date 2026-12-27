@@ -7,6 +7,7 @@ public enum ModMenuActivationError: Error, Equatable {
     case dependencyNotEmbedded(String)
     case tooManyRuntimeMods
     case unsafeActivationOrderFile
+    case activationOrderRollbackFailed
     case requiredDependency(String)
 }
 
@@ -107,13 +108,22 @@ public final class ModMenuActivationController {
         let previous = try store.load()
         let orderText = ordered.map(\.id).joined(separator: "\n")
         let data = Data((orderText.isEmpty ? "" : orderText + "\n").utf8)
-        try writeActivationOrder(data)
+        let manager = FileManager.default
+        let hadPreviousOrder = manager.fileExists(atPath: activationOrderURL.path)
+        let previousOrderData = try readExistingActivationOrder()
         do {
+            try writeActivationOrder(data)
             return try store.replaceEnabledModIDs(rootIDs)
         } catch {
-            // Restore the previous effective order if JSON persistence fails.
-            let oldOrder = try resolveOrder(for: previous.enabledModIDs)
-            try writeActivationOrder(Data((oldOrder.isEmpty ? "" : oldOrder.joined(separator: "\n") + "\n").utf8))
+            do {
+                if hadPreviousOrder, let previousOrderData {
+                    try writeActivationOrder(previousOrderData)
+                } else if manager.fileExists(atPath: activationOrderURL.path) {
+                    try manager.removeItem(at: activationOrderURL)
+                }
+            } catch {
+                throw ModMenuActivationError.activationOrderRollbackFailed
+            }
             throw error
         }
     }
@@ -131,6 +141,18 @@ public final class ModMenuActivationController {
             throw ModMenuActivationError.dependencyNotEmbedded(id)
         }
         return ordered
+    }
+
+    private func readExistingActivationOrder() throws -> Data? {
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: activationOrderURL.path) else { return nil }
+        let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isSymbolicLink != true, values.isRegularFile == true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        let data = try Data(contentsOf: activationOrderURL)
+        guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        return data
     }
 
     private func writeActivationOrder(_ data: Data) throws {
