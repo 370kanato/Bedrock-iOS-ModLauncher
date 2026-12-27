@@ -118,7 +118,21 @@ public final class ModActivationStore {
     private func saveUnlocked(_ configuration: ModActivationConfiguration) throws -> ModActivationConfiguration {
         try Self.validate(configuration)
         let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+        try fileManager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+            throw ModActivationStoreError.unsafeConfigurationFile
+        }
+        if fileManager.fileExists(atPath: fileURL.path) {
+            let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw ModActivationStoreError.unsafeConfigurationFile
+            }
+        }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         let data = try encoder.encode(configuration)
@@ -126,6 +140,7 @@ public final class ModActivationStore {
             throw ModActivationStoreError.configurationTooLarge
         }
         try data.write(to: fileURL, options: [.atomic])
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
         return configuration
     }
 
