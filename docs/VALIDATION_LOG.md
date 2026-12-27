@@ -426,3 +426,5 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - The C Bootstrap now prefers the user activation-order file, opens it with `O_NOFOLLOW`, checks it is a regular file and at most 8 KiB, then applies existing ID / duplicate / 32-entry / unique embedded Framework checks. A missing user file falls back to the signed IPA load-order; an empty user file intentionally disables all MODs; a present invalid file fails closed without falling back.
 - Added XCTest source for dependency-first output, required dependency protection, empty selection semantics, non-embedded dependencies and controller handler persistence.
 - GitHub source files were re-fetched after updates. **No Swift test, iOS SDK compile, Xcode build, signing, IPA packaging or device runtime test has been run for this change.**
+
+- Added `ModActivationOrderCodec` as the shared bounded Swift format implementation with round-trip, empty selection, CRLF, duplicate, NUL, invalid UTF-8, 32-entry and 8 KiB tests. Bootstrap's C parser was changed from `fgets/strlen` to a bounded `fread` buffer so embedded NUL bytes cannot truncate a valid-looking MOD ID line.
