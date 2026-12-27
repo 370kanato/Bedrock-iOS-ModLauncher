@@ -63,6 +63,7 @@
 - [x] MOD activation configの永続化・ON/OFF API
 - [x] ModMenuの選択からmanifest依存を解決し、dependency-first `activation-order.txt` をApplication Supportへatomic保存
 - [x] Bootstrap constructorがuser activation-orderを優先読込（O_NOFOLLOW / regular file / 8 KiB / ID・重複・32件・embedded Framework検査、空ファイルは全MOD無効、欠落時のみIPA内load-orderへfallback）
+- [x] Swift/C共通のactivation-order format contractを追加し、Swift codecでUTF-8 / NUL / duplicate / 32件 / 8 KiBを検査、C parserもbounded readでNUL truncationを拒否（XCTest source未実行）
 - [x] 必須依存MODをOFFにできないようModMenu選択とeffective selectionを整合（テストソース追加・未実行）
 - [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
 - [x] signed IPA内のload-order.txtを検査するBootstrap load-order inspector（重複Framework ID / entry symbolも検証）
