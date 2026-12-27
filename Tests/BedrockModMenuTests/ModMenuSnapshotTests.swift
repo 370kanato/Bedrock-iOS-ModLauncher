@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import BedrockModCore
 @testable import BedrockModMenu
 
 final class ModMenuSnapshotTests: XCTestCase {
