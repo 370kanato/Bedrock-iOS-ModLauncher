@@ -76,7 +76,8 @@ jobs:
             Sources/BedrockModCore/ModManifest.swift \
             Sources/BedrockModCore/ModManifestValidator.swift \
             Sources/BedrockModCore/DependencyResolver.swift \
-            Sources/BedrockModCore/ModActivationStore.swift
+            Sources/BedrockModCore/ModActivationStore.swift \
+            Sources/BedrockModCore/ModActivationOrderCodec.swift
 
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
