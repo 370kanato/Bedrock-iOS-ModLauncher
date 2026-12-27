@@ -45,7 +45,7 @@ Source: https://developer.apple.com/forums/thread/820251
 - load/enable/disable/unload callbacks;
 - host logging, game-version placeholder, and mod data-directory callback.
 
-The draft ABI is now version 1.0 and exposes a per-instance MOD data-directory callback, but it does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
+The draft ABI is version 1.0 and exposes a per-instance MOD data-directory callback, but it does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications. ABI 1.0 lifecycle contract: load must not publish asynchronous work; disable must unregister callbacks/hooks, stop workers, and synchronously drain in-flight callbacks before returning; unload may release state only after that quiescence. The host cannot enforce a malicious or nonconforming MOD's behavior.
 
 ## 5. Required iOS game-adapter layer
 
@@ -77,8 +77,8 @@ Do not test hooks against the user's only world. Do not remove or replace the Ap
 
 - No verified iOS Minecraft internal API or hook target.
 - No iOS 27.2.1 runtime load test.
-- No Xcode/iOS SDK build of the Bootstrap framework.
-- No cryptographic signature verifier or iPhone-only IPA signing/injection proof.
+- CI builds the iOS Bootstrap framework and assembles a diagnostic-only unsigned IPA; no physical iPhone runtime test has been completed.
+- No production signing backend, full cryptographic signature verifier, or iPhone-only Minecraft IPA signing/injection proof.
 - No demonstrated world backup/restore workflow for this user's device.
 - Current MOD host API is a loader lifecycle sketch, not a gameplay API.
 
