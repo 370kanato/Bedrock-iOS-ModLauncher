@@ -99,7 +99,7 @@ Before building the visible menu, prove a version-specific and reversible UI ent
 
 ## In-game entry-point investigation (2026-12-27)
 
-A repository-wide source-tree inspection found no Minecraft host application target, `UIApplicationDelegate`, `SceneDelegate`, `UIWindow` owner, game UI controller, or existing Minecraft-specific presentation callback. The embedded manifest catalog provider and the composition root that connects the catalog, activation controller and view are also still missing. The repository currently builds reusable Swift/C modules; it does not own Minecraft's application lifecycle. `ModMenuPresentation.makeViewController` only constructs a `UIHostingController` and cannot display itself.
+A repository-wide source-tree inspection found no Minecraft host application target, `UIApplicationDelegate`, `SceneDelegate`, `UIWindow` owner, game UI controller, or existing Minecraft-specific presentation callback. The embedded catalog provider and composition factory are now implemented in source, but the IPA packaging step does not yet install `BedrockIOSMods/catalog.json`, and no Minecraft-side caller invokes the factory or presents the view. The repository currently builds reusable Swift/C modules; it does not own Minecraft's application lifecycle. `ModMenuPresentation.makeViewController` only constructs a `UIHostingController` and cannot display itself.
 
 This rules out wiring the menu through an app delegate in this repository. It does **not** prove that Minecraft has no usable entry point; it means one has not been identified from the available project sources.
 
