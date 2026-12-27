@@ -5,13 +5,14 @@ let package = Package(
     name: "BedrockModCore",
     platforms: [.iOS(.v15)],
     products: [
-        .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
-        .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"])
+        .library(name: "BedrockModCore", targets: ["BedrockModCore"])
     ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
     ],
     targets: [
+        // Compiled by SwiftPM only as a test dependency. The distributable iOS
+        // Bootstrap is the dynamic Framework target in BedrockBootstrap.xcodeproj.
         .target(
             name: "BedrockBootstrap",
             dependencies: [],
