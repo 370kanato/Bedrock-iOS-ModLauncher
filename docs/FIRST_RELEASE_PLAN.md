@@ -6,10 +6,11 @@
 
 ## v0.1.0-alpha の配布条件
 
-- [ ] Apple toolchainでPR headの `swift test` が全件成功する。
-- [ ] iOS arm64の `BedrockBootstrap.framework` / `BedrockModMenu.framework` を同一ソースrevisionからbuildできる。
+- [x] 2026-12-27 GitHub Actions run #59（PR head `d74895f`）でApple toolchainの `swift test` が成功。
+- [ ] iOS arm64の `BedrockBootstrap.framework` / `BedrockModMenu.framework` を同一ソースrevisionからbuildできる（run #59はBootstrapのみ）。
 - [ ] framework内の `BedrockIOSMods/catalog.json` が署名後も読み取れる。
-- [ ] HelloModを同梱した診断用Host IPAを生成し、BootstrapからのMOD登録・callbackを確認できる。\n- [ ] IPAのZIP構造・arm64・Framework load command / RPATH・load-orderを検査できる。
+- [x] HelloModを同梱した診断用Host IPAを生成（run #59）。ただし実機callback確認は未完了。
+- [ ] IPAのZIP構造・arm64・Framework load command / RPATH・load-orderを検査できる（run #59のIPAは生成・一覧確認済み。専用Inspectorによる全項目検査と実機ロードは未完了）。
 - [ ] ユーザー署名を行う前の成果物で、秘密鍵・証明書・provisioning profileをartifactへ含めない。
 - [ ] 実機でBootstrap constructor / main-queue callback / status fileの到達を確認する。
 - [ ] 失敗時に元Minecraftアプリとワールドを変更・削除せず復旧できる手順を添付する。
@@ -45,9 +46,9 @@ ActionsはPR headのソースをApple toolchainで検証するために一度だ
 
 ## 現在のブロッカー
 
-- PR #4 headのApple SDK build / XCTestが未実行。
+- PR #4 headの `swift test` とBootstrap iOS framework buildはrun #59で成功。ModMenu.frameworkの同一revision buildは未実施。
 - 現在のModMenu presentation APIにはMinecraft側の呼び出し元がない。
 - 現在のリポジトリにはMinecraft IPAを再構築・再署名する完成したwriter/signing backendがない。
-- 実機上での今回のBootstrap status file出力は未確認。
+- 診断IPAはad-hoc署名で、端末インストール用のユーザー署名ではない。実機上のBootstrap status file / HelloMod callbackは未確認。
 
 この文書のチェック項目が満たされるまでは、v0.1.0-alphaを「Minecraft用MODローダー完成版」として公開しない。
