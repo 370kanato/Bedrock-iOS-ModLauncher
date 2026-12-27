@@ -30,7 +30,7 @@ public enum ModMenuPresentation {
         let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
         let controller = ModMenuActivationController(
             configurationURL: configurationURL,
-            embeddedModIDs: Set(manifests.map(\\.id)),
+            embeddedModIDs: Set(manifests.map(\.id)),
             installedManifests: Dictionary(
                 uniqueKeysWithValues: manifests.map { ($0.id, $0) }
             )
