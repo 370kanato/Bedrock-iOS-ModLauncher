@@ -497,7 +497,6 @@ static void bi_load_startup_mods(void) {
      * an existing but unsafe/invalid file fails closed and never falls back.
      */
     FILE *file = NULL;
-    bool using_user_order = false;
     const char *home = getenv("HOME");
     if (home != NULL && home[0] != '\0') {
         char activation_path[PATH_MAX];
@@ -527,7 +526,6 @@ static void bi_load_startup_mods(void) {
                 bi_host_log(&g_host_context, 0, "Could not open user MOD activation order stream");
                 return;
             }
-            using_user_order = true;
         } else if (errno != ENOENT) {
             bi_host_log(&g_host_context, 0, "Could not safely open user MOD activation order");
             return;
