@@ -29,12 +29,21 @@ final class ModMenuSnapshotTests: XCTestCase {
         let fileURL = directory.appendingPathComponent("activation.json")
         let controller = ModMenuActivationController(
             configurationURL: fileURL,
-            embeddedModIDs: ["org.example.hellomod"]
+            embeddedModIDs: ["org.example.hellomod"],
+            installedManifests: [
+                "org.example.hellomod": ModManifest(
+                    id: "org.example.hellomod", name: "HelloMod", version: "0.2.0"
+                )
+            ]
         )
 
         let saved = try controller.setEnabled(true, for: "org.example.hellomod")
         XCTAssertEqual(saved.enabledModIDs, ["org.example.hellomod"])
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
+        XCTAssertEqual(
+            try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
+            "org.example.hellomod\\n"
+        )
     }
 
     func testViewSelectionHandlerPersistsOnlyEmbeddedMODs() throws {
@@ -59,7 +68,8 @@ final class ModMenuSnapshotTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let controller = ModMenuActivationController(
             configurationURL: directory.appendingPathComponent("activation.json"),
-            embeddedModIDs: []
+            embeddedModIDs: [],
+            installedManifests: [:]
         )
 
         XCTAssertThrowsError(try controller.setEnabled(true, for: "org.example.external")) { error in
