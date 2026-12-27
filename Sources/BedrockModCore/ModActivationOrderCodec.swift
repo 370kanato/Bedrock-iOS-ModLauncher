@@ -51,9 +51,12 @@ public enum ModActivationOrderCodec {
             throw ModActivationOrderCodecError.invalidUTF8
         }
 
+        // Swift treats CRLF as one extended grapheme cluster, so normalize
+        // it before splitting on LF to match the byte-oriented C parser.
+        let normalizedText = text.replacingOccurrences(of: "\r\n", with: "\n")
         var result: [String] = []
         var seen = Set<String>()
-        for rawLine in text.split(separator: "\n", omittingEmptySubsequences: false) {
+        for rawLine in normalizedText.split(separator: "\n", omittingEmptySubsequences: false) {
             var line = String(rawLine)
             if line.hasSuffix("\r") { line.removeLast() }
             if line.isEmpty { continue }
