@@ -61,6 +61,9 @@
 - [x] Bootstrap main executableのFramework search RPATH有無をinspection reportに反映
 - [x] Nested Framework/dylib → app extension → main appの署名順序plan source追加（iOS IPA検査ではstandalone dylibを除外）
 - [x] MOD activation configの永続化・ON/OFF API
+- [x] ModMenuの選択からmanifest依存を解決し、dependency-first `activation-order.txt` をApplication Supportへatomic保存
+- [x] Bootstrap constructorがuser activation-orderを優先読込（O_NOFOLLOW / regular file / 8 KiB / ID・重複・32件・embedded Framework検査、空ファイルは全MOD無効、欠落時のみIPA内load-orderへfallback）
+- [x] 必須依存MODをOFFにできないようModMenu選択とeffective selectionを整合（テストソース追加・未実行）
 - [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
 - [x] signed IPA内のload-order.txtを検査するBootstrap load-order inspector（重複Framework ID / entry symbolも検証）
 - [x] C Bootstrap constructorのload-order自動起動・batch rollback・disable後の再enable source追加（iOS compile未確認）
