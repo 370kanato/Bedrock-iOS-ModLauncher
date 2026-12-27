@@ -585,6 +585,27 @@ static void bi_load_startup_mods(void) {
     }
 }
 
+uint32_t BIModBootstrapRegisteredCount(void) {
+    if (pthread_main_np() != 1) return 0;
+    return g_record_count;
+}
+
+BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info) {
+    if (pthread_main_np() != 1 || out_info == NULL ||
+        out_info->struct_size < sizeof(BIModRuntimeModInfo) ||
+        index >= g_record_count) {
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    const BIModLoadedRecord *record = &g_records[index];
+    if (record->registration == NULL) return BI_MOD_ERROR_INITIALIZATION;
+    const BIModDescriptor *descriptor = &record->registration->descriptor;
+    out_info->mod_id = descriptor->mod_id;
+    out_info->display_name = descriptor->display_name;
+    out_info->version = descriptor->version;
+    out_info->is_active = record->active ? 1u : 0u;
+    return BI_MOD_OK;
+}
+
 uint32_t BIModBootstrapLoadedCount(void) {
     if (pthread_main_np() != 1) return 0;
     uint32_t active_count = 0;
@@ -625,5 +646,7 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
 
 void BIModBootstrapDisableAll(void) {}
 uint32_t BIModBootstrapLoadedCount(void) { return 0; }
+uint32_t BIModBootstrapRegisteredCount(void) { return 0; }
+BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info) { (void)index; (void)out_info; return BI_MOD_ERROR_INITIALIZATION; }
 
 #endif
