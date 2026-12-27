@@ -98,7 +98,7 @@ public final class ModMenuActivationController {
             enabledModIDs: rootIDs,
             manifests: installedManifests
         )
-        guard ordered.count <= 32 else {
+        guard ordered.count <= ModActivationOrderCodec.maximumMODs else {
             throw ModMenuActivationError.tooManyRuntimeMods
         }
         for manifest in ordered where !embeddedModIDs.contains(manifest.id) {
@@ -106,8 +106,7 @@ public final class ModMenuActivationController {
         }
 
         let previous = try store.load()
-        let orderText = ordered.map(\.id).joined(separator: "\n")
-        let data = Data((orderText.isEmpty ? "" : orderText + "\n").utf8)
+        let data = try ModActivationOrderCodec.encode(dependencyFirstIDs: ordered.map(\.id))
         let manager = FileManager.default
         let hadPreviousOrder = manager.fileExists(atPath: activationOrderURL.path)
         let previousOrderData = try readExistingActivationOrder()
@@ -136,7 +135,9 @@ public final class ModMenuActivationController {
             enabledModIDs: rootIDs,
             manifests: installedManifests
         ).map(\.id)
-        guard ordered.count <= 32 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        guard ordered.count <= ModActivationOrderCodec.maximumMODs else {
+            throw ModMenuActivationError.tooManyRuntimeMods
+        }
         for id in ordered where !embeddedModIDs.contains(id) {
             throw ModMenuActivationError.dependencyNotEmbedded(id)
         }
@@ -155,7 +156,9 @@ public final class ModMenuActivationController {
             throw ModMenuActivationError.tooManyRuntimeMods
         }
         let data = try Data(contentsOf: activationOrderURL)
-        guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
+        guard data.count <= ModActivationOrderCodec.maximumBytes else {
+            throw ModMenuActivationError.tooManyRuntimeMods
+        }
         return data
     }
 
