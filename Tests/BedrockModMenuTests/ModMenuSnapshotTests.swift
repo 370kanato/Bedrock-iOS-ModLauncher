@@ -60,6 +60,25 @@ final class ModMenuSnapshotTests: XCTestCase {
         }
     }
 
+
+    func testEmbeddedMODCatalogAcceptsEmptyCatalogAndRejectsInvalidManifest() throws {
+        XCTAssertTrue(try EmbeddedModCatalog.decode(Data("[]".utf8)).isEmpty)
+
+        let invalidManifest = ModManifest(
+            schemaVersion: 2,
+            id: "org.example.invalid",
+            name: "Invalid",
+            version: "1.0.0"
+        )
+        let data = try JSONEncoder().encode([invalidManifest])
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(data)) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .invalidCatalog)
+        }
+        XCTAssertThrowsError(try EmbeddedModCatalog.decode(Data("{".utf8))) { error in
+            XCTAssertEqual(error as? EmbeddedModCatalogError, .invalidCatalog)
+        }
+    }
+
     func testBootstrapBridgeReturnsEmptySnapshotWhenNoMODsAreRegistered() {
         let snapshot = BootstrapSnapshotBridge.readSnapshot()
         XCTAssertTrue(snapshot.entries.isEmpty)
