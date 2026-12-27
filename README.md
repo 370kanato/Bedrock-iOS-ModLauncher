@@ -4,7 +4,7 @@
 
 このプロジェクトは、技術的にネイティブMODを動かすことだけが目的ではありません。拡張性や遊び方の選択肢が限られがちなMinecraft統合版プレイヤーの不自由を減らし、統合版でもより自由に遊べる環境を作ることを目指します。プレイヤーを置き去りにせず、安全性・互換性・導入のしやすさも含めて「統合版勢を救う」ための基盤を作ります。
 
-## 現状（2026-12-26）
+## 現状（2026-12-27）
 
 **通常の非脱獄iOSで、独立ランチャーから別アプリのMinecraftプロセス内へ任意のネイティブMODをロードする、公開・公式・再現可能な経路はまだ確認できていません。** ローダー実装と並行して、IPA加工・署名条件の成立性を調べています。
 
@@ -12,6 +12,12 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 
 「iOSでは絶対に不可能」と断定しているわけではありません。Decryptonite 0.8.44は購入済みIPAのiPhone上での取得・復号をうたいますが、closed-source public betaでiOS 27.2.1 / Minecraftでは未検証です。BuildBoxは.debからFramework / bundleを注入して署名する機能をうたい、Apple ID署名にも対応しますが、公開ソースがなくMinecraft向けFramework bundle形式は未検証です。FairPlayedの標準手順はMac/Xcodeを必要とします。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
 
+### 直近の実装状態
+
+- GitHub Actions run #6では、当時のmain commitでSwift testsとBootstrap / ModMenu / HelloMod framework buildが成功した。
+- その後のModMenu catalog・presentation・Bootstrap diagnostic追加はPR #4で作業中。PR headのApple SDK build / XCTestはまだ未実行。
+- BedrockModMenu.frameworkのbuild workflowにはcatalog resource同梱を追加済み。Minecraft IPAへのframework配置・再署名・Minecraft側の呼び出し元・ゲーム内UI entry pointは未実証。
+- Bootstrapのstartup breadcrumbは Documents/BedrockIOSMods/bootstrap-status.txt に出力する設計。実機での出力は未確認。
 ## 目標
 - Minecraft Bedrockを実際に起動する
 - ゲームプロセス内でネイティブMODを実行する
