@@ -15,6 +15,12 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(snapshot.failedCount, 1)
     }
 
+    func testBootstrapBridgeReturnsEmptySnapshotWhenNoMODsAreRegistered() {
+        let snapshot = BootstrapSnapshotBridge.readSnapshot()
+        XCTAssertTrue(snapshot.entries.isEmpty)
+        XCTAssertEqual(snapshot.activeCount, 0)
+    }
+
     func testEmptySnapshotHasZeroCounts() {
         let snapshot = ModMenuSnapshot(entries: [])
         XCTAssertTrue(snapshot.entries.isEmpty)
