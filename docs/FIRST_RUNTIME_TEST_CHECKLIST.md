@@ -9,8 +9,8 @@
 - Minecraftの作業用コピーにはBootstrap Frameworkへのload commandが追加済み。
 - 作業用IPAはLiveContainerへ取り込めて、Minecraftのタイトル画面まで起動する。
 - タイトル画面表示だけでは、Bootstrapのdyldロード・constructor実行・MOD callback実行は証明されない。
-- HelloMod 0.2.0のソースは `Examples/HelloMod/HelloMod.c`。ログに加え、MOD専用データフォルダへcallback記録を残す設計。Framework ZIPは次回の手動Actions実行で再生成が必要。
-- HelloModはGitHub Actions上でad-hoc署名されたもの。Minecraftと同じTeam IDで再署名されるまでは、Minecraftへ組み込んで実機テストしてはいけない。
+- HelloMod 0.2.0のソースは `Examples/HelloMod/HelloMod.c`。run #59でarm64 Frameworkを診断IPAへ同梱した。callbackの実機到達は未確認。
+- run #59の診断IPAと内包Frameworkはad-hoc署名。端末インストール用のユーザー署名ではなく、Minecraftと同じTeam IDで再署名されるまではMinecraftへ組み込んで実機テストしてはいけない。
 - BIModAPIはDRAFT ONLY。HelloMod 0.2.0はログと診断ファイルを出すだけで、Minecraftのゲーム状態や描画・入力・ワールドデータを変更しない。
 
 ## 受け入れゲート
@@ -47,7 +47,7 @@ Gate E/Fのログが取れない場合、タイトル画面が表示されても
 
 ## 次に必要な未解決作業
 
-- HelloMod 0.2.0のソースを使ったFramework artifactを手動Actionsで再生成する（Actions実行はユーザーとタイミングを合わせて一度だけ）。
+- run #59の診断IPAをユーザー管理の署名アプリで再署名し、元アプリと分離した診断アプリとしてインストール・起動できるか確認する。秘密鍵やP12は共有しない。
 
 - 実際のMinecraft作業コピーから、署名済みアプリbundleのTeam ID / entitlement / provisioning条件を読み取り、手元のSideStore環境で同一Team ID署名が可能か確認する。
 - 無害な診断用アプリで、Framework bundleの追加・再署名・インストール・実行を先に通す。
