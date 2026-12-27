@@ -2,9 +2,94 @@ import Foundation
 import BedrockBootstrap
 import BedrockModCore
 
+
+public enum EmbeddedModCatalogError: Error, Equatable {
+    case missingCatalog
+    case unsafeCatalog
+    case catalogTooLarge
+    case tooManyMODs
+    case duplicateMODID(String)
+    case invalidCatalog
+}
+
+/// Reads the signed, IPA-embedded manifest catalog at
+/// `BedrockIOSMods/catalog.json`. The catalog is metadata only: a manifest
+/// never authorizes loading a Framework that is not separately embedded and validated.
+public enum EmbeddedModCatalog {
+    public static let maximumBytes = 64 * 1024
+    public static let maximumMODs = 32
+
+    public static func load(from bundle: Bundle = .main) throws -> [ModManifest] {
+        guard let url = bundle.url(
+            forResource: "catalog",
+            withExtension: "json",
+            subdirectory: "BedrockIOSMods"
+        ) else {
+            throw EmbeddedModCatalogError.missingCatalog
+        }
+
+        let attributes: [FileAttributeKey: Any]
+        do {
+            attributes = try FileManager.default.attributesOfItem(atPath: url.path)
+        } catch {
+            throw EmbeddedModCatalogError.unsafeCatalog
+        }
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? NSNumber,
+              size.uint64Value <= UInt64(maximumBytes) else {
+            throw EmbeddedModCatalogError.unsafeCatalog
+        }
+
+        let data: Data
+        do {
+            data = try Data(contentsOf: url, options: [.mappedIfSafe])
+        } catch {
+            throw EmbeddedModCatalogError.invalidCatalog
+        }
+        return try decode(data)
+    }
+
+    public static func decode(_ data: Data) throws -> [ModManifest] {
+        guard data.count <= maximumBytes else {
+            throw EmbeddedModCatalogError.catalogTooLarge
+        }
+
+        let manifests: [ModManifest]
+        do {
+            manifests = try JSONDecoder().decode([ModManifest].self, from: data)
+        } catch {
+            throw EmbeddedModCatalogError.invalidCatalog
+        }
+        guard manifests.count <= maximumMODs else {
+            throw EmbeddedModCatalogError.tooManyMODs
+        }
+
+        var catalog: [String: ModManifest] = [:]
+        for manifest in manifests {
+            guard catalog[manifest.id] == nil else {
+                throw EmbeddedModCatalogError.duplicateMODID(manifest.id)
+            }
+            catalog[manifest.id] = manifest
+        }
+        do {
+            try ModManifestValidator.validateCatalog(catalog)
+        } catch {
+            throw EmbeddedModCatalogError.invalidCatalog
+        }
+
+        return manifests.sorted { $0.id < $1.id }
+    }
+}
+
 /// Reads the Bootstrap registry on the process main thread and copies all borrowed
 /// C strings into Swift-owned values before returning to the caller.
 public enum BootstrapSnapshotBridge {
+    /// Loads the signed bundle catalog and merges it with the current runtime registry.
+    public static func readBundleSnapshot(from bundle: Bundle = .main) throws -> ModMenuSnapshot {
+        let manifests = try EmbeddedModCatalog.load(from: bundle)
+        return readSnapshot(embeddedManifests: manifests)
+    }
+
     /// Combines the embedded IPA catalog with the runtime registry.
     ///
     /// A catalog entry absent from the registry is shown as unavailable, not failed:
