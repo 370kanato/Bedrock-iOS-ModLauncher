@@ -18,6 +18,10 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - その後のModMenu catalog・presentation・Bootstrap diagnostic追加はPR #4で作業中。PR headのApple SDK build / XCTestはまだ未実行。
 - BedrockModMenu.frameworkのbuild workflowにはcatalog resource同梱を追加済み。Minecraft IPAへのframework配置・再署名・Minecraft側の呼び出し元・ゲーム内UI entry pointは未実証。
 - Bootstrapのstartup breadcrumbは Documents/BedrockIOSMods/bootstrap-status.txt に出力する設計。実機での出力は未確認。
+## 最初の配布版
+
+最初の配布版の範囲・合格条件・未対応機能は [v0.1.0 最初の配布版計画](docs/FIRST_RELEASE_PLAN.md) を参照。Minecraft内ModMenuとMinecraft IPAへの自動注入・再署名は未完成であり、検証前に完成版として配布しない。
+
 ## 目標
 - Minecraft Bedrockを実際に起動する
 - ゲームプロセス内でネイティブMODを実行する
