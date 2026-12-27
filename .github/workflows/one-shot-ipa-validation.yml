@@ -39,6 +39,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m py_compile tools/macho_preflight.py
+          python3 -m py_compile tools/macho_patch_load_command.py
+          python3 -m unittest discover -s tests -p 'test_*.py'
 
       - name: Run Swift package tests
         run: |
