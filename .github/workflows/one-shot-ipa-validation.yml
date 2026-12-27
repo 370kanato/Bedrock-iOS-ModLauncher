@@ -9,6 +9,7 @@ on:
       - "Sources/BedrockBootstrap/**"
       - "Package.swift"
       - "Tests/**"
+      - "tests/**"
       - "BedrockBootstrap.xcodeproj/**"
       - "prototype/**"
       - "tools/**"
@@ -17,8 +18,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: one-shot-ios-ipa-validation
-  cancel-in-progress: true
+  group: one-shot-ios-ipa-validation-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   validate-and-package:
