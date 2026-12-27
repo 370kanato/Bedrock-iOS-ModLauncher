@@ -683,7 +683,7 @@ static void bi_write_bootstrap_status(const char *message) {
     if (n <= 0 || (size_t)n >= sizeof(path)) return;
     FILE *file = fopen(path, "a");
     if (file == NULL) return;
-    fprintf(file, "%s\\n", message);
+    fprintf(file, "%s\n", message);
     fclose(file);
     chmod(path, 0600);
 }
