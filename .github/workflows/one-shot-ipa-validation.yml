@@ -35,6 +35,7 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      # Validate the report parser and copy-only load-command patcher before the iOS build.
       - name: Validate read-only Mach-O report tool
         run: |
           set -euo pipefail
