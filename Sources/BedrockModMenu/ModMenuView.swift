@@ -53,7 +53,8 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 #if canImport(SwiftUI)
 /// Runtime state is read-only. The switches only save a next-launch selection;
 /// they never claim to hot-toggle a MOD in the running game.
-@available(macOS 10.15, *)
+/// The package's macOS test build supports the SwiftUI APIs used below from macOS 12.
+@available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Void)?
