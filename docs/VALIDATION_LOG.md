@@ -4,6 +4,13 @@
 
 このファイルは実行した検証と未実施の検証を分けて記録する。
 
+## 2026-12-27 追加（未実行）
+
+- 手動workflow `.github/workflows/build-hello-mod.yml` に `swift test` とiOS SDK / arm64 / C11 / `-Werror=incompatible-function-pointer-types` を使うBootstrap構文検査を集約。Bootstrap compile stepの重複を除去。
+- このworkflowは `workflow_dispatch` 専用。今回の編集ではActionsを起動していない。次回の一度の実行でSwiftテスト、Bootstrap compile、HelloMod build/export/signature検査をまとめて確認する。
+- [初回実機MOD runtime検証チェックリスト](FIRST_RUNTIME_TEST_CHECKLIST.md) を追加。constructor / load-order / Framework解決 / MOD callbacks / ゲーム内APIの合格条件を分離。
+- 未確認のままの項目: iOS SDKでのBootstrap compile、今回のSwift package tests、Minecraftと同じTeam IDでの署名、Minecraft上でのBootstrap constructor、HelloMod callback、ゲーム内API hook。
+
 ## 実施済み
 
 | 対象 | 検証 | 結果 | 範囲 |
