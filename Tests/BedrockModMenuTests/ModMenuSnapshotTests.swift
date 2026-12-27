@@ -42,7 +42,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.hellomod\\n"
+            "org.example.hellomod\n"
         )
     }
 
@@ -52,7 +52,12 @@ final class ModMenuSnapshotTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: directory) }
         let controller = ModMenuActivationController(
             configurationURL: directory.appendingPathComponent("activation.json"),
-            embeddedModIDs: ["org.example.hellomod"]
+            embeddedModIDs: ["org.example.hellomod"],
+            installedManifests: [
+                "org.example.hellomod": ModManifest(
+                    id: "org.example.hellomod", name: "HelloMod", version: "0.2.0"
+                )
+            ]
         )
 
         let handler = controller.selectionChangeHandler()
@@ -60,6 +65,28 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
         XCTAssertThrowsError(try handler("org.example.notembedded", true))
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
+    }
+
+    func testActivationOrderIncludesDependenciesBeforeSelectedMOD() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.0.0")
+        let addon = ModManifest(
+            id: "org.example.addon", name: "Addon", version: "1.2.0",
+            dependencies: [ModDependency(id: core.id, version: ">=1.0.0")]
+        )
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: [core.id, addon.id],
+            installedManifests: [core.id: core, addon.id: addon]
+        )
+
+        try controller.setEnabled(true, for: addon.id)
+        XCTAssertEqual(
+            try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
+            "org.example.core\\norg.example.addon\\n"
+        )
     }
 
     func testActivationControllerRejectsMODNotEmbeddedInIPA() throws {
