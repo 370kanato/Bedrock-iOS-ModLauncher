@@ -141,6 +141,22 @@ jobs:
           xcrun --sdk iphoneos lipo -archs "$HELLO/HelloMod"
           unzip -l "$GITHUB_WORKSPACE/BedrockBootstrap-diagnostic-unsigned.ipa"
 
+      - name: Archive unsigned Bootstrap Framework for app integration
+        run: |
+          set -euo pipefail
+          FRAMEWORK="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos/BedrockBootstrap.framework"
+          test -f "$FRAMEWORK/Info.plist"
+          test -x "$FRAMEWORK/BedrockBootstrap"
+          ditto -c -k --sequesterRsrc --keepParent "$FRAMEWORK" "$GITHUB_WORKSPACE/BedrockBootstrap.framework.zip"
+
+      - name: Upload unsigned Bootstrap Framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockBootstrap-framework
+          path: BedrockBootstrap.framework.zip
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload diagnostic IPA
         uses: actions/upload-artifact@v4
         with:
