@@ -12,6 +12,14 @@ struct FrameworkReport: Encodable {
     let inspectionError: String?
 }
 
+struct SliceReadinessReport: Encodable {
+    let architecture: String
+    let encrypted: Bool
+    let headerPaddingBytes: Int
+    let requiredLoadCommandBytes: Int
+    let hasHeaderRoom: Bool
+}
+
 struct IPAInspectionReport: Encodable {
     let schemaVersion: Int
     let inputFileName: String
