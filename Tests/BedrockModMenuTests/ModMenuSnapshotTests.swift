@@ -133,6 +133,29 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: controller.activationOrderURL.path))
     }
 
+    func testActivationControllerRejectsSymlinkedOrderFile() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let target = directory.appendingPathComponent("target.txt")
+        try Data("preserve".utf8).write(to: target)
+        let order = directory.appendingPathComponent("activation-order.txt")
+        try FileManager.default.createSymbolicLink(at: order, withDestinationURL: target)
+        let manifest = ModManifest(id: "org.example.hellomod", name: "HelloMod", version: "0.2.0")
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: [manifest.id],
+            installedManifests: [manifest.id: manifest]
+        )
+
+        XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
+        }
+        XCTAssertEqual(try Data(contentsOf: target), Data("preserve".utf8))
+        XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)
+    }
+
     func testActivationControllerRejectsMODNotEmbeddedInIPA() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
