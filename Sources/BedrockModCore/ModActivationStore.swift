@@ -140,7 +140,21 @@ public final class ModActivationStore {
             throw ModActivationStoreError.configurationTooLarge
         }
         let hadPreviousFile = fileManager.fileExists(atPath: fileURL.path)
-        let previousData = hadPreviousFile ? try Data(contentsOf: fileURL) : nil
+        let previousData: Data?
+        if hadPreviousFile {
+            let attributes = try fileManager.attributesOfItem(atPath: fileURL.path)
+            guard let size = attributes[.size] as? NSNumber,
+                  size.uint64Value <= UInt64(Self.maximumConfigurationBytes) else {
+                throw ModActivationStoreError.configurationTooLarge
+            }
+            let existing = try Data(contentsOf: fileURL)
+            guard existing.count <= Self.maximumConfigurationBytes else {
+                throw ModActivationStoreError.configurationTooLarge
+            }
+            previousData = existing
+        } else {
+            previousData = nil
+        }
         do {
             try data.write(to: fileURL, options: [.atomic])
             try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
