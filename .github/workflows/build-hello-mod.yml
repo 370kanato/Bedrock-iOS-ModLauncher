@@ -1,0 +1,146 @@
+name: Build Hello MOD framework (manual)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hello-mod-framework-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 8
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Confirm Apple toolchain
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build minimal arm64 MOD framework
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$RUNNER_TEMP/HelloMod.framework"
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          mkdir -p "$ROOT"
+
+          cat > "$RUNNER_TEMP/HelloMod.c" <<'EOF'
+          #include "BIModAPI.h"
+
+          static const BIModHostAPI *g_host_api = 0;
+
+          static BIModResult hello_load(BIModInstance *instance,
+                                        const BIModHostAPI *host,
+                                        void **mod_state) {
+              (void)instance;
+              if (mod_state != 0) *mod_state = 0;
+              g_host_api = host;
+              if (host != 0 && host->log != 0) {
+                  host->log(host->user_data, 1, "[HelloMod] load callback reached");
+              }
+              return BI_MOD_OK;
+          }
+
+          static BIModResult hello_enable(BIModInstance *instance, void *mod_state) {
+              (void)instance;
+              (void)mod_state;
+              if (g_host_api != 0 && g_host_api->log != 0) {
+                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] enable callback reached");
+              }
+              return BI_MOD_OK;
+          }
+
+          static void hello_disable(BIModInstance *instance, void *mod_state) {
+              (void)instance;
+              (void)mod_state;
+              if (g_host_api != 0 && g_host_api->log != 0) {
+                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] disable callback reached");
+              }
+          }
+
+          static void hello_unload(BIModInstance *instance, void *mod_state) {
+              (void)instance;
+              (void)mod_state;
+              if (g_host_api != 0 && g_host_api->log != 0) {
+                  g_host_api->log(g_host_api->user_data, 1, "[HelloMod] unload callback reached");
+              }
+              g_host_api = 0;
+          }
+
+          static const BIModRegistration g_registration = {
+              .struct_size = sizeof(BIModRegistration),
+              .descriptor = {
+                  .struct_size = sizeof(BIModDescriptor),
+                  .abi_major = BI_MOD_ABI_MAJOR,
+                  .abi_minor = BI_MOD_ABI_MINOR,
+                  .mod_id = "org.bedrockios.hellomod",
+                  .version = "0.1.0",
+                  .display_name = "Hello MOD (diagnostic)"
+              },
+              .callbacks = {
+                  .struct_size = sizeof(BIModCallbacks),
+                  .load = hello_load,
+                  .enable = hello_enable,
+                  .disable = hello_disable,
+                  .unload = hello_unload
+              }
+          };
+
+          __attribute__((visibility("default")))
+          const BIModRegistration *BIModGetRegistration(void) {
+              return &g_registration;
+          }
+          EOF
+
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=15.0 \
+            -std=c11 \
+            -fvisibility=hidden \
+            -I "$GITHUB_WORKSPACE/include" \
+            -dynamiclib \
+            -Wl,-install_name,@rpath/HelloMod.framework/HelloMod \
+            "$RUNNER_TEMP/HelloMod.c" \
+            -o "$ROOT/HelloMod"
+
+          cat > "$ROOT/Info.plist" <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleDevelopmentRegion</key><string>en</string>
+            <key>CFBundleExecutable</key><string>HelloMod</string>
+            <key>CFBundleIdentifier</key><string>org.bedrockios.hellomod</string>
+            <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+            <key>CFBundleName</key><string>HelloMod</string>
+            <key>CFBundlePackageType</key><string>FMWK</string>
+            <key>CFBundleShortVersionString</key><string>0.1.0</string>
+            <key>CFBundleVersion</key><string>1</string>
+            <key>MinimumOSVersion</key><string>15.0</string>
+            <key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+          </dict></plist>
+          EOF
+
+          codesign --force --sign - --timestamp=none "$ROOT"
+          codesign --verify --strict --verbose=2 "$ROOT"
+          test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/HelloMod")" = "arm64"
+          xcrun --sdk iphoneos nm -gU "$ROOT/HelloMod" | grep -F '_BIModGetRegistration'
+          xcrun --sdk iphoneos otool -L "$ROOT/HelloMod"
+
+          ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
+
+      - name: Upload framework artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HelloMod-framework
+          path: HelloMod-framework.zip
+          if-no-files-found: error
+          retention-days: 3
