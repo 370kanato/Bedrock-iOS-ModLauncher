@@ -104,7 +104,7 @@
         : @"診断情報なし";
     self.detailLabel.text = count > 0
         ? @"Bootstrapが同梱HelloMod.frameworkをロードし、load / enableコールバックが成功しました。Minecraft内部で動作している意味ではありません。"
-        : [NSString stringWithFormat:@"有効なMODはありません。再読み込みでロードし、停止でdisable / unloadを実行できます。\\n\\n直近の診断: %@", diagnostic];
+        : [NSString stringWithFormat:@"有効なMODはありません。再読み込みでロードし、停止でdisable / unloadを実行できます。\n\n直近の診断: %@", diagnostic];
 }
 
 - (void)disableTestMod {
@@ -119,7 +119,7 @@
     if (result != BI_MOD_OK) {
         const char *lastError = BIModBootstrapLastErrorMessage();
         NSString *diagnostic = lastError != NULL ? [NSString stringWithUTF8String:lastError] : @"詳細なし";
-        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d\\n原因: %@", (int)result, diagnostic];
+        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d\n原因: %@", (int)result, diagnostic];
     }
 }
 
