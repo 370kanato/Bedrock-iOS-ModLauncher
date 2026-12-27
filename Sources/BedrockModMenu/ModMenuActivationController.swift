@@ -150,6 +150,10 @@ public final class ModMenuActivationController {
         guard values.isSymbolicLink != true, values.isRegularFile == true else {
             throw ModMenuActivationError.unsafeActivationOrderFile
         }
+        let attributes = try manager.attributesOfItem(atPath: activationOrderURL.path)
+        guard let size = attributes[.size] as? NSNumber, size.uint64Value <= 8192 else {
+            throw ModMenuActivationError.tooManyRuntimeMods
+        }
         let data = try Data(contentsOf: activationOrderURL)
         guard data.count <= 8192 else { throw ModMenuActivationError.tooManyRuntimeMods }
         return data
