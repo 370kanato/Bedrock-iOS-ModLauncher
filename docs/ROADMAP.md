@@ -117,7 +117,7 @@
 - [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）
 - [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）
 - [x] IPA内蔵MOD manifest catalog resource形式・サンプル・署名済みBundleからの安全な読込providerと検証test sourceを追加（XCTest未実行、IPAへのresource配置は未実装）
-- [x] catalog / runtime registry / activation controllerを結ぶModMenu composition factoryを実装（Minecraft側の呼び出し元は未特定）
+- [x] catalog / runtime registry / activation controllerを結ぶModMenu composition factoryと、可視のhost UIViewControllerを明示的に受け取るpresentation APIを実装（Minecraft側の呼び出し元は未特定）
 - [x] iOS arm64 ModMenu framework build workflowへcatalog resourceを同梱し、framework自身のBundleから読むよう修正（Actions未実行）
 - [x] Bootstrapのmain-queue startup到達・load-order結果をDocuments/BedrockIOSMods/bootstrap-status.txtへ安全に記録するdiagnostic breadcrumbを追加（未実機検証）
 - [ ] catalog.jsonをMinecraft IPAへ配置し、Minecraft側からcomposition factoryを安全に呼び出す入口を実証
