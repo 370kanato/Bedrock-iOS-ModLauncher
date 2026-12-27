@@ -107,7 +107,7 @@
 - [ ] ModActivationStoreと依存解決を接続し、選択MODのload-orderを出力
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
-- [ ] IPA内蔵ModMenu Frameworkを実装（registry API接続後）\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（build未実行）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
