@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(SwiftUI)
+import SwiftUI
+#endif
 
 public enum ModMenuRuntimeState: String, Codable, Equatable, Sendable {
     case active
@@ -48,8 +51,6 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 }
 
 #if canImport(SwiftUI)
-import SwiftUI
-
 /// Read-only first UI slice. Runtime data must be supplied by the Bootstrap bridge;
 /// this view does not guess that a packaged MOD has actually loaded.
 public struct ModMenuView: View {
