@@ -33,6 +33,9 @@ void BIModBootstrapDisableAll(void);
 
 uint32_t BIModBootstrapLoadedCount(void);
 
+/* Returns the most recent loader diagnostic. The returned string is host-owned. */
+const char *BIModBootstrapLastErrorMessage(void);
+
 #ifdef __cplusplus
 }
 #endif
