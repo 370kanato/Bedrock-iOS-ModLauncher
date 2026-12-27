@@ -623,13 +623,11 @@ static void bi_load_startup_mods(void) {
 
     while (fgets(line, sizeof(line), file) != NULL) {
         size_t length = strlen(line);
-        if (length > 0 && line[length - 1] != '
-' && !feof(file)) {
+        if (length > 0 && line[length - 1] != '\n' && !feof(file)) {
             valid = false;
             break;
         }
-        while (length > 0 && (line[length - 1] == '
-' || line[length - 1] == '\r')) {
+        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
             line[--length] = '\0';
         }
         if (length == 0) continue;
