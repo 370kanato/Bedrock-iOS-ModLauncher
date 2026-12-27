@@ -245,13 +245,17 @@ static BIModResult bi_activate_record(BIModLoadedRecord *record) {
     }
     const BIModCallbacks *callbacks = &record->registration->callbacks;
     void *mod_state = NULL;
-    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.load.begin");\n    BIModResult result = callbacks->load(&record->instance, &g_host_api, &mod_state);\n    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.load.%{public}s", result == BI_MOD_OK ? "success" : "failed");
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.load.begin");
+    BIModResult result = callbacks->load(&record->instance, &g_host_api, &mod_state);
+    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.load.%{public}s", result == BI_MOD_OK ? "success" : "failed");
     if (result != BI_MOD_OK) {
         bi_set_last_error("MOD load callback returned an error");
         if (mod_state != NULL) callbacks->unload(&record->instance, mod_state);
         return result;
     }
-    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.enable.begin");\n    result = callbacks->enable(&record->instance, mod_state);\n    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.enable.%{public}s", result == BI_MOD_OK ? "success" : "failed");
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.enable.begin");
+    result = callbacks->enable(&record->instance, mod_state);
+    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.enable.%{public}s", result == BI_MOD_OK ? "success" : "failed");
     if (result != BI_MOD_OK) {
         bi_set_last_error("MOD enable callback returned an error");
         callbacks->unload(&record->instance, mod_state);
@@ -328,7 +332,9 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, frameworkURL);
     if (bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
     /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
-    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=framework.lookup.begin");\n    void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));\n    os_log_with_type(OS_LOG_DEFAULT, symbol ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=framework.lookup.%{public}s", symbol ? "success" : "failed");
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=framework.lookup.begin");
+    void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
+    os_log_with_type(OS_LOG_DEFAULT, symbol ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=framework.lookup.%{public}s", symbol ? "success" : "failed");
     if (symbol == NULL) {
         bi_set_last_error("BIModGetRegistration export was not found in Framework executable");
         CFRelease(bundle);
@@ -617,11 +623,13 @@ static void bi_load_startup_mods(void) {
 
     while (fgets(line, sizeof(line), file) != NULL) {
         size_t length = strlen(line);
-        if (length > 0 && line[length - 1] != '\n' && !feof(file)) {
+        if (length > 0 && line[length - 1] != '
+' && !feof(file)) {
             valid = false;
             break;
         }
-        while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r')) {
+        while (length > 0 && (line[length - 1] == '
+' || line[length - 1] == '\r')) {
             line[--length] = '\0';
         }
         if (length == 0) continue;
@@ -682,7 +690,8 @@ uint32_t BIModBootstrapLoadedCount(void) {
 
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
-    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=bootstrap.main_queue.reached");\n    bi_load_startup_mods();
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=bootstrap.main_queue.reached");
+    bi_load_startup_mods();
 }
 
 __attribute__((constructor))
