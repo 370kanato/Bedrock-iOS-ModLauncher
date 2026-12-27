@@ -28,7 +28,7 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL);
 /* Loads a dependency-first sequence. If any load fails, MODs activated by this call are rolled back. */
 BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs, uint32_t count);
 
-/* Disables and unloads MOD callbacks in reverse load order. Framework mappings are retained for re-enable. */
+/* Calls MOD disable/unload callbacks in reverse load order. Framework executable mappings remain retained by CFBundle; no image-unmap guarantee is made. MODs must satisfy the lifecycle quiescence contract in BIModAPI.h. */
 void BIModBootstrapDisableAll(void);
 
 uint32_t BIModBootstrapLoadedCount(void);
