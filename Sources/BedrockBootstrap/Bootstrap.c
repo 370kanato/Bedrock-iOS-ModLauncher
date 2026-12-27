@@ -692,6 +692,19 @@ static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
     bi_write_bootstrap_status("MAIN_QUEUE_REACHED");
     bi_load_startup_mods();
+    char count_status[96];
+    int written = snprintf(count_status, sizeof(count_status),
+                           "REGISTERED_MOD_COUNT=%u",
+                           (unsigned)BIModBootstrapRegisteredCount());
+    if (written > 0 && (size_t)written < sizeof(count_status)) {
+        bi_write_bootstrap_status(count_status);
+    }
+    written = snprintf(count_status, sizeof(count_status),
+                       "ACTIVE_MOD_COUNT=%u",
+                       (unsigned)BIModBootstrapLoadedCount());
+    if (written > 0 && (size_t)written < sizeof(count_status)) {
+        bi_write_bootstrap_status(count_status);
+    }
     bi_write_bootstrap_status("STARTUP_MOD_SCAN_FINISHED");
 }
 
