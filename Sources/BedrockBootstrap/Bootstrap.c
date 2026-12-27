@@ -40,6 +40,12 @@ static struct BIModHostContext g_host_context = {0};
 static BIModLoadedRecord g_records[BI_BOOTSTRAP_MAX_MODS];
 static uint32_t g_record_count = 0;
 static bool g_registry_mutating = false;
+static char g_last_error[256] = "No load attempt yet";
+
+static void bi_set_last_error(const char *message) {
+    if (message == NULL) message = "Unknown loader error";
+    (void)snprintf(g_last_error, sizeof(g_last_error), "%s", message);
+}
 
 static bool bi_valid_mod_id(const char *value);
 
@@ -216,11 +222,13 @@ static BIModResult bi_activate_record(BIModLoadedRecord *record) {
     void *mod_state = NULL;
     BIModResult result = callbacks->load(&record->instance, &g_host_api, &mod_state);
     if (result != BI_MOD_OK) {
+        bi_set_last_error("MOD load callback returned an error");
         if (mod_state != NULL) callbacks->unload(&record->instance, mod_state);
         return result;
     }
     result = callbacks->enable(&record->instance, mod_state);
     if (result != BI_MOD_OK) {
+        bi_set_last_error("MOD enable callback returned an error");
         callbacks->unload(&record->instance, mod_state);
         return result;
     }
@@ -240,7 +248,10 @@ static void bi_disable_record(BIModLoadedRecord *record) {
 }
 
 static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
-    if (frameworkURL == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
+    if (frameworkURL == NULL) {
+        bi_set_last_error("Framework URL argument is NULL");
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
 
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
@@ -253,13 +264,19 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     bool paths_ok = bi_copy_url_path(frameworks_url, frameworks_path, sizeof(frameworks_path)) &&
                     bi_copy_url_path(frameworkURL, candidate_path, sizeof(candidate_path));
     CFRelease(frameworks_url);
-    if (!paths_ok || !bi_is_direct_framework_child(frameworks_path, candidate_path)) {
+    if (!paths_ok) {
+        bi_set_last_error("Could not resolve Frameworks or candidate URL path");
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    if (!bi_is_direct_framework_child(frameworks_path, candidate_path)) {
+        bi_set_last_error("Candidate is not a direct .framework child of the app Frameworks directory");
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
     struct stat item_stat;
     if (lstat(candidate_path, &item_stat) != 0 ||
         !S_ISDIR(item_stat.st_mode) || S_ISLNK(item_stat.st_mode)) {
+        bi_set_last_error("Framework path is missing, not a directory, or is a symlink");
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
@@ -267,7 +284,10 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     for (uint32_t index = 0; index < g_record_count; index++) {
         BIModLoadedRecord *record = &g_records[index];
         if (record->framework_url != NULL && CFEqual(record->framework_url, frameworkURL)) {
-            if (record->active) return BI_MOD_ERROR_INVALID_ARGUMENT;
+            if (record->active) {
+                bi_set_last_error("Framework is already loaded and active");
+                return BI_MOD_ERROR_INVALID_ARGUMENT;
+            }
             return bi_activate_record(record);
         }
     }
@@ -279,6 +299,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
     void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
     if (symbol == NULL) {
+        bi_set_last_error("BIModGetRegistration export was not found in Framework executable");
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -287,6 +308,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     BIModGetRegistrationFunction get_registration = (BIModGetRegistrationFunction)symbol;
     const BIModRegistration *registration = get_registration();
     if (registration == NULL || registration->struct_size < sizeof(BIModRegistration)) {
+        bi_set_last_error("Registration pointer is NULL or registration struct is too small");
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -300,12 +322,18 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
         !bi_valid_string(descriptor->display_name) ||
         callbacks->load == NULL || callbacks->enable == NULL ||
         callbacks->disable == NULL || callbacks->unload == NULL) {
+        bi_set_last_error("Descriptor/callback struct size, strings, or required callback validation failed");
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
-    if (!bi_valid_mod_id(descriptor->mod_id) ||
-        !bi_bundle_identifier_matches(bundle, descriptor->mod_id)) {
+    if (!bi_valid_mod_id(descriptor->mod_id)) {
+        bi_set_last_error("MOD ID format is invalid");
+        CFRelease(bundle);
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    if (!bi_bundle_identifier_matches(bundle, descriptor->mod_id)) {
+        bi_set_last_error("Framework CFBundleIdentifier does not match descriptor mod_id");
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -316,6 +344,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
         return BI_MOD_ERROR_UNSUPPORTED_ABI;
     }
     if (bi_has_any_id(descriptor->mod_id)) {
+        bi_set_last_error("A MOD with this mod_id is already registered");
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -342,10 +371,19 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
 
 BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
     /* Reject callback-driven reentrancy while a registry mutation is in progress. */
-    if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
+    if (pthread_main_np() != 1) {
+        bi_set_last_error("Loader must be called on the process main thread");
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    if (g_registry_mutating) {
+        bi_set_last_error("Reentrant loader call rejected during a MOD callback");
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    bi_set_last_error("Load started");
     g_registry_mutating = true;
     BIModResult result = bi_load_framework(frameworkURL);
     g_registry_mutating = false;
+    if (result == BI_MOD_OK) bi_set_last_error("MOD loaded and enabled successfully");
     return result;
 }
 
@@ -585,6 +623,10 @@ static void bi_load_startup_mods(void) {
     }
 }
 
+const char *BIModBootstrapLastErrorMessage(void) {
+    return g_last_error;
+}
+
 uint32_t BIModBootstrapLoadedCount(void) {
     if (pthread_main_np() != 1) return 0;
     uint32_t active_count = 0;
@@ -625,5 +667,6 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
 
 void BIModBootstrapDisableAll(void) {}
 uint32_t BIModBootstrapLoadedCount(void) { return 0; }
+const char *BIModBootstrapLastErrorMessage(void) { return "Bootstrap is unavailable on this platform"; }
 
 #endif
