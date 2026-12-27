@@ -76,13 +76,17 @@ public struct ModMenuView: View {
         NavigationView {
             List {
                 Section {
-                    HStack {
-                        summary("Active now", value: snapshot.activeCount)
-                        Spacer()
-                        summary("Inactive", value: snapshot.inactiveCount)
-                        Spacer()
-                        summary("Failed", value: snapshot.failedCount)
-                        summary("Not registered", value: snapshot.unavailableCount)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            summary("Active now", value: snapshot.activeCount)
+                            Spacer()
+                            summary("Inactive", value: snapshot.inactiveCount)
+                        }
+                        HStack {
+                            summary("Failed", value: snapshot.failedCount)
+                            Spacer()
+                            summary("Not registered", value: snapshot.unavailableCount)
+                        }
                     }
                 }
                 Section("Native MODs") {
