@@ -9,7 +9,7 @@
 - [ ] Apple toolchainでPR headの `swift test` が全件成功する。
 - [ ] iOS arm64の `BedrockBootstrap.framework` / `BedrockModMenu.framework` を同一ソースrevisionからbuildできる。
 - [ ] framework内の `BedrockIOSMods/catalog.json` が署名後も読み取れる。
-- [ ] 診断用Host IPAを生成し、ZIP構造・arm64・Framework load command / RPATHを検査できる。
+- [ ] HelloModを同梱した診断用Host IPAを生成し、BootstrapからのMOD登録・callbackを確認できる。\n- [ ] IPAのZIP構造・arm64・Framework load command / RPATH・load-orderを検査できる。
 - [ ] ユーザー署名を行う前の成果物で、秘密鍵・証明書・provisioning profileをartifactへ含めない。
 - [ ] 実機でBootstrap constructor / main-queue callback / status fileの到達を確認する。
 - [ ] 失敗時に元Minecraftアプリとワールドを変更・削除せず復旧できる手順を添付する。
@@ -17,7 +17,7 @@
 ## v0.1.0-alpha に含めるもの
 
 - Bootstrap C ABIのドラフト実装
-- HelloMod診断Framework
+- HelloMod診断Framework（診断Host IPAに同梱し、Bootstrap経由で登録を検証）
 - ModMenu SwiftUIコンポーネント（ホストから呼び出すためのAPI）
 - IPA / Frameworkの読み取り専用検査コード
 - 診断ログと実機検証手順
