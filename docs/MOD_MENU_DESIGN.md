@@ -36,6 +36,19 @@ The exact menu framework bundle ID, ABI and resource contract must be specified 
 6. On the next launch, Bootstrap reads the validated user configuration and resolves it against the MODs actually embedded in the IPA. The bundled `BedrockIOSMods/load-order.txt` remains a safe fallback.
 7. A MOD not embedded in the IPA cannot be enabled by a settings toggle; adding/removing native frameworks still requires IPA rebuild, signing and reinstall.
 
+## Bootstrap-to-menu registry interface (initial read-only slice)
+
+The Bootstrap public header now declares:
+
+- `BIModBootstrapRegisteredCount()`: number of MOD records registered in the current process, including inactive records.
+- `BIModBootstrapGetModInfo(index, outInfo)`: returns the MOD ID, display name, version and active flag for one registered record.
+
+The caller must initialize `outInfo.struct_size` to `sizeof(BIModRuntimeModInfo)`. Both functions are main-thread-only. The returned strings are borrowed from the registered Framework and must be copied by the menu if they need to outlive the immediate read. The existing `BIModBootstrapLoadedCount()` continues to count active MODs only.
+
+This is deliberately read-only. It gives a future embedded menu a defined way to display actual runtime registrations rather than infer them from a load-order file. It does not yet expose failure records for MODs that never registered, settings, arbitrary callbacks, or live activation controls. Those require a separately versioned interface and lifecycle design.
+
+The declarations and C implementation are source changes only; no Apple toolchain build or iPhone runtime test has been run for this interface.
+
 ## UI integration gate
 
 A native UIKit overlay is one research candidate, not an established solution. Minecraft Bedrock may own its rendering and input stack; a UIKit window can be hidden, conflict with the game, or fail across OS/game versions. Do not inject private symbols, guessed offsets, or unverified hooks.
