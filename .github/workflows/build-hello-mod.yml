@@ -24,6 +24,22 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - name: Compile Bootstrap source (ABI check)
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos clang \
+            -arch arm64 \
+            -isysroot "$SDK" \
+            -miphoneos-version-min=15.0 \
+            -std=c11 \
+            -Werror=incompatible-function-pointer-types \
+            -fsyntax-only \
+            -I "$GITHUB_WORKSPACE/include" \
+            -I "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/include" \
+            "$GITHUB_WORKSPACE/Sources/BedrockBootstrap/Bootstrap.c"
+
       - name: Build minimal arm64 MOD framework
         shell: bash
         run: |
