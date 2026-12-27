@@ -33,7 +33,7 @@ The exact menu framework bundle ID, ABI and resource contract must be specified 
 3. ModMenu obtains a read-only snapshot through a versioned Bootstrap-to-menu interface.
 4. The menu displays loaded, failed, disabled and incompatible entries without guessing from the package list alone.
 5. User activation choices are saved to the Minecraft app's own persistent Documents/Application Support storage.
-6. On the next launch, Bootstrap reads the validated user configuration and resolves it against the MODs actually embedded in the IPA. The bundled `BedrockIOSMods/load-order.txt` remains a safe fallback.
+6. Before saving a selection, ModMenu resolves the selected root IDs through the validated manifest catalog, verifies every dependency is embedded, and atomically writes a dependency-first `Library/Application Support/BedrockIOSMods/activation-order.txt`. On the next launch, Bootstrap opens that file without following a symlink, enforces the 8 KiB / 32-MOD / ID / duplicate / embedded-framework checks, and loads exactly that order. A missing user file falls back to the signed IPA `BedrockIOSMods/load-order.txt`; an existing empty file explicitly disables all MODs; an existing invalid file fails closed without fallback.
 7. A MOD not embedded in the IPA cannot be enabled by a settings toggle; adding/removing native frameworks still requires IPA rebuild, signing and reinstall.
 
 ## Bootstrap-to-menu registry interface (initial read-only slice)
@@ -51,7 +51,7 @@ The declarations and C implementation are source changes only; no Apple toolchai
 
 ## First UI source slice
 
-A SwiftPM module named `BedrockModMenu` now contains a SwiftUI list view, a platform-neutral snapshot model, and `BootstrapSnapshotBridge`, which reads the Bootstrap C registry on the main thread and copies borrowed C strings into Swift-owned values. `ModMenuActivationController` stores next-launch enabled IDs in the Minecraft app's Application Support directory and refuses selections for MOD IDs not embedded in the current IPA. The view now has next-launch ON/OFF switches wired through a controller handler, with save-error display; the initial selection is supplied by `loadSelection()`. These switches only persist preferences and do not hot-toggle a running MOD. The current C registry only reports successfully registered MODs, so failed/unavailable rows are reserved model states rather than fully populated diagnostics; an embedded-but-not-registered MOD is not yet discoverable in this view and therefore cannot be switched on here. The SwiftUI view and handler are source-only and have not yet passed an Apple toolchain build.
+A SwiftPM module named `BedrockModMenu` now contains a SwiftUI list view, a platform-neutral snapshot model, and `BootstrapSnapshotBridge`, which reads the Bootstrap C registry on the main thread and copies borrowed C strings into Swift-owned values. `ModMenuActivationController` stores selected root IDs as JSON and writes the dependency-first effective load order to the same Minecraft app container. It rejects missing manifests, dependencies not embedded in the IPA, more than 32 runtime MODs, and attempts to turn off a MOD still required by another selected MOD. The view has next-launch ON/OFF switches wired through the controller, with save-error display; initialize its checked state using `loadEffectiveSelection()` so dependencies appear enabled. These switches do not hot-toggle a running MOD. The current C registry only reports successfully registered MODs, so failed/unavailable rows are reserved model states rather than fully populated diagnostics; an embedded-but-not-registered MOD is not yet discoverable in this view and therefore cannot be switched on here. The SwiftUI view and handler are source-only and have not yet passed an Apple toolchain build.
 
 This source is not yet a standalone `BedrockModMenu.framework` bundle, is not linked into Minecraft, and has no in-game presentation/entry point. The next build step must create a proper iOS Framework target and a safe Bootstrap bridge before it can be embedded.
 
@@ -85,7 +85,7 @@ Before building the visible menu, prove a version-specific and reversible UI ent
 
 - The in-game ModMenu does not exist yet.
 - No stable Minecraft iOS UI/render/input API has been established.
-- Bootstrap's current startup load order is read from the signed app bundle; live activation toggles are not implemented.
+- Bootstrap now prefers the user activation-order file and falls back to the signed IPA load-order only when the user file is absent; invalid user config fails closed. This source path has not yet been compiled or exercised on iOS.
 - Runtime disable/re-enable callbacks in the draft ABI are not proof of a safe user-facing live toggle.
 - The current HelloMod is a diagnostic test MOD, not a game-content MOD.
 - Minecraft internal gameplay APIs and safe hooks remain unimplemented and unverified.
