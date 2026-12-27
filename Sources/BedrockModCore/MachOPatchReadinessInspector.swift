@@ -20,7 +20,15 @@ public struct MachOSlicePatchReadiness: Equatable, Sendable {
     public let headerPaddingBytes: Int
     public let requiredLoadCommandBytes: Int
     public let encrypted: Bool
-    public var hasHeaderRoom: Bool { !encrypted && headerPaddingBytes >= requiredLoadCommandBytes }
+    public let paddingIsZero: Bool
+    public let signatureRange: Range<Int>?
+    public let signatureDoesNotOverlapInsertion: Bool
+    public let commandEnd: Int
+    public var insertionRange: Range<Int> { commandEnd..<(commandEnd + requiredLoadCommandBytes) }
+    public var hasHeaderRoom: Bool {
+        !encrypted && headerPaddingBytes >= requiredLoadCommandBytes &&
+        paddingIsZero && signatureDoesNotOverlapInsertion
+    }
 }
 
 public struct MachOPatchReadiness: Equatable, Sendable {
@@ -36,6 +44,7 @@ public enum MachOPatchReadinessInspector {
     private static let cpuARM64: UInt32 = 0x0100000c
     private static let lcSegment64: UInt32 = 0x19
     private static let lcEncryptionInfo64: UInt32 = 0x2c
+    private static let lcCodeSignature: UInt32 = 0x1d
 
     public static func inspect(data: Data, requiredLoadCommandBytes: Int) throws -> MachOPatchReadiness {
         guard requiredLoadCommandBytes > 0, requiredLoadCommandBytes <= 4096 else {
@@ -58,7 +67,11 @@ public enum MachOPatchReadinessInspector {
                 architecture: architectureName(parsed.cpu),
                 headerPaddingBytes: parsed.padding,
                 requiredLoadCommandBytes: alignedRequired,
-                encrypted: parsed.encrypted
+                encrypted: parsed.encrypted,
+                paddingIsZero: parsed.paddingIsZero,
+                signatureRange: parsed.signatureRange,
+                signatureDoesNotOverlapInsertion: parsed.signatureDoesNotOverlapInsertion,
+                commandEnd: parsed.commandEnd
             ))
         }
         guard results.contains(where: { $0.architecture == "arm64" }) else {
@@ -67,7 +80,7 @@ public enum MachOPatchReadinessInspector {
         return MachOPatchReadiness(slices: results.sorted { $0.architecture < $1.architecture })
     }
 
-    private static func inspectThin(_ data: Data, requiredBytes: Int) throws -> (cpu: UInt32, cpuSubtype: UInt32, padding: Int, encrypted: Bool) {
+    private static func inspectThin(_ data: Data, requiredBytes: Int) throws -> (cpu: UInt32, cpuSubtype: UInt32, padding: Int, encrypted: Bool, paddingIsZero: Bool, signatureRange: Range<Int>?, signatureDoesNotOverlapInsertion: Bool, commandEnd: Int) {
         guard data.count >= 32, try be32(data, 0) == 0xcffaedfe else {
             throw MachOPatchReadinessError.unsupportedImage
         }
@@ -83,6 +96,7 @@ public enum MachOPatchReadinessInspector {
         var cursor = 32
         var firstPayloadOffset: Int?
         var encrypted = false
+        var signatureRange: Range<Int>?
         for _ in 0..<commandCount {
             guard cursor <= commandEnd - 8 else { throw MachOPatchReadinessError.malformedLoadCommand }
             let command = try le32(data, cursor)
@@ -126,6 +140,15 @@ public enum MachOPatchReadinessInspector {
             } else if command == lcEncryptionInfo64 {
                 guard size >= 24 else { throw MachOPatchReadinessError.malformedLoadCommand }
                 encrypted = try le32(data, cursor + 16) != 0
+            } else if command == lcCodeSignature {
+                guard size >= 16 else { throw MachOPatchReadinessError.malformedLoadCommand }
+                let offset = Int(try le32(data, cursor + 8))
+                let byteCount = Int(try le32(data, cursor + 12))
+                guard byteCount > 0, offset <= data.count,
+                      byteCount <= data.count - offset else {
+                    throw MachOPatchReadinessError.malformedLoadCommand
+                }
+                signatureRange = offset..<(offset + byteCount)
             }
             cursor += size
         }
@@ -136,7 +159,15 @@ public enum MachOPatchReadinessInspector {
         } else {
             padding = 0
         }
-        return (cpu, cpuSubtype, padding, encrypted)
+        let insertionEnd = commandEnd + requiredBytes
+        let paddingIsZero = insertionEnd <= data.count &&
+            data[commandEnd..<insertionEnd].allSatisfy { $0 == 0 }
+        let insertionRange = commandEnd..<insertionEnd
+        let signatureDoesNotOverlapInsertion = signatureRange.map {
+            insertionRange.upperBound <= $0.lowerBound || insertionRange.lowerBound >= $0.upperBound
+        } ?? true
+        return (cpu, cpuSubtype, padding, encrypted, paddingIsZero,
+                signatureRange, signatureDoesNotOverlapInsertion, commandEnd)
     }
 
     private static func fatSlices(_ data: Data, is64: Bool) throws -> [(UInt32, UInt32, Data)] {
