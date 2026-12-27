@@ -1,57 +1,72 @@
-# ModMenu design (future target)
+# IPA-embedded ModMenu design
 
-## Goal
+## Product decision
 
-Provide a clear UI for discovering installed native MODs, reviewing metadata and compatibility, resolving dependencies/conflicts, and choosing which MODs are included in the next Minecraft launch package.
+The primary target is a ModMenu bundled inside the Minecraft IPA itself. It is not a separate launcher app and not a separately installed companion app. The menu, Bootstrap, and selected native MOD frameworks ship together in the same Minecraft app bundle and are signed as one installation unit.
 
-The long-term target may include an in-game overlay, but that is a separate integration milestone and must not be represented as available today.
+This is the chosen product direction. The implementation is not yet complete: no Minecraft UI entry point or safe rendering/input integration has been proven.
 
-## Two distinct surfaces
+## Intended user experience
 
-### 1. Launcher-side MOD manager (first UI milestone)
+- Open the ModMenu from a deliberate in-game entry point.
+- Show installed MODs with display name, ID, version, compatibility and runtime state.
+- Show load/enable errors and recent diagnostics.
+- Let users configure which MODs should be active on the next app launch.
+- Explain clearly when a change requires restarting Minecraft.
+- Keep the game usable if the menu or an individual MOD fails.
 
-- Installed MOD list: display name, ID, version, package validation state, and compatibility status.
-- Detail view: description, dependencies, conflicts, permissions/capabilities, and validation warnings.
-- Enable/disable selection backed by `ModActivationStore`.
-- Dependency-first resolution backed by `ModDependencyResolver`.
-- Clear errors for missing dependencies, version mismatch, duplicate IDs, conflicts, invalid signatures, and unsupported architectures.
-- Export the selected dependency-resolved order to `BedrockIOSMods/load-order.txt` as part of a separately signed IPA build.
-- Never silently claim that a selected MOD is active in the currently installed Minecraft app.
+## IPA layout target
 
-### 2. In-game MOD menu (later milestone)
+The eventual IPA layout is expected to contain:
 
-Potential features:
-- Show loaded MODs and their runtime states.
-- Show per-MOD diagnostics and recent log messages.
-- Request safe disable/re-enable where the MOD lifecycle supports it.
-- Expose settings only through an explicit, versioned MOD settings contract.
+- `Frameworks/BedrockBootstrap.framework`
+- `Frameworks/BedrockModMenu.framework`
+- `Frameworks/<ModID>.framework` for each included native MOD
+- `BedrockIOSMods/load-order.txt` as the signed default/fallback load order
 
-This requires a proven Minecraft UI/render/input integration point and a safe game-thread dispatch model. No such stable Minecraft API or overlay hook has been established. Do not inject UI by guessing private symbols or offsets.
+The exact menu framework bundle ID, ABI and resource contract must be specified before implementation. The menu must not be treated as a MOD itself unless its lifecycle and permissions are intentionally exposed through the public MOD ABI.
 
-## Activation semantics and current limitation
+## Runtime architecture
 
-The present Bootstrap reads `BedrockIOSMods/load-order.txt` from the signed app bundle at startup. The launcher's `ModActivationStore` lives in the launcher's own sandbox and cannot directly change the already installed Minecraft app's bundle resources.
+1. Bootstrap starts from the host app and validates its configuration.
+2. Bootstrap loads eligible MOD frameworks and records their metadata and lifecycle results.
+3. ModMenu obtains a read-only snapshot through a versioned Bootstrap-to-menu interface.
+4. The menu displays loaded, failed, disabled and incompatible entries without guessing from the package list alone.
+5. User activation choices are saved to the Minecraft app's own persistent Documents/Application Support storage.
+6. On the next launch, Bootstrap reads the validated user configuration and resolves it against the MODs actually embedded in the IPA. The bundled `BedrockIOSMods/load-order.txt` remains a safe fallback.
+7. A MOD not embedded in the IPA cannot be enabled by a settings toggle; adding/removing native frameworks still requires IPA rebuild, signing and reinstall.
 
-Therefore, today a selection change means:
-1. Update the launcher's activation configuration.
-2. Resolve required dependencies and conflicts.
-3. Build a new Minecraft IPA containing the selected Frameworks and load-order file.
-4. Re-sign the nested code and host app with a compatible signing identity.
-5. Install the rebuilt app.
+## UI integration gate
 
-It is not a live in-game toggle. Runtime disable/re-enable callbacks exist in the draft Bootstrap source, but there is no established in-game control path and they have not been exercised on device.
+A native UIKit overlay is one research candidate, not an established solution. Minecraft Bedrock may own its rendering and input stack; a UIKit window can be hidden, conflict with the game, or fail across OS/game versions. Do not inject private symbols, guessed offsets, or unverified hooks.
 
-## Delivery order
+Before building the visible menu, prove a version-specific and reversible UI entry point on the target Minecraft build. The menu must be dismissible, must not block startup, and must dispatch game-sensitive operations only on a proven safe thread. If no safe UI hook is found, keep diagnostics accessible through a documented fallback rather than claiming an in-game menu works.
+
+## Security and resilience
+
+- Validate configuration schema, size, IDs, duplicates and file type; reject symlinks and malformed input.
+- Never load a framework merely because a settings file names it; it must be embedded, validated and signed as part of the app.
+- Treat menu state as preferences, not proof that a MOD loaded successfully.
+- Keep load/enable state separate from selected-for-next-launch state.
+- A menu failure must not prevent Minecraft from launching.
+- Do not expose arbitrary file access or unrestricted native calls to MODs through the menu.
+
+## Delivery gates
 
 1. Prove Bootstrap constructor and HelloMod callbacks on device.
-2. Stabilize manifest, compatibility, dependency, conflict, and package validation.
-3. Implement the launcher-side MOD manager UI.
-4. Implement safe IPA assembly/signing and demonstrate that selection changes survive reinstall.
-5. Research a version-specific Minecraft UI integration contract.
-6. Only then prototype an in-game ModMenu, with a fallback that never blocks Minecraft startup.
+2. Stabilize the MOD manifest, compatibility checks and runtime status reporting.
+3. Define and test a versioned Bootstrap-to-menu data interface.
+4. Research and prove a safe Minecraft UI integration point for the target game version.
+5. Build the ModMenu framework and bundle it into a test IPA.
+6. Implement persistent next-launch activation preferences and safe fallback to the bundled load order.
+7. Validate nested signing, installation, startup and menu behavior on the iPhone.
+8. Only then add in-menu settings, log viewer and broader MOD controls.
 
-## Non-goals
+## Explicit current limitations
 
-- Do not confuse Bedrock add-ons (`.mcpack` / `.mcaddon`) with native MOD Frameworks.
-- Do not claim an in-game ModMenu exists before it is integrated and tested.
-- Do not promise immediate enable/disable when the current activation model requires IPA rebuild and reinstall.
+- The in-game ModMenu does not exist yet.
+- No stable Minecraft iOS UI/render/input API has been established.
+- Bootstrap's current startup load order is read from the signed app bundle; live activation toggles are not implemented.
+- Runtime disable/re-enable callbacks in the draft ABI are not proof of a safe user-facing live toggle.
+- The current HelloMod is a diagnostic test MOD, not a game-content MOD.
+- Minecraft internal gameplay APIs and safe hooks remain unimplemented and unverified.
