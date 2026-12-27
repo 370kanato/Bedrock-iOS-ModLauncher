@@ -30,6 +30,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 ## ドキュメント
 - [初回実機MOD runtime検証チェックリスト](docs/FIRST_RUNTIME_TEST_CHECKLIST.md)
 - [ロードマップ](docs/ROADMAP.md)
+- [ModMenu設計（ランチャー管理 / 将来のゲーム内メニュー）](docs/MOD_MENU_DESIGN.md)
 - [iOSの制約](docs/IOS_LIMITATIONS.md)
 - [SideStoreの役割とIPA方式の成立条件](docs/SIDESTORE_ROLE_AND_IPA_PIPELINE.md)
 - [Swift MOD Core](docs/SWIFT_CORE.md)
