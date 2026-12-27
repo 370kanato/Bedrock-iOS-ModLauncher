@@ -668,14 +668,37 @@ uint32_t BIModBootstrapLoadedCount(void) {
     return active_count;
 }
 
+static void bi_write_bootstrap_status(const char *message) {
+    if (message == NULL) return;
+    const char *home = getenv("HOME");
+    if (home == NULL || home[0] == '\0') return;
+    char directory[PATH_MAX];
+    char path[PATH_MAX];
+    int n = snprintf(directory, sizeof(directory), "%s/Documents/BedrockIOSMods", home);
+    if (n <= 0 || (size_t)n >= sizeof(directory)) return;
+    if (mkdir(directory, 0700) != 0 && errno != EEXIST) return;
+    struct stat st;
+    if (lstat(directory, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) return;
+    n = snprintf(path, sizeof(path), "%s/bootstrap-status.txt", directory);
+    if (n <= 0 || (size_t)n >= sizeof(path)) return;
+    FILE *file = fopen(path, "a");
+    if (file == NULL) return;
+    fprintf(file, "%s\\n", message);
+    fclose(file);
+    chmod(path, 0600);
+}
+
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
+    bi_write_bootstrap_status("MAIN_QUEUE_REACHED");
     bi_load_startup_mods();
+    bi_write_bootstrap_status("STARTUP_MOD_SCAN_FINISHED");
 }
 
 __attribute__((constructor))
 static void bi_bootstrap_constructor(void) {
     os_log(OS_LOG_DEFAULT, "Bedrock native MOD Bootstrap constructor reached");
+    bi_write_bootstrap_status("CONSTRUCTOR_REACHED");
     /*
      * Do not resolve or load MOD Frameworks while dyld is running image
      * constructors. Defer bundle loading until the main queue can execute,
