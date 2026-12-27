@@ -7,6 +7,7 @@ on:
       - ".github/workflows/one-shot-ipa-validation.yml"
       - "Sources/BedrockModCore/**"
       - "Sources/BedrockBootstrap/**"
+      - "Package.swift"
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
       - "prototype/**"
