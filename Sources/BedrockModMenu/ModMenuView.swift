@@ -93,7 +93,7 @@ public struct ModMenuView: View {
                             HStack {
                                 Text(entry.displayName).font(.headline)
                                 Spacer()
-                                Text(entry.state.rawValue.uppercased())
+                                Text(stateLabel(for: entry.state))
                                     .font(.caption.weight(.semibold))
                                     .foregroundColor(color(for: entry.state))
                             }
@@ -149,6 +149,10 @@ public struct ModMenuView: View {
             Text(title).font(.caption).foregroundColor(.secondary)
             Text(String(value)).font(.title3.weight(.semibold))
         }
+    }
+
+    private func stateLabel(for state: ModMenuRuntimeState) -> String {
+        state == .unavailable ? "NOT REGISTERED" : state.rawValue.uppercased()
     }
 
     private func color(for state: ModMenuRuntimeState) -> Color {
