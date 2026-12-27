@@ -6,7 +6,8 @@ let package = Package(
     platforms: [.iOS(.v15)],
     products: [
         .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
-        .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"])
+        .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"]),
+        .library(name: "BedrockModMenu", targets: ["BedrockModMenu"])
     ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
@@ -23,12 +24,21 @@ let package = Package(
             ]
         ),
         .target(
+            name: "BedrockModMenu",
+            dependencies: [],
+            path: "Sources/BedrockModMenu"
+        ),
+        .target(
             name: "BedrockModCore",
             dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]
         ),
         .testTarget(
             name: "BedrockModCoreTests",
-            dependencies: ["BedrockModCore", "BedrockBootstrap", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
+            dependencies: ["BedrockModCore", "BedrockBootstrap", "BedrockModMenu", .product(name: "ZIPFoundation", package: "ZIPFoundation")]
+        ),
+        .testTarget(
+            name: "BedrockModMenuTests",
+            dependencies: ["BedrockModMenu"]
         )
     ]
 )
