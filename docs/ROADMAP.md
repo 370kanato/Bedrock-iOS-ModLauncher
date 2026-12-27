@@ -112,7 +112,9 @@
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
 - [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（build未実行）
-- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵MOD manifest catalog resourceを定義し、署名済みBundleから安全に読み込むproviderと検証テストを追加
+- [ ] catalog / runtime registry / activation controllerを結ぶModMenu composition rootを実装し、呼び出し元を特定
+- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
 - [x] リポジトリ全体を調査し、MinecraftのAppDelegate / SceneDelegate / UIWindow所有者 / ゲームUI callbackが未実装であることを確認。UIHostingController adapter単体は表示入口ではないと設計文書へ記録
 - [ ] 対象Minecraft実行ファイルのLC_UUID / hashを固定し、公開symbol・class metadata・再現可能なcall siteから安全なUI入口を調査
 - [ ] iOSネイティブUI
