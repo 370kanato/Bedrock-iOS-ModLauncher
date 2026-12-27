@@ -85,7 +85,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         try controller.setEnabled(true, for: addon.id)
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.core\\norg.example.addon\\n"
+            "org.example.core\norg.example.addon\n"
         )
     }
 
