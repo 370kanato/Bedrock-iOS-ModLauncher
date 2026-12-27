@@ -11,6 +11,7 @@ on:
       - "Package.swift"
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
+      - ".github/workflows/one-shot-ipa-validation.yml"
 
 permissions:
   contents: read
@@ -56,6 +57,25 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/BedrockDerivedData" \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+      - name: Package the unsigned Bootstrap framework for inspection
+        run: |
+          set -euo pipefail
+          FRAMEWORK="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos/BedrockBootstrap.framework"
+          test -d "$FRAMEWORK"
+          test -f "$FRAMEWORK/BedrockBootstrap"
+          xcrun --sdk iphoneos lipo -archs "$FRAMEWORK/BedrockBootstrap"
+          mkdir -p "$RUNNER_TEMP/framework-artifact"
+          cp -R "$FRAMEWORK" "$RUNNER_TEMP/framework-artifact/"
+          (cd "$RUNNER_TEMP/framework-artifact" && /usr/bin/zip -qry "$GITHUB_WORKSPACE/BedrockBootstrap-framework-arm64.zip" BedrockBootstrap.framework)
+
+      - name: Upload unsigned Bootstrap framework
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockBootstrap-framework-arm64
+          path: BedrockBootstrap-framework-arm64.zip
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Assemble diagnostic-only IPA
         run: |
