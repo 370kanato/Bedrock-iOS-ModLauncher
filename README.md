@@ -28,6 +28,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - Privateリポジトリを維持する
 
 ## ドキュメント
+- [初回実機MOD runtime検証チェックリスト](docs/FIRST_RUNTIME_TEST_CHECKLIST.md)
 - [ロードマップ](docs/ROADMAP.md)
 - [iOSの制約](docs/IOS_LIMITATIONS.md)
 - [SideStoreの役割とIPA方式の成立条件](docs/SIDESTORE_ROLE_AND_IPA_PIPELINE.md)
