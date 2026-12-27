@@ -113,13 +113,14 @@
 }
 
 - (void)reloadTestMod {
-    NSURL *frameworkURL = [[NSBundle mainBundle].privateFrameworksURL URLByAppendingPathComponent:@"HelloMod.framework" isDirectory:YES];
+    NSURL *frameworksURL = [[[NSBundle mainBundle] bundleURL] URLByAppendingPathComponent:@"Frameworks" isDirectory:YES];
+    NSURL *frameworkURL = [frameworksURL URLByAppendingPathComponent:@"HelloMod.framework" isDirectory:YES];
     BIModResult result = BIModBootstrapLoadFramework((__bridge CFURLRef)frameworkURL);
     [self refreshStatus];
     if (result != BI_MOD_OK) {
         const char *lastError = BIModBootstrapLastErrorMessage();
         NSString *diagnostic = lastError != NULL ? [NSString stringWithUTF8String:lastError] : @"詳細なし";
-        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d\n原因: %@", (int)result, diagnostic];
+        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d\n原因: %@\n探索先: %@", (int)result, diagnostic, frameworkURL.path];
     }
 }
 
