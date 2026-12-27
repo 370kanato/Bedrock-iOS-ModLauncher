@@ -11,6 +11,7 @@ on:
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
       - "prototype/**"
+      - "tools/**"
 
 permissions:
   contents: read
@@ -33,6 +34,11 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Validate read-only Mach-O report tool
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/macho_preflight.py
 
       - name: Run Swift package tests
         run: |
