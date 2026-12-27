@@ -7,6 +7,8 @@ on:
     paths:
       - "Sources/BedrockModCore/**"
       - "Sources/BedrockBootstrap/**"
+      - "Sources/BedrockIPAInspect/**"
+      - "Package.swift"
       - "Tests/**"
       - "BedrockBootstrap.xcodeproj/**"
 
@@ -31,6 +33,11 @@ jobs:
           set -euo pipefail
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Build the read-only IPA inspection CLI
+        run: |
+          set -euo pipefail
+          swift build --product bedrock-ipa-inspect
 
       - name: Run Swift package tests
         run: |
