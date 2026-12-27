@@ -98,9 +98,13 @@
     self.modCountValue.text = [NSString stringWithFormat:@"%u 件", count];
     self.integrationValue.text = @"未接続（Minecraft側の改変・起動は行っていません）";
     self.lifecycleValue.text = count > 0 ? @"テストMOD: 有効（load / enable 完了）" : @"テストMOD: 停止中（有効数 0）";
+    const char *lastError = BIModBootstrapLastErrorMessage();
+    NSString *diagnostic = lastError != NULL
+        ? [NSString stringWithUTF8String:lastError]
+        : @"診断情報なし";
     self.detailLabel.text = count > 0
         ? @"Bootstrapが同梱HelloMod.frameworkをロードし、load / enableコールバックが成功しました。Minecraft内部で動作している意味ではありません。"
-        : @"有効なMODはありません。再読み込みでロードし、停止でdisable / unloadを実行できます。";
+        : [NSString stringWithFormat:@"有効なMODはありません。再読み込みでロードし、停止でdisable / unloadを実行できます。\\n\\n直近の診断: %@", diagnostic];
 }
 
 - (void)disableTestMod {
@@ -113,7 +117,9 @@
     BIModResult result = BIModBootstrapLoadFramework((__bridge CFURLRef)frameworkURL);
     [self refreshStatus];
     if (result != BI_MOD_OK) {
-        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d", (int)result];
+        const char *lastError = BIModBootstrapLastErrorMessage();
+        NSString *diagnostic = lastError != NULL ? [NSString stringWithUTF8String:lastError] : @"詳細なし";
+        self.detailLabel.text = [NSString stringWithFormat:@"テストMODの読み込み失敗。Bootstrap result code: %d\\n原因: %@", (int)result, diagnostic];
     }
 }
 
