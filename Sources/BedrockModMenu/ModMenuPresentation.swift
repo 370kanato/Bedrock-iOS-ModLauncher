@@ -20,5 +20,28 @@ public enum ModMenuPresentation {
             )
         )
     }
+
+    /// Builds the menu from the signed app-bundle catalog and the live Bootstrap
+    /// registry. The caller still owns the Minecraft-specific presentation action.
+    public static func makeBundledViewController(
+        bundle: Bundle = .main
+    ) throws -> UIViewController {
+        let manifests = try EmbeddedModCatalog.load(from: bundle)
+        let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
+        let controller = ModMenuActivationController(
+            configurationURL: configurationURL,
+            embeddedModIDs: Set(manifests.map(\\.id)),
+            installedManifests: Dictionary(
+                uniqueKeysWithValues: manifests.map { ($0.id, $0) }
+            )
+        )
+        let snapshot = BootstrapSnapshotBridge.readSnapshot(embeddedManifests: manifests)
+        let selection = try controller.loadEffectiveSelection()
+        return makeViewController(
+            snapshot: snapshot,
+            enabledForNextLaunch: selection,
+            onSelectionChange: controller.selectionChangeHandler()
+        )
+    }
 }
 #endif
