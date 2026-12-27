@@ -1,6 +1,6 @@
 # BedrockBootstrap.framework build target
 
-Status: Xcode project source added; not yet opened or built with Xcode. This document describes the expected output and checks, not a verified build procedure.
+Status: The GitHub Actions workflow has successfully built the iOS device Framework and assembled a diagnostic-only unsigned IPA. This proves CI compilation and packaging only; it does not prove installation or runtime behavior on an iPhone.
 
 ## Project
 
@@ -47,7 +47,7 @@ xcodebuild \
   build
 ```
 
-This command is documented only; it has not been executed. It requires Xcode and the iOS SDK. Do not spend the user's single authorized GitHub Actions run on this isolated framework build. The Actions run is reserved for the actual IPA creation stage if it becomes necessary.
+This command is also exercised by `.github/workflows/one-shot-ipa-validation.yml` on a macOS runner. The resulting diagnostic IPA is ad-hoc signed for structural checks and is not an installable SideStore package.
 
 ## Required post-build checks
 
@@ -61,4 +61,4 @@ Before embedding it into Minecraft, inspect the generated artifact:
 6. After embedding, sign this Framework with the same Team ID as the Minecraft host app, generate its CodeResources, and sign the containing app last.
 7. Confirm Minecraft's main executable has an LC_LOAD_DYLIB for the exact install name and an LC_RPATH resolving `@executable_path/Frameworks`.
 
-A successful Framework build does not prove that Minecraft's executable can be modified, re-signed, installed, or launched. It also does not prove that a MOD callback can access Minecraft game APIs.
+A successful Framework build does not prove that Minecraft's executable can be modified, re-signed, installed, or launched. It also does not prove that a MOD callback can access Minecraft game APIs. No production signing backend, certificate/profile validation, CMS verification, or CodeResources regeneration is implemented.
