@@ -40,7 +40,7 @@ enum BedrockIPAInspect {
     static func main() {
         do {
             guard CommandLine.arguments.count == 2 else {
-                fputs("Usage: bedrock-ipa-inspect <input.ipa>\\n", stderr)
+                fputs("Usage: bedrock-ipa-inspect <input.ipa>\n", stderr)
                 exit(EXIT_FAILURE)
             }
             let input = URL(fileURLWithPath: CommandLine.arguments[1]).standardizedFileURL
@@ -91,7 +91,7 @@ enum BedrockIPAInspect {
             FileHandle.standardOutput.write(data)
             FileHandle.standardOutput.write(Data([0x0A]))
         } catch {
-            fputs("IPA inspection failed: \\(error)\\n", stderr)
+            fputs("IPA inspection failed: \(error)\n", stderr)
             exit(EXIT_FAILURE)
         }
     }
