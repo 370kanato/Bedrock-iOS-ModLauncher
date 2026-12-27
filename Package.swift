@@ -18,8 +18,8 @@ let package = Package(
             path: "Sources/BedrockBootstrap",
             publicHeadersPath: "include",
             linkerSettings: [
-                .linkedFramework("CoreFoundation", .when(platforms: [.iOS])),
-                .linkedFramework("OSLog", .when(platforms: [.iOS]))
+                .linkedFramework("CoreFoundation", .when(platforms: [.iOS, .macOS])),
+                .linkedFramework("OSLog", .when(platforms: [.iOS, .macOS]))
             ]
         ),
         .target(
