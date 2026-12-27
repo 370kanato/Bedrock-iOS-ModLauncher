@@ -49,6 +49,12 @@ This is deliberately read-only. It gives a future embedded menu a defined way to
 
 The declarations and C implementation are source changes only; no Apple toolchain build or iPhone runtime test has been run for this interface.
 
+## First UI source slice
+
+A SwiftPM module named `BedrockModMenu` now contains a read-only SwiftUI list view and a platform-neutral snapshot model. It can display name, MOD ID, version and runtime state (active / inactive / failed / unavailable), with summary counts. The view intentionally has no enable/disable control yet: user selection is not the same as actual runtime state, and the Bootstrap registry interface is currently read-only.
+
+This source is not yet a standalone `BedrockModMenu.framework` bundle, is not linked into Minecraft, and has no in-game presentation/entry point. The next build step must create a proper iOS Framework target and a safe Bootstrap bridge before it can be embedded.
+
 ## UI integration gate
 
 A native UIKit overlay is one research candidate, not an established solution. Minecraft Bedrock may own its rendering and input stack; a UIKit window can be hidden, conflict with the game, or fail across OS/game versions. Do not inject private symbols, guessed offsets, or unverified hooks.
