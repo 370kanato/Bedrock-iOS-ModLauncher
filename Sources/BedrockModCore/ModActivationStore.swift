@@ -139,8 +139,24 @@ public final class ModActivationStore {
         guard data.count <= Self.maximumConfigurationBytes else {
             throw ModActivationStoreError.configurationTooLarge
         }
-        try data.write(to: fileURL, options: [.atomic])
-        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        let hadPreviousFile = fileManager.fileExists(atPath: fileURL.path)
+        let previousData = hadPreviousFile ? try Data(contentsOf: fileURL) : nil
+        do {
+            try data.write(to: fileURL, options: [.atomic])
+            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        } catch {
+            do {
+                if hadPreviousFile, let previousData {
+                    try previousData.write(to: fileURL, options: [.atomic])
+                    try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+                } else if fileManager.fileExists(atPath: fileURL.path) {
+                    try fileManager.removeItem(at: fileURL)
+                }
+            } catch {
+                throw ModActivationStoreError.unsafeConfigurationFile
+            }
+            throw error
+        }
         return configuration
     }
 
