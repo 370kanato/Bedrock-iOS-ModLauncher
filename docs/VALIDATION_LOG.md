@@ -415,3 +415,14 @@ Sources: https://developer.apple.com/documentation/technotes/tn3178-checking-for
 - Per-MOD data path cache is now indexed directly by the loader's stable MOD slot rather than linearly searching 32 entries. This makes lookup O(1) and prevents failed MOD load attempts with unique IDs from consuming all cache slots. Root directory still uses `pthread_once`; slot cache still uses `pthread_mutex`.
 - Current test-source inventory: 151 test method declarations across 20 XCTest files (150 previous declarations plus the archive snapshot cleanup test). No XCTest has been executed; this is not a passing test count.
 - C Bootstrap remains uncompiled against Apple SDK. No IPA injection/signing, no device runtime test, no GitHub Actions.
+
+
+## 2026-12-27 ModMenu activation-order integration (source-only)
+
+- ModMenu selection now validates the full manifest catalog and resolves root selections through `ModDependencyResolver` before writing the runtime order.
+- Required dependencies are automatically included dependency-first; every resolved ID must correspond to a Framework embedded in the current IPA, and the Bootstrap 32-MOD limit is enforced before persistence.
+- `activation.json` retains the user's root selections. A separate `Library/Application Support/BedrockIOSMods/activation-order.txt` is atomically written for the native C Bootstrap.
+- The controller rejects attempts to disable a MOD that remains required by another selected MOD. `loadEffectiveSelection()` exposes root MODs plus required dependencies for initial switch state.
+- The C Bootstrap now prefers the user activation-order file, opens it with `O_NOFOLLOW`, checks it is a regular file and at most 8 KiB, then applies existing ID / duplicate / 32-entry / unique embedded Framework checks. A missing user file falls back to the signed IPA load-order; an empty user file intentionally disables all MODs; a present invalid file fails closed without falling back.
+- Added XCTest source for dependency-first output, required dependency protection, empty selection semantics, non-embedded dependencies and controller handler persistence.
+- GitHub source files were re-fetched after updates. **No Swift test, iOS SDK compile, Xcode build, signing, IPA packaging or device runtime test has been run for this change.**
