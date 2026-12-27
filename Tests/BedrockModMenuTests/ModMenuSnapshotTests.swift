@@ -11,7 +11,7 @@ final class ModMenuSnapshotTests: XCTestCase {
             ModMenuEntry(modID: "org.example.f", displayName: "Failed", version: "0.1", state: .failed)
         ])
 
-        XCTAssertEqual(snapshot.entries.map(\.displayName), ["Alpha", "Failed", "Zulu"])
+        XCTAssertEqual(snapshot.entries.map(\\.displayName), ["Alpha", "Failed", "Zulu"])
         XCTAssertEqual(snapshot.activeCount, 1)
         XCTAssertEqual(snapshot.inactiveCount, 1)
         XCTAssertEqual(snapshot.failedCount, 1)
@@ -21,6 +21,58 @@ final class ModMenuSnapshotTests: XCTestCase {
         let snapshot = BootstrapSnapshotBridge.readSnapshot()
         XCTAssertTrue(snapshot.entries.isEmpty)
         XCTAssertEqual(snapshot.activeCount, 0)
+    }
+
+    func testEmbeddedMODsMissingFromRuntimeAreShownAsUnavailable() {
+        let manifest = ModManifest(
+            id: "org.example.embedded",
+            name: "Embedded MOD",
+            version: "1.2.3"
+        )
+
+        let snapshot = BootstrapSnapshotBridge.makeSnapshot(
+            registeredEntries: [],
+            embeddedManifests: [manifest]
+        )
+
+        XCTAssertEqual(snapshot.entries.count, 1)
+        XCTAssertEqual(snapshot.entries[0].modID, manifest.id)
+        XCTAssertEqual(snapshot.entries[0].displayName, manifest.name)
+        XCTAssertEqual(snapshot.entries[0].version, manifest.version)
+        XCTAssertEqual(snapshot.entries[0].state, .unavailable)
+        XCTAssertEqual(
+            snapshot.entries[0].detail,
+            "Embedded in this IPA, but not registered by Bootstrap."
+        )
+    }
+
+    func testRuntimeStateWinsOverEmbeddedCatalogAndUnknownRuntimeMODIsPreserved() {
+        let manifest = ModManifest(
+            id: "org.example.enabled",
+            name: "Catalog Name",
+            version: "1.0"
+        )
+        let active = ModMenuEntry(
+            modID: manifest.id,
+            displayName: "Runtime Name",
+            version: "2.0",
+            state: .active
+        )
+        let external = ModMenuEntry(
+            modID: "org.example.runtime-only",
+            displayName: "Runtime Only",
+            version: "0.5",
+            state: .inactive
+        )
+
+        let snapshot = BootstrapSnapshotBridge.makeSnapshot(
+            registeredEntries: [active, external],
+            embeddedManifests: [manifest]
+        )
+
+        XCTAssertEqual(snapshot.entries.count, 2)
+        XCTAssertEqual(snapshot.entries.first { $0.modID == manifest.id }, active)
+        XCTAssertEqual(snapshot.entries.first { $0.modID == external.modID }, external)
     }
 
     func testActivationControllerPersistsNextLaunchSelection() throws {
@@ -43,7 +95,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.hellomod\n"
+            "org.example.hellomod\\n"
         )
     }
 
@@ -86,7 +138,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         try controller.setEnabled(true, for: addon.id)
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "org.example.core\norg.example.addon\n"
+            "org.example.core\\norg.example.addon\\n"
         )
         XCTAssertEqual(try controller.loadEffectiveSelection(), [core.id, addon.id])
         XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
