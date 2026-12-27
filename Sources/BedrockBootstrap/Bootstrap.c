@@ -172,6 +172,31 @@ static bool bi_copy_url_path(CFURLRef url, char *buffer, size_t capacity) {
     return ok;
 }
 
+/* iOS app-level embedded frameworks are located at <App>.app/Frameworks. */
+static CFURLRef bi_copy_app_frameworks_url(CFBundleRef main_bundle) {
+    if (main_bundle == NULL) return NULL;
+    CFURLRef app_url = CFBundleCopyBundleURL(main_bundle);
+    if (app_url == NULL) return NULL;
+    CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, app_url, CFSTR("Frameworks"), true);
+    CFRelease(app_url);
+    if (frameworks_url == NULL) return NULL;
+
+    char app_frameworks_path[PATH_MAX];
+    if (!bi_copy_url_path(frameworks_url, app_frameworks_path,
+                          sizeof(app_frameworks_path))) {
+        CFRelease(frameworks_url);
+        return NULL;
+    }
+    struct stat directory_stat;
+    if (lstat(app_frameworks_path, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode)) {
+        CFRelease(frameworks_url);
+        return NULL;
+    }
+    return frameworks_url;
+}
+
 static bool bi_is_direct_framework_child(const char *frameworks_path,
                                          const char *candidate_path) {
     if (frameworks_path == NULL || candidate_path == NULL) return false;
@@ -220,13 +245,13 @@ static BIModResult bi_activate_record(BIModLoadedRecord *record) {
     }
     const BIModCallbacks *callbacks = &record->registration->callbacks;
     void *mod_state = NULL;
-    BIModResult result = callbacks->load(&record->instance, &g_host_api, &mod_state);
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.load.begin");\n    BIModResult result = callbacks->load(&record->instance, &g_host_api, &mod_state);\n    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.load.%{public}s", result == BI_MOD_OK ? "success" : "failed");
     if (result != BI_MOD_OK) {
         bi_set_last_error("MOD load callback returned an error");
         if (mod_state != NULL) callbacks->unload(&record->instance, mod_state);
         return result;
     }
-    result = callbacks->enable(&record->instance, mod_state);
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=mod.enable.begin");\n    result = callbacks->enable(&record->instance, mod_state);\n    os_log_with_type(OS_LOG_DEFAULT, result == BI_MOD_OK ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=mod.enable.%{public}s", result == BI_MOD_OK ? "success" : "failed");
     if (result != BI_MOD_OK) {
         bi_set_last_error("MOD enable callback returned an error");
         callbacks->unload(&record->instance, mod_state);
@@ -303,7 +328,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, frameworkURL);
     if (bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
     /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
-    void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=framework.lookup.begin");\n    void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));\n    os_log_with_type(OS_LOG_DEFAULT, symbol ? OS_LOG_TYPE_INFO : OS_LOG_TYPE_ERROR, "event=framework.lookup.%{public}s", symbol ? "success" : "failed");
     if (symbol == NULL) {
         bi_set_last_error("BIModGetRegistration export was not found in Framework executable");
         CFRelease(bundle);
@@ -411,8 +436,9 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     }
 
     g_registry_mutating = true;
+    const uint32_t original_count = g_record_count;
     bool was_active[BI_BOOTSTRAP_MAX_MODS] = { false };
-    for (uint32_t index = 0; index < g_record_count; index++) {
+    for (uint32_t index = 0; index < original_count; index++) {
         was_active[index] = g_records[index].active;
     }
 
@@ -420,13 +446,25 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
         BIModResult result = bi_load_framework(frameworkURLs[index]);
         if (result == BI_MOD_OK) continue;
 
+        /* First deactivate records that were enabled by this transaction. */
         for (uint32_t rollback = g_record_count; rollback > 0; rollback--) {
             uint32_t slot = rollback - 1;
             if (!was_active[slot] && g_records[slot].active) {
                 bi_disable_record(&g_records[slot]);
             }
         }
+
+        /* Then release only records appended by this failed batch. */
+        while (g_record_count > original_count) {
+            BIModLoadedRecord *record = &g_records[g_record_count - 1];
+            if (record->active) bi_disable_record(record);
+            if (record->framework_url != NULL) CFRelease(record->framework_url);
+            if (record->bundle != NULL) CFRelease(record->bundle);
+            memset(record, 0, sizeof(*record));
+            g_record_count--;
+        }
         g_registry_mutating = false;
+        bi_set_last_error("MOD batch failed; newly appended registry records were rolled back");
         return result;
     }
     g_registry_mutating = false;
@@ -564,10 +602,10 @@ static void bi_load_startup_mods(void) {
         return;
     }
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    CFURLRef frameworks_url = bi_copy_app_frameworks_url(main_bundle);
     if (frameworks_url == NULL) {
         fclose(file);
-        bi_host_log(&g_host_context, 0, "App Frameworks directory is unavailable");
+        bi_host_log(&g_host_context, 0, "event=frameworks.resolve.failed App Frameworks directory is unavailable");
         return;
     }
 
@@ -644,12 +682,12 @@ uint32_t BIModBootstrapLoadedCount(void) {
 
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
-    bi_load_startup_mods();
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=bootstrap.main_queue.reached");\n    bi_load_startup_mods();
 }
 
 __attribute__((constructor))
 static void bi_bootstrap_constructor(void) {
-    os_log(OS_LOG_DEFAULT, "Bedrock native MOD Bootstrap constructor reached");
+    os_log_with_type(OS_LOG_DEFAULT, OS_LOG_TYPE_INFO, "event=bootstrap.constructor.reached");
     /*
      * Do not resolve or load MOD Frameworks while dyld is running image
      * constructors. Defer bundle loading until the main queue can execute,
