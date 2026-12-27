@@ -51,13 +51,22 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 }
 
 #if canImport(SwiftUI)
-/// Read-only first UI slice. Runtime data must be supplied by the Bootstrap bridge;
-/// this view does not guess that a packaged MOD has actually loaded.
+/// Runtime state is read-only. The switches only save a next-launch selection;
+/// they never claim to hot-toggle a MOD in the running game.
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
+    private let onSelectionChange: ((String, Bool) throws -> Void)?
+    @State private var enabledForNextLaunch: Set<String>
+    @State private var saveError: String?
 
-    public init(snapshot: ModMenuSnapshot) {
+    public init(
+        snapshot: ModMenuSnapshot,
+        enabledForNextLaunch: Set<String> = [],
+        onSelectionChange: ((String, Bool) throws -> Void)? = nil
+    ) {
         self.snapshot = snapshot
+        self.onSelectionChange = onSelectionChange
+        _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
     }
 
     public var body: some View {
@@ -65,7 +74,7 @@ public struct ModMenuView: View {
             List {
                 Section {
                     HStack {
-                        summary("Active", value: snapshot.activeCount)
+                        summary("Active now", value: snapshot.activeCount)
                         Spacer()
                         summary("Inactive", value: snapshot.inactiveCount)
                         Spacer()
@@ -78,7 +87,7 @@ public struct ModMenuView: View {
                             .foregroundColor(.secondary)
                     }
                     ForEach(snapshot.entries) { entry in
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 6) {
                             HStack {
                                 Text(entry.displayName).font(.headline)
                                 Spacer()
@@ -88,6 +97,14 @@ public struct ModMenuView: View {
                             }
                             Text(entry.modID).font(.caption).foregroundColor(.secondary)
                             Text("Version " + entry.version).font(.caption).foregroundColor(.secondary)
+                            Toggle(
+                                "Enable next launch",
+                                isOn: Binding(
+                                    get: { enabledForNextLaunch.contains(entry.modID) },
+                                    set: { newValue in saveSelection(newValue, for: entry.modID) }
+                                )
+                            )
+                            .disabled(onSelectionChange == nil)
                             if let detail = entry.detail, !detail.isEmpty {
                                 Text(detail).font(.caption).foregroundColor(.secondary)
                             }
@@ -95,8 +112,33 @@ public struct ModMenuView: View {
                         .padding(.vertical, 3)
                     }
                 }
+                if let saveError {
+                    Section("Save error") {
+                        Text(saveError).foregroundColor(.red)
+                    }
+                }
+                Section {
+                    Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
+                        .font(.footnote)
+                        .foregroundColor(.secondary)
+                }
             }
             .navigationTitle("Bedrock ModMenu")
+        }
+    }
+
+    private func saveSelection(_ enabled: Bool, for modID: String) {
+        guard let onSelectionChange else { return }
+        do {
+            try onSelectionChange(modID, enabled)
+            if enabled {
+                enabledForNextLaunch.insert(modID)
+            } else {
+                enabledForNextLaunch.remove(modID)
+            }
+            saveError = nil
+        } catch {
+            saveError = String(describing: error)
         }
     }
 
