@@ -33,6 +33,27 @@ void BIModBootstrapDisableAll(void);
 
 uint32_t BIModBootstrapLoadedCount(void);
 
+/*
+ * Read-only registry snapshot for the IPA-embedded ModMenu.
+ * Must be called on the process main thread. Returns the number of registered
+ * MODs (including disabled records), or BI_MOD_ERROR_INVALID_ARGUMENT when
+ * out_info is NULL / index is out of range / called off-main-thread.
+ *
+ * String pointers are borrowed from the loaded Framework and remain valid
+ * while that Framework remains registered. The caller must copy strings it
+ * needs to retain. struct_size must be set to sizeof(BIModRuntimeModInfo).
+ */
+typedef struct BIModRuntimeModInfo {
+    uint32_t struct_size;
+    const char *mod_id;
+    const char *display_name;
+    const char *version;
+    uint32_t is_active;
+} BIModRuntimeModInfo;
+
+uint32_t BIModBootstrapRegisteredCount(void);
+BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info);
+
 #ifdef __cplusplus
 }
 #endif
