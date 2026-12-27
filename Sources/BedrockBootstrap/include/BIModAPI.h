@@ -53,7 +53,15 @@ typedef struct BIModDescriptor {
     const char *display_name;
 } BIModDescriptor;
 
-/*\n * Lifecycle safety contract for ABI 1.x:\n * - load must not publish callbacks, hooks, observers, or background work.\n * - disable must prevent new work, unregister host/game callbacks, stop workers,\n *   and synchronously wait until no callback can still enter MOD code.\n * - unload is called only after disable returns and may release MOD state.\n * The host cannot prove a MOD obeys this contract; untrusted MODs are not safe.\n */\ntypedef struct BIModCallbacks {
+/*
+ * Lifecycle safety contract for ABI 1.x:
+ * - load must not publish callbacks, hooks, observers, or background work.
+ * - disable must prevent new work, unregister host/game callbacks, stop workers,
+ *   and synchronously wait until no callback can still enter MOD code.
+ * - unload is called only after disable returns and may release MOD state.
+ * The host cannot prove a MOD obeys this contract; untrusted MODs are not safe.
+ */
+typedef struct BIModCallbacks {
     uint32_t struct_size;
     BIModResult (*load)(BIModInstance *instance,
                         const BIModHostAPI *host,
