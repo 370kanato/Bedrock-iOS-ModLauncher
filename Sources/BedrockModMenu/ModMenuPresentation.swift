@@ -4,6 +4,7 @@ import SwiftUI
 
 /// Creates a UIKit host for the SwiftUI ModMenu. This is a presentation
 /// adapter only; the Minecraft-specific entry point must be proven separately.
+@available(macOS 12.0, *)
 @MainActor
 public enum ModMenuPresentation {
     public static func makeViewController(

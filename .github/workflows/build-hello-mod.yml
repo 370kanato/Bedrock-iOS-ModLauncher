@@ -6,6 +6,11 @@ on:
     branches: [main]
     paths:
       - ".github/workflows/build-hello-mod.yml"
+      - "Package.swift"
+      - "BedrockBootstrap.xcodeproj/**"
+      - "Sources/**"
+      - "Tests/**"
+      - "Examples/**"
 
 permissions:
   contents: read
