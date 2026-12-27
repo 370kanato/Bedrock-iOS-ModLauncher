@@ -103,6 +103,11 @@
 - [x] ZIP preflightでsymlink archive URLとread時のfile size変化を拒否し、installerはサイズ制限付きのapp-private read-only temporary snapshotをpreflight / enumerate / extractで共用（テストソース追加・未実行）
 
 ## Phase 3 — ランチャー本体
+- [ ] インストール済みMOD一覧・詳細・検証状態を表示するLauncher-side ModMenu
+- [ ] ModActivationStoreと依存解決を接続し、選択MODのload-orderを出力
+- [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
+- [ ] 実機でMOD選択変更→再構築→起動時反映を検証
+- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから別工程で実装
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
