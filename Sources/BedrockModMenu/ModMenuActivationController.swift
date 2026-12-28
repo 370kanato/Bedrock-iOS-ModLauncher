@@ -80,9 +80,10 @@ public final class ModMenuActivationController {
 
     /// Adapter for ModMenuView. Each successful change updates both the JSON
     /// preference and the dependency-first order consumed by native Bootstrap.
-    public func selectionChangeHandler() -> (String, Bool) throws -> Void {
+    public func selectionChangeHandler() -> (String, Bool) throws -> Set<String> {
         { [self] modID, enabled in
             _ = try self.setEnabled(enabled, for: modID)
+            return try self.loadRequiredDependencyIDs()
         }
     }
 
