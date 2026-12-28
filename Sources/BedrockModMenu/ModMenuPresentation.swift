@@ -10,13 +10,15 @@ public enum ModMenuPresentation {
     public static func makeViewController(
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String>,
-        onSelectionChange: ((String, Bool) throws -> Void)?
+        onSelectionChange: ((String, Bool) throws -> Void)?,
+        onClose: (() -> Void)? = nil
     ) -> UIViewController {
         UIHostingController(
             rootView: ModMenuView(
                 snapshot: snapshot,
                 enabledForNextLaunch: enabledForNextLaunch,
-                onSelectionChange: onSelectionChange
+                onSelectionChange: onSelectionChange,
+                onClose: onClose
             )
         )
     }
