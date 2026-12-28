@@ -34,6 +34,8 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [MOD開発者ガイド（ドラフト）](docs/DEVELOPER_GUIDE.md)
 - [プラットフォーム全体設計](docs/PLATFORM_FOUNDATION.md)
 - [API Capability Registry](docs/API_CAPABILITY_REGISTRY.md)
+- [F3 Debug MOD仕様](docs/F3_DEBUG_MOD_SPEC.md)
+- [Entity Culling / Performance MOD仕様](docs/PERFORMANCE_CULLING_MOD_SPEC.md)
 - [初回実機MOD runtime検証チェックリスト](docs/FIRST_RUNTIME_TEST_CHECKLIST.md)
 - [ロードマップ](docs/ROADMAP.md)
 - [IPA内蔵ModMenu設計](docs/MOD_MENU_DESIGN.md)
