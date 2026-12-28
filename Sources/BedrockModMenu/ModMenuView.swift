@@ -62,6 +62,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
+    private let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
     private let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
@@ -75,6 +76,7 @@ public struct ModMenuView: View {
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isWorking = false
+    @State private var isLoadingPackages: Bool
     @State private var packagePendingRemoval: InstallableModMenuEntry?
 
     public init(
@@ -82,6 +84,7 @@ public struct ModMenuView: View {
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
+        onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])? = nil,
         onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
@@ -91,6 +94,8 @@ public struct ModMenuView: View {
         self.snapshot = snapshot
         _installedPackages = State(initialValue: Self.sortedPackages(installablePackages))
         self.onSelectionChange = onSelectionChange
+        self.onLoadPackages = onLoadPackages
+        _isLoadingPackages = State(initialValue: onLoadPackages != nil)
         self.onImportPackage = onImportPackage
         self.onRemovePackage = onRemovePackage
         self.configurationError = configurationError
@@ -157,7 +162,13 @@ public struct ModMenuView: View {
                             .disabled(isWorking)
                         }
                     }
-                    if filteredPackages.isEmpty {
+                    if isLoadingPackages {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Loading installed packages…")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    } else if filteredPackages.isEmpty {
                         Text(searchText.isEmpty ? "No installable packages" : "No matching packages")
                             .foregroundColor(.secondary)
                     }
@@ -194,6 +205,7 @@ public struct ModMenuView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .task { await loadInstalledPackages() }
             .searchable(text: $searchText, prompt: "Search MOD name or ID")
             .navigationTitle("Bedrock ModMenu")
             .toolbar {
@@ -269,6 +281,19 @@ public struct ModMenuView: View {
                 }
             }
         }.padding(.vertical, 2)
+    }
+
+    private func loadInstalledPackages() async {
+        guard let loader = onLoadPackages else { return }
+        do {
+            let packages = try await Task.detached(priority: .utility) {
+                try loader()
+            }.value
+            installedPackages = Self.sortedPackages(packages)
+        } catch {
+            actionError = error.localizedDescription
+        }
+        isLoadingPackages = false
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
