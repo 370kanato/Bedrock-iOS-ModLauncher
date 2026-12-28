@@ -95,7 +95,11 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
             XCTAssertEqual(error as? ModMenuActivationError, .requiredDependency(core.id))
         }
-        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [addon.id])
+        XCTAssertEqual(Set(try controller.loadSelection().enabledModIDs), Set([addon.id, core.id]))
+        try controller.setEnabled(false, for: addon.id)
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [core.id])
+        try controller.setEnabled(false, for: core.id)
+        XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)
     }
 
     func testSelectionHandlerRefreshesRequiredDependenciesAfterEveryChange() throws {
