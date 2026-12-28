@@ -6,7 +6,7 @@ import Foundation
 public extension InstallableModPackageStore {
     @discardableResult
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
-        let fm = FileManager.default
+        let fm = fileManager
         if !fm.fileExists(atPath: rootURL.path) {
             try fm.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
