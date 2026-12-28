@@ -33,6 +33,21 @@ public struct ModMenuEntry: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
+    public var id: String { "\(modID)@\(version)" }
+    public let modID: String
+    public let displayName: String
+    public let version: String
+    public let runtimeKind: String
+
+    public init(modID: String, displayName: String, version: String, runtimeKind: String) {
+        self.modID = modID
+        self.displayName = displayName
+        self.version = version
+        self.runtimeKind = runtimeKind
+    }
+}
+
 public struct ModMenuSnapshot: Equatable, Sendable {
     public let entries: [ModMenuEntry]
 
@@ -57,6 +72,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
+    public let installablePackages: [InstallableModMenuEntry]
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
@@ -66,6 +82,7 @@ public struct ModMenuView: View {
 
     public init(
         snapshot: ModMenuSnapshot,
+        installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
         configurationError: String? = nil,
@@ -73,6 +90,12 @@ public struct ModMenuView: View {
         onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
+        self.installablePackages = installablePackages.sorted {
+            if $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedSame {
+                return $0.id < $1.id
+            }
+            return $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+        }
         self.onSelectionChange = onSelectionChange
         self.configurationError = configurationError
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
@@ -123,6 +146,29 @@ public struct ModMenuView: View {
                             if let detail = entry.detail, !detail.isEmpty {
                                 Text(detail).font(.caption).foregroundColor(.secondary)
                             }
+                        }
+                        .padding(.vertical, 3)
+                    }
+                }
+                Section("Installed packages") {
+                    if installablePackages.isEmpty {
+                        Text("No installable packages")
+                            .foregroundColor(.secondary)
+                    }
+                    ForEach(installablePackages) { package in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text(package.displayName).font(.headline)
+                                Spacer()
+                                Text("INSTALLED")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundColor(.secondary)
+                            }
+                            Text(package.modID).font(.caption).foregroundColor(.secondary)
+                            Text("Version \(package.version) · \(package.runtimeKind)")
+                                .font(.caption).foregroundColor(.secondary)
+                            Text("Package is stored and validated. Runtime is not available yet.")
+                                .font(.caption).foregroundColor(.orange)
                         }
                         .padding(.vertical, 3)
                     }

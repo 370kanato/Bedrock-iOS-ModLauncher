@@ -6,6 +6,9 @@ on:
   push:
     branches:
       - 'audit/**'
+  pull_request:
+    branches:
+      - 'audit/**'
 
 permissions:
   contents: read
@@ -20,7 +23,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Confirm Apple toolchain
         run: |
@@ -31,6 +34,9 @@ jobs:
       - name: Run full Swift package tests
         run: |
           set -euo pipefail
+          test -f Package.resolved
+          swift package resolve
+          git diff --exit-code -- Package.resolved
           swift test
 
       - name: Validate the on-device IPA packager syntax
@@ -72,6 +78,21 @@ jobs:
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           PRODUCTS="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos"
+          ZIP_ROOT="$GITHUB_WORKSPACE/.build/checkouts/ZIPFoundation/Sources/ZIPFoundation"
+          test -d "$ZIP_ROOT"
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK" \
+            -F "$SDK/System/Library/Frameworks" \
+            -parse-as-library \
+            -emit-library -static \
+            -emit-module \
+            -module-name ZIPFoundation \
+            -emit-module-path "$RUNNER_TEMP/ZIPFoundation.swiftmodule" \
+            -o "$RUNNER_TEMP/libZIPFoundation.a" \
+            "$ZIP_ROOT"/*.swift \
+            -framework Compression
+          test -s "$RUNNER_TEMP/libZIPFoundation.a"
           ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
           MODULES="$ROOT/Modules"
           mkdir -p "$ROOT" "$MODULES/BedrockModMenu.swiftmodule" "$MODULES/BedrockModCore.swiftmodule"
@@ -79,21 +100,31 @@ jobs:
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
+            -F "$SDK/System/Library/Frameworks" \
             -parse-as-library \
             -emit-library -static \
             -emit-module \
             -module-name BedrockModCore \
+            -I "$RUNNER_TEMP" \
             -emit-module-path "$RUNNER_TEMP/BedrockModCore.swiftmodule" \
             -o "$RUNNER_TEMP/libBedrockModCore.a" \
             Sources/BedrockModCore/ModManifest.swift \
             Sources/BedrockModCore/ModManifestValidator.swift \
             Sources/BedrockModCore/DependencyResolver.swift \
             Sources/BedrockModCore/ModActivationStore.swift \
-            Sources/BedrockModCore/ModActivationOrderCodec.swift
+            Sources/BedrockModCore/ModActivationOrderCodec.swift \
+            Sources/BedrockModCore/ModPackagePath.swift \
+            Sources/BedrockModCore/InstallableModPackageInspector.swift \
+            Sources/BedrockModCore/InstallableModPackageStore.swift \
+            Sources/BedrockModCore/ModArchivePreflight.swift \
+            Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift \
+            Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
+            Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
+            -F "$SDK/System/Library/Frameworks" \
             -parse-as-library \
             -F "$PRODUCTS" \
             -I "$RUNNER_TEMP" \
@@ -106,6 +137,8 @@ jobs:
             -Xlinker -rpath -Xlinker @loader_path/.. \
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
+            "$RUNNER_TEMP/libZIPFoundation.a" \
+            -framework Compression \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
@@ -218,8 +251,45 @@ jobs:
           xcrun --sdk iphoneos otool -L "$ROOT/HelloMod"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
 
+      - name: Verify framework archives and record provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          for archive in BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip; do
+            test -s "$archive"
+            unzip -t "$archive"
+          done
+          shasum -a 256 BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip > SHA256SUMS.txt
+          python3 - <<'PY'
+          import json, os, pathlib
+          metadata = {
+              "git_commit": os.environ["GITHUB_SHA"],
+              "workflow_run_id": os.environ["GITHUB_RUN_ID"],
+              "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "workflow": os.environ["GITHUB_WORKFLOW"],
+              "artifacts": [
+                  {"file": name, "sha256": digest}
+                  for digest, name in (
+                      line.split(None, 1) for line in pathlib.Path("SHA256SUMS.txt").read_text().splitlines()
+                  )
+              ],
+          }
+          pathlib.Path("BUILD-PROVENANCE.json").write_text(json.dumps(metadata, indent=2) + "\n")
+          PY
+          shasum -a 256 -c SHA256SUMS.txt
+
+      - name: Upload build provenance and SHA-256 checksums
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BeMod-build-provenance
+          path: |
+            SHA256SUMS.txt
+            BUILD-PROVENANCE.json
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Upload Bootstrap framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BedrockBootstrap-framework
           path: BedrockBootstrap-framework.zip
@@ -227,7 +297,7 @@ jobs:
           retention-days: 3
 
       - name: Upload ModMenu framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BedrockModMenu-framework
           path: BedrockModMenu-framework.zip
@@ -235,7 +305,7 @@ jobs:
           retention-days: 3
 
       - name: Upload HelloMod test framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: HelloMod-framework
           path: HelloMod-framework.zip

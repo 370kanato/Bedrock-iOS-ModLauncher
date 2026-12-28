@@ -9,6 +9,7 @@ import SwiftUI
 public enum ModMenuPresentation {
     public static func makeViewController(
         snapshot: ModMenuSnapshot,
+        installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String>,
         onSelectionChange: ((String, Bool) throws -> Set<String>)?,
         configurationError: String? = nil,
@@ -18,6 +19,7 @@ public enum ModMenuPresentation {
         UIHostingController(
             rootView: ModMenuView(
                 snapshot: snapshot,
+                installablePackages: installablePackages,
                 enabledForNextLaunch: enabledForNextLaunch,
                 onSelectionChange: onSelectionChange,
                 configurationError: configurationError,
