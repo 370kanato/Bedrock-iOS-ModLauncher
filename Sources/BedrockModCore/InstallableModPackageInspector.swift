@@ -22,6 +22,15 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
         public let id: String
         public let version: String
         public let optional: Bool
+
+        private enum CodingKeys: String, CodingKey { case id, version, optional }
+
+        public init(from decoder: Decoder) throws {
+            let values = try decoder.container(keyedBy: CodingKeys.self)
+            id = try values.decode(String.self, forKey: .id)
+            version = try values.decode(String.self, forKey: .version)
+            optional = try values.decodeIfPresent(Bool.self, forKey: .optional) ?? false
+        }
     }
 
     public struct Permission: Codable, Equatable, Sendable {
@@ -135,10 +144,15 @@ public enum InstallableModPackageInspector {
                 throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
             }
             let payloadAttributes = try FileManager.default.attributesOfItem(atPath: payloadURL.path)
-            guard payloadAttributes[.type] as? FileAttributeType == .typeRegular else {
+            guard payloadAttributes[.type] as? FileAttributeType == .typeRegular,
+                  let payloadSize = payloadAttributes[.size] as? NSNumber,
+                  payloadSize.uint64Value >= 8,
+                  payloadSize.uint64Value <= 64 * 1_024 * 1_024 else {
                 throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
             }
-            let header = try Data(contentsOf: payloadURL, options: [.mappedIfSafe]).prefix(8)
+            let handle = try FileHandle(forReadingFrom: payloadURL)
+            let header = try handle.read(upToCount: 8) ?? Data()
+            try handle.close()
             guard Array(header) == [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00] else {
                 throw InstallableModPackageError.invalidWasmHeader
             }
