@@ -245,6 +245,7 @@ Developer SDK / CLI / Templates / Documentation
 
 - [F3-style Debug MOD仕様](F3_DEBUG_MOD_SPEC.md): Java F3に着想を得た情報表示。Bedrockで実際に取得できる値だけを表示し、未対応値は明示する。
 - [Entity Culling / Performance MOD仕様](PERFORMANCE_CULLING_MOD_SPEC.md): FPS計測、フレーム時間、エンティティ描画最適化の検証基準。実際に描画負荷を減らせるまで機能ONを装わない。
+- [Litematica風設計図・建築支援MOD仕様](LITEMATICA_STYLE_SCHEMATICS_SPEC.md): .litematicの安全な取り込み、素材一覧、変換、ゴースト表示、配置支援を段階実装する。Java版MOD本体の直接実行ではなく、Bedrock用の互換実装を目指す。
 
 ## 12. 直近の基盤作業
 
