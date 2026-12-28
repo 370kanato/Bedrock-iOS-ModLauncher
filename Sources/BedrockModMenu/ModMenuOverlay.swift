@@ -114,7 +114,7 @@ private final class ModMenuOverlayController: NSObject {
             activationController = activation
             let rootSelection = try activation.loadSelection().enabledModIDs
             enabledForNextLaunch = Set(rootSelection)
-            requiredDependencyIDs = try activation.loadEffectiveSelection().subtracting(enabledForNextLaunch)
+            requiredDependencyIDs = try activation.loadRequiredDependencyIDs()
             selectionHandler = activation.selectionChangeHandler()
         } catch {
             activationController = nil
