@@ -45,4 +45,18 @@ final class InstallableModPackageStoreTests: XCTestCase {
 
         XCTAssertTrue(try InstallableModPackageStore(rootURL: root).installedPackages().isEmpty)
     }
+    func testRemoveRejectsPathTraversalIdentifiers() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outside = root.deletingLastPathComponent().appendingPathComponent("preserve-\\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: outside) }
+
+        let store = InstallableModPackageStore(rootURL: root)
+        XCTAssertThrowsError(try store.remove(modID: "../\\(outside.lastPathComponent)", version: "1.0.0"))
+        XCTAssertThrowsError(try store.remove(modID: "org.example.safe", version: "../../outside"))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
+    }
+
 }
