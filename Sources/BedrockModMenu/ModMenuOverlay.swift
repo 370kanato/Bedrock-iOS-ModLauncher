@@ -134,8 +134,24 @@ private final class ModMenuOverlayController: NSObject {
         } else {
             onSelectionChange = nil
         }
+        let installablePackages: [InstallableModMenuEntry]
+        do {
+            let packageStore = InstallableModPackageStore(rootURL: try InstallableModPackageStore.defaultRootURL())
+            installablePackages = try packageStore.installedPackages().map { package in
+                InstallableModMenuEntry(
+                    modID: package.manifest.id,
+                    displayName: package.manifest.name,
+                    version: package.manifest.version,
+                    runtimeKind: package.manifest.runtime.kind.rawValue
+                )
+            }
+        } catch {
+            installablePackages = []
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
+            installablePackages: installablePackages,
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
             configurationError: activationConfigurationError,
