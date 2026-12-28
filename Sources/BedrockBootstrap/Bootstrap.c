@@ -529,7 +529,10 @@ static void bi_load_startup_mods(void) {
     g_failure_count = 0;
     memset(g_failures, 0, sizeof(g_failures));
     CFBundleRef main_bundle = CFBundleGetMainBundle();
-    if (main_bundle == NULL) return;
+    if (main_bundle == NULL) {
+        bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
+        return;
+    }
 
     /*
      * A user selection is a dependency-first plain-text list written atomically
@@ -545,6 +548,7 @@ static void bi_load_startup_mods(void) {
             "%s/Library/Application Support/BedrockIOSMods/activation-order.txt", home
         );
         if (written <= 0 || (size_t)written >= sizeof(activation_path)) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
             bi_host_log(&g_host_context, 0, "User MOD activation path is too long");
             return;
         }
@@ -557,16 +561,19 @@ static void bi_load_startup_mods(void) {
                 activation_stat.st_size < 0 ||
                 (uint64_t)activation_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
                 close(descriptor);
+                bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
                 bi_host_log(&g_host_context, 0, "User MOD activation order is not a safe regular file");
                 return;
             }
             file = fdopen(descriptor, "r");
             if (file == NULL) {
                 close(descriptor);
+                bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
                 bi_host_log(&g_host_context, 0, "Could not open user MOD activation order stream");
                 return;
             }
         } else if (errno != ENOENT) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
             bi_host_log(&g_host_context, 0, "Could not safely open user MOD activation order");
             return;
         }
@@ -584,6 +591,7 @@ static void bi_load_startup_mods(void) {
         char order_path[PATH_MAX];
         if (!bi_copy_url_path(order_url, order_path, sizeof(order_path))) {
             CFRelease(order_url);
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
             bi_host_log(&g_host_context, 0, "Could not resolve embedded MOD load-order path");
             return;
         }
@@ -594,12 +602,14 @@ static void bi_load_startup_mods(void) {
             !S_ISREG(order_stat.st_mode) || S_ISLNK(order_stat.st_mode) ||
             order_stat.st_size < 0 ||
             (uint64_t)order_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
             bi_host_log(&g_host_context, 0, "Embedded MOD load-order file is not a safe regular file");
             return;
         }
 
         file = fopen(order_path, "r");
         if (file == NULL) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
             bi_host_log(&g_host_context, 0, "Could not open embedded MOD load-order file");
             return;
         }
@@ -608,6 +618,7 @@ static void bi_load_startup_mods(void) {
     CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
     if (frameworks_url == NULL) {
         fclose(file);
+        bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
         bi_host_log(&g_host_context, 0, "App Frameworks directory is unavailable");
         return;
     }
