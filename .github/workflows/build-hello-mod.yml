@@ -1,6 +1,6 @@
 name: Build and validate iOS MOD components
 
-# Run manually after a batch of source changes to conserve Actions minutes.
+# PR updates and audit-branch pushes validate source changes; manual dispatch is available for an explicit batch run.
 on:
   workflow_dispatch:
   push:
@@ -147,13 +147,13 @@ jobs:
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
             "$RUNNER_TEMP/libZIPFoundation.a" \
-            -lcompression \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
             Sources/BedrockModMenu/ModMenuActivationController.swift \
             Sources/BedrockModMenu/EmbeddedModCatalog.swift \
-            Sources/BedrockModMenu/ModMenuOverlay.swift
+            Sources/BedrockModMenu/ModMenuOverlay.swift \
+            -lcompression
           echo "BedrockModMenu swiftc completed"
           echo "::endgroup::"
 
