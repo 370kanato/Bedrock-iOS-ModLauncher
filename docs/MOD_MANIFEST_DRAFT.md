@@ -8,10 +8,10 @@ Minecraft Bedrock iOS向けネイティブMODのメタデータと互換性を�
 
 ## パッケージ案
 
-拡張子案: `.iosmod`（ZIPコンテナ）
+拡張子案: `.bemod`（ZIPコンテナ）
 
 ```text
-ExampleMod.iosmod
+ExampleMod.bemod
 ├── mod.json
 ├── Frameworks/
 │   └── ExampleMod.framework/
