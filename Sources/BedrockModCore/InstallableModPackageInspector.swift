@@ -50,6 +50,18 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, id, name, version, target, runtime, apiRequirements, permissions
     }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        schemaVersion = try values.decode(Int.self, forKey: .schemaVersion)
+        id = try values.decode(String.self, forKey: .id)
+        name = try values.decode(String.self, forKey: .name)
+        version = try values.decode(String.self, forKey: .version)
+        target = try values.decode(Target.self, forKey: .target)
+        runtime = try values.decode(Runtime.self, forKey: .runtime)
+        apiRequirements = try values.decodeIfPresent([APIRequirement].self, forKey: .apiRequirements) ?? []
+        permissions = try values.decodeIfPresent([Permission].self, forKey: .permissions) ?? []
+    }
 }
 
 public enum InstallableModPackageError: Error, Equatable, CustomStringConvertible {
