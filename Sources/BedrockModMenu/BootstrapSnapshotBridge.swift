@@ -8,12 +8,9 @@ public enum BootstrapSnapshotBridge {
         precondition(Thread.isMainThread, "Bootstrap registry access is main-thread-only")
 
         let count = BIModBootstrapRegisteredCount()
-        guard count > 0 else {
-            return ModMenuSnapshot(entries: [])
-        }
-
+        let failureCount = BIModBootstrapFailureCount()
         var entries: [ModMenuEntry] = []
-        entries.reserveCapacity(Int(count))
+        entries.reserveCapacity(Int(count + failureCount))
 
         for index in 0..<count {
             var info = BIModRuntimeModInfo()
@@ -38,7 +35,6 @@ public enum BootstrapSnapshotBridge {
             )
         }
 
-        let failureCount = BIModBootstrapFailureCount()
         if failureCount > 0 {
             for index in 0..<failureCount {
                 var failure = BIModRuntimeFailureInfo()
@@ -48,7 +44,7 @@ public enum BootstrapSnapshotBridge {
                     continue
                 }
                 let modID = String(cString: rawID)
-                let detail = "Load failed (stage \\(failure.stage), code \\(failure.result))"
+                let detail = "Load failed (stage \(failure.stage), code \(failure.result))"
                 entries.append(
                     ModMenuEntry(
                         modID: modID,
