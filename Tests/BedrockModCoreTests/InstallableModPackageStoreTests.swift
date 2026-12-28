@@ -59,4 +59,41 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: outside.path))
     }
 
+    func testArchiveStoreInstallAndDuplicateCleanup() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let root = base.appendingPathComponent("Packages", isDirectory: true)
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.storearchive",
+          "name": "Store Archive",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+
+        let archive = base.appendingPathComponent("store-package.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+        let store = InstallableModPackageStore(rootURL: root)
+
+        let installed = try store.install(archiveAt: archive)
+        XCTAssertEqual(installed.manifest.id, "org.example.storearchive")
+        XCTAssertTrue(fileManager.fileExists(atPath: installed.payloadURL.appendingPathComponent("asset.bin").path))
+        XCTAssertEqual(try store.installedPackages().map(\.id), ["org.example.storearchive"])
+
+        XCTAssertThrowsError(try store.install(archiveAt: archive))
+        let rootEntries = try fileManager.contentsOfDirectory(atPath: root.path)
+        XCTAssertEqual(rootEntries, ["org.example.storearchive"])
+        XCTAssertEqual(try store.installedPackages().count, 1)
+    }
+
 }
