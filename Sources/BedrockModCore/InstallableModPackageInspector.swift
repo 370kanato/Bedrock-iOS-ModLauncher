@@ -277,10 +277,16 @@ public enum InstallableModPackageInspector {
             let handle = try FileHandle(forReadingFrom: fileURL)
             let prefix = Array(handle.readData(ofLength: 4))
             handle.closeFile()
-            let isMachO = prefix == [0xCF, 0xFA, 0xED, 0xFE]
-                || prefix == [0xFE, 0xED, 0xFA, 0xCF]
-                || prefix == [0xCA, 0xFE, 0xBA, 0xBE]
-                || prefix == [0xBE, 0xBA, 0xFE, 0xCA]
+            let isMachO = [
+                [0xFE, 0xED, 0xFA, 0xCE], // 32-bit Mach-O
+                [0xCE, 0xFA, 0xED, 0xFE], // swapped 32-bit Mach-O
+                [0xCF, 0xFA, 0xED, 0xFE], // 64-bit Mach-O
+                [0xFE, 0xED, 0xFA, 0xCF], // swapped 64-bit Mach-O
+                [0xCA, 0xFE, 0xBA, 0xBE], // fat Mach-O
+                [0xBE, 0xBA, 0xFE, 0xCA], // swapped fat Mach-O
+                [0xCA, 0xFE, 0xBA, 0xBF], // fat 64-bit Mach-O
+                [0xBF, 0xBA, 0xFE, 0xCA]  // swapped fat 64-bit Mach-O
+            ].contains(prefix)
             if isMachO { throw InstallableModPackageError.nativeCodeNotAllowed(fileURL.path) }
         }
     }
