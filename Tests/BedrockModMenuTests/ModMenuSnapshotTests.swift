@@ -62,7 +62,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         )
 
         let handler = controller.selectionChangeHandler()
-        try handler("org.example.hellomod", true)
+        XCTAssertEqual(try handler("org.example.hellomod", true), Set<String>())
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
         XCTAssertThrowsError(try handler("org.example.notembedded", true))
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, ["org.example.hellomod"])
