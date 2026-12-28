@@ -15,7 +15,7 @@ public extension InstallableModPackageStore {
             throw InstallableModPackageStoreError.unsafeStoreDirectory
         }
 
-        let incoming = rootURL.appendingPathComponent(".incoming-\\(UUID().uuidString)", isDirectory: true)
+        let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
         let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress)
         let idDirectory = rootURL.appendingPathComponent(inspection.manifest.id, isDirectory: true)
         if !fm.fileExists(atPath: idDirectory.path) {
