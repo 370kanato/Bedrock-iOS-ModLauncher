@@ -51,8 +51,23 @@ typedef struct BIModRuntimeModInfo {
     uint32_t is_active;
 } BIModRuntimeModInfo;
 
+enum {
+    BI_MOD_FAILURE_STAGE_CONFIGURATION = 1,
+    BI_MOD_FAILURE_STAGE_FRAMEWORK_RESOLUTION = 2,
+    BI_MOD_FAILURE_STAGE_LOAD = 3
+};
+
+typedef struct BIModRuntimeFailureInfo {
+    uint32_t struct_size;
+    const char *mod_id;
+    uint32_t stage;
+    int32_t result;
+} BIModRuntimeFailureInfo;
+
 uint32_t BIModBootstrapRegisteredCount(void);
 BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info);
+uint32_t BIModBootstrapFailureCount(void);
+BIModResult BIModBootstrapGetFailureInfo(uint32_t index, BIModRuntimeFailureInfo *out_info);
 
 #ifdef __cplusplus
 }
