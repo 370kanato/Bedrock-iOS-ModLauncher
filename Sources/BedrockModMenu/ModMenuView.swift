@@ -1,13 +1,11 @@
 import Foundation
 #if canImport(SwiftUI)
 import SwiftUI
+import UniformTypeIdentifiers
 #endif
 
 public enum ModMenuRuntimeState: String, Codable, Equatable, Sendable {
-    case active
-    case inactive
-    case failed
-    case unavailable
+    case active, inactive, failed, unavailable
 }
 
 public struct ModMenuEntry: Identifiable, Equatable, Sendable {
@@ -58,38 +56,54 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 }
 
 #if canImport(SwiftUI)
-/// Runtime state is read-only. Switches save only a next-launch selection.
+/// Runtime state is read-only. Native MOD switches save only a next-launch selection.
+/// Installable packages are stored and validated; they are not executed by this UI.
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
-    public let installablePackages: [InstallableModMenuEntry]
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
+    private let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+    private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
+
+    @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
+    @State private var actionError: String?
     @State private var searchText = ""
+    @State private var isImporterPresented = false
+    @State private var isWorking = false
+    @State private var packagePendingRemoval: InstallableModMenuEntry?
 
     public init(
         snapshot: ModMenuSnapshot,
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
+        onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
+        onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
-        self.installablePackages = installablePackages.sorted {
-            let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
-            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
-        }
+        _installedPackages = State(initialValue: Self.sortedPackages(installablePackages))
         self.onSelectionChange = onSelectionChange
+        self.onImportPackage = onImportPackage
+        self.onRemovePackage = onRemovePackage
         self.configurationError = configurationError
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
+    }
+
+    private static func sortedPackages(_ packages: [InstallableModMenuEntry]) -> [InstallableModMenuEntry] {
+        packages.sorted {
+            let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
     }
 
     private var filteredNativeMods: [ModMenuEntry] {
@@ -101,8 +115,8 @@ public struct ModMenuView: View {
     }
 
     private var filteredPackages: [InstallableModMenuEntry] {
-        guard !searchText.isEmpty else { return installablePackages }
-        return installablePackages.filter {
+        guard !searchText.isEmpty else { return installedPackages }
+        return installedPackages.filter {
             $0.displayName.localizedCaseInsensitiveContains(searchText) ||
             $0.modID.localizedCaseInsensitiveContains(searchText)
         }
@@ -127,21 +141,38 @@ public struct ModMenuView: View {
                         Text(searchText.isEmpty ? "No registered native MODs" : "No matching native MODs")
                             .foregroundColor(.secondary)
                     }
-                    ForEach(filteredNativeMods) { entry in
-                        nativeRow(entry)
-                    }
+                    ForEach(filteredNativeMods) { entry in nativeRow(entry) }
                 }
 
-                Section("Installed packages · \(filteredPackages.count)") {
+                Section {
+                    HStack {
+                        Text("Installed packages · \(filteredPackages.count)")
+                        Spacer()
+                        if onImportPackage != nil {
+                            Button {
+                                isImporterPresented = true
+                            } label: {
+                                Label("Import", systemImage: "plus.circle")
+                            }
+                            .disabled(isWorking)
+                        }
+                    }
                     if filteredPackages.isEmpty {
                         Text(searchText.isEmpty ? "No installable packages" : "No matching packages")
                             .foregroundColor(.secondary)
                     }
-                    ForEach(filteredPackages) { package in
-                        packageRow(package)
-                    }
+                    ForEach(filteredPackages) { package in packageRow(package) }
                 }
 
+                if isWorking {
+                    Section {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Validating and installing package…")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                    }
+                }
                 if let configurationError {
                     Section("Activation configuration error") {
                         Text(configurationError).foregroundColor(.red)
@@ -150,14 +181,16 @@ public struct ModMenuView: View {
                     }
                 }
                 if let saveError {
-                    Section("Save error") {
-                        Text(saveError).foregroundColor(.red)
-                    }
+                    Section("Save error") { Text(saveError).foregroundColor(.red) }
+                }
+                if let actionError {
+                    Section("Package operation error") { Text(actionError).foregroundColor(.red) }
                 }
                 Section {
                     Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                        .font(.footnote).foregroundColor(.secondary)
+                    Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
+                        .font(.footnote).foregroundColor(.secondary)
                 }
             }
             .listStyle(.insetGrouped)
@@ -165,9 +198,27 @@ public struct ModMenuView: View {
             .navigationTitle("Bedrock ModMenu")
             .toolbar {
                 ToolbarItem(placement: .automatic) {
-                    Button("Done") { onClose?() }
-                        .disabled(onClose == nil)
+                    Button("Done") { onClose?() }.disabled(onClose == nil || isWorking)
                 }
+            }
+            .fileImporter(
+                isPresented: $isImporterPresented,
+                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .zip],
+                allowsMultipleSelection: false,
+                onCompletion: handleImport
+            )
+            .confirmationDialog(
+                "Remove \(packagePendingRemoval?.displayName ?? "package")?",
+                isPresented: Binding(
+                    get: { packagePendingRemoval != nil },
+                    set: { if !$0 { packagePendingRemoval = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Remove package", role: .destructive) { confirmRemoval() }
+                Button("Cancel", role: .cancel) { packagePendingRemoval = nil }
+            } message: {
+                Text("This removes the stored package files. It does not affect embedded native MODs.")
             }
         }
     }
@@ -178,27 +229,21 @@ public struct ModMenuView: View {
                 Text(entry.displayName).font(.headline).lineLimit(1)
                 Spacer(minLength: 8)
                 Text(entry.state.rawValue.uppercased())
-                    .font(.caption2.weight(.bold))
-                    .foregroundColor(color(for: entry.state))
+                    .font(.caption2.weight(.bold)).foregroundColor(color(for: entry.state))
             }
             Text(entry.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
             HStack(spacing: 8) {
                 Text("v\(entry.version)")
-                if requiredDependencyIDs.contains(entry.modID) {
-                    Text("Required dependency")
-                }
-            }
-            .font(.caption).foregroundColor(.secondary)
+                if requiredDependencyIDs.contains(entry.modID) { Text("Required dependency") }
+            }.font(.caption).foregroundColor(.secondary)
             Toggle("Enable next launch", isOn: Binding(
                 get: { enabledForNextLaunch.contains(entry.modID) },
                 set: { saveSelection($0, for: entry.modID) }
-            ))
-            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
+            )).disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
             if let detail = entry.detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundColor(.secondary).lineLimit(3)
             }
-        }
-        .padding(.vertical, 2)
+        }.padding(.vertical, 2)
     }
 
     private func packageRow(_ package: InstallableModMenuEntry) -> some View {
@@ -211,10 +256,57 @@ public struct ModMenuView: View {
             Text(package.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
             Text("v\(package.version) · \(package.runtimeKind)")
                 .font(.caption).foregroundColor(.secondary)
-            Text("Validated and stored · Runtime not available yet")
-                .font(.caption).foregroundColor(.orange)
+            HStack {
+                Text("Validated · Runtime unavailable")
+                    .font(.caption).foregroundColor(.orange)
+                Spacer()
+                if onRemovePackage != nil {
+                    Button("Remove", role: .destructive) {
+                        packagePendingRemoval = package
+                    }
+                    .font(.caption)
+                    .disabled(isWorking)
+                }
+            }
+        }.padding(.vertical, 2)
+    }
+
+    private func handleImport(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first, let importer = onImportPackage else {
+            if case .failure(let error) = result { actionError = error.localizedDescription }
+            return
         }
-        .padding(.vertical, 2)
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                let package = try await Task.detached(priority: .userInitiated) {
+                    try importer(url)
+                }.value
+                installedPackages = Self.sortedPackages(installedPackages + [package])
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+
+    private func confirmRemoval() {
+        guard let package = packagePendingRemoval, let remover = onRemovePackage else { return }
+        packagePendingRemoval = nil
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try remover(package)
+                }.value
+                installedPackages.removeAll { $0.id == package.id }
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
+        }
     }
 
     private func saveSelection(_ enabled: Bool, for modID: String) {
@@ -224,9 +316,7 @@ public struct ModMenuView: View {
             if enabled { enabledForNextLaunch.insert(modID) }
             else { enabledForNextLaunch.remove(modID) }
             saveError = nil
-        } catch {
-            saveError = String(describing: error)
-        }
+        } catch { saveError = String(describing: error) }
     }
 
     private func summary(_ title: String, value: Int) -> some View {
