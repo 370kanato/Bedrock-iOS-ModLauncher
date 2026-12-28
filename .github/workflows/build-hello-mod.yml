@@ -258,7 +258,7 @@ jobs:
           done
           shasum -a 256 BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip > SHA256SUMS.txt
           python3 - <<'PY'
-          import json, os, pathlib, subprocess
+          import json, os, pathlib
           metadata = {
               "git_commit": os.environ["GITHUB_SHA"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
@@ -271,7 +271,7 @@ jobs:
                   )
               ],
           }
-          pathlib.Path("BUILD-PROVENANCE.json").write_text(json.dumps(metadata, indent=2) + "\\n")
+          pathlib.Path("BUILD-PROVENANCE.json").write_text(json.dumps(metadata, indent=2) + "\n")
           PY
           shasum -a 256 -c SHA256SUMS.txt
 
