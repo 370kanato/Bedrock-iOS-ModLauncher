@@ -26,7 +26,11 @@ final class InstallableModPackageStoreTests: XCTestCase {
         let store = InstallableModPackageStore(rootURL: root)
         let found = try store.installedPackages()
         XCTAssertEqual(found.map { $0.manifest.id }, ["org.example.resources"])
-        XCTAssertTrue(FileManager.default.fileExists(atPath: found[0].payloadURL.path))
+        guard let installed = found.first else {
+            XCTFail("Expected the valid resource package to be discovered")
+            return
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: installed.payloadURL.path))
 
         try store.remove(modID: "org.example.resources", version: "1.0.0")
         XCTAssertTrue(try store.installedPackages().isEmpty)
