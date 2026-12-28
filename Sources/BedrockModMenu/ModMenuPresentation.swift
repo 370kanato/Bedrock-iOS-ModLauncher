@@ -10,7 +10,7 @@ public enum ModMenuPresentation {
     public static func makeViewController(
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String>,
-        onSelectionChange: ((String, Bool) throws -> Void)?,
+        onSelectionChange: ((String, Bool) throws -> Set<String>)?,
         configurationError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
