@@ -131,7 +131,13 @@ public enum InstallableModPackageInspector {
         }
         let data = try Data(contentsOf: manifestURL, options: [.mappedIfSafe])
         guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              Set(object.keys).isSubset(of: Set(["schemaVersion", "id", "name", "version", "target", "runtime", "apiRequirements", "permissions"])) else {
+              hasOnlyKeys(object, allowed: ["schemaVersion", "id", "name", "version", "target", "runtime", "apiRequirements", "permissions"]),
+              let targetObject = object["target"] as? [String: Any],
+              hasOnlyKeys(targetObject, allowed: ["platform", "game", "minecraftVersions"]),
+              let runtimeObject = object["runtime"] as? [String: Any],
+              hasOnlyKeys(runtimeObject, allowed: ["kind", "entry"]),
+              validateObjectArray(object["apiRequirements"], allowed: ["id", "version", "optional"]),
+              validateObjectArray(object["permissions"], allowed: ["id", "reason"]) else {
             throw InstallableModPackageError.malformedManifest
         }
 
@@ -176,6 +182,16 @@ public enum InstallableModPackageInspector {
 
         try rejectNativePayloads(under: root)
         return InstallableModPackageInspection(manifest: manifest, payloadURL: payloadURL)
+    }
+
+    private static func hasOnlyKeys(_ object: [String: Any], allowed: Set<String>) -> Bool {
+        Set(object.keys).isSubset(of: allowed)
+    }
+
+    private static func validateObjectArray(_ value: Any?, allowed: Set<String>) -> Bool {
+        guard let value else { return true }
+        guard let objects = value as? [[String: Any]] else { return false }
+        return objects.allSatisfy { hasOnlyKeys($0, allowed: allowed) }
     }
 
     private static func validate(_ manifest: InstallableModManifest) throws {
