@@ -328,6 +328,14 @@ def main():
                 prefix = app_root + "Frameworks/" + bundle_name + "/"
                 if any(name.startswith(prefix) for name in existing_names):
                     raise PrepareError(f"{bundle_name} already exists in source IPA; refusing overwrite")
+
+            # The Bootstrap reads this immutable resource from the signed app bundle.
+            # Keep the order identical to the validated --mod-framework-zip arguments.
+            load_order_path = app_root + "BedrockIOSMods/load-order.txt"
+            if load_order_path in existing_names or load_order_path.rsplit("/", 1)[0] + "/" in existing_names:
+                raise PrepareError("BedrockIOSMods/load-order.txt already exists in source IPA; refusing overwrite")
+            load_order_text = ("\\n".join(mod_ids) + ("\\n" if mod_ids else "")).encode("utf-8")
+
             with zipfile.ZipFile(output, "w", allowZip64=True) as zout:
                 for entry in entries:
                     name = entry.filename
@@ -343,6 +351,8 @@ def main():
                             zout.writestr(arcname.rstrip("/") + "/", b"")
                         elif item.is_file():
                             zout.write(item, arcname)
+                zout.writestr(app_root + "BedrockIOSMods/", b"")
+                zout.writestr(load_order_path, load_order_text)
 
         with zipfile.ZipFile(output, "r") as check:
             corrupt = check.testzip()
@@ -360,12 +370,17 @@ def main():
             menu_binary = read_member(check, app_root + "Frameworks/" + MODMENU[0] + "/" + MODMENU[1])
             if BOOTSTRAP_INSTALL_NAME not in macho_info(menu_binary)["dylibs"]:
                 raise PrepareError("embedded ModMenu Bootstrap dependency verification failed")
+            if read_member(check, load_order_path, 8192) != load_order_text:
+                raise PrepareError("embedded Bootstrap load-order resource verification failed")
+            if load_order_text.decode("utf-8").splitlines() != mod_ids:
+                raise PrepareError("embedded Bootstrap load-order IDs do not match packaged MODs")
 
     print("RESULT=PASS")
     print(f"OUTPUT={output}")
     print(f"BOOTSTRAP_LOAD_COMMAND={'already-present' if not inserted else 'inserted'}")
     print("EMBEDDED=BedrockBootstrap.framework,BedrockModMenu.framework")
     print(f"EMBEDDED_NATIVE_MODS={len(mod_frameworks)}")
+    print(f"LOAD_ORDER_IDS={','.join(mod_ids) if mod_ids else '(empty)'}")
     print("SIGNING=REQUIRED (use authorized SideStore signing; output is not install-ready)")
     print("ORIGINAL=UNCHANGED")
 
