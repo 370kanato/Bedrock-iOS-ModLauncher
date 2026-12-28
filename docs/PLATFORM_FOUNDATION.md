@@ -241,7 +241,12 @@ Developer SDK / CLI / Templates / Documentation
 - `.bemod` installer、update、rollback
 - permission UI、互換性診断、開発者ドキュメント、配布手段
 
-## 11. 直近の基盤作業
+## 11. 代表的な統合テストMOD
+
+- [F3-style Debug MOD仕様](F3_DEBUG_MOD_SPEC.md): Java F3に着想を得た情報表示。Bedrockで実際に取得できる値だけを表示し、未対応値は明示する。
+- [Entity Culling / Performance MOD仕様](PERFORMANCE_CULLING_MOD_SPEC.md): FPS計測、フレーム時間、エンティティ描画最適化の検証基準。実際に描画負荷を減らせるまで機能ONを装わない。
+
+## 12. 直近の基盤作業
 
 1. 既存C BootstrapとSwift Coreの契約を監査し、実装とドキュメントの食い違いを解消する。
 2. Activation orderの上限・順序・依存解決を単一仕様にまとめる。
