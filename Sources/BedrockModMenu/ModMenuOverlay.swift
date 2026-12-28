@@ -2,10 +2,10 @@
 import UIKit
 import SwiftUI
 import BedrockBootstrap
+import BedrockModCore
 
-/// Installs a small UIKit control above the active game window. The control
-/// only consumes touches inside its own bounds; the rest of the game surface
-/// remains interactive. This is a host-window integration, not a Minecraft API.
+/// Installs a small UIKit control above the active game window. This is a
+/// host-window integration, not a Minecraft-specific UI or input API.
 @MainActor
 private final class ModMenuOverlayController: NSObject {
     static let shared = ModMenuOverlayController()
@@ -20,11 +20,9 @@ private final class ModMenuOverlayController: NSObject {
             return
         }
 
-        if attachedWindow === window, button?.superview === window {
-            return
-        }
-
+        if attachedWindow === window, button?.superview === window { return }
         button?.removeFromSuperview()
+
         let control = UIButton(type: .system)
         control.setTitle("Mods", for: .normal)
         control.setTitleColor(.white, for: .normal)
@@ -44,7 +42,6 @@ private final class ModMenuOverlayController: NSObject {
             control.widthAnchor.constraint(greaterThanOrEqualToConstant: 58),
             control.heightAnchor.constraint(equalToConstant: 36)
         ])
-
         attachedWindow = window
         button = control
     }
@@ -64,38 +61,68 @@ private final class ModMenuOverlayController: NSObject {
         guard !didRegisterObservers else { return }
         didRegisterObservers = true
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(appDidBecomeActive),
-            name: UIApplication.didBecomeActiveNotification,
-            object: nil
+            self, selector: #selector(appDidBecomeActive),
+            name: UIApplication.didBecomeActiveNotification, object: nil
         )
         NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(windowDidBecomeVisible),
-            name: UIWindow.didBecomeVisibleNotification,
-            object: nil
+            self, selector: #selector(windowDidBecomeVisible),
+            name: UIWindow.didBecomeVisibleNotification, object: nil
         )
     }
 
-    @objc private func appDidBecomeActive() {
-        installWhenReady()
-    }
-
-    @objc private func windowDidBecomeVisible() {
-        installWhenReady()
-    }
+    @objc private func appDidBecomeActive() { installWhenReady() }
+    @objc private func windowDidBecomeVisible() { installWhenReady() }
 
     @objc private func openMenu() {
-        guard let window = attachedWindow,
-              let root = window.rootViewController else { return }
+        guard let window = attachedWindow, let root = window.rootViewController else { return }
         let presenter = topViewController(from: root)
         guard presenter.presentedViewController == nil else { return }
 
-        let snapshot = BootstrapSnapshotBridge.readSnapshot()
+        let runtimeSnapshot = BootstrapSnapshotBridge.readSnapshot()
+        let catalog = EmbeddedModCatalog.load(frameworksDirectory: Bundle.main.privateFrameworksURL)
+        let runtimeByID = Dictionary(
+            runtimeSnapshot.entries.map { ($0.modID, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        let entries = catalog.manifests.values.map { manifest in
+            let runtime = runtimeByID[manifest.id]
+            return ModMenuEntry(
+                modID: manifest.id,
+                displayName: manifest.name,
+                version: manifest.version,
+                state: runtime?.state ?? .inactive
+            )
+        }
+        let snapshot = ModMenuSnapshot(entries: entries)
+
+        let activationController: ModMenuActivationController?
+        let enabledForNextLaunch: Set<String>
+        let selectionHandler: ((String, Bool) throws -> Void)?
+        do {
+            let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
+            let activation = ModMenuActivationController(
+                configurationURL: configurationURL,
+                embeddedModIDs: Set(catalog.manifests.keys),
+                installedManifests: catalog.manifests
+            )
+            activationController = activation
+            enabledForNextLaunch = Set(try activation.loadSelection().enabledModIDs)
+            selectionHandler = try activation.selectionChangeHandler()
+        } catch {
+            activationController = nil
+            enabledForNextLaunch = []
+            selectionHandler = nil
+        }
+
+        // Retain the controller for as long as the presented view is alive.
+        let retainedActivationController = activationController
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
-            enabledForNextLaunch: [],
-            onSelectionChange: nil,
+            enabledForNextLaunch: enabledForNextLaunch,
+            onSelectionChange: { modID, enabled in
+                _ = retainedActivationController
+                try selectionHandler?(modID, enabled)
+            },
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
         controller.modalPresentationStyle = .pageSheet
@@ -103,31 +130,21 @@ private final class ModMenuOverlayController: NSObject {
     }
 
     private func topViewController(from root: UIViewController) -> UIViewController {
-        if let presented = root.presentedViewController {
-            return topViewController(from: presented)
-        }
+        if let presented = root.presentedViewController { return topViewController(from: presented) }
         if let navigation = root as? UINavigationController,
-           let visible = navigation.visibleViewController {
-            return topViewController(from: visible)
-        }
+           let visible = navigation.visibleViewController { return topViewController(from: visible) }
         if let tabs = root as? UITabBarController,
-           let selected = tabs.selectedViewController {
-            return topViewController(from: selected)
-        }
+           let selected = tabs.selectedViewController { return topViewController(from: selected) }
         return root
     }
 }
 
-/// C ABI entry point resolved by the native Bootstrap after its startup scan.
-/// It is safe to call before UIKit has created the first visible window.
+/// C ABI entry point resolved by Bootstrap after its startup scan.
 @_cdecl("BIModMenuInstallOverlay")
 public func BIModMenuInstallOverlay() {
-    Task { @MainActor in
-        ModMenuOverlayController.shared.installWhenReady()
-    }
+    Task { @MainActor in ModMenuOverlayController.shared.installWhenReady() }
 }
 #else
-/// Keep the source portable for non-iOS package builds.
 @_cdecl("BIModMenuInstallOverlay")
 public func BIModMenuInstallOverlay() {}
 #endif
