@@ -688,10 +688,71 @@ static void bi_write_bootstrap_status(const char *message) {
     chmod(path, 0600);
 }
 
+static CFBundleRef g_modmenu_bundle = NULL;
+static bool g_modmenu_install_attempted = false;
+
+static void bi_install_modmenu_overlay(void) {
+    if (g_modmenu_install_attempted) return;
+    g_modmenu_install_attempted = true;
+
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) {
+        bi_write_bootstrap_status("MODMENU_MAIN_BUNDLE_UNAVAILABLE");
+        return;
+    }
+    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    if (frameworks_url == NULL) {
+        bi_write_bootstrap_status("MODMENU_FRAMEWORKS_DIRECTORY_UNAVAILABLE");
+        return;
+    }
+    CFURLRef menu_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, frameworks_url, CFSTR("BedrockModMenu.framework"), true
+    );
+    CFRelease(frameworks_url);
+    if (menu_url == NULL) {
+        bi_write_bootstrap_status("MODMENU_FRAMEWORK_URL_UNAVAILABLE");
+        return;
+    }
+
+    CFBundleRef menu_bundle = CFBundleCreate(kCFAllocatorDefault, menu_url);
+    CFRelease(menu_url);
+    if (menu_bundle == NULL) {
+        bi_write_bootstrap_status("MODMENU_BUNDLE_CREATE_FAILED");
+        return;
+    }
+
+    CFErrorRef load_error = NULL;
+    if (!CFBundleLoadExecutableAndReturnError(menu_bundle, &load_error)) {
+        bi_write_bootstrap_status("MODMENU_EXECUTABLE_LOAD_FAILED");
+        if (load_error != NULL) CFRelease(load_error);
+        CFRelease(menu_bundle);
+        return;
+    }
+    if (load_error != NULL) CFRelease(load_error);
+
+    typedef void (*BIModMenuInstallOverlayFunction)(void);
+    BIModMenuInstallOverlayFunction install_overlay =
+        (BIModMenuInstallOverlayFunction)CFBundleGetFunctionPointerForName(
+            menu_bundle, CFSTR("BIModMenuInstallOverlay")
+        );
+    if (install_overlay == NULL) {
+        bi_write_bootstrap_status("MODMENU_INSTALL_SYMBOL_MISSING");
+        CFRelease(menu_bundle);
+        return;
+    }
+
+    /* Keep the CFBundle alive for the lifetime of the process. */
+    g_modmenu_bundle = menu_bundle;
+    bi_write_bootstrap_status("MODMENU_FRAMEWORK_LOADED");
+    install_overlay();
+    bi_write_bootstrap_status("MODMENU_OVERLAY_INSTALL_REQUESTED");
+}
+
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
     bi_write_bootstrap_status("MAIN_QUEUE_REACHED");
     bi_load_startup_mods();
+    bi_install_modmenu_overlay();
     char count_status[96];
     int written = snprintf(count_status, sizeof(count_status),
                            "REGISTERED_MOD_COUNT=%u",
