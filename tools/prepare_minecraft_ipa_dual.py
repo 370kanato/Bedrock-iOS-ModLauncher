@@ -288,12 +288,14 @@ def main():
         if BOOTSTRAP_INSTALL_NAME not in menu_info["dylibs"]:
             raise PrepareError("ModMenu does not link against @rpath/BedrockBootstrap.framework/BedrockBootstrap")
 
-        mod_frameworks, mod_ids = [], set()
+        mod_frameworks, mod_ids = [], []
+        mod_id_set = set()
         for index, mod_zip in enumerate(mod_zips):
             target, mod_id = validate_mod_framework(mod_zip, temp_root / f"mod-{index}")
-            if mod_id in mod_ids or mod_id in (BOOTSTRAP[2], MODMENU[2]):
+            if mod_id in mod_id_set or mod_id in (BOOTSTRAP[2], MODMENU[2]):
                 raise PrepareError(f"duplicate or reserved MOD bundle ID: {mod_id}")
-            mod_ids.add(mod_id)
+            mod_id_set.add(mod_id)
+            mod_ids.append(mod_id)
             mod_frameworks.append(target)
 
         with zipfile.ZipFile(source, "r") as zin:
