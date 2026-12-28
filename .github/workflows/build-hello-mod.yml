@@ -183,6 +183,19 @@ jobs:
           </dict></plist>
           EOF
 
+          cat > "$ROOT/mod.json" <<'EOF'
+          {
+            "schemaVersion": 1,
+            "id": "org.bedrockios.hellomod",
+            "name": "Hello MOD (diagnostic)",
+            "version": "0.2.0",
+            "dependencies": [],
+            "conflicts": []
+          }
+          EOF
+
+          python3 -c 'import json, plistlib, pathlib; root=pathlib.Path("'"$ROOT"'"); m=json.loads((root/"mod.json").read_text()); p=plistlib.loads((root/"Info.plist").read_bytes()); assert m["id"] == p["CFBundleIdentifier"]; assert m["schemaVersion"] == 1; assert m["version"] == p["CFBundleShortVersionString"]'
+
           codesign --force --sign - --timestamp=none "$ROOT"
           codesign --verify --strict --verbose=2 "$ROOT"
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/HelloMod")" = "arm64"
