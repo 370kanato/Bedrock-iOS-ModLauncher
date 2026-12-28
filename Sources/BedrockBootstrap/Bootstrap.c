@@ -207,6 +207,29 @@ static bool bi_copy_url_path(CFURLRef url, char *buffer, size_t capacity) {
 static CFURLRef bi_copy_frameworks_url(CFBundleRef main_bundle) {
     if (main_bundle == NULL) return NULL;
 
+    /*
+     * iOS embeds third-party dynamic frameworks in <App>.app/Frameworks.
+     * Prefer this concrete location; CFBundleCopyPrivateFrameworksURL can
+     * resolve a different private-framework location on some bundle layouts.
+     */
+    CFURLRef bundle_url = CFBundleCopyBundleURL(main_bundle);
+    if (bundle_url != NULL) {
+        CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
+            kCFAllocatorDefault, bundle_url, CFSTR("Frameworks"), true
+        );
+        CFRelease(bundle_url);
+        if (frameworks_url != NULL) {
+            char path[PATH_MAX];
+            struct stat st;
+            if (bi_copy_url_path(frameworks_url, path, sizeof(path)) &&
+                lstat(path, &st) == 0 && S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
+                return frameworks_url;
+            }
+            CFRelease(frameworks_url);
+        }
+    }
+
+    /* Fallback for host bundle layouts that expose only the private URL. */
     CFURLRef private_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
     if (private_url != NULL) {
         char path[PATH_MAX];
@@ -217,23 +240,7 @@ static CFURLRef bi_copy_frameworks_url(CFBundleRef main_bundle) {
         }
         CFRelease(private_url);
     }
-
-    CFURLRef bundle_url = CFBundleCopyBundleURL(main_bundle);
-    if (bundle_url == NULL) return NULL;
-    CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
-        kCFAllocatorDefault, bundle_url, CFSTR("Frameworks"), true
-    );
-    CFRelease(bundle_url);
-    if (frameworks_url == NULL) return NULL;
-
-    char path[PATH_MAX];
-    struct stat st;
-    if (!bi_copy_url_path(frameworks_url, path, sizeof(path)) ||
-        lstat(path, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) {
-        CFRelease(frameworks_url);
-        return NULL;
-    }
-    return frameworks_url;
+    return NULL;
 }
 
 static bool bi_is_direct_framework_child(const char *frameworks_path,
