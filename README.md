@@ -60,6 +60,9 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - [Android実装のソース解析](docs/ANDROID_SOURCE_FINDINGS.md)
 - [MODパッケージ仕様](docs/MOD_FORMAT.md)
 - [MODパッケージ検査](docs/MOD_PACKAGE_INSPECTION.md)
+- [後付けMOD runtimeパッケージ v2 validator](Sources/BedrockModCore/InstallableModPackageInspector.swift)
+- [後付けMOD manifest v2 schema](schemas/installable-mod-manifest-v2.schema.json)
+- [後付けMOD validator tests](Tests/BedrockModCoreTests/InstallableModPackageInspectorTests.swift)
 - [ZIPアーカイブ処理](docs/ZIP_ARCHIVE_RESEARCH.md)
 
 ## 実装
