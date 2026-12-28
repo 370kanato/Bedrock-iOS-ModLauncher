@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://example.invalid/bedrock-ios-mod-manifest.schema.json",
+  "$id": "urn:bemod:ios-mod-manifest:v1",
   "title": "Bedrock iOS Native MOD manifest draft",
   "type": "object",
   "additionalProperties": false,
