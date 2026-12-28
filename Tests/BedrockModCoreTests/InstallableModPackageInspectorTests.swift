@@ -28,6 +28,29 @@ final class InstallableModPackageInspectorTests: XCTestCase {
         XCTAssertEqual(result.payloadURL.lastPathComponent, "main.wasm")
     }
 
+
+    func testInspectsResourceOnlyPackage() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let resources = root.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.resourcepack",
+          "name": "Resource Pack",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("metadata.bin"))
+        let result = try InstallableModPackageInspector.inspect(extractedPackageAt: root)
+        XCTAssertEqual(result.manifest.runtime.kind, .resources)
+        XCTAssertEqual(result.payloadURL.lastPathComponent, "Resources")
+    }
+
     func testRejectsInvalidWasmHeader() throws {
         let root = try makePackage()
         defer { try? FileManager.default.removeItem(at: root) }
