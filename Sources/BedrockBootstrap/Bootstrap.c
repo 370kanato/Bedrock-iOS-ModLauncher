@@ -34,10 +34,10 @@ static uint32_t g_failure_count = 0;
 static void bi_record_failure(const char *mod_id, uint32_t stage, BIModResult result) {
     if (g_failure_count >= BI_BOOTSTRAP_MAX_FAILURES) return;
     BIFailureRecord *failure = &g_failures[g_failure_count++];
-    const char *value = (mod_id != NULL && mod_id[0] != '\\0') ? mod_id : "<activation-config>";
+    const char *value = (mod_id != NULL && mod_id[0] != '\0') ? mod_id : "<activation-config>";
     size_t length = strnlen(value, BI_BOOTSTRAP_STRING_LIMIT - 1);
     memcpy(failure->mod_id, value, length);
-    failure->mod_id[length] = '\\0';
+    failure->mod_id[length] = '\0';
     failure->stage = stage;
     failure->result = (int32_t)result;
 }
@@ -53,7 +53,7 @@ static void bi_record_framework_failure(CFURLRef framework_url, uint32_t stage, 
         }
         CFRelease(bundle);
     }
-    bi_record_failure(identifier[0] != '\\0' ? identifier : NULL, stage, result);
+    bi_record_failure(identifier[0] != '\0' ? identifier : NULL, stage, result);
 }
 
 struct BIModHostContext {
