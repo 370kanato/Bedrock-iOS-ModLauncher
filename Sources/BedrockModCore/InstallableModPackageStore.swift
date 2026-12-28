@@ -24,7 +24,7 @@ public enum InstallableModPackageStoreError: Error, Equatable, CustomStringConve
 /// It manages package files only; runtime execution and activation are deliberately separate.
 public final class InstallableModPackageStore {
     public let rootURL: URL
-    private let fileManager: FileManager
+    let fileManager: FileManager
 
     public init(rootURL: URL, fileManager: FileManager = .default) {
         self.rootURL = rootURL.standardizedFileURL
