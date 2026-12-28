@@ -11,6 +11,7 @@ on:
       - "Sources/**"
       - "Tests/**"
       - "Examples/**"
+      - "tools/prepare_minecraft_ipa_dual.py"
 
 permissions:
   contents: read
@@ -37,6 +38,11 @@ jobs:
         run: |
           set -euo pipefail
           swift test
+
+      - name: Validate the on-device IPA packager syntax
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/prepare_minecraft_ipa_dual.py
 
       - name: Build the shared Bootstrap framework
         shell: bash
