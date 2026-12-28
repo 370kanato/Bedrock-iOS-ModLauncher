@@ -1,0 +1,66 @@
+# BeMod Development Environment & Build Contract
+
+Status: baseline hardening plan, 2026-12-28. This document distinguishes automated checks from device-only validation.
+
+## Supported development lanes
+
+### iPhone-only packaging lane
+- Device: iPhone 16e, iOS 27.2.1 (current validated device).
+- Apps/tools: a-Shell and SideStore.
+- Inputs: original Minecraft IPA plus the exact framework ZIP artifacts produced by one successful GitHub Actions run.
+- Run the IPA preparation script from a working copy; preserve the original IPA and output to a new filename.
+- Install only the separately generated IPA through the user's normal SideStore workflow.
+- This lane is for packaging and device validation; it does not compile the iOS frameworks locally.
+
+### CI / framework build lane
+- GitHub Actions macOS runner with Xcode, Apple iOS SDK, Swift, clang, lipo, otool, codesign and ditto.
+- Swift package minimum tools version: 5.9; package platform floor: iOS 15.
+- ZIPFoundation is pinned in Package.swift to exact version 0.9.21.
+- CI runs the complete Swift test suite, Python syntax validation, arm64 iOS framework builds, framework signature/architecture/dependency checks, and HelloMod symbol checks.
+- The workflow is intentionally manual/push/PR triggered and serializes runs to avoid cancelling an active build.
+
+## Baseline commands
+
+From the repository root on a compatible macOS/Xcode host:
+
+```sh
+swift --version
+xcodebuild -version
+xcrun --sdk iphoneos --show-sdk-version
+swift package resolve
+swift test
+python3 -m py_compile tools/prepare_minecraft_ipa_dual.py
+```
+
+The framework build and packaging checks should be run through the repository workflow until a separately maintained local build script is available. Do not assume a successful `swift test` alone proves the IPA framework build is valid.
+
+## Artifact provenance and device gate
+
+Treat framework ZIPs as a matched set from the same successful workflow run and commit. Before using them:
+1. Confirm the run conclusion is success and record its commit SHA.
+2. Download Bootstrap, ModMenu and HelloMod artifacts from that run only.
+3. Inspect archive contents and ZIP integrity; reject mixed-run artifacts.
+4. Build a new output IPA; never overwrite the source IPA.
+5. Verify the generated IPA archive structure and embedded framework metadata before installation.
+6. Install with SideStore and verify Minecraft launch, built-in Mod Menu, and diagnostic MOD state.
+7. Record the exact source commit, workflow run, artifact names, IPA output name, device/OS, and observed behavior in the validation log.
+
+A green CI run proves only the checks encoded in that workflow. It does not prove runtime hooks, player/world APIs, WASM execution, or gameplay MOD behavior on device.
+
+## Branch and change policy
+
+- Keep the device-verified loader baseline separate from experimental package/runtime work.
+- Batch related changes; avoid triggering redundant Actions runs while a build is queued.
+- Do not merge stacked draft PRs until their base PR is reviewed and merged, CI is green, and device validation is complete where applicable.
+- Do not create a release IPA from a branch with failing, pending, or missing CI.
+- Keep secrets, signing credentials, provisioning profiles, and personal IPA files out of Git.
+- Prefer exact dependency versions and commit-pinned third-party Actions. Any action pin update must be reviewed as a separate supply-chain change.
+- Never claim background execution, runtime support, or compatibility beyond what is actually tested.
+
+## Current known gaps
+
+- A committed SwiftPM dependency lockfile has not yet been established; exact direct dependency pinning exists, but transitive resolution reproducibility still needs verification.
+- Third-party GitHub Actions are referenced by mutable major tags rather than full commit SHAs.
+- CI currently builds and validates frameworks but does not produce a final Minecraft IPA, by design.
+- No automated end-to-end iPhone install/test lane exists.
+- The package import UI and store need successful CI and a fresh device test before being treated as stable.
