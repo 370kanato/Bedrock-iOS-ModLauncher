@@ -92,8 +92,7 @@ jobs:
             -module-name ZIPFoundation \
             -emit-module-path "$RUNNER_TEMP/ZIPFoundation.swiftmodule" \
             -o "$RUNNER_TEMP/libZIPFoundation.a" \
-            "$ZIP_ROOT"/*.swift \
-            -framework Compression
+            "$ZIP_ROOT"/*.swift
           test -s "$RUNNER_TEMP/libZIPFoundation.a"
           ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
           MODULES="$ROOT/Modules"
@@ -123,12 +122,12 @@ jobs:
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
-          COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks"
-          echo "::group::Verify iOS SDK framework inputs"
+          echo "::group::Verify iOS SDK link inputs"
           printf "SDK=%s\\nPRODUCTS=%s\\n" "$SDK" "$PRODUCTS"
           test -d "$PRODUCTS/BedrockBootstrap.framework"
           test -f "$PRODUCTS/BedrockBootstrap.framework/BedrockBootstrap"
-          echo "Required framework paths verified"
+          test -f "$SDK/usr/lib/libcompression.tbd"
+          echo "Required framework and libcompression SDK inputs verified"
           echo "::endgroup::"
           echo "::group::Compile and link BedrockModMenu"
           xcrun --sdk iphoneos swiftc -v \
@@ -136,8 +135,6 @@ jobs:
             -sdk "$SDK" \
             -parse-as-library \
             -F "$PRODUCTS" \
-            -F "$COMPRESSION_FRAMEWORKS" \
-            -Xlinker -F -Xlinker "$COMPRESSION_FRAMEWORKS" \
             -Xlinker -syslibroot -Xlinker "$SDK" \
             -I "$RUNNER_TEMP" \
             -framework BedrockBootstrap \
@@ -150,7 +147,7 @@ jobs:
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
             "$RUNNER_TEMP/libZIPFoundation.a" \
-            -framework Compression \
+            -lcompression \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
