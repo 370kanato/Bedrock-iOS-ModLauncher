@@ -149,11 +149,43 @@ private final class ModMenuOverlayController: NSObject {
             installablePackages = []
         }
 
+        let packageRootURL: URL?
+        do {
+            packageRootURL = try InstallableModPackageStore.defaultRootURL()
+        } catch {
+            packageRootURL = nil
+        }
+        let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+        let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
+        if let packageRootURL {
+            onImportPackage = { archiveURL in
+                let didAccess = archiveURL.startAccessingSecurityScopedResource()
+                defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let package = try store.install(archiveAt: archiveURL)
+                return InstallableModMenuEntry(
+                    modID: package.manifest.id,
+                    displayName: package.manifest.name,
+                    version: package.manifest.version,
+                    runtimeKind: package.manifest.runtime.kind.rawValue
+                )
+            }
+            onRemovePackage = { package in
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                try store.remove(modID: package.modID, version: package.version)
+            }
+        } else {
+            onImportPackage = nil
+            onRemovePackage = nil
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: installablePackages,
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
+            onImportPackage: onImportPackage,
+            onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
