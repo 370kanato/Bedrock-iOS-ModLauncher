@@ -88,7 +88,7 @@ final class InstallableModPackageStoreTests: XCTestCase {
         let installed = try store.install(archiveAt: archive)
         XCTAssertEqual(installed.manifest.id, "org.example.storearchive")
         XCTAssertTrue(fileManager.fileExists(atPath: installed.payloadURL.appendingPathComponent("asset.bin").path))
-        XCTAssertEqual(try store.installedPackages().map(\.id), ["org.example.storearchive"])
+        XCTAssertEqual(try store.installedPackages().map { $0.manifest.id }, ["org.example.storearchive"])
 
         XCTAssertThrowsError(try store.install(archiveAt: archive))
         let rootEntries = try fileManager.contentsOfDirectory(atPath: root.path)
