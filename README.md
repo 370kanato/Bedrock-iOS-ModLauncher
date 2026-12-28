@@ -7,7 +7,7 @@
 ## 現状（2026-12-28）
 
 - BootstrapとModMenuを組み込んだ別テストIPAをiPhone 16e / iOS 27.2.1で起動し、Minecraft内のModsボタンとModMenu表示を確認済み。
-- HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。ただしHelloModのregistration・load・enable・disable・unloadがMinecraft実機で実行されたことは、まだ確認できていない。
+- HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。実機ではHelloModのregistration取得とload/enable callbackログを確認済み（ログ上で各callbackが複数回記録された理由は未確定）。disable/unloadや一般的なゲームAPIは未検証。
 - 現在の実機確認はModMenu統合までであり、Fly・F3・HUD・Entity・Render等のMinecraftゲームAPIが利用可能になったことを意味しない。
 - **通常の非脱獄iOSで、任意のネイティブMODを自由に追加・実行できる汎用環境はまだ完成していない。** 現行ネイティブMODは署名済みホストアプリ内のFramework同梱を前提としている。
 
@@ -31,6 +31,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - Privateリポジトリを維持する
 
 ## ドキュメント
+- [開発環境・再現可能なビルド手順](docs/DEVELOPMENT_ENVIRONMENT.md)
 - [MOD開発者ガイド（ドラフト）](docs/DEVELOPER_GUIDE.md)
 - [プラットフォーム全体設計](docs/PLATFORM_FOUNDATION.md)
 - [API Capability Registry](docs/API_CAPABILITY_REGISTRY.md)
