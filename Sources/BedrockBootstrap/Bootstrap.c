@@ -20,6 +20,42 @@
 #define BI_BOOTSTRAP_STRING_LIMIT 256u
 #define BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES 8192
 
+#define BI_BOOTSTRAP_MAX_FAILURES 32u
+
+typedef struct BIFailureRecord {
+    char mod_id[BI_BOOTSTRAP_STRING_LIMIT];
+    uint32_t stage;
+    int32_t result;
+} BIFailureRecord;
+
+static BIFailureRecord g_failures[BI_BOOTSTRAP_MAX_FAILURES];
+static uint32_t g_failure_count = 0;
+
+static void bi_record_failure(const char *mod_id, uint32_t stage, BIModResult result) {
+    if (g_failure_count >= BI_BOOTSTRAP_MAX_FAILURES) return;
+    BIFailureRecord *failure = &g_failures[g_failure_count++];
+    const char *value = (mod_id != NULL && mod_id[0] != '\\0') ? mod_id : "<activation-config>";
+    size_t length = strnlen(value, BI_BOOTSTRAP_STRING_LIMIT - 1);
+    memcpy(failure->mod_id, value, length);
+    failure->mod_id[length] = '\\0';
+    failure->stage = stage;
+    failure->result = (int32_t)result;
+}
+
+static void bi_record_framework_failure(CFURLRef framework_url, uint32_t stage, BIModResult result) {
+    char identifier[BI_BOOTSTRAP_STRING_LIMIT] = {0};
+    CFBundleRef bundle = framework_url != NULL
+        ? CFBundleCreate(kCFAllocatorDefault, framework_url) : NULL;
+    if (bundle != NULL) {
+        CFStringRef value = CFBundleGetIdentifier(bundle);
+        if (value != NULL) {
+            (void)CFStringGetCString(value, identifier, sizeof(identifier), kCFStringEncodingUTF8);
+        }
+        CFRelease(bundle);
+    }
+    bi_record_failure(identifier[0] != '\\0' ? identifier : NULL, stage, result);
+}
+
 struct BIModHostContext {
     uint32_t reserved;
 };
@@ -347,6 +383,7 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
     if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
     g_registry_mutating = true;
     BIModResult result = bi_load_framework(frameworkURL);
+    if (result != BI_MOD_OK) bi_record_framework_failure(frameworkURL, BI_MOD_FAILURE_STAGE_LOAD, result);
     g_registry_mutating = false;
     return result;
 }
@@ -378,6 +415,7 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
         BIModResult result = bi_load_framework(frameworkURLs[index]);
         if (result == BI_MOD_OK) continue;
 
+        bi_record_framework_failure(frameworkURLs[index], BI_MOD_FAILURE_STAGE_LOAD, result);
         for (uint32_t rollback = g_record_count; rollback > 0; rollback--) {
             uint32_t slot = rollback - 1;
             if (!was_active[slot] && g_records[slot].active) {
@@ -488,6 +526,8 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
 }
 
 static void bi_load_startup_mods(void) {
+    g_failure_count = 0;
+    memset(g_failures, 0, sizeof(g_failures));
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return;
 
@@ -608,6 +648,7 @@ static void bi_load_startup_mods(void) {
 
             CFURLRef framework_url = NULL;
             if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
+                bi_record_failure(line, BI_MOD_FAILURE_STAGE_FRAMEWORK_RESOLUTION, BI_MOD_ERROR_DEPENDENCY);
                 bi_host_log(&g_host_context, 0, "Enabled MOD has no matching embedded Framework");
                 valid = false;
                 break;
@@ -634,6 +675,9 @@ static void bi_load_startup_mods(void) {
         if (framework_urls[index] != NULL) CFRelease(framework_urls[index]);
     }
     if (!valid) {
+        if (g_failure_count == 0) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
+        }
         bi_host_log(&g_host_context, 0, "Native MOD startup configuration rejected");
     }
 }
@@ -666,6 +710,23 @@ uint32_t BIModBootstrapLoadedCount(void) {
         if (g_records[index].active) active_count++;
     }
     return active_count;
+}
+
+uint32_t BIModBootstrapFailureCount(void) {
+    if (pthread_main_np() != 1) return 0;
+    return g_failure_count;
+}
+
+BIModResult BIModBootstrapGetFailureInfo(uint32_t index, BIModRuntimeFailureInfo *out_info) {
+    if (pthread_main_np() != 1 || out_info == NULL ||
+        out_info->struct_size < sizeof(BIModRuntimeFailureInfo) ||
+        index >= g_failure_count) {
+        return BI_MOD_ERROR_INVALID_ARGUMENT;
+    }
+    out_info->mod_id = g_failures[index].mod_id;
+    out_info->stage = g_failures[index].stage;
+    out_info->result = g_failures[index].result;
+    return BI_MOD_OK;
 }
 
 static void bi_write_bootstrap_status(const char *message) {
@@ -798,5 +859,7 @@ void BIModBootstrapDisableAll(void) {}
 uint32_t BIModBootstrapLoadedCount(void) { return 0; }
 uint32_t BIModBootstrapRegisteredCount(void) { return 0; }
 BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info) { (void)index; (void)out_info; return BI_MOD_ERROR_INITIALIZATION; }
+uint32_t BIModBootstrapFailureCount(void) { return 0; }
+BIModResult BIModBootstrapGetFailureInfo(uint32_t index, BIModRuntimeFailureInfo *out_info) { (void)index; (void)out_info; return BI_MOD_ERROR_INITIALIZATION; }
 
 #endif
