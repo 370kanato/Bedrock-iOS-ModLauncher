@@ -60,14 +60,14 @@ public struct ModMenuView: View {
     private let onSelectionChange: ((String, Bool) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
-    private let requiredDependencyIDs: Set<String>
+    @State private var requiredDependencyIDs: Set<String>
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
 
     public init(
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String> = [],
-        onSelectionChange: ((String, Bool) throws -> Void)? = nil,
+        onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
         configurationError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
@@ -75,7 +75,7 @@ public struct ModMenuView: View {
         self.snapshot = snapshot
         self.onSelectionChange = onSelectionChange
         self.configurationError = configurationError
-        self.requiredDependencyIDs = requiredDependencyIDs
+        _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
     }
@@ -160,7 +160,7 @@ public struct ModMenuView: View {
     private func saveSelection(_ enabled: Bool, for modID: String) {
         guard let onSelectionChange else { return }
         do {
-            try onSelectionChange(modID, enabled)
+            requiredDependencyIDs = try onSelectionChange(modID, enabled)
             if enabled {
                 enabledForNextLaunch.insert(modID)
             } else {
