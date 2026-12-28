@@ -72,6 +72,20 @@ jobs:
           set -euo pipefail
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           PRODUCTS="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos"
+          ZIP_ROOT="$GITHUB_WORKSPACE/.build/checkouts/ZIPFoundation/Sources/ZIPFoundation"
+          test -d "$ZIP_ROOT"
+          xcrun --sdk iphoneos swiftc \
+            -target arm64-apple-ios15.0 \
+            -sdk "$SDK" \
+            -parse-as-library \
+            -emit-library -static \
+            -emit-module \
+            -module-name ZIPFoundation \
+            -emit-module-path "$RUNNER_TEMP/ZIPFoundation.swiftmodule" \
+            -o "$RUNNER_TEMP/libZIPFoundation.a" \
+            "$ZIP_ROOT"/*.swift \
+            -framework Compression
+          test -s "$RUNNER_TEMP/libZIPFoundation.a"
           ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
           MODULES="$ROOT/Modules"
           mkdir -p "$ROOT" "$MODULES/BedrockModMenu.swiftmodule" "$MODULES/BedrockModCore.swiftmodule"
@@ -83,6 +97,7 @@ jobs:
             -emit-library -static \
             -emit-module \
             -module-name BedrockModCore \
+            -I "$RUNNER_TEMP" \
             -emit-module-path "$RUNNER_TEMP/BedrockModCore.swiftmodule" \
             -o "$RUNNER_TEMP/libBedrockModCore.a" \
             Sources/BedrockModCore/ModManifest.swift \
@@ -92,7 +107,9 @@ jobs:
             Sources/BedrockModCore/ModActivationOrderCodec.swift \
             Sources/BedrockModCore/ModPackagePath.swift \
             Sources/BedrockModCore/InstallableModPackageInspector.swift \
-            Sources/BedrockModCore/InstallableModPackageStore.swift
+            Sources/BedrockModCore/InstallableModPackageStore.swift \
+            Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
+            Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
@@ -109,6 +126,8 @@ jobs:
             -Xlinker -rpath -Xlinker @loader_path/.. \
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
+            "$RUNNER_TEMP/libZIPFoundation.a" \
+            -framework Compression \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
