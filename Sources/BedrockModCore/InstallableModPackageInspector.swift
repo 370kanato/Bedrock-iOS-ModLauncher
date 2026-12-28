@@ -10,7 +10,7 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
     }
 
     public struct Runtime: Codable, Equatable, Sendable {
-        public enum Kind: String, Codable, Sendable {
+        public enum Kind: String, Codable, Sendable, Equatable {
             case wasm
             case resources
         }
