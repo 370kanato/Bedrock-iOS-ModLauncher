@@ -67,7 +67,7 @@ def le32(data, offset):
 
 
 def macho_info(data):
-    if len(data) < 32 or data[:4] != b"\\xcf\\xfa\\xed\\xfe":
+    if len(data) < 32 or data[:4] != b"\xcf\xfa\xed\xfe":
         raise PrepareError("expected thin 64-bit little-endian Mach-O")
     if le32(data, 4) != 0x0100000C:
         raise PrepareError("Mach-O is not arm64")
@@ -89,7 +89,7 @@ def macho_info(data):
             name_offset = le32(data, cursor + 8)
             if name_offset < 24 or name_offset >= size:
                 raise PrepareError("invalid dylib name offset")
-            raw = data[cursor + name_offset:cursor + size].split(b"\\0", 1)[0]
+            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
             dylibs.append(raw.decode("utf-8", "strict"))
         elif cmd == LC_RPATH:
             if size < 12:
@@ -97,7 +97,7 @@ def macho_info(data):
             name_offset = le32(data, cursor + 8)
             if name_offset < 12 or name_offset >= size:
                 raise PrepareError("invalid LC_RPATH offset")
-            raw = data[cursor + name_offset:cursor + size].split(b"\\0", 1)[0]
+            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
             rpaths.append(raw.decode("utf-8", "strict"))
         elif cmd == LC_ENCRYPTION_INFO_64:
             if size < 24:
@@ -123,7 +123,7 @@ def patch_main_executable(data):
         raise PrepareError("encrypted/unknown Mach-O image; refusing to patch")
     if BOOTSTRAP_INSTALL_NAME in info["dylibs"]:
         return bytes(b), False
-    name = BOOTSTRAP_INSTALL_NAME.encode("utf-8") + b"\\0"
+    name = BOOTSTRAP_INSTALL_NAME.encode("utf-8") + b"\0"
     command_size = (24 + len(name) + 7) & ~7
     end = info["command_end"]
     new_end = end + command_size
@@ -132,7 +132,7 @@ def patch_main_executable(data):
     if new_end > len(b) or any(b[end:new_end]):
         raise PrepareError("insufficient zero-filled Mach-O header padding")
     command = struct.pack("<IIIIII", LC_LOAD_DYLIB, command_size, 24, 0, 0, 0) + name
-    command += b"\\0" * (command_size - len(command))
+    command += b"\0" * (command_size - len(command))
     b[end:new_end] = command
     struct.pack_into("<I", b, 16, info["ncmds"] + 1)
     struct.pack_into("<I", b, 20, info["sizeofcmds"] + command_size)
