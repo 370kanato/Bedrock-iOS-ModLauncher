@@ -1,11 +1,15 @@
 /*
- * BIModAPI.h — Bedrock iOS Native Mod ABI (DRAFT ONLY)
+ * BIModAPI.h — BeMod Native MOD ABI (DRAFT)
  *
- * This is an interface sketch, not a working loader or a supported Minecraft API.
- * No iOS runtime loading path has been verified. Do not compile/distribute mods
- * against this draft until the host loader, signing model, and ABI are proven.
+ * A host-side CFBundle loader and lifecycle callback path are implemented in
+ * BedrockBootstrap. The HelloMod registration/load/enable/disable/unload path
+ * has NOT yet been verified inside Minecraft on a device.
+ *
+ * This header is therefore a draft ABI, not a stable developer SDK and not a
+ * supported Minecraft game API. No player/entity/world/render hooks or other
+ * stable Minecraft-internal API have been established. Do not treat game
+ * capabilities as available until they are implemented and verified per build.
  */
-
 #ifndef BI_MOD_API_H
 #define BI_MOD_API_H
 
