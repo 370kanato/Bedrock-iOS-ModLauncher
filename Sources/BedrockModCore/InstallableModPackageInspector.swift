@@ -197,8 +197,10 @@ public enum InstallableModPackageInspector {
     private static func validate(_ manifest: InstallableModManifest) throws {
         guard manifest.schemaVersion == 2 else { throw InstallableModPackageError.unsupportedSchema }
         guard matches(manifest.id, pattern: idPattern),
+              manifest.id.utf8.count <= 128,
               !manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               manifest.name.utf8.count <= 128,
+              manifest.version.utf8.count <= 64,
               matches(manifest.version, pattern: versionPattern) else {
             throw InstallableModPackageError.invalidIdentity
         }
@@ -206,14 +208,25 @@ public enum InstallableModPackageInspector {
               manifest.target.game == "minecraft-bedrock",
               !manifest.target.minecraftVersions.isEmpty,
               manifest.target.minecraftVersions.count <= 64,
+              Set(manifest.target.minecraftVersions).count == manifest.target.minecraftVersions.count,
               manifest.target.minecraftVersions.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 64 }) else {
             throw InstallableModPackageError.invalidTarget
         }
-        guard (manifest.runtime.kind == .wasm && manifest.runtime.entry.hasPrefix("Modules/") && manifest.runtime.entry.hasSuffix(".wasm"))
+        guard manifest.runtime.entry.utf8.count <= 512,
+              (manifest.runtime.kind == .wasm && manifest.runtime.entry.hasPrefix("Modules/") && manifest.runtime.entry.hasSuffix(".wasm"))
                 || (manifest.runtime.kind == .resources && manifest.runtime.entry == "Resources") else {
             throw InstallableModPackageError.invalidRuntime
         }
+        if manifest.runtime.kind == .wasm {
+            let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-")
+            guard manifest.runtime.entry.unicodeScalars.allSatisfy({ allowed.contains($0) }) else {
+                throw InstallableModPackageError.invalidRuntime
+            }
+        }
         _ = try ModPackagePath.components(of: manifest.runtime.entry)
+        guard manifest.apiRequirements.count <= 128, manifest.permissions.count <= 128 else {
+            throw InstallableModPackageError.invalidRuntime
+        }
         var apiIDs = Set<String>()
         for requirement in manifest.apiRequirements {
             guard !requirement.id.isEmpty, requirement.id.utf8.count <= 128,
