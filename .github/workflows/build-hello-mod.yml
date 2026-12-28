@@ -109,7 +109,8 @@ jobs:
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
-            Sources/BedrockModMenu/ModMenuActivationController.swift
+            Sources/BedrockModMenu/ModMenuActivationController.swift \
+            Sources/BedrockModMenu/ModMenuOverlay.swift
 
           cp "$RUNNER_TEMP/BedrockModMenu.swiftmodule" "$MODULES/BedrockModMenu.swiftmodule/arm64-apple-ios.swiftmodule"
           cp "$RUNNER_TEMP/BedrockModCore.swiftmodule" "$MODULES/BedrockModCore.swiftmodule/arm64-apple-ios.swiftmodule"
