@@ -453,12 +453,48 @@ static bool bi_valid_mod_id(const char *value) {
 static bool bi_framework_info_identifier_matches(CFURLRef framework_url,
                                                        CFStringRef expected_identifier) {
     if (framework_url == NULL || expected_identifier == NULL) return false;
+
     CFURLRef info_url = CFURLCreateCopyAppendingPathComponent(
         kCFAllocatorDefault, framework_url, CFSTR("Info.plist"), false
     );
     if (info_url == NULL) return false;
-    CFDataRef data = CFDataCreateWithContentsOfURL(kCFAllocatorDefault, info_url);
+
+    char info_path[PATH_MAX];
+    bool path_ok = bi_copy_url_path(info_url, info_path, sizeof(info_path));
     CFRelease(info_url);
+    if (!path_ok) return false;
+
+    int descriptor = open(info_path, O_RDONLY | O_NOFOLLOW);
+    if (descriptor < 0) return false;
+
+    struct stat info_stat;
+    if (fstat(descriptor, &info_stat) != 0 || !S_ISREG(info_stat.st_mode) ||
+        info_stat.st_size <= 0 || info_stat.st_size > 1024 * 1024) {
+        close(descriptor);
+        return false;
+    }
+
+    size_t length = (size_t)info_stat.st_size;
+    UInt8 *bytes = (UInt8 *)malloc(length);
+    if (bytes == NULL) {
+        close(descriptor);
+        return false;
+    }
+
+    size_t offset = 0;
+    while (offset < length) {
+        ssize_t count = read(descriptor, bytes + offset, length - offset);
+        if (count <= 0) {
+            free(bytes);
+            close(descriptor);
+            return false;
+        }
+        offset += (size_t)count;
+    }
+    close(descriptor);
+
+    CFDataRef data = CFDataCreate(kCFAllocatorDefault, bytes, (CFIndex)length);
+    free(bytes);
     if (data == NULL) return false;
 
     CFErrorRef error = NULL;
@@ -535,18 +571,17 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
          * CFBundleCreate remains the authoritative runtime load step below.
          */
         if (bi_framework_info_identifier_matches(candidate_url, expected_identifier)) {
-                if (*matched_url != NULL) {
-                    CFRelease(*matched_url);
-                    CFRelease(candidate_url);
-                    *matched_url = NULL;
-                    found = false;
-                    ambiguous = true;
-                    break;
-                }
-                *matched_url = candidate_url;
-                found = true;
-                continue;
+            if (*matched_url != NULL) {
+                CFRelease(*matched_url);
+                CFRelease(candidate_url);
+                *matched_url = NULL;
+                found = false;
+                ambiguous = true;
+                break;
             }
+            *matched_url = candidate_url;
+            found = true;
+            continue;
         }
         CFRelease(candidate_url);
     }
