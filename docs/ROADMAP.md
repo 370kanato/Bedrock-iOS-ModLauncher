@@ -1,6 +1,6 @@
 # 開発ロードマップ（BeMod汎用MODプラットフォーム）
 
-> 全体設計: [BeMod Platform Foundation](PLATFORM_FOUNDATION.md)。本プロジェクトは特定MOD専用ではなく、第三者開発者向けの汎用MOD基盤を目指す。API v1は実機ライフサイクルと互換性ゲート通過まで凍結しない。
+> 全体設計: [BeMod Platform Foundation](PLATFORM_FOUNDATION.md)。API候補: [Capability Registry](API_CAPABILITY_REGISTRY.md)。本プロジェクトは特定MOD専用ではなく、第三者開発者向けの汎用MOD基盤を目指す。API v1は実機ライフサイクルと互換性ゲート通過まで凍結しない。
 
 ## 基盤方針（2026-12-28）
 - [x] F3相当のデバッグ、HUD、Player / Entity / World、Block / Item、Render、Performance、Audio、UI、Network等をAPI候補領域として定義（利用可能性は個別検証）
