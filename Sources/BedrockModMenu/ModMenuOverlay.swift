@@ -84,7 +84,7 @@ private final class ModMenuOverlayController: NSObject {
             runtimeSnapshot.entries.map { ($0.modID, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        let entries = catalog.manifests.values.map { manifest in
+        let catalogEntries = catalog.manifests.values.map { manifest in
             let runtime = runtimeByID[manifest.id]
             return ModMenuEntry(
                 modID: manifest.id,
@@ -93,6 +93,9 @@ private final class ModMenuOverlayController: NSObject {
                 state: runtime?.state ?? .inactive
             )
         }
+        let catalogIDs = Set(catalog.manifests.keys)
+        let runtimeOnlyEntries = runtimeSnapshot.entries.filter { !catalogIDs.contains($0.modID) }
+        let entries = catalogEntries + runtimeOnlyEntries
         let snapshot = ModMenuSnapshot(entries: entries)
 
         let activationController: ModMenuActivationController?
@@ -116,13 +119,19 @@ private final class ModMenuOverlayController: NSObject {
 
         // Retain the controller for as long as the presented view is alive.
         let retainedActivationController = activationController
+        let onSelectionChange: ((String, Bool) throws -> Void)?
+        if let selectionHandler {
+            onSelectionChange = { modID, enabled in
+                _ = retainedActivationController
+                try selectionHandler(modID, enabled)
+            }
+        } else {
+            onSelectionChange = nil
+        }
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             enabledForNextLaunch: enabledForNextLaunch,
-            onSelectionChange: { modID, enabled in
-                _ = retainedActivationController
-                try selectionHandler?(modID, enabled)
-            },
+            onSelectionChange: onSelectionChange,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
         controller.modalPresentationStyle = .pageSheet
