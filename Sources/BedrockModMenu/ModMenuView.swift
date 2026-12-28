@@ -205,7 +205,11 @@ public struct ModMenuView: View {
                         .font(.footnote).foregroundColor(.secondary)
                 }
             }
+            #if os(iOS)
             .listStyle(.insetGrouped)
+            #else
+            .listStyle(.automatic)
+            #endif
             .task { await loadInstalledPackages() }
             .searchable(text: $searchText, prompt: "Search MOD name or ID")
             .navigationTitle("Bedrock ModMenu")
