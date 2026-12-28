@@ -23,9 +23,9 @@ public enum InstallableModArchiveInstaller {
     public static func install(
         archiveAt archiveURL: URL,
         to destinationURL: URL,
-        progress: Progress? = nil
+        progress: Progress? = nil,
+        fileManager: FileManager = .default
     ) throws -> InstallableModPackageInspection {
-        let fileManager = FileManager.default
         let destination = destinationURL.standardizedFileURL
         let parent = destination.deletingLastPathComponent()
         var parentIsDirectory: ObjCBool = false
