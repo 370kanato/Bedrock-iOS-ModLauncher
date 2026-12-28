@@ -76,7 +76,8 @@ jobs:
       - name: Build IPA-embeddable BedrockModMenu framework
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'status=$?; echo "::error::ModMenu framework build failed at line ${LINENO} (exit ${status})" >&2; exit "$status"' ERR
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           PRODUCTS="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos"
           ZIP_ROOT="$GITHUB_WORKSPACE/.build/checkouts/ZIPFoundation/Sources/ZIPFoundation"
@@ -123,8 +124,15 @@ jobs:
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
           COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks"
+          echo "::group::Verify iOS SDK framework inputs"
+          printf "SDK=%s\\nPRODUCTS=%s\\n" "$SDK" "$PRODUCTS"
           test -d "$COMPRESSION_FRAMEWORKS/Compression.framework"
-          xcrun --sdk iphoneos swiftc \
+          test -d "$PRODUCTS/BedrockBootstrap.framework"
+          test -f "$PRODUCTS/BedrockBootstrap.framework/BedrockBootstrap"
+          echo "Required framework paths verified"
+          echo "::endgroup::"
+          echo "::group::Compile and link BedrockModMenu"
+          xcrun --sdk iphoneos swiftc -v \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
             -parse-as-library \
@@ -150,6 +158,8 @@ jobs:
             Sources/BedrockModMenu/ModMenuActivationController.swift \
             Sources/BedrockModMenu/EmbeddedModCatalog.swift \
             Sources/BedrockModMenu/ModMenuOverlay.swift
+          echo "BedrockModMenu swiftc completed"
+          echo "::endgroup::"
 
           cp "$RUNNER_TEMP/BedrockModMenu.swiftmodule" "$MODULES/BedrockModMenu.swiftmodule/arm64-apple-ios.swiftmodule"
           cp "$RUNNER_TEMP/BedrockModCore.swiftmodule" "$MODULES/BedrockModCore.swiftmodule/arm64-apple-ios.swiftmodule"
