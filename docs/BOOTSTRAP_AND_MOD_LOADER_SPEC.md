@@ -95,12 +95,12 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 
 ## MOD ON/OFFとインストール状態
 
-ランチャー側の選択設定例（MinecraftのDocumentsと共有されるものではない）:
+Minecraft内ModMenuが保存するroot選択の例（Minecraft app container内のApplication Support）:
 
 ```json
 {
   "schemaVersion": 1,
-  "enabledMods": [
+  "enabledModIDs": [
     "org.example.samplemod"
   ]
 }
@@ -161,6 +161,6 @@ Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定し�
 3. Bootstrapの最小Framework targetを作り、HelloFrameworkをロードするテストアプリでApple標準のFrameworkロードを検証する。
 4. IPA patcherでFrameworkを追加し、Mach-O load commandを更新する処理を実装・単体テストする。
 5. iPhone上でMinecraftへ適用する前に、署名・entitlement・bundle integrity検査を通す。
-6. Minecraft実機でGate A、B、Cを順に検証する。
+6. Gate A / B1はテスト構成で確認済み。残るGate B2（HelloMod lifecycle）とGate C（実際のゲーム内機能）を実機で検証する。
 
 GitHub Actionsは通常使用しない。ユーザー許可に従い、実際にIPAを作成する段階で必要な場合だけ事前通知し、一度だけ使用する。そこまでは利用枠を温存する。ローカルで実行できないiOS SDK / Xcode buildは未検証のまま明示し、コードを実際にビルドできる環境が確保できない限り、ビルド済み・動作済みとは報告しない。
