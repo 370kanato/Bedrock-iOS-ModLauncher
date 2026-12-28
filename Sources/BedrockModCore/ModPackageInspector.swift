@@ -115,7 +115,7 @@ public enum ModPackageInspector {
               components[0] == "Frameworks",
               components[1].hasSuffix(".framework"),
               components[1].count > ".framework".count else {
-            throw ModPackageInspectionError.invalidRelativePath(relativeFrameworkPath)
+            throw ModPackagePathError.invalidRelativePath(relativeFrameworkPath)
         }
 
         let frameworkURL = try ModPackagePath.resolve(relativeFrameworkPath, under: root)
@@ -258,7 +258,7 @@ public enum ModPackageInspector {
         let targetParts = target.pathComponents
         guard targetParts.count >= rootParts.count,
               Array(targetParts.prefix(rootParts.count)) == rootParts else {
-            throw ModPackageInspectionError.pathEscapesPackage(target.path)
+            throw ModPackagePathError.pathEscapesPackage(target.path)
         }
         var current = root
         for component in targetParts.dropFirst(rootParts.count) {
