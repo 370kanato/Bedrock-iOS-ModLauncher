@@ -87,9 +87,9 @@ private final class ModMenuOverlayController: NSObject {
 
     @objc private func openMenu() {
         guard let window = attachedWindow,
-              let root = window.rootViewController,
-              let presenter = topViewController(from: root),
-              presenter.presentedViewController == nil else { return }
+              let root = window.rootViewController else { return }
+        let presenter = topViewController(from: root)
+        guard presenter.presentedViewController == nil else { return }
 
         let snapshot = BootstrapSnapshotBridge.readSnapshot()
         let controller = ModMenuPresentation.makeViewController(
