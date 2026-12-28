@@ -27,7 +27,7 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - SideStoreで署名しても他アプリへのプロセスアクセス権は得られない
 - 脱獄や非公開APIを前提にしない。方式変更には別途判断が必要
 - UIやファイル管理だけで完成扱いにしない
-- GitHub Actionsはソース変更ごとに自動実行しない。コード変更をまとめた後、手動で一括検証する。IPA作成・実機テスト用の実行前には事前に伝える
+- GitHub Actionsは `workflow_dispatch`、`audit/**` へのpush、`audit/**` をbaseとするPR更新で起動する。PRブランチへのpushはPRイベントとして自動検証されるため、Actionsの実行回数を抑える場合は変更をまとめてからpushする。IPA作成・実機テスト用の実行前には事前に伝える
 - Privateリポジトリを維持する
 
 ## ドキュメント
