@@ -7,6 +7,9 @@ on:
     branches:
       - 'audit/**'
       - 'feature/**'
+  pull_request:
+    branches:
+      - 'audit/**'
 
 permissions:
   contents: read
