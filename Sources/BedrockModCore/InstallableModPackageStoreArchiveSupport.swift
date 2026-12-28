@@ -16,6 +16,13 @@ public extension InstallableModPackageStore {
         }
 
         let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
+        defer {
+            // A failure after extraction but before the final versioned move must
+            // not leave an orphaned hidden package in the store.
+            if fm.fileExists(atPath: incoming.path) {
+                try? fm.removeItem(at: incoming)
+            }
+        }
         let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress, fileManager: fm)
         let idDirectory = rootURL.appendingPathComponent(inspection.manifest.id, isDirectory: true)
         if !fm.fileExists(atPath: idDirectory.path) {
