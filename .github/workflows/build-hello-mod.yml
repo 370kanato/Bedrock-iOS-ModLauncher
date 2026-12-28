@@ -124,9 +124,9 @@ jobs:
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
-            -F "$SDK/System/Library/Frameworks" \
             -parse-as-library \
             -F "$PRODUCTS" \
+            -F "$SDK/System/Library/Frameworks" \
             -I "$RUNNER_TEMP" \
             -framework BedrockBootstrap \
             -emit-library \
