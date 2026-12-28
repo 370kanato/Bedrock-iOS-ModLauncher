@@ -61,7 +61,21 @@ public final class ModMenuActivationController {
     /// MODs enabled only as transitive dependencies, not as explicit user roots.
     public func loadRequiredDependencyIDs() throws -> Set<String> {
         let roots = Set(try loadSelection().enabledModIDs)
-        return try loadEffectiveSelection().subtracting(roots)
+        _ = try loadEffectiveSelection() // Validate the full graph before walking it.
+        var required = Set<String>()
+        var visited = Set<String>()
+
+        func collectDependencies(of modID: String) {
+            guard visited.insert(modID).inserted,
+                  let manifest = installedManifests[modID] else { return }
+            for dependency in manifest.dependencies where installedManifests[dependency.id] != nil {
+                required.insert(dependency.id)
+                collectDependencies(of: dependency.id)
+            }
+        }
+
+        for root in roots { collectDependencies(of: root) }
+        return required
     }
 
     /// Adapter for ModMenuView. Each successful change updates both the JSON
