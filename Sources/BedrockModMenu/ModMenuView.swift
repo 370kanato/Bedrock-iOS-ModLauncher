@@ -77,6 +77,7 @@ public struct ModMenuView: View {
     @State private var isImporterPresented = false
     @State private var isWorking = false
     @State private var isLoadingPackages: Bool
+    @State private var hasStartedPackageLoad = false
     @State private var packagePendingRemoval: InstallableModMenuEntry?
 
     public init(
@@ -284,7 +285,12 @@ public struct ModMenuView: View {
     }
 
     private func loadInstalledPackages() async {
-        guard let loader = onLoadPackages else { return }
+        guard !hasStartedPackageLoad else { return }
+        hasStartedPackageLoad = true
+        guard let loader = onLoadPackages else {
+            isLoadingPackages = false
+            return
+        }
         do {
             let packages = try await Task.detached(priority: .utility) {
                 try loader()
