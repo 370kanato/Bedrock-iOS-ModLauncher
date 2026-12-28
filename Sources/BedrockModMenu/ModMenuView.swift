@@ -130,10 +130,11 @@ public struct ModMenuView: View {
             }
             .navigationTitle("Bedrock ModMenu")
             .toolbar {
-                if let onClose {
-                    ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("Done", action: onClose)
+                ToolbarItem(placement: .automatic) {
+                    Button("Done") {
+                        onClose?()
                     }
+                    .disabled(onClose == nil)
                 }
             }
         }
