@@ -2,8 +2,6 @@
 import UIKit
 import SwiftUI
 
-/// Creates a UIKit host for the SwiftUI ModMenu. This is a presentation
-/// adapter only; the Minecraft-specific entry point must be proven separately.
 @available(macOS 12.0, *)
 @MainActor
 public enum ModMenuPresentation {
@@ -12,6 +10,8 @@ public enum ModMenuPresentation {
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String>,
         onSelectionChange: ((String, Bool) throws -> Set<String>)?,
+        onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
+        onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
@@ -22,6 +22,8 @@ public enum ModMenuPresentation {
                 installablePackages: installablePackages,
                 enabledForNextLaunch: enabledForNextLaunch,
                 onSelectionChange: onSelectionChange,
+                onImportPackage: onImportPackage,
+                onRemovePackage: onRemovePackage,
                 configurationError: configurationError,
                 requiredDependencyIDs: requiredDependencyIDs,
                 onClose: onClose
