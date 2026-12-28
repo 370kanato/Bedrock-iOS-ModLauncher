@@ -89,6 +89,7 @@ final class ModMenuSnapshotTests: XCTestCase {
             "org.example.core\norg.example.addon\n"
         )
         XCTAssertEqual(try controller.loadEffectiveSelection(), [core.id, addon.id])
+        XCTAssertEqual(try controller.loadRequiredDependencyIDs(), [core.id])
         XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
             XCTAssertEqual(error as? ModMenuActivationError, .requiredDependency(core.id))
         }
