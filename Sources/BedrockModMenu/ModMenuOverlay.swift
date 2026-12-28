@@ -101,7 +101,7 @@ private final class ModMenuOverlayController: NSObject {
 
         var activationController: ModMenuActivationController?
         var enabledForNextLaunch: Set<String> = []
-        var selectionHandler: ((String, Bool) throws -> Void)?
+        var selectionHandler: ((String, Bool) throws -> Set<String>)?
         var requiredDependencyIDs: Set<String> = []
         var activationConfigurationError: String?
         do {
@@ -125,11 +125,11 @@ private final class ModMenuOverlayController: NSObject {
 
         // Retain the controller for as long as the presented view is alive.
         let retainedActivationController = activationController
-        let onSelectionChange: ((String, Bool) throws -> Void)?
+        let onSelectionChange: ((String, Bool) throws -> Set<String>)?
         if let selectionHandler {
             onSelectionChange = { modID, enabled in
                 _ = retainedActivationController
-                try selectionHandler(modID, enabled)
+                return try selectionHandler(modID, enabled)
             }
         } else {
             onSelectionChange = nil
