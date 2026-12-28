@@ -81,20 +81,8 @@ static bool g_registry_mutating = false;
 
 static bool bi_valid_mod_id(const char *value);
 
-static bool bi_bundle_identifier_matches(CFBundleRef bundle, const char *mod_id) {
-    if (bundle == NULL || mod_id == NULL) return false;
-    CFStringRef identifier = CFBundleGetIdentifier(bundle);
-    CFStringRef expected = CFStringCreateWithCString(
-        kCFAllocatorDefault, mod_id, kCFStringEncodingUTF8
-    );
-    if (identifier == NULL || expected == NULL) {
-        if (expected != NULL) CFRelease(expected);
-        return false;
-    }
-    bool matches = CFStringCompare(identifier, expected, 0) == kCFCompareEqualTo;
-    CFRelease(expected);
-    return matches;
-}
+static bool bi_framework_info_identifier_matches(CFURLRef framework_url,
+                                                       CFStringRef expected_identifier);
 
 static void bi_host_log(void *user_data, int level, const char *message) {
     (void)user_data;
@@ -381,8 +369,13 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
-    if (!bi_valid_mod_id(descriptor->mod_id) ||
-        !bi_bundle_identifier_matches(bundle, descriptor->mod_id)) {
+    CFStringRef expected_identifier = CFStringCreateWithCString(
+        kCFAllocatorDefault, descriptor->mod_id, kCFStringEncodingUTF8
+    );
+    bool identifier_matches = expected_identifier != NULL &&
+        bi_framework_info_identifier_matches(frameworkURL, expected_identifier);
+    if (expected_identifier != NULL) CFRelease(expected_identifier);
+    if (!bi_valid_mod_id(descriptor->mod_id) || !identifier_matches) {
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
