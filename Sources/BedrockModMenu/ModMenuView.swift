@@ -59,6 +59,7 @@ public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Void)?
     private let onClose: (() -> Void)?
+    private let configurationError: String?
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
 
@@ -66,10 +67,12 @@ public struct ModMenuView: View {
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Void)? = nil,
+        configurationError: String? = nil,
         onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
         self.onSelectionChange = onSelectionChange
+        self.configurationError = configurationError
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
     }
@@ -115,6 +118,13 @@ public struct ModMenuView: View {
                             }
                         }
                         .padding(.vertical, 3)
+                    }
+                }
+                if let configurationError {
+                    Section("Activation configuration error") {
+                        Text(configurationError).foregroundColor(.red)
+                        Text("Selection is disabled until this configuration problem is corrected.")
+                            .font(.caption).foregroundColor(.secondary)
                     }
                 }
                 if let saveError {
