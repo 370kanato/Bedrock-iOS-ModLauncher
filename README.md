@@ -1,6 +1,6 @@
 # Bedrock iOS Native Mod Launcher
 
-目的はMinecraft Bedrock iOS版のゲームプロセス内でC/C++ネイティブMODを実行できる環境を作ることです。公式アドオン管理アプリは完成目標ではありません。
+目的はMinecraft Bedrock iOS版のための汎用MODプラットフォームを作ることです。プレイヤーがMODを導入・管理できるだけでなく、第三者の開発者がF3相当のデバッグ、HUD、ゲームプレイ拡張、エンティティ、描画最適化、パフォーマンス計測など、多様なMODを開発・配布できるSDKと基盤を目指します。
 
 このプロジェクトは、技術的にネイティブMODを動かすことだけが目的ではありません。拡張性や遊び方の選択肢が限られがちなMinecraft統合版プレイヤーの不自由を減らし、統合版でもより自由に遊べる環境を作ることを目指します。プレイヤーを置き去りにせず、安全性・互換性・導入のしやすさも含めて「統合版勢を救う」ための基盤を作ります。
 
@@ -28,6 +28,9 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - Privateリポジトリを維持する
 
 ## ドキュメント
+- [MOD開発者ガイド（ドラフト）](docs/DEVELOPER_GUIDE.md)
+- [プラットフォーム全体設計](docs/PLATFORM_FOUNDATION.md)
+- [API Capability Registry](docs/API_CAPABILITY_REGISTRY.md)
 - [初回実機MOD runtime検証チェックリスト](docs/FIRST_RUNTIME_TEST_CHECKLIST.md)
 - [ロードマップ](docs/ROADMAP.md)
 - [IPA内蔵ModMenu設計](docs/MOD_MENU_DESIGN.md)
