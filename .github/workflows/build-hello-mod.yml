@@ -264,6 +264,9 @@ jobs:
 
       - name: Verify framework archives and record provenance
         shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
         run: |
           set -euo pipefail
           for archive in BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip; do
@@ -274,7 +277,12 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           metadata = {
+              # GITHUB_SHA is the exact merge ref commit checked out for PR runs.
               "git_commit": os.environ["GITHUB_SHA"],
+              "pull_request_head_sha": os.environ.get("PR_HEAD_SHA") or None,
+              "pull_request_base_sha": os.environ.get("PR_BASE_SHA") or None,
+              "git_ref": os.environ["GITHUB_REF"],
+              "event_name": os.environ["GITHUB_EVENT_NAME"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
               "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "workflow": os.environ["GITHUB_WORKFLOW"],
