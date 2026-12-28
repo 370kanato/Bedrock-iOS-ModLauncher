@@ -134,27 +134,29 @@ private final class ModMenuOverlayController: NSObject {
         } else {
             onSelectionChange = nil
         }
-        let installablePackages: [InstallableModMenuEntry]
-        do {
-            let packageStore = InstallableModPackageStore(rootURL: try InstallableModPackageStore.defaultRootURL())
-            installablePackages = try packageStore.installedPackages().map { package in
-                InstallableModMenuEntry(
-                    modID: package.manifest.id,
-                    displayName: package.manifest.name,
-                    version: package.manifest.version,
-                    runtimeKind: package.manifest.runtime.kind.rawValue
-                )
-            }
-        } catch {
-            installablePackages = []
-        }
-
         let packageRootURL: URL?
         do {
             packageRootURL = try InstallableModPackageStore.defaultRootURL()
         } catch {
             packageRootURL = nil
         }
+        let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
+        if let packageRootURL {
+            onLoadPackages = {
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                return try store.installedPackages().map { package in
+                    InstallableModMenuEntry(
+                        modID: package.manifest.id,
+                        displayName: package.manifest.name,
+                        version: package.manifest.version,
+                        runtimeKind: package.manifest.runtime.kind.rawValue
+                    )
+                }
+            }
+        } else {
+            onLoadPackages = nil
+        }
+
         let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
         if let packageRootURL {
@@ -181,9 +183,10 @@ private final class ModMenuOverlayController: NSObject {
 
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
-            installablePackages: installablePackages,
+            installablePackages: [],
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
+            onLoadPackages: onLoadPackages,
             onImportPackage: onImportPackage,
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
