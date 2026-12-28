@@ -1,4 +1,4 @@
-# .iosmod package inspection
+# .bemod package inspection
 
 Status: directory inspection, ZIP metadata preflight, raw ZIP central-directory validation, and a ZIPFoundation-backed archive installer are present in source. The complete dependency-backed package has not yet been built and tested in this environment. No native code is loaded.
 
