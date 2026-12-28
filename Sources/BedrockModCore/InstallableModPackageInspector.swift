@@ -151,8 +151,8 @@ public enum InstallableModPackageInspector {
                 throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
             }
             let handle = try FileHandle(forReadingFrom: payloadURL)
-            let header = try handle.read(upToCount: 8) ?? Data()
-            try handle.close()
+            let header = handle.readData(ofLength: 8)
+            handle.closeFile()
             guard Array(header) == [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00] else {
                 throw InstallableModPackageError.invalidWasmHeader
             }
@@ -247,8 +247,8 @@ public enum InstallableModPackageInspector {
             let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey])
             guard values.isRegularFile == true else { continue }
             let handle = try FileHandle(forReadingFrom: fileURL)
-            defer { try? handle.close() }
-            let prefix = Array(try handle.read(upToCount: 4) ?? Data())
+            let prefix = Array(handle.readData(ofLength: 4))
+            handle.closeFile()
             let isMachO = prefix == [0xCF, 0xFA, 0xED, 0xFE]
                 || prefix == [0xFE, 0xED, 0xFA, 0xCF]
                 || prefix == [0xCA, 0xFE, 0xBA, 0xBE]
