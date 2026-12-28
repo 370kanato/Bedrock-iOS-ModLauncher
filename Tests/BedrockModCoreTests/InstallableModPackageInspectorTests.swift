@@ -75,7 +75,7 @@ final class InstallableModPackageInspectorTests: XCTestCase {
         let root = try makePackage()
         defer { try? FileManager.default.removeItem(at: root) }
         try Data([0xFE, 0xED, 0xFA, 0xCE, 0x00, 0x00, 0x00, 0x00])
-            .write(to: root.appendingPathComponent("Modules/renamed.bin"))
+            .write(to: root.appendingPathComponent("Modules/.renamed.bin"))
         XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
             guard case InstallableModPackageError.nativeCodeNotAllowed = error else {
                 return XCTFail("Unexpected error: \(error)")
