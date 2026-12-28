@@ -57,7 +57,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
-    private let onSelectionChange: ((String, Bool) throws -> Void)?
+    private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
     @State private var requiredDependencyIDs: Set<String>
