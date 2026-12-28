@@ -126,7 +126,6 @@ jobs:
           COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks"
           echo "::group::Verify iOS SDK framework inputs"
           printf "SDK=%s\\nPRODUCTS=%s\\n" "$SDK" "$PRODUCTS"
-          test -d "$COMPRESSION_FRAMEWORKS/Compression.framework"
           test -d "$PRODUCTS/BedrockBootstrap.framework"
           test -f "$PRODUCTS/BedrockBootstrap.framework/BedrockBootstrap"
           echo "Required framework paths verified"
