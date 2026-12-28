@@ -38,6 +38,29 @@ public enum BootstrapSnapshotBridge {
             )
         }
 
+        let failureCount = BIModBootstrapFailureCount()
+        if failureCount > 0 {
+            for index in 0..<failureCount {
+                var failure = BIModRuntimeFailureInfo()
+                failure.struct_size = UInt32(MemoryLayout<BIModRuntimeFailureInfo>.size)
+                guard BIModBootstrapGetFailureInfo(index, &failure) == BI_MOD_OK,
+                      let rawID = failure.mod_id else {
+                    continue
+                }
+                let modID = String(cString: rawID)
+                let detail = "Load failed (stage \\(failure.stage), code \\(failure.result))"
+                entries.append(
+                    ModMenuEntry(
+                        modID: modID,
+                        displayName: modID == "<activation-config>" ? "MOD activation configuration" : "Failed MOD",
+                        version: "—",
+                        state: .failed,
+                        detail: detail
+                    )
+                )
+            }
+        }
+
         return ModMenuSnapshot(entries: entries)
     }
 }
