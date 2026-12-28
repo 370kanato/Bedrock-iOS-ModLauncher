@@ -50,7 +50,7 @@ A green CI run proves only the checks encoded in that workflow. It does not prov
 ## Branch and change policy
 
 - Keep the device-verified loader baseline separate from experimental package/runtime work.
-- Batch related changes; avoid triggering redundant Actions runs while a build is queued.
+- Batch related changes; feature branch pushes are validated through the pull-request event to avoid duplicate push/PR builds. Base `audit/**` pushes and manual dispatch remain available.
 - Do not merge stacked draft PRs until their base PR is reviewed and merged, CI is green, and device validation is complete where applicable.
 - Do not create a release IPA from a branch with failing, pending, or missing CI.
 - Keep secrets, signing credentials, provisioning profiles, and personal IPA files out of Git.
@@ -59,8 +59,8 @@ A green CI run proves only the checks encoded in that workflow. It does not prov
 
 ## Current known gaps
 
-- A committed SwiftPM dependency lockfile has not yet been established; exact direct dependency pinning exists, but transitive resolution reproducibility still needs verification.
-- Third-party GitHub Actions are referenced by mutable major tags rather than full commit SHAs.
+- `Package.resolved` is now committed for ZIPFoundation 0.9.21 at revision `e7048f0569f0ba37df26f8357f560b9d25e9a284`; CI runs `swift package resolve` and fails if it modifies the lockfile. The first successful CI run must confirm SwiftPM accepts this lockfile as committed.
+- `actions/checkout` and `actions/upload-artifact` are pinned to reviewed full commit SHAs in the workflow; their v4 tag targets were checked against GitHub's API on 2026-12-28.
 - CI currently builds and validates frameworks but does not produce a final Minecraft IPA, by design.
 - No automated end-to-end iPhone install/test lane exists.
 - The package import UI and store need successful CI and a fresh device test before being treated as stable.
