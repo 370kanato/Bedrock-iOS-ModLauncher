@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Check out source
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Confirm Apple toolchain
         run: |
@@ -35,6 +35,9 @@ jobs:
       - name: Run full Swift package tests
         run: |
           set -euo pipefail
+          test -f Package.resolved
+          swift package resolve
+          git diff --exit-code -- Package.resolved
           swift test
 
       - name: Validate the on-device IPA packager syntax
@@ -245,7 +248,7 @@ jobs:
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
 
       - name: Upload Bootstrap framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BedrockBootstrap-framework
           path: BedrockBootstrap-framework.zip
@@ -253,7 +256,7 @@ jobs:
           retention-days: 3
 
       - name: Upload ModMenu framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: BedrockModMenu-framework
           path: BedrockModMenu-framework.zip
@@ -261,7 +264,7 @@ jobs:
           retention-days: 3
 
       - name: Upload HelloMod test framework artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: HelloMod-framework
           path: HelloMod-framework.zip
