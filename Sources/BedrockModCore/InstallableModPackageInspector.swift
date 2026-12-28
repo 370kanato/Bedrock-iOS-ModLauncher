@@ -264,7 +264,7 @@ public enum InstallableModPackageInspector {
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
+            options: []
         ) else { throw InstallableModPackageError.malformedManifest }
         for case let fileURL as URL in enumerator {
             try rejectSymlink(fileURL)
