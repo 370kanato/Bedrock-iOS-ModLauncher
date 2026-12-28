@@ -199,9 +199,10 @@ Developer SDK / CLI / Templates / Documentation
 - 現在のHost APIはlog、game version、MOD data directoryが中心で、上記ゲームAPI領域は未提供。
 - ネイティブMODは現状、ホストアプリのprivate Frameworksに同梱されたFrameworkを前提とし、Documents等からの任意Frameworkロードは行わない。
 - C Bootstrapの実行時上限は32 MOD。Swiftのroot-selection store上限256とは役割が異なり、runtime orderは32以下に制限される。
+- draft failure snapshotは最大32件を保持し、現在は起動時のactivation設定拒否、Framework解決失敗、native load失敗を記録する。activation fileのopen failureなど全ての早期return経路は今後の診断拡張対象。
 - 依存解決はSwift側のactivation planで行い、C Bootstrap単体がmanifest依存グラフを再検証する仕組みはまだない。
 - ゲーム機能MODのためのgame-thread scheduler、イベント購読、権限、capability discovery、API version negotiationは未実装。
-- ModMenuViewにはfailed stateが定義されているが、BootstrapSnapshotBridgeが現在取得するのは登録済みMODのactive/inactiveのみ。ロード失敗したMODのID・段階・error codeをUIへ渡す正式なfailure registryは未実装。
+- BootstrapにMOD ID・failure stage・result codeを返すdraft failure snapshot APIを追加し、Swift bridge / ModMenuのFailed表示へ接続した。CI検証待ちであり、実機での診断表示は未確認。
 - manifest schemaにはcapabilities欄があるが、現行runtime ABIはcapability discoveryやpermission enforcementを提供しない。現状のcapability文字列を実行時に利用可能なAPIの保証として扱ってはいけない。
 - ModMenuの簡易ModManifestモデルはID/name/version/dependencies/conflicts中心であり、manifest全体のAPI要求・権限モデルとは分離している。
 - CI build成功は、Minecraft内でネイティブMODが動いた証拠ではない。
