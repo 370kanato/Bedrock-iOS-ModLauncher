@@ -57,6 +57,12 @@ enum {
     BI_MOD_FAILURE_STAGE_LOAD = 3
 };
 
+/*
+ * Failure snapshot strings are borrowed from Bootstrap-owned static storage.
+ * They remain valid until the next startup scan resets the failure snapshot.
+ * Accessors must be called on the process main thread; copy mod_id if retained.
+ * struct_size must be set to sizeof(BIModRuntimeFailureInfo).
+ */
 typedef struct BIModRuntimeFailureInfo {
     uint32_t struct_size;
     const char *mod_id;
