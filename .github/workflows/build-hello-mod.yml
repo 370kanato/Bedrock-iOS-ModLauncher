@@ -3,6 +3,9 @@ name: Build and validate iOS MOD components
 # Run manually after a batch of source changes to conserve Actions minutes.
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - 'audit/**'
 
 permissions:
   contents: read
@@ -142,6 +145,21 @@ jobs:
           xcrun --sdk iphoneos otool -L "$ROOT/BedrockModMenu" | tee "$RUNNER_TEMP/modmenu-dependencies.txt"
           grep -F '@rpath/BedrockBootstrap.framework/BedrockBootstrap' "$RUNNER_TEMP/modmenu-dependencies.txt"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/BedrockModMenu-framework.zip"
+
+      - name: Guard loader and sample MOD invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -F 'CFBundleCopyBundleURL(main_bundle)' Sources/BedrockBootstrap/Bootstrap.c
+          grep -F 'CFSTR("Frameworks")' Sources/BedrockBootstrap/Bootstrap.c
+          if grep -Fq 'static const BIModHostAPI *g_host_api' Examples/HelloMod/HelloMod.c || \
+             grep -Fq 'static char g_data_directory' Examples/HelloMod/HelloMod.c; then
+            echo "HelloMod must keep state per MOD instance" >&2
+            exit 1
+          fi
+          grep -F 'calloc(1, sizeof(*state))' Examples/HelloMod/HelloMod.c
+          grep -F 'free(state)' Examples/HelloMod/HelloMod.c
+          grep -F 'typedef struct HelloModState' Examples/HelloMod/HelloMod.c
 
       - name: Build and verify minimal arm64 HelloMod framework
         shell: bash

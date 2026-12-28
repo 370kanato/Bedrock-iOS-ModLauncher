@@ -81,20 +81,8 @@ static bool g_registry_mutating = false;
 
 static bool bi_valid_mod_id(const char *value);
 
-static bool bi_bundle_identifier_matches(CFBundleRef bundle, const char *mod_id) {
-    if (bundle == NULL || mod_id == NULL) return false;
-    CFStringRef identifier = CFBundleGetIdentifier(bundle);
-    CFStringRef expected = CFStringCreateWithCString(
-        kCFAllocatorDefault, mod_id, kCFStringEncodingUTF8
-    );
-    if (identifier == NULL || expected == NULL) {
-        if (expected != NULL) CFRelease(expected);
-        return false;
-    }
-    bool matches = CFStringCompare(identifier, expected, 0) == kCFCompareEqualTo;
-    CFRelease(expected);
-    return matches;
-}
+static bool bi_framework_info_identifier_matches(CFURLRef framework_url,
+                                                       CFStringRef expected_identifier);
 
 static void bi_host_log(void *user_data, int level, const char *message) {
     (void)user_data;
@@ -204,6 +192,45 @@ static bool bi_copy_url_path(CFURLRef url, char *buffer, size_t capacity) {
     return ok;
 }
 
+static CFURLRef bi_copy_frameworks_url(CFBundleRef main_bundle) {
+    if (main_bundle == NULL) return NULL;
+
+    /*
+     * iOS embeds third-party dynamic frameworks in <App>.app/Frameworks.
+     * Prefer this concrete location; CFBundleCopyPrivateFrameworksURL can
+     * resolve a different private-framework location on some bundle layouts.
+     */
+    CFURLRef bundle_url = CFBundleCopyBundleURL(main_bundle);
+    if (bundle_url != NULL) {
+        CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
+            kCFAllocatorDefault, bundle_url, CFSTR("Frameworks"), true
+        );
+        CFRelease(bundle_url);
+        if (frameworks_url != NULL) {
+            char path[PATH_MAX];
+            struct stat st;
+            if (bi_copy_url_path(frameworks_url, path, sizeof(path)) &&
+                lstat(path, &st) == 0 && S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
+                return frameworks_url;
+            }
+            CFRelease(frameworks_url);
+        }
+    }
+
+    /* Fallback for host bundle layouts that expose only the private URL. */
+    CFURLRef private_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    if (private_url != NULL) {
+        char path[PATH_MAX];
+        struct stat st;
+        if (bi_copy_url_path(private_url, path, sizeof(path)) &&
+            lstat(path, &st) == 0 && S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
+            return private_url;
+        }
+        CFRelease(private_url);
+    }
+    return NULL;
+}
+
 static bool bi_is_direct_framework_child(const char *frameworks_path,
                                          const char *candidate_path) {
     if (frameworks_path == NULL || candidate_path == NULL) return false;
@@ -283,7 +310,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
     char frameworks_path[PATH_MAX];
@@ -342,8 +369,13 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
-    if (!bi_valid_mod_id(descriptor->mod_id) ||
-        !bi_bundle_identifier_matches(bundle, descriptor->mod_id)) {
+    CFStringRef expected_identifier = CFStringCreateWithCString(
+        kCFAllocatorDefault, descriptor->mod_id, kCFStringEncodingUTF8
+    );
+    bool identifier_matches = expected_identifier != NULL &&
+        bi_framework_info_identifier_matches(frameworkURL, expected_identifier);
+    if (expected_identifier != NULL) CFRelease(expected_identifier);
+    if (!bi_valid_mod_id(descriptor->mod_id) || !identifier_matches) {
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -406,8 +438,9 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     }
 
     g_registry_mutating = true;
+    const uint32_t initial_count = g_record_count;
     bool was_active[BI_BOOTSTRAP_MAX_MODS] = { false };
-    for (uint32_t index = 0; index < g_record_count; index++) {
+    for (uint32_t index = 0; index < initial_count; index++) {
         was_active[index] = g_records[index].active;
     }
 
@@ -416,12 +449,24 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
         if (result == BI_MOD_OK) continue;
 
         bi_record_framework_failure(frameworkURLs[index], BI_MOD_FAILURE_STAGE_LOAD, result);
-        for (uint32_t rollback = g_record_count; rollback > 0; rollback--) {
+
+        /* Restore pre-transaction records to their original active state. */
+        for (uint32_t rollback = initial_count; rollback > 0; rollback--) {
             uint32_t slot = rollback - 1;
             if (!was_active[slot] && g_records[slot].active) {
                 bi_disable_record(&g_records[slot]);
             }
         }
+
+        /* Completely discard records created by this failed transaction. */
+        for (uint32_t rollback = g_record_count; rollback > initial_count; rollback--) {
+            BIModLoadedRecord *record = &g_records[rollback - 1];
+            bi_disable_record(record);
+            if (record->framework_url != NULL) CFRelease(record->framework_url);
+            if (record->bundle != NULL) CFRelease(record->bundle);
+            memset(record, 0, sizeof(*record));
+        }
+        g_record_count = initial_count;
         g_registry_mutating = false;
         return result;
     }
@@ -681,7 +726,7 @@ static void bi_load_startup_mods(void) {
         }
     }
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) {
         fclose(file);
         bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
