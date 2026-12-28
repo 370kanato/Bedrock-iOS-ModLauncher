@@ -54,7 +54,7 @@ final class InstallableModPackageInspectorTests: XCTestCase {
     func testRejectsInvalidWasmHeader() throws {
         let root = try makePackage()
         defer { try? FileManager.default.removeItem(at: root) }
-        try Data([0x00, 0x00, 0x00, 0x00]).write(to: root.appendingPathComponent("Modules/main.wasm"))
+        try Data([0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00]).write(to: root.appendingPathComponent("Modules/main.wasm"))
         XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
             XCTAssertEqual(error as? InstallableModPackageError, .invalidWasmHeader)
         }
