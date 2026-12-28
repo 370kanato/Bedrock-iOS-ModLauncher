@@ -140,6 +140,7 @@ jobs:
           codesign --force --sign - --timestamp=none "$ROOT"
           codesign --verify --strict --verbose=2 "$ROOT"
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/BedrockModMenu")" = "arm64"
+          xcrun --sdk iphoneos nm -gU "$ROOT/BedrockModMenu" | grep -F "_BIModMenuInstallOverlay"
           xcrun --sdk iphoneos otool -L "$ROOT/BedrockModMenu" | tee "$RUNNER_TEMP/modmenu-dependencies.txt"
           grep -F '@rpath/BedrockBootstrap.framework/BedrockBootstrap' "$RUNNER_TEMP/modmenu-dependencies.txt"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/BedrockModMenu-framework.zip"
