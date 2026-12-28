@@ -450,6 +450,37 @@ static bool bi_valid_mod_id(const char *value) {
     return has_separator && !previous_separator;
 }
 
+static bool bi_framework_info_identifier_matches(CFURLRef framework_url,
+                                                       CFStringRef expected_identifier) {
+    if (framework_url == NULL || expected_identifier == NULL) return false;
+    CFURLRef info_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, framework_url, CFSTR("Info.plist"), false
+    );
+    if (info_url == NULL) return false;
+    CFDataRef data = CFDataCreateWithContentsOfURL(kCFAllocatorDefault, info_url);
+    CFRelease(info_url);
+    if (data == NULL) return false;
+
+    CFErrorRef error = NULL;
+    CFPropertyListRef property_list = CFPropertyListCreateWithData(
+        kCFAllocatorDefault, data, kCFPropertyListImmutable, NULL, &error
+    );
+    CFRelease(data);
+    if (error != NULL) CFRelease(error);
+    if (property_list == NULL) return false;
+
+    bool matches = false;
+    if (CFGetTypeID(property_list) == CFDictionaryGetTypeID()) {
+        CFDictionaryRef dictionary = (CFDictionaryRef)property_list;
+        CFTypeRef identifier = CFDictionaryGetValue(dictionary, CFSTR("CFBundleIdentifier"));
+        matches = identifier != NULL &&
+                  CFGetTypeID(identifier) == CFStringGetTypeID() &&
+                  CFStringCompare((CFStringRef)identifier, expected_identifier, 0) == kCFCompareEqualTo;
+    }
+    CFRelease(property_list);
+    return matches;
+}
+
 static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
                                          const char *mod_id,
                                          CFURLRef *matched_url) {
@@ -497,13 +528,13 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
         );
         if (candidate_url == NULL) continue;
 
-        CFBundleRef candidate_bundle = CFBundleCreate(kCFAllocatorDefault, candidate_url);
-        if (candidate_bundle != NULL) {
-            CFStringRef candidate_identifier = CFBundleGetIdentifier(candidate_bundle);
-            bool matches_identifier = candidate_identifier != NULL &&
-                CFStringCompare(candidate_identifier, expected_identifier, 0) == kCFCompareEqualTo;
-            CFRelease(candidate_bundle);
-            if (matches_identifier) {
+        /*
+         * Read the on-disk Info.plist directly for discovery. CFBundleGetIdentifier
+         * may return NULL for an embedded framework before dyld has resolved it,
+         * even though the same framework's plist is readable by the ModMenu.
+         * CFBundleCreate remains the authoritative runtime load step below.
+         */
+        if (bi_framework_info_identifier_matches(candidate_url, expected_identifier)) {
                 if (*matched_url != NULL) {
                     CFRelease(*matched_url);
                     CFRelease(candidate_url);
