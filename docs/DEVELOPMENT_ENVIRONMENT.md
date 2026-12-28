@@ -39,11 +39,12 @@ The framework build and packaging checks should be run through the repository wo
 Treat framework ZIPs as a matched set from the same successful workflow run and commit. Before using them:
 1. Confirm the run conclusion is success and record its commit SHA.
 2. Download Bootstrap, ModMenu and HelloMod artifacts from that run only.
-3. Inspect archive contents and ZIP integrity; reject mixed-run artifacts.
-4. Build a new output IPA; never overwrite the source IPA.
-5. Verify the generated IPA archive structure and embedded framework metadata before installation.
-6. Install with SideStore and verify Minecraft launch, built-in Mod Menu, and diagnostic MOD state.
-7. Record the exact source commit, workflow run, artifact names, IPA output name, device/OS, and observed behavior in the validation log.
+3. Download the `BeMod-build-provenance` artifact from the same run; verify `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt` and confirm `BUILD-PROVENANCE.json` records the expected commit and run ID.
+4. Inspect archive contents and ZIP integrity; reject mixed-run artifacts.
+5. Build a new output IPA; never overwrite the source IPA.
+6. Verify the generated IPA archive structure and embedded framework metadata before installation.
+7. Install with SideStore and verify Minecraft launch, built-in Mod Menu, and diagnostic MOD state.
+8. Record the exact source commit, workflow run, artifact names, checksums, IPA output name, device/OS, and observed behavior in the validation log.
 
 A green CI run proves only the checks encoded in that workflow. It does not prove runtime hooks, player/world APIs, WASM execution, or gameplay MOD behavior on device.
 
