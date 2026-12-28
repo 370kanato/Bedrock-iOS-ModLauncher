@@ -90,7 +90,8 @@ private final class ModMenuOverlayController: NSObject {
                 modID: manifest.id,
                 displayName: manifest.name,
                 version: manifest.version,
-                state: runtime?.state ?? .inactive
+                state: runtime?.state ?? .inactive,
+                detail: runtime?.detail
             )
         }
         let catalogIDs = Set(catalog.manifests.keys)
