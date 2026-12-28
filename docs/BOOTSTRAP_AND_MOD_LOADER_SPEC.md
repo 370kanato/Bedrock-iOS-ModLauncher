@@ -1,7 +1,7 @@
 # Minecraft内Bootstrap / ネイティブMODローダー実装仕様（設計ドラフト）
 
-最終更新: 2026-12-26
-状態: 設計ドラフト。C Bootstrap loaderの初期ソースを追加したが、iOS build、Minecraft IPA改変、Minecraft内起動、実MOD実行は未検証。
+最終更新: 2026-12-28
+状態: C Bootstrap / ModMenuの初期実装あり。Minecraft実機でBootstrap経由のModsボタンとModMenu表示を確認済み。HelloModのネイティブMOD registration / load / enable / disable / unloadは未検証。
 
 ## 目的
 
@@ -20,12 +20,13 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - Bootstrap FrameworkとMOD Frameworkを同じTeam IDで署名する。
 - Mach-Oの依存ロードコマンドを更新し、Minecraft IPAを再パッケージする。
 - provisioning profile/entitlementsとの整合を検査し、署名済みIPAをインストール可能な形にする。
-- ランチャー自身のDocumentsにenabled root MOD IDを保存する。
-- dependency-first load orderを `BedrockIOSMods/load-order.txt` としてIPA内へ配置し、署名・再インストールする。
+- IPA構築時は初期値としてdependency-first load orderを `BedrockIOSMods/load-order.txt` に配置し、署名する。
+- Minecraft内に同梱されたModMenuは、Minecraft自身のApplication Support/BedrockIOSModsへroot選択を `activation.json`、Bootstrap用のdependency-first順序を `activation-order.txt` としてatomic保存する。これは次回起動時に反映する。
+- 独立ランチャー側のDocumentsとMinecraftアプリのsandboxは別物であり、ファイルを直接共有できるとは扱わない。
 
 ### Minecraft内Bootstrap Framework
 - Minecraftのプロセス内で起動する。
-- app bundle内の署名済み `BedrockIOSMods/load-order.txt` を読む。
+- Minecraft app container内の `Library/Application Support/BedrockIOSMods/activation-order.txt` を優先して読む。ファイルが存在しない場合のみ、app bundle内の署名済み `BedrockIOSMods/load-order.txt` を初期値として読む。不正・unsafeなユーザー設定はfallbackせずfail closedとする。
 - CFBundleIdentifierがMOD IDと一致する最上位Framework bundleを見つける。ロード時にもBIModRegistration.descriptor.mod_idとCFBundleIdentifierの一致を再確認する。
 - load-orderの順序でbatch loadし、失敗時はこのbatchで有効化したMODをreverse-order rollbackする。
 - Minecraft bundle内のFrameworksディレクトリに存在するMOD Frameworkだけを候補にする。
@@ -43,10 +44,10 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。さらにregistration descriptorのMOD IDがFrameworkのCFBundleIdentifierと完全一致し、MOD ID形式もmanifestと同じlowercase reverse-DNS patternであることを検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
 - game version APIは未確立のためNULLを返す。mod data pathはDocuments/BedrockIOSModsをrootに、MOD IDごとの0700 directoryを作成して返す。root / childの両方でsymlinkではない実directoryかつgroup/other permission bitsが0であることを検査し、root初期化はpthread_once、MOD別path cacheはpthread_mutexで保護してMOD間のデータ領域を分離する。ABIはper-instance path callbackへの変更に伴い1.0へ更新。
-- constructorはログ出力後、署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
+- constructorはログ出力後、main queueへ処理を延期する。`activation-order.txt` があれば優先し、なければ署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
 - batch load失敗時は今回有効化したMODだけをreverse-orderでdisable/unloadする。
 - 一度disableしたFrameworkはCFBundleを保持し、同一ゲームプロセス内で再enableできる設計。32個のdistinct MOD Frameworkを上限とする。
-- 起動順序ファイルがない場合はMODなしで通常起動を続ける。
+- ユーザー設定・埋め込み初期値の両方がない場合はMODなしで通常起動を続ける。ユーザー設定が存在するがunsafe / malformedの場合は不正な設定を無視して別ファイルへfallbackせず、MOD startupを拒否する。
 - C constructor / CoreFoundation branchは未コンパイル・未実機検証。ゲームAPI hookは未実装。
 - iOS branchはCoreFoundation / CFBundle / os_logを使う。Linux test用にnon-Apple stubを置いたが、どちらのbranchもまだコンパイル・実行確認していない。
 - Swift Packageのdynamic productがiOS上で正規のFramework bundleとして出力されるか未確認。単なるstandalone dylibをMinecraftに配置する設計ではない。
@@ -60,7 +61,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - 実行コードはApple-issued certificateで署名され、Minecraft本体と同じTeam IDを満たす必要がある。
 - MOD追加・削除はIPAの再構築・再署名・再インストールを伴う。
 - MOD ON/OFFの保存先はランチャー自身のDocuments。ランチャーとMinecraftは別sandboxのため、MinecraftのDocumentsへ直接共有できない。
-- 現時点の起動時選択はIPA内の署名済みload-order file。選択変更にはIPA再構築・再署名・再インストールが必要。live shared configやin-game toggle UIは未実装。
+- 現在の選択変更経路は、同梱ModMenuがMinecraft app container内の `activation.json` と `activation-order.txt` を更新し、次回起動時にBootstrapが読む方式。選択変更自体にIPA再構築は不要な設計。IPA内 `load-order.txt` はユーザー設定ファイルが存在しない場合の署名済み初期値。ModMenu画面が実機で表示されることは確認済みだが、HelloModを使った選択保存→次回起動→native callback実行の一連の実機検証は未完了。
 - Bootstrap APIにはruntime disable/re-enable callbackがあるが、これを呼ぶゲーム内UIは未実装。
 - iOSではApp Extensionやnested bundle内へ第三者Frameworkを置かず、アプリbundle最上位へ配置する。
 
@@ -72,7 +73,7 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 2. Bootstrap Frameworkの初期化関数が実行される。
 3. Bootstrapは自身の二重初期化を防止する。
 4. Bootstrap API / CPU sliceを検査する。Minecraft game version取得APIは未確立であり、現行Bootstrapはgame versionをNULLとして返す。
-5. app bundle内のload-order.txtを安全に読み込む。欠損時は全MOD無効で通常起動する。
+5. Application Support内のactivation-order.txtを優先して安全に読み込む。欠損時のみapp bundle内のload-order.txtへfallbackし、両方欠損なら全MOD無効で通常起動する。
 6. IPA内のFrameworks一覧からCFBundleIdentifierがload-order IDと一致するFrameworkを照合する。
 7. ランチャーが事前計算したdependency-first順序を使う。
 8. Framework bundleの実行ファイルを取得し、署名/Team ID整合性を前提としてロードする。
