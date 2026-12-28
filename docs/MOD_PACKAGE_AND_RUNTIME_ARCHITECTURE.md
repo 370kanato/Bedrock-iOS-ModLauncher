@@ -24,7 +24,7 @@ ZIPコンテナ `.bemod` のルートに `mod.json` を置く。v2 manifestの�
 
 標準保存先候補はApplication Support/BedrockIOSMods/Packages。package pathは `<id>/<version>`。installは一時領域へ展開・検査してから確定先へmoveし、既存versionを上書きしない。一覧表示時にもmanifestとpayloadを再検査する。削除はIDとversionを指定し、対象packageを再検査してから行う。
 
-実装済み: ZIP archive preflight、v2 static inspector、caller-supplied directoryへのatomic archive installer、およびapp-private保存先を扱うstore facade。未実装/未検証: 実際のMinecraft containerへの統合、Mod Menu UIとの接続、enable/disable状態の統合、実機import/remove検証。
+実装済み: ZIP archive preflight、v2 static inspector、caller-supplied directoryへのatomic archive installer、Application Support配下のstore facade、およびMod Menuからのインストール済みpackage一覧表示。未実装/未検証: Mod Menuからのファイル選択import・削除UI、WASM runtimeとの接続、package enable/disable状態の統合、実機import/remove検証。
 
 ## 5. Runtime / API
 
