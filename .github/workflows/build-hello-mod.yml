@@ -3,7 +3,7 @@ name: Build and validate iOS MOD components
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, rebuild/clean-official-ipa-pipeline-20261228]
     paths:
       - ".github/workflows/build-hello-mod.yml"
       - "Package.swift"
