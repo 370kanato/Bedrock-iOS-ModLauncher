@@ -204,6 +204,38 @@ static bool bi_copy_url_path(CFURLRef url, char *buffer, size_t capacity) {
     return ok;
 }
 
+static CFURLRef bi_copy_frameworks_url(CFBundleRef main_bundle) {
+    if (main_bundle == NULL) return NULL;
+
+    CFURLRef private_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    if (private_url != NULL) {
+        char path[PATH_MAX];
+        struct stat st;
+        if (bi_copy_url_path(private_url, path, sizeof(path)) &&
+            lstat(path, &st) == 0 && S_ISDIR(st.st_mode) && !S_ISLNK(st.st_mode)) {
+            return private_url;
+        }
+        CFRelease(private_url);
+    }
+
+    CFURLRef bundle_url = CFBundleCopyBundleURL(main_bundle);
+    if (bundle_url == NULL) return NULL;
+    CFURLRef frameworks_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, bundle_url, CFSTR("Frameworks"), true
+    );
+    CFRelease(bundle_url);
+    if (frameworks_url == NULL) return NULL;
+
+    char path[PATH_MAX];
+    struct stat st;
+    if (!bi_copy_url_path(frameworks_url, path, sizeof(path)) ||
+        lstat(path, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) {
+        CFRelease(frameworks_url);
+        return NULL;
+    }
+    return frameworks_url;
+}
+
 static bool bi_is_direct_framework_child(const char *frameworks_path,
                                          const char *candidate_path) {
     if (frameworks_path == NULL || candidate_path == NULL) return false;
@@ -283,7 +315,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) return BI_MOD_ERROR_INITIALIZATION;
 
     char frameworks_path[PATH_MAX];
@@ -406,8 +438,9 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     }
 
     g_registry_mutating = true;
+    const uint32_t initial_count = g_record_count;
     bool was_active[BI_BOOTSTRAP_MAX_MODS] = { false };
-    for (uint32_t index = 0; index < g_record_count; index++) {
+    for (uint32_t index = 0; index < initial_count; index++) {
         was_active[index] = g_records[index].active;
     }
 
@@ -416,12 +449,24 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
         if (result == BI_MOD_OK) continue;
 
         bi_record_framework_failure(frameworkURLs[index], BI_MOD_FAILURE_STAGE_LOAD, result);
-        for (uint32_t rollback = g_record_count; rollback > 0; rollback--) {
+
+        /* Restore pre-transaction records to their original active state. */
+        for (uint32_t rollback = initial_count; rollback > 0; rollback--) {
             uint32_t slot = rollback - 1;
             if (!was_active[slot] && g_records[slot].active) {
                 bi_disable_record(&g_records[slot]);
             }
         }
+
+        /* Completely discard records created by this failed transaction. */
+        for (uint32_t rollback = g_record_count; rollback > initial_count; rollback--) {
+            BIModLoadedRecord *record = &g_records[rollback - 1];
+            bi_disable_record(record);
+            if (record->framework_url != NULL) CFRelease(record->framework_url);
+            if (record->bundle != NULL) CFRelease(record->bundle);
+            memset(record, 0, sizeof(*record));
+        }
+        g_record_count = initial_count;
         g_registry_mutating = false;
         return result;
     }
@@ -681,7 +726,7 @@ static void bi_load_startup_mods(void) {
         }
     }
 
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) {
         fclose(file);
         bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
