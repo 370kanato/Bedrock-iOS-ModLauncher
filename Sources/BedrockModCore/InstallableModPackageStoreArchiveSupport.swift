@@ -16,7 +16,7 @@ public extension InstallableModPackageStore {
         }
 
         let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
-        let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress)
+        let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress, fileManager: fm)
         let idDirectory = rootURL.appendingPathComponent(inspection.manifest.id, isDirectory: true)
         if !fm.fileExists(atPath: idDirectory.path) {
             try fm.createDirectory(at: idDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
