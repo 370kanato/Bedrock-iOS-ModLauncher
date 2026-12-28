@@ -44,7 +44,14 @@ public enum BootstrapSnapshotBridge {
                     continue
                 }
                 let modID = String(cString: rawID)
-                let detail = "Load failed (stage \(failure.stage), code \(failure.result))"
+                let stageName: String
+                switch failure.stage {
+                case 1: stageName = "activation configuration"
+                case 2: stageName = "Framework resolution"
+                case 3: stageName = "native MOD load"
+                default: stageName = "unknown stage"
+                }
+                let detail = "\(stageName) failed (error code \(failure.result))"
                 entries.append(
                     ModMenuEntry(
                         modID: modID,
