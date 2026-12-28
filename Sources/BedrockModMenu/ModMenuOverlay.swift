@@ -98,9 +98,9 @@ private final class ModMenuOverlayController: NSObject {
         let entries = catalogEntries + runtimeOnlyEntries
         let snapshot = ModMenuSnapshot(entries: entries)
 
-        let activationController: ModMenuActivationController?
-        let enabledForNextLaunch: Set<String>
-        let selectionHandler: ((String, Bool) throws -> Void)?
+        var activationController: ModMenuActivationController?
+        var enabledForNextLaunch: Set<String> = []
+        var selectionHandler: ((String, Bool) throws -> Void)?
         do {
             let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
             let activation = ModMenuActivationController(
@@ -110,7 +110,7 @@ private final class ModMenuOverlayController: NSObject {
             )
             activationController = activation
             enabledForNextLaunch = Set(try activation.loadSelection().enabledModIDs)
-            selectionHandler = try activation.selectionChangeHandler()
+            selectionHandler = activation.selectionChangeHandler()
         } catch {
             activationController = nil
             enabledForNextLaunch = []
