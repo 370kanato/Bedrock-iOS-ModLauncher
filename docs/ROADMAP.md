@@ -5,6 +5,8 @@
 ## 基盤方針（2026-12-28）
 - [x] F3相当のデバッグ、HUD、Player / Entity / World、Block / Item、Render、Performance、Audio、UI、Network等をAPI候補領域として定義（利用可能性は個別検証）
 - [x] SDK / CLI / manifest / .bemod / dependency / permission / diagnostics / mock hostを開発者向け基盤要件に追加
+- [ ] Bootstrap failure registry（MOD ID / failure stage / error code）を実装し、ModMenuのFailed表示を実データに接続
+- [ ] manifest capability / permission宣言とruntime API availability・authorizationを接続
 - [ ] ABI / API領域ごとのversioning・capability discovery・threading contractを実装
 - [ ] HelloModの実機lifecycleを検証し、Core ABIの契約を確定
 - [ ] Game AdapterをMinecraft build単位で実証し、F3 Debug MODを最初の統合テストにする
