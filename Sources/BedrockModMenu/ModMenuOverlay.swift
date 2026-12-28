@@ -102,6 +102,7 @@ private final class ModMenuOverlayController: NSObject {
         var activationController: ModMenuActivationController?
         var enabledForNextLaunch: Set<String> = []
         var selectionHandler: ((String, Bool) throws -> Void)?
+        var requiredDependencyIDs: Set<String> = []
         var activationConfigurationError: String?
         do {
             let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
@@ -111,7 +112,9 @@ private final class ModMenuOverlayController: NSObject {
                 installedManifests: catalog.manifests
             )
             activationController = activation
-            enabledForNextLaunch = Set(try activation.loadSelection().enabledModIDs)
+            let rootSelection = try activation.loadSelection().enabledModIDs
+            enabledForNextLaunch = Set(rootSelection)
+            requiredDependencyIDs = try activation.loadEffectiveSelection().subtracting(enabledForNextLaunch)
             selectionHandler = activation.selectionChangeHandler()
         } catch {
             activationController = nil
@@ -136,6 +139,7 @@ private final class ModMenuOverlayController: NSObject {
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
             configurationError: activationConfigurationError,
+            requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
         controller.modalPresentationStyle = .pageSheet
