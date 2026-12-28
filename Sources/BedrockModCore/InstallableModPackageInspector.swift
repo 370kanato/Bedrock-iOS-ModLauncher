@@ -117,10 +117,10 @@ public enum InstallableModPackageInspector {
         try rejectSymlink(root)
 
         let manifestURL = try ModPackagePath.resolve("mod.json", under: root)
-        try rejectSymlinkPath(manifestURL, under: root)
         guard FileManager.default.fileExists(atPath: manifestURL.path) else {
             throw InstallableModPackageError.missingManifest
         }
+        try rejectSymlinkPath(manifestURL, under: root)
         let attributes = try FileManager.default.attributesOfItem(atPath: manifestURL.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
               let size = attributes[.size] as? NSNumber else {
@@ -150,11 +150,11 @@ public enum InstallableModPackageInspector {
         try validate(manifest)
 
         let payloadURL = try ModPackagePath.resolve(manifest.runtime.entry, under: root)
-        try rejectSymlinkPath(payloadURL, under: root)
         var payloadIsDirectory: ObjCBool = false
         guard FileManager.default.fileExists(atPath: payloadURL.path, isDirectory: &payloadIsDirectory) else {
             throw InstallableModPackageError.payloadMissing(manifest.runtime.entry)
         }
+        try rejectSymlinkPath(payloadURL, under: root)
 
         switch manifest.runtime.kind {
         case .wasm:
