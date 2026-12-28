@@ -121,12 +121,15 @@ jobs:
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
+          COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks" \
+          test -d "$COMPRESSION_FRAMEWORKS/Compression.framework" \
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
             -parse-as-library \
             -F "$PRODUCTS" \
-            -F "$SDK/System/Library/Frameworks" \
+            -Xlinker -F -Xlinker "$COMPRESSION_FRAMEWORKS" \
+            -Xlinker -syslibroot -Xlinker "$SDK" \
             -I "$RUNNER_TEMP" \
             -framework BedrockBootstrap \
             -emit-library \
