@@ -14,8 +14,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-mod-components-build
-  cancel-in-progress: false
+  # Isolate each PR/branch and cancel only superseded runs for that same ref.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
