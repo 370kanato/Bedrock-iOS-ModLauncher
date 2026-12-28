@@ -38,36 +38,6 @@ public final class InstallableModPackageStore {
         return support.appendingPathComponent("BedrockIOSMods/Packages", isDirectory: true)
     }
 
-    /// Installs atomically under <root>/<mod-id>/<version>. Existing versions are never overwritten.
-    @discardableResult
-    public func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
-        try prepareRoot()
-        let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
-        let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress)
-        let idDirectory = rootURL.appendingPathComponent(inspection.manifest.id, isDirectory: true)
-        try createSafeDirectory(idDirectory)
-        let destination = idDirectory.appendingPathComponent(inspection.manifest.version, isDirectory: true)
-        guard !fileManager.fileExists(atPath: destination.path) else {
-            try? fileManager.removeItem(at: incoming)
-            throw InstallableModPackageStoreError.duplicatePackage(inspection.manifest.id, inspection.manifest.version)
-        }
-        do {
-            try fileManager.moveItem(at: incoming, to: destination)
-        } catch {
-            try? fileManager.removeItem(at: incoming)
-            throw error
-        }
-        let relativePayload = String(inspection.payloadURL.path.dropFirst(incoming.path.count + 1))
-        return InstalledModPackage(
-            manifest: inspection.manifest,
-            packageURL: destination,
-            payloadURL: destination.appendingPathComponent(
-                relativePayload,
-                isDirectory: inspection.manifest.runtime.kind == .resources
-            )
-        )
-    }
-
     /// Returns valid installed packages. Invalid or partially written directories are ignored, not executed.
     public func installedPackages() throws -> [InstalledModPackage] {
         try prepareRoot()
