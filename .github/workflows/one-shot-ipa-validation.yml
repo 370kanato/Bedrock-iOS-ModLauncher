@@ -1,17 +1,8 @@
 name: One-shot iOS Bootstrap IPA validation
 
+# Run manually only when a complete IPA validation pass is intentionally requested.
 on:
   workflow_dispatch:
-  push:
-    branches: [rebuild/clean-official-ipa-pipeline-20261228]
-    paths:
-      - "Sources/BedrockModCore/**"
-      - "Sources/BedrockBootstrap/**"
-      - "Sources/BedrockIPAInspect/**"
-      - "Package.swift"
-      - "Tests/**"
-      - "BedrockBootstrap.xcodeproj/**"
-      - ".github/workflows/one-shot-ipa-validation.yml"
 
 permissions:
   contents: read
