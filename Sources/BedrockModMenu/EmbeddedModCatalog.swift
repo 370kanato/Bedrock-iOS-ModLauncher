@@ -55,7 +55,7 @@ enum EmbeddedModCatalog {
             guard values?.isRegularFile == true, values?.isSymbolicLink != true,
                   let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
                   let size = attributes[.size] as? NSNumber,
-                  size.uint64Value <= UInt64(ModPackageInspector.maximumManifestBytes),
+                  size.uint64Value <= UInt64(256 * 1024),
                   let data = try? Data(contentsOf: url, options: [.mappedIfSafe]),
                   let manifest = try? ModManifestValidator.decode(data) else {
                 continue
