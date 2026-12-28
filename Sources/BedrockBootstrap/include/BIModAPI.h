@@ -74,8 +74,9 @@ typedef struct BIModRegistration {
 } BIModRegistration;
 
 /*
- * A future host loader could resolve this exact C symbol from a signed,
- * host-bundled Framework. The symbol is NOT currently called by Minecraft.
+ * The current BedrockBootstrap host loader resolves this exact C symbol from
+ * a signed, host-bundled Framework. This is a BeMod host entrypoint; it is not
+ * a Minecraft-provided extension point or a stable Minecraft game API.
  */
 const BIModRegistration *BIModGetRegistration(void);
 
