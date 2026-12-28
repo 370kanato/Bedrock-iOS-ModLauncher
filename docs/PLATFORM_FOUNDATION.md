@@ -3,6 +3,8 @@
 更新日: 2026-12-28  
 状態: **設計方針の固定案。ABI v1 / API v1 の凍結ではない。**
 
+Capability ID / Permission IDの候補一覧: [API Capability Registry](API_CAPABILITY_REGISTRY.md)
+
 ## 1. 目的と非目標
 
 BeModは、単一のMODやチート機能のためのローダーではなく、第三者の開発者が多様なMinecraft Bedrock向け拡張を開発・検証・配布・管理できるiOS向けMODプラットフォームを目指す。
