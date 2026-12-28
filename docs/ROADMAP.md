@@ -7,6 +7,9 @@
 - [x] SDK / CLI / manifest / .bemod / dependency / permission / diagnostics / mock hostを開発者向け基盤要件に追加
 - [x] Bootstrap failure snapshot API（MOD ID / failure stage / error code）とModMenu bridgeの実装を追加
 - [ ] failure snapshotをCIでビルド・テストし、実機でFailed表示と各失敗経路を検証
+- [x] ModMenuで依存MODを自動選択し、依存としてのみ必要なMODの個別OFF操作をロック表示（CI検証待ち）
+- [x] Activation設定の読み込み失敗をModMenu上に理由付きで表示（CI検証待ち）
+- [x] Litematica風設計図MODの段階仕様を作成（.litematic import / material list / transform / world compare / ghost render / guided placement。実装は未着手）
 - [ ] manifest capability / permission宣言とruntime API availability・authorizationを接続
 - [ ] ABI / API領域ごとのversioning・capability discovery・threading contractを実装
 - [ ] HelloModの実機lifecycleを検証し、Core ABIの契約を確定
