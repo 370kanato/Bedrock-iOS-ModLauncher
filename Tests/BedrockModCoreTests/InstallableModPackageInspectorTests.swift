@@ -71,6 +71,21 @@ final class InstallableModPackageInspectorTests: XCTestCase {
         }
     }
 
+    func testRejectsUnknownNestedManifestFields() throws {
+        let root = try makePackage()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let manifestURL = root.appendingPathComponent("mod.json")
+        let original = try String(contentsOf: manifestURL, encoding: .utf8)
+        let modified = original.replacingOccurrences(
+            of: "\"kind\": \"wasm\"",
+            with: "\"kind\": \"wasm\", \"unexpected\": true"
+        )
+        try Data(modified.utf8).write(to: manifestURL)
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .malformedManifest)
+        }
+    }
+
     func testRejectsTraversalEntry() throws {
         let root = try makePackage(entry: "Modules/../outside.wasm")
         defer { try? FileManager.default.removeItem(at: root) }
