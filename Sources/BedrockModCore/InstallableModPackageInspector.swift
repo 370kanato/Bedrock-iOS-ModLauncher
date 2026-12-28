@@ -1,0 +1,245 @@
+import Foundation
+
+/// Manifest for installable, non-native MOD packages.
+/// Native Framework packages continue to use ModPackageInspector and the v1 manifest.
+public struct InstallableModManifest: Codable, Equatable, Sendable {
+    public struct Target: Codable, Equatable, Sendable {
+        public let platform: String
+        public let game: String
+        public let minecraftVersions: [String]
+    }
+
+    public struct Runtime: Codable, Equatable, Sendable {
+        public enum Kind: String, Codable, Sendable {
+            case wasm
+            case resources
+        }
+        public let kind: Kind
+        public let entry: String
+    }
+
+    public struct APIRequirement: Codable, Equatable, Sendable {
+        public let id: String
+        public let version: String
+        public let optional: Bool
+    }
+
+    public struct Permission: Codable, Equatable, Sendable {
+        public let id: String
+        public let reason: String
+    }
+
+    public let schemaVersion: Int
+    public let id: String
+    public let name: String
+    public let version: String
+    public let target: Target
+    public let runtime: Runtime
+    public let apiRequirements: [APIRequirement]
+    public let permissions: [Permission]
+
+    private enum CodingKeys: String, CodingKey {
+        case schemaVersion, id, name, version, target, runtime, apiRequirements, permissions
+    }
+}
+
+public enum InstallableModPackageError: Error, Equatable, CustomStringConvertible {
+    case missingManifest
+    case oversizedManifest
+    case malformedManifest
+    case unsupportedSchema
+    case invalidIdentity
+    case invalidTarget
+    case invalidRuntime
+    case invalidRelativePath(String)
+    case payloadMissing(String)
+    case payloadNotRegularFile(String)
+    case symbolicLinkNotAllowed(String)
+    case invalidWasmHeader
+    case nativeCodeNotAllowed(String)
+
+    public var description: String {
+        switch self {
+        case .missingManifest: return "mod.json is missing"
+        case .oversizedManifest: return "mod.json exceeds the size limit"
+        case .malformedManifest: return "mod.json is malformed or contains unsupported fields"
+        case .unsupportedSchema: return "Unsupported installable MOD manifest schema"
+        case .invalidIdentity: return "MOD identity or version is invalid"
+        case .invalidTarget: return "MOD target is invalid"
+        case .invalidRuntime: return "MOD runtime declaration is invalid"
+        case .invalidRelativePath(let path): return "Unsafe package path: \(path)"
+        case .payloadMissing(let path): return "MOD payload is missing: \(path)"
+        case .payloadNotRegularFile(let path): return "MOD payload is not a regular file: \(path)"
+        case .symbolicLinkNotAllowed(let path): return "Symbolic links are not allowed: \(path)"
+        case .invalidWasmHeader: return "WASM payload has an invalid WebAssembly magic/version header"
+        case .nativeCodeNotAllowed(let path): return "Native executable payloads are not supported in installable packages: \(path)"
+        }
+    }
+}
+
+public struct InstallableModPackageInspection: Sendable {
+    public let manifest: InstallableModManifest
+    public let payloadURL: URL
+}
+
+/// Static validator for v2 .bemod packages. It never executes WASM or native code.
+public enum InstallableModPackageInspector {
+    public static let maximumManifestBytes = 256 * 1024
+    private static let idPattern = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
+    private static let versionPattern = try! NSRegularExpression(pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
+
+    public static func inspect(extractedPackageAt packageURL: URL) throws -> InstallableModPackageInspection {
+        var isDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: packageURL.path, isDirectory: &isDirectory),
+              isDirectory.boolValue else { throw InstallableModPackageError.missingManifest }
+        let root = packageURL.standardizedFileURL
+        try rejectSymlink(root)
+
+        let manifestURL = try ModPackagePath.resolve("mod.json", under: root)
+        try rejectSymlinkPath(manifestURL, under: root)
+        guard FileManager.default.fileExists(atPath: manifestURL.path) else {
+            throw InstallableModPackageError.missingManifest
+        }
+        let attributes = try FileManager.default.attributesOfItem(atPath: manifestURL.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let size = attributes[.size] as? NSNumber else {
+            throw InstallableModPackageError.malformedManifest
+        }
+        guard size.uint64Value <= UInt64(maximumManifestBytes) else {
+            throw InstallableModPackageError.oversizedManifest
+        }
+        let data = try Data(contentsOf: manifestURL, options: [.mappedIfSafe])
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              Set(object.keys).isSubset(of: Set(["schemaVersion", "id", "name", "version", "target", "runtime", "apiRequirements", "permissions"])) else {
+            throw InstallableModPackageError.malformedManifest
+        }
+
+        let manifest: InstallableModManifest
+        do {
+            manifest = try JSONDecoder().decode(InstallableModManifest.self, from: data)
+        } catch {
+            throw InstallableModPackageError.malformedManifest
+        }
+        try validate(manifest)
+
+        let payloadURL = try ModPackagePath.resolve(manifest.runtime.entry, under: root)
+        try rejectSymlinkPath(payloadURL, under: root)
+        var payloadIsDirectory: ObjCBool = false
+        guard FileManager.default.fileExists(atPath: payloadURL.path, isDirectory: &payloadIsDirectory) else {
+            throw InstallableModPackageError.payloadMissing(manifest.runtime.entry)
+        }
+
+        switch manifest.runtime.kind {
+        case .wasm:
+            guard !payloadIsDirectory.boolValue else {
+                throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
+            }
+            let payloadAttributes = try FileManager.default.attributesOfItem(atPath: payloadURL.path)
+            guard payloadAttributes[.type] as? FileAttributeType == .typeRegular else {
+                throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
+            }
+            let header = try Data(contentsOf: payloadURL, options: [.mappedIfSafe]).prefix(8)
+            guard Array(header) == [0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00] else {
+                throw InstallableModPackageError.invalidWasmHeader
+            }
+        case .resources:
+            guard payloadIsDirectory.boolValue else {
+                throw InstallableModPackageError.payloadNotRegularFile(manifest.runtime.entry)
+            }
+        }
+
+        try rejectNativePayloads(under: root)
+        return InstallableModPackageInspection(manifest: manifest, payloadURL: payloadURL)
+    }
+
+    private static func validate(_ manifest: InstallableModManifest) throws {
+        guard manifest.schemaVersion == 2 else { throw InstallableModPackageError.unsupportedSchema }
+        guard matches(manifest.id, pattern: idPattern),
+              !manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              manifest.name.utf8.count <= 128,
+              matches(manifest.version, pattern: versionPattern) else {
+            throw InstallableModPackageError.invalidIdentity
+        }
+        guard manifest.target.platform == "ios",
+              manifest.target.game == "minecraft-bedrock",
+              !manifest.target.minecraftVersions.isEmpty,
+              manifest.target.minecraftVersions.count <= 64,
+              manifest.target.minecraftVersions.allSatisfy({ !$0.isEmpty && $0.utf8.count <= 64 }) else {
+            throw InstallableModPackageError.invalidTarget
+        }
+        guard (manifest.runtime.kind == .wasm && manifest.runtime.entry.hasPrefix("Modules/") && manifest.runtime.entry.hasSuffix(".wasm"))
+                || (manifest.runtime.kind == .resources && manifest.runtime.entry == "Resources") else {
+            throw InstallableModPackageError.invalidRuntime
+        }
+        _ = try ModPackagePath.components(of: manifest.runtime.entry)
+        var apiIDs = Set<String>()
+        for requirement in manifest.apiRequirements {
+            guard !requirement.id.isEmpty, requirement.id.utf8.count <= 128,
+                  !requirement.version.isEmpty, requirement.version.utf8.count <= 32,
+                  apiIDs.insert(requirement.id).inserted else {
+                throw InstallableModPackageError.invalidRuntime
+            }
+        }
+        var permissionIDs = Set<String>()
+        for permission in manifest.permissions {
+            guard !permission.id.isEmpty, permission.id.utf8.count <= 128,
+                  !permission.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  permission.reason.utf8.count <= 512,
+                  permissionIDs.insert(permission.id).inserted else {
+                throw InstallableModPackageError.invalidRuntime
+            }
+        }
+    }
+
+    private static func matches(_ value: String, pattern: NSRegularExpression) -> Bool {
+        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+        return pattern.firstMatch(in: value, range: range)?.range == range
+    }
+
+    private static func rejectSymlink(_ url: URL) throws {
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey])
+        if values.isSymbolicLink == true {
+            throw InstallableModPackageError.symbolicLinkNotAllowed(url.path)
+        }
+    }
+
+    private static func rejectSymlinkPath(_ url: URL, under root: URL) throws {
+        let relative = String(url.path.dropFirst(root.path.count + 1))
+        let components = try ModPackagePath.components(of: relative)
+        var current = root
+        for component in components {
+            current.appendPathComponent(component)
+            try rejectSymlink(current)
+        }
+        let resolvedRoot = root.resolvingSymlinksInPath().standardizedFileURL.path
+        let resolvedTarget = url.resolvingSymlinksInPath().standardizedFileURL.path
+        guard resolvedTarget.hasPrefix(resolvedRoot + "/") else {
+            throw InstallableModPackageError.invalidRelativePath(relative)
+        }
+    }
+
+    private static func rejectNativePayloads(under root: URL) throws {
+        guard let enumerator = FileManager.default.enumerator(
+            at: root,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        ) else { throw InstallableModPackageError.malformedManifest }
+        for case let fileURL as URL in enumerator {
+            try rejectSymlink(fileURL)
+            let ext = fileURL.pathExtension.lowercased()
+            if ["framework", "dylib", "so", "appex"].contains(ext) {
+                throw InstallableModPackageError.nativeCodeNotAllowed(fileURL.path)
+            }
+            let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey])
+            guard values.isRegularFile == true else { continue }
+            let handle = try FileHandle(forReadingFrom: fileURL)
+            defer { try? handle.close() }
+            let prefix = Array(try handle.read(upToCount: 4) ?? Data())
+            let isMachO = prefix == [0xCF, 0xFA, 0xED, 0xFE]
+                || prefix == [0xFE, 0xED, 0xFA, 0xCF]
+                || prefix == [0xCA, 0xFE, 0xBA, 0xBE]
+                || prefix == [0xBE, 0xBA, 0xFE, 0xCA]
+            if isMachO { throw InstallableModPackageError.nativeCodeNotAllowed(fileURL.path) }
+        }
+    }
+}
