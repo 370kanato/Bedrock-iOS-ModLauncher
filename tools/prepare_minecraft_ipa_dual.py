@@ -334,7 +334,7 @@ def main():
             load_order_path = app_root + "BedrockIOSMods/load-order.txt"
             if load_order_path in existing_names or load_order_path.rsplit("/", 1)[0] + "/" in existing_names:
                 raise PrepareError("BedrockIOSMods/load-order.txt already exists in source IPA; refusing overwrite")
-            load_order_text = ("\\n".join(mod_ids) + ("\\n" if mod_ids else "")).encode("utf-8")
+            load_order_text = ("\n".join(mod_ids) + ("\n" if mod_ids else "")).encode("utf-8")
 
             with zipfile.ZipFile(output, "w", allowZip64=True) as zout:
                 for entry in entries:
