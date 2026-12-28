@@ -98,6 +98,29 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, [addon.id])
     }
 
+    func testSelectionHandlerRefreshesRequiredDependenciesAfterEveryChange() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.0.0")
+        let addon = ModManifest(
+            id: "org.example.addon", name: "Addon", version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: ">=1.0.0")]
+        )
+        let controller = ModMenuActivationController(
+            configurationURL: directory.appendingPathComponent("activation.json"),
+            embeddedModIDs: [core.id, addon.id],
+            installedManifests: [core.id: core, addon.id: addon]
+        )
+        let handler = controller.selectionChangeHandler()
+
+        XCTAssertEqual(try handler(addon.id, true), Set([core.id]))
+        XCTAssertEqual(try handler(core.id, true), Set([core.id]))
+        XCTAssertEqual(try handler(addon.id, false), Set<String>())
+        XCTAssertEqual(try handler(core.id, false), Set<String>())
+        XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)
+    }
+
     func testDisablingLastMODWritesEmptyOrderInsteadOfFallingBack() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent(UUID().uuidString, isDirectory: true)
