@@ -129,6 +129,7 @@ jobs:
             -sdk "$SDK" \
             -parse-as-library \
             -F "$PRODUCTS" \
+            -F "$COMPRESSION_FRAMEWORKS" \
             -Xlinker -F -Xlinker "$COMPRESSION_FRAMEWORKS" \
             -Xlinker -syslibroot -Xlinker "$SDK" \
             -I "$RUNNER_TEMP" \
