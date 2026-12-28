@@ -58,6 +58,12 @@ public final class ModMenuActivationController {
         Set(try resolveOrder(for: loadSelection().enabledModIDs))
     }
 
+    /// MODs enabled only as transitive dependencies, not as explicit user roots.
+    public func loadRequiredDependencyIDs() throws -> Set<String> {
+        let roots = Set(try loadSelection().enabledModIDs)
+        return try loadEffectiveSelection().subtracting(roots)
+    }
+
     /// Adapter for ModMenuView. Each successful change updates both the JSON
     /// preference and the dependency-first order consumed by native Bootstrap.
     public func selectionChangeHandler() -> (String, Bool) throws -> Void {
