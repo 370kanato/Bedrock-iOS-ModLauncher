@@ -17,7 +17,7 @@ Status: baseline hardening plan, 2026-12-28. This document distinguishes automat
 - Swift package minimum tools version: 5.9; package platform floor: iOS 15.
 - ZIPFoundation is pinned in Package.swift to exact version 0.9.21.
 - CI runs the complete Swift test suite, Python syntax validation, arm64 iOS framework builds, framework signature/architecture/dependency checks, and HelloMod symbol checks.
-- The workflow is intentionally manual/push/PR triggered and serializes runs to avoid cancelling an active build.
+- The workflow is manually, push, and PR triggered. Concurrency is isolated by PR/ref; a newer run for the same PR/ref supersedes its older run.
 
 ## Baseline commands
 
@@ -39,7 +39,7 @@ The framework build and packaging checks should be run through the repository wo
 Treat framework ZIPs as a matched set from the same successful workflow run and commit. Before using them:
 1. Confirm the run conclusion is success and record its commit SHA.
 2. Download Bootstrap, ModMenu and HelloMod artifacts from that run only.
-3. Download the `BeMod-build-provenance` artifact from the same run; verify `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt` and confirm `BUILD-PROVENANCE.json` records the expected commit and run ID.
+3. Download the `BeMod-build-provenance` artifact from the same run; verify `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt`. Confirm `git_commit` matches the exact checked-out SHA for the run, the run ID matches, and for PR runs `pull_request_head_sha` / `pull_request_base_sha` match the PR revision that was validated.
 4. Inspect archive contents and ZIP integrity; reject mixed-run artifacts.
 5. Build a new output IPA; never overwrite the source IPA.
 6. Verify the generated IPA archive structure and embedded framework metadata before installation.
