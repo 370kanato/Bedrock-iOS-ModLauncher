@@ -78,7 +78,7 @@ final class InstallableModPackageInspectorTests: XCTestCase {
             .write(to: root.appendingPathComponent("Modules/renamed.bin"))
         XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
             guard case InstallableModPackageError.nativeCodeNotAllowed = error else {
-                return XCTFail("Unexpected error: \\(error)")
+                return XCTFail("Unexpected error: \(error)")
             }
         }
     }
