@@ -36,7 +36,7 @@ public enum ModPackageInspectionError: Error, Equatable, CustomStringConvertible
     }
 }
 
-/// Result of inspecting an already-extracted .iosmod package.
+/// Result of inspecting an already-extracted .bemod package.
 /// It validates manifest, file hashes and Framework metadata but never loads native code.
 public struct ModPackageInspection: Sendable {
     public let manifest: ModManifest
@@ -49,7 +49,7 @@ public struct ModPackageInspection: Sendable {
 }
 
 public enum ModPackagePath {
-    /// Validates a POSIX-style relative path used inside an .iosmod package.
+    /// Validates a POSIX-style relative path used inside an .bemod package.
     /// Backslashes, absolute paths, empty components, dot components and parent
     /// traversal are rejected instead of being normalized silently.
     public static func components(of relativePath: String) throws -> [String] {
@@ -92,7 +92,7 @@ public enum ModPackagePath {
 public enum ModPackageInspector {
     public static let maximumManifestBytes = 256 * 1024
 
-    /// Inspects an extracted .iosmod package, including its conventional
+    /// Inspects an extracted .bemod package, including its conventional
     /// Framework bundle and arm64 Mach-O metadata. It does not load code.
     public static func inspect(extractedPackageAt packageURL: URL) throws -> ModPackageInspection {
         var isDirectory: ObjCBool = false
