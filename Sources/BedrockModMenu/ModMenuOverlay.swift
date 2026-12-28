@@ -102,6 +102,7 @@ private final class ModMenuOverlayController: NSObject {
         var activationController: ModMenuActivationController?
         var enabledForNextLaunch: Set<String> = []
         var selectionHandler: ((String, Bool) throws -> Void)?
+        var activationConfigurationError: String?
         do {
             let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
             let activation = ModMenuActivationController(
@@ -116,6 +117,7 @@ private final class ModMenuOverlayController: NSObject {
             activationController = nil
             enabledForNextLaunch = []
             selectionHandler = nil
+            activationConfigurationError = String(describing: error)
         }
 
         // Retain the controller for as long as the presented view is alive.
@@ -133,6 +135,7 @@ private final class ModMenuOverlayController: NSObject {
             snapshot: snapshot,
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
+            configurationError: activationConfigurationError,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
         controller.modalPresentationStyle = .pageSheet
