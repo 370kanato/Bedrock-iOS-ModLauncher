@@ -215,7 +215,7 @@ public struct ModMenuView: View {
             }
             .fileImporter(
                 isPresented: $isImporterPresented,
-                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .zip],
+                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, .zip],
                 allowsMultipleSelection: false,
                 onCompletion: handleImport
             )
