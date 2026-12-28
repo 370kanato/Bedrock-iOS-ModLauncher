@@ -60,6 +60,7 @@ public struct ModMenuView: View {
     private let onSelectionChange: ((String, Bool) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
+    private let requiredDependencyIDs: Set<String>
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
 
@@ -68,11 +69,13 @@ public struct ModMenuView: View {
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Void)? = nil,
         configurationError: String? = nil,
+        requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
         self.onSelectionChange = onSelectionChange
         self.configurationError = configurationError
+        self.requiredDependencyIDs = requiredDependencyIDs
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
     }
@@ -105,6 +108,10 @@ public struct ModMenuView: View {
                             }
                             Text(entry.modID).font(.caption).foregroundColor(.secondary)
                             Text("Version " + entry.version).font(.caption).foregroundColor(.secondary)
+                            if requiredDependencyIDs.contains(entry.modID) {
+                                Text("Required automatically by another selected MOD")
+                                    .font(.caption).foregroundColor(.secondary)
+                            }
                             Toggle(
                                 "Enable next launch",
                                 isOn: Binding(
@@ -112,7 +119,7 @@ public struct ModMenuView: View {
                                     set: { newValue in saveSelection(newValue, for: entry.modID) }
                                 )
                             )
-                            .disabled(onSelectionChange == nil)
+                            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
                             if let detail = entry.detail, !detail.isEmpty {
                                 Text(detail).font(.caption).foregroundColor(.secondary)
                             }
