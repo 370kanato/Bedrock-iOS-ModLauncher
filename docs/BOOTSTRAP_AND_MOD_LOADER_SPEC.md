@@ -1,7 +1,7 @@
 # Minecraft内Bootstrap / ネイティブMODローダー実装仕様（設計ドラフト）
 
-最終更新: 2026-12-26
-状態: 設計ドラフト。C Bootstrap loaderの初期ソースを追加したが、iOS build、Minecraft IPA改変、Minecraft内起動、実MOD実行は未検証。
+最終更新: 2026-12-28
+状態: C Bootstrap / ModMenuの初期実装あり。Minecraft実機でBootstrap経由のModsボタンとModMenu表示を確認済み。HelloModのネイティブMOD registration / load / enable / disable / unloadは未検証。
 
 ## 目的
 
@@ -20,12 +20,13 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - Bootstrap FrameworkとMOD Frameworkを同じTeam IDで署名する。
 - Mach-Oの依存ロードコマンドを更新し、Minecraft IPAを再パッケージする。
 - provisioning profile/entitlementsとの整合を検査し、署名済みIPAをインストール可能な形にする。
-- ランチャー自身のDocumentsにenabled root MOD IDを保存する。
-- dependency-first load orderを `BedrockIOSMods/load-order.txt` としてIPA内へ配置し、署名・再インストールする。
+- IPA構築時は初期値としてdependency-first load orderを `BedrockIOSMods/load-order.txt` に配置し、署名する。
+- Minecraft内に同梱されたModMenuは、Minecraft自身のApplication Support/BedrockIOSModsへroot選択を `activation.json`、Bootstrap用のdependency-first順序を `activation-order.txt` としてatomic保存する。これは次回起動時に反映する。
+- 独立ランチャー側のDocumentsとMinecraftアプリのsandboxは別物であり、ファイルを直接共有できるとは扱わない。
 
 ### Minecraft内Bootstrap Framework
 - Minecraftのプロセス内で起動する。
-- app bundle内の署名済み `BedrockIOSMods/load-order.txt` を読む。
+- Minecraft app container内の `Library/Application Support/BedrockIOSMods/activation-order.txt` を優先して読む。ファイルが存在しない場合のみ、app bundle内の署名済み `BedrockIOSMods/load-order.txt` を初期値として読む。不正・unsafeなユーザー設定はfallbackせずfail closedとする。
 - CFBundleIdentifierがMOD IDと一致する最上位Framework bundleを見つける。ロード時にもBIModRegistration.descriptor.mod_idとCFBundleIdentifierの一致を再確認する。
 - load-orderの順序でbatch loadし、失敗時はこのbatchで有効化したMODをreverse-order rollbackする。
 - Minecraft bundle内のFrameworksディレクトリに存在するMOD Frameworkだけを候補にする。
@@ -43,11 +44,11 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - BIModGetRegistrationを解決し、登録descriptor / callback struct size、ABI major/minor、必須callback、MOD ID重複を検査する。さらにregistration descriptorのMOD IDがFrameworkのCFBundleIdentifierと完全一致し、MOD ID形式もmanifestと同じlowercase reverse-DNS patternであることを検査する。
 - load / enableを呼び、DisableAllでは逆順にdisable / unloadする。実行中Framework自体のunloadは行わない。
 - game version APIは未確立のためNULLを返す。mod data pathはDocuments/BedrockIOSModsをrootに、MOD IDごとの0700 directoryを作成して返す。root / childの両方でsymlinkではない実directoryかつgroup/other permission bitsが0であることを検査し、root初期化はpthread_once、MOD別path cacheはpthread_mutexで保護してMOD間のデータ領域を分離する。ABIはper-instance path callbackへの変更に伴い1.0へ更新。
-- constructorはログ出力後、署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
+- constructorはログ出力後、main queueへ処理を延期する。`activation-order.txt` があれば優先し、なければ署名済み `BedrockIOSMods/load-order.txt` を読み、IDごとにtop-level Frameworksを走査し、CFBundleIdentifier一致のFrameworkをdependency-firstでbatch loadする初期ソースを追加。
 - batch load失敗時は今回有効化したMODだけをreverse-orderでdisable/unloadする。
 - 一度disableしたFrameworkはCFBundleを保持し、同一ゲームプロセス内で再enableできる設計。32個のdistinct MOD Frameworkを上限とする。
-- 起動順序ファイルがない場合はMODなしで通常起動を続ける。
-- C constructor / CoreFoundation branchは未コンパイル・未実機検証。ゲームAPI hookは未実装。
+- ユーザー設定・埋め込み初期値の両方がない場合はMODなしで通常起動を続ける。ユーザー設定が存在するがunsafe / malformedの場合は不正な設定を無視して別ファイルへfallbackせず、MOD startupを拒否する。
+- Bootstrap / ModMenuのFrameworkはCIでbuild済み。テストIPAをSideStore経由で実機へ導入し、Minecraft内のModsボタン・ModMenu表示を確認済み。HelloModの登録・lifecycle callbackとMinecraftゲーム機能APIは未検証。
 - iOS branchはCoreFoundation / CFBundle / os_logを使う。Linux test用にnon-Apple stubを置いたが、どちらのbranchもまだコンパイル・実行確認していない。
 - Swift Packageのdynamic productがiOS上で正規のFramework bundleとして出力されるか未確認。単なるstandalone dylibをMinecraftに配置する設計ではない。
 
@@ -60,7 +61,7 @@ Minecraft Bedrock iOSのプロセス内で起動するBootstrap Frameworkを用�
 - 実行コードはApple-issued certificateで署名され、Minecraft本体と同じTeam IDを満たす必要がある。
 - MOD追加・削除はIPAの再構築・再署名・再インストールを伴う。
 - MOD ON/OFFの保存先はランチャー自身のDocuments。ランチャーとMinecraftは別sandboxのため、MinecraftのDocumentsへ直接共有できない。
-- 現時点の起動時選択はIPA内の署名済みload-order file。選択変更にはIPA再構築・再署名・再インストールが必要。live shared configやin-game toggle UIは未実装。
+- 現在の選択変更経路は、同梱ModMenuがMinecraft app container内の `activation.json` と `activation-order.txt` を更新し、次回起動時にBootstrapが読む方式。選択変更自体にIPA再構築は不要な設計。IPA内 `load-order.txt` はユーザー設定ファイルが存在しない場合の署名済み初期値。ModMenu画面が実機で表示されることは確認済みだが、HelloModを使った選択保存→次回起動→native callback実行の一連の実機検証は未完了。
 - Bootstrap APIにはruntime disable/re-enable callbackがあるが、これを呼ぶゲーム内UIは未実装。
 - iOSではApp Extensionやnested bundle内へ第三者Frameworkを置かず、アプリbundle最上位へ配置する。
 
@@ -72,7 +73,7 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 2. Bootstrap Frameworkの初期化関数が実行される。
 3. Bootstrapは自身の二重初期化を防止する。
 4. Bootstrap API / CPU sliceを検査する。Minecraft game version取得APIは未確立であり、現行Bootstrapはgame versionをNULLとして返す。
-5. app bundle内のload-order.txtを安全に読み込む。欠損時は全MOD無効で通常起動する。
+5. Application Support内のactivation-order.txtを優先して安全に読み込む。欠損時のみapp bundle内のload-order.txtへfallbackし、両方欠損なら全MOD無効で通常起動する。
 6. IPA内のFrameworks一覧からCFBundleIdentifierがload-order IDと一致するFrameworkを照合する。
 7. ランチャーが事前計算したdependency-first順序を使う。
 8. Framework bundleの実行ファイルを取得し、署名/Team ID整合性を前提としてロードする。
@@ -105,8 +106,8 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 }
 ```
 
-- ON: ランチャー設定にIDを追加し、load-order.txtを再生成する。
-- OFF: ランチャー設定からIDを削除し、依存解決後のload-order.txtを再生成する。
+- ON/OFF: 同梱ModMenuがroot選択を `activation.json` に保存し、依存解決後の順序を `activation-order.txt` にatomic保存する。Bootstrapは次回起動時にこの順序を読む。
+- 実行中にFrameworkを安全に切り替えるhot reloadではない。選択変更は次回起動時に反映する。
 - 追加: .iosmodを検査し、IPAへFrameworkを組み込み、署名し直して再インストールする。
 - 削除: 次回IPAからFrameworkを除外し、プロファイル設定も更新する。
 - IPA再構築前に元のMinecraft bundle ID、URL scheme、必要なentitlementsを保つ。認証に必要な情報を改変・回避しない。
@@ -114,42 +115,44 @@ Apple DTSはFrameworkの実行ファイルURLを Bundle.main.privateFrameworksUR
 ## 失敗時の安全動作
 
 - Bootstrapロード失敗: Minecraft本体の通常起動を妨げない構成を目指す。
-- load-order.txt欠損: MODなしで通常起動する。
-- load-order.txt破損 / 不正ID / 重複ID / 未同梱Framework: MODのstartup batchを開始せず、通常起動を続ける。
+- ユーザーactivation-order.txt欠損時はIPA内load-order.txtへfallbackし、両方欠損ならMODなしで通常起動する。
+- activation-order.txtまたはload-order.txtが存在するが破損 / 不正ID / 重複ID / 未同梱Frameworkの場合は、MODのstartup batchを開始せず、通常起動を続ける。
 - 不正manifest/ハッシュ不一致/署名不一致/ABI major不一致: 当該MODをロードしない。
 - MODのload / enable失敗: 現在のbatchで有効化したMODをreverse orderでrollbackする。独立MODだけを続行する部分隔離は未実装。
 - MOD callbackは例外・クラッシュを隔離できない可能性がある。ネイティブコードはホストプロセスをクラッシュさせ得るため、信頼できるMODのみ許可する。
-- 署名済みload-orderの変更は再インストール後の起動から適用する。実行中のFrameworkを安全にunloadできると仮定しない。C APIはcallbacksのdisable/unloadを行うが、UI・game-thread安全性は未検証。
+- IPA内の署名済みload-order.txtは初期fallbackであり、通常の選択変更はMinecraft app container内のactivation-order.txtを次回起動時に読む。MOD Framework自体の追加・削除・バイナリ更新はIPA再構築・再署名・再インストールが必要。実行中のFrameworkを安全にunloadできると仮定しない。
 
 ## 最小実証の合格条件
 
-### Gate A: BootstrapがMinecraft内で起動
-- 注入済みIPAがiOS 27.2.1でインストール・起動する。
-- Minecraft画面を表示できる。
-- Bootstrapの初期化ログにMinecraft process PID、app bundle ID、versionが記録される。
-- Xbox/Microsoftログインが必要な範囲で正常に動く。
+### Gate A: BootstrapがMinecraft内で起動 <完了（テストした構成）>
+- テストIPAをSideStore経由でiPhoneへインストールし、Minecraftが起動することを確認済み。
+- Minecraft内のModsボタンとModMenu表示を確認済み。これはBootstrap経由のModMenu統合の実機証拠。
+- この確認は、すべてのMinecraft/iOS buildやMicrosoft/Xboxログイン互換性を保証するものではない。
 
-### Gate B: Frameworkを実行時ロード
-- 同梱したHelloFrameworkがMinecraft process内でロードされる。
-- BIModGetRegistration が解決される。
-- 登録情報とload/enable callbackがログに記録される。
+### Gate B1: ModMenu Frameworkの実行時ロード <完了（テストした構成）>
+- BootstrapからModMenu Frameworkをロードし、ModsボタンとUIを表示できることを実機確認済み。
 
-### Gate C: MOD機能をゲーム内で確認
-- 最小MODがゲーム内で観測可能な動作をする。
-- ON/OFFの再起動後の差が確認できる。
+### Gate B2: ネイティブMOD Frameworkのregistration / lifecycle <未完了>
+- HelloModのBIModGetRegistrationがMinecraft process内で解決される。
+- load / enable / disable / unload callbackの実行と状態記録を確認する。
+- 失敗時rollback、再enable、依存順序も検証する。
+
+### Gate C: ネイティブMOD機能をゲーム内で確認 <未完了>
+- HelloModが実際に実行したと分かる観測可能なゲーム内動作を確認する。
+- ON/OFFの次回起動反映と、無効化時の挙動を確認する。
 - MOD削除後のIPAから対象Frameworkが消え、Minecraftが正常起動する。
 
 Gate A/B/Cは別々に確認し、前段階の成功から後段階を推定しない。
 
 ## 未解決・未検証
 
-- Minecraft iOS実行ファイルにBootstrap Frameworkのload commandを加えた際の実機挙動。
-- Minecraft本体の暗号化/署名/バンドル構造と再署名後の起動互換性。
+- テストしたMinecraft 1.26.71 / iOS 27.2.1構成以外のMinecraft build / iOS buildでの互換性。
+- IPA署名・entitlements・Microsoft/Xboxログインの包括的な互換性。テスト構成での起動確認を全環境へ一般化しない。
 - iOS 27.2.1 / 現行Minecraftのentitlements、Keychain、Microsoft/Xboxサインイン。
-- BuildBoxのdylib injection機能がFramework bundleを正しく扱うか。READMEのdylib injection記述だけでは証明されない。
-- 端末内でFramework化・Mach-O load command編集・再署名・IPA installまでを完結できるツールチェーン。
+- BuildBox等の第三者injection機能の互換性は未検証。今回の実機確認は、別途検証したIPA加工スクリプトとSideStore署名経路によるものであり、第三者ツールの動作証明ではない。
+- 他のiOS / Minecraft build向けの端末内ビルド・署名パイプラインの再現性。
 - Minecraft内部API/ABI。ゲームバージョン間で安定した公開C++ APIがあるとは確認できていない。
-- Bootstrap targetのiOS compile、proper Framework packaging、Minecraftプロセス内でのconstructor起動、実Frameworkロード・callback実行。
+- HelloMod FrameworkのMinecraft内ロードとregistration / lifecycle callback実行。Bootstrap・ModMenuの起動確認をHelloModの実行証明と混同しない。
 
 ## 開発順序
 

@@ -668,14 +668,111 @@ uint32_t BIModBootstrapLoadedCount(void) {
     return active_count;
 }
 
+static void bi_write_bootstrap_status(const char *message) {
+    if (message == NULL) return;
+    const char *home = getenv("HOME");
+    if (home == NULL || home[0] == '\0') return;
+    char directory[PATH_MAX];
+    char path[PATH_MAX];
+    int n = snprintf(directory, sizeof(directory), "%s/Documents/BedrockIOSMods", home);
+    if (n <= 0 || (size_t)n >= sizeof(directory)) return;
+    if (mkdir(directory, 0700) != 0 && errno != EEXIST) return;
+    struct stat st;
+    if (lstat(directory, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) return;
+    n = snprintf(path, sizeof(path), "%s/bootstrap-status.txt", directory);
+    if (n <= 0 || (size_t)n >= sizeof(path)) return;
+    FILE *file = fopen(path, "a");
+    if (file == NULL) return;
+    fprintf(file, "%s\n", message);
+    fclose(file);
+    chmod(path, 0600);
+}
+
+static CFBundleRef g_modmenu_bundle = NULL;
+static bool g_modmenu_install_attempted = false;
+
+static void bi_install_modmenu_overlay(void) {
+    if (g_modmenu_install_attempted) return;
+    g_modmenu_install_attempted = true;
+
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) {
+        bi_write_bootstrap_status("MODMENU_MAIN_BUNDLE_UNAVAILABLE");
+        return;
+    }
+    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    if (frameworks_url == NULL) {
+        bi_write_bootstrap_status("MODMENU_FRAMEWORKS_DIRECTORY_UNAVAILABLE");
+        return;
+    }
+    CFURLRef menu_url = CFURLCreateCopyAppendingPathComponent(
+        kCFAllocatorDefault, frameworks_url, CFSTR("BedrockModMenu.framework"), true
+    );
+    CFRelease(frameworks_url);
+    if (menu_url == NULL) {
+        bi_write_bootstrap_status("MODMENU_FRAMEWORK_URL_UNAVAILABLE");
+        return;
+    }
+
+    CFBundleRef menu_bundle = CFBundleCreate(kCFAllocatorDefault, menu_url);
+    CFRelease(menu_url);
+    if (menu_bundle == NULL) {
+        bi_write_bootstrap_status("MODMENU_BUNDLE_CREATE_FAILED");
+        return;
+    }
+
+    CFErrorRef load_error = NULL;
+    if (!CFBundleLoadExecutableAndReturnError(menu_bundle, &load_error)) {
+        bi_write_bootstrap_status("MODMENU_EXECUTABLE_LOAD_FAILED");
+        if (load_error != NULL) CFRelease(load_error);
+        CFRelease(menu_bundle);
+        return;
+    }
+    if (load_error != NULL) CFRelease(load_error);
+
+    typedef void (*BIModMenuInstallOverlayFunction)(void);
+    BIModMenuInstallOverlayFunction install_overlay =
+        (BIModMenuInstallOverlayFunction)CFBundleGetFunctionPointerForName(
+            menu_bundle, CFSTR("BIModMenuInstallOverlay")
+        );
+    if (install_overlay == NULL) {
+        bi_write_bootstrap_status("MODMENU_INSTALL_SYMBOL_MISSING");
+        CFRelease(menu_bundle);
+        return;
+    }
+
+    /* Keep the CFBundle alive for the lifetime of the process. */
+    g_modmenu_bundle = menu_bundle;
+    bi_write_bootstrap_status("MODMENU_FRAMEWORK_LOADED");
+    install_overlay();
+    bi_write_bootstrap_status("MODMENU_OVERLAY_INSTALL_REQUESTED");
+}
+
 static void bi_load_startup_mods_on_main_queue(void *context) {
     (void)context;
+    bi_write_bootstrap_status("MAIN_QUEUE_REACHED");
     bi_load_startup_mods();
+    bi_install_modmenu_overlay();
+    char count_status[96];
+    int written = snprintf(count_status, sizeof(count_status),
+                           "REGISTERED_MOD_COUNT=%u",
+                           (unsigned)BIModBootstrapRegisteredCount());
+    if (written > 0 && (size_t)written < sizeof(count_status)) {
+        bi_write_bootstrap_status(count_status);
+    }
+    written = snprintf(count_status, sizeof(count_status),
+                       "ACTIVE_MOD_COUNT=%u",
+                       (unsigned)BIModBootstrapLoadedCount());
+    if (written > 0 && (size_t)written < sizeof(count_status)) {
+        bi_write_bootstrap_status(count_status);
+    }
+    bi_write_bootstrap_status("STARTUP_MOD_SCAN_FINISHED");
 }
 
 __attribute__((constructor))
 static void bi_bootstrap_constructor(void) {
     os_log(OS_LOG_DEFAULT, "Bedrock native MOD Bootstrap constructor reached");
+    bi_write_bootstrap_status("CONSTRUCTOR_REACHED");
     /*
      * Do not resolve or load MOD Frameworks while dyld is running image
      * constructors. Defer bundle loading until the main queue can execute,

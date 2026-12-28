@@ -1,4 +1,14 @@
-# 開発ロードマップ（ネイティブMOD優先）
+# 開発ロードマップ（BeMod汎用MODプラットフォーム）
+
+> 全体設計: [BeMod Platform Foundation](PLATFORM_FOUNDATION.md)。本プロジェクトは特定MOD専用ではなく、第三者開発者向けの汎用MOD基盤を目指す。API v1は実機ライフサイクルと互換性ゲート通過まで凍結しない。
+
+## 基盤方針（2026-12-28）
+- [x] F3相当のデバッグ、HUD、Player / Entity / World、Block / Item、Render、Performance、Audio、UI、Network等をAPI候補領域として定義（利用可能性は個別検証）
+- [x] SDK / CLI / manifest / .bemod / dependency / permission / diagnostics / mock hostを開発者向け基盤要件に追加
+- [ ] ABI / API領域ごとのversioning・capability discovery・threading contractを実装
+- [ ] HelloModの実機lifecycleを検証し、Core ABIの契約を確定
+- [ ] Game AdapterをMinecraft build単位で実証し、F3 Debug MODを最初の統合テストにする
+
 
 ## Phase 0 — 技術成立条件の確認
 - [x] Private GitHubリポジトリへの接続確認

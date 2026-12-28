@@ -3,7 +3,7 @@ name: Build and validate iOS MOD components
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, rebuild/clean-official-ipa-pipeline-20261228]
     paths:
       - ".github/workflows/build-hello-mod.yml"
       - "Package.swift"
@@ -11,6 +11,7 @@ on:
       - "Sources/**"
       - "Tests/**"
       - "Examples/**"
+      - "tools/prepare_minecraft_ipa_dual.py"
 
 permissions:
   contents: read
@@ -38,6 +39,11 @@ jobs:
           set -euo pipefail
           swift test
 
+      - name: Validate the on-device IPA packager syntax
+        run: |
+          set -euo pipefail
+          python3 -m py_compile tools/prepare_minecraft_ipa_dual.py
+
       - name: Build the shared Bootstrap framework
         shell: bash
         run: |
@@ -58,6 +64,13 @@ jobs:
           test "$(xcrun --sdk iphoneos lipo -archs "$BOOTSTRAP/BedrockBootstrap")" = "arm64"
           xcrun --sdk iphoneos otool -L "$BOOTSTRAP/BedrockBootstrap"
           echo "BOOTSTRAP_PRODUCTS=$PRODUCTS" >> "$GITHUB_ENV"
+
+      - name: Package the matching Bootstrap framework
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d "$BOOTSTRAP_PRODUCTS/BedrockBootstrap.framework"
+          ditto -c -k --sequesterRsrc --keepParent "$BOOTSTRAP_PRODUCTS/BedrockBootstrap.framework" "$GITHUB_WORKSPACE/BedrockBootstrap-framework.zip"
 
       - name: Build IPA-embeddable BedrockModMenu framework
         shell: bash
@@ -102,7 +115,9 @@ jobs:
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
-            Sources/BedrockModMenu/ModMenuActivationController.swift
+            Sources/BedrockModMenu/ModMenuActivationController.swift \
+            Sources/BedrockModMenu/EmbeddedModCatalog.swift \
+            Sources/BedrockModMenu/ModMenuOverlay.swift
 
           cp "$RUNNER_TEMP/BedrockModMenu.swiftmodule" "$MODULES/BedrockModMenu.swiftmodule/arm64-apple-ios.swiftmodule"
           cp "$RUNNER_TEMP/BedrockModCore.swiftmodule" "$MODULES/BedrockModCore.swiftmodule/arm64-apple-ios.swiftmodule"
@@ -132,6 +147,7 @@ jobs:
           codesign --force --sign - --timestamp=none "$ROOT"
           codesign --verify --strict --verbose=2 "$ROOT"
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/BedrockModMenu")" = "arm64"
+          xcrun --sdk iphoneos nm -gU "$ROOT/BedrockModMenu" | grep -F "_BIModMenuInstallOverlay"
           xcrun --sdk iphoneos otool -L "$ROOT/BedrockModMenu" | tee "$RUNNER_TEMP/modmenu-dependencies.txt"
           grep -F '@rpath/BedrockBootstrap.framework/BedrockBootstrap' "$RUNNER_TEMP/modmenu-dependencies.txt"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/BedrockModMenu-framework.zip"
@@ -173,12 +189,33 @@ jobs:
           </dict></plist>
           EOF
 
+          cat > "$ROOT/mod.json" <<'EOF'
+          {
+            "schemaVersion": 1,
+            "id": "org.bedrockios.hellomod",
+            "name": "Hello MOD (diagnostic)",
+            "version": "0.2.0",
+            "dependencies": [],
+            "conflicts": []
+          }
+          EOF
+
+          python3 -c 'import json, plistlib, pathlib; root=pathlib.Path("'"$ROOT"'"); m=json.loads((root/"mod.json").read_text()); p=plistlib.loads((root/"Info.plist").read_bytes()); assert m["id"] == p["CFBundleIdentifier"]; assert m["schemaVersion"] == 1; assert m["version"] == p["CFBundleShortVersionString"]'
+
           codesign --force --sign - --timestamp=none "$ROOT"
           codesign --verify --strict --verbose=2 "$ROOT"
           test "$(xcrun --sdk iphoneos lipo -archs "$ROOT/HelloMod")" = "arm64"
           xcrun --sdk iphoneos nm -gU "$ROOT/HelloMod" | grep -F '_BIModGetRegistration'
           xcrun --sdk iphoneos otool -L "$ROOT/HelloMod"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
+
+      - name: Upload Bootstrap framework artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockBootstrap-framework
+          path: BedrockBootstrap-framework.zip
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload ModMenu framework artifact
         uses: actions/upload-artifact@v4

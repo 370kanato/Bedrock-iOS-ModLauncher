@@ -7,7 +7,8 @@ let package = Package(
     products: [
         .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
         .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"]),
-        .library(name: "BedrockModMenu", targets: ["BedrockModMenu"])
+        .library(name: "BedrockModMenu", targets: ["BedrockModMenu"]),
+        .executable(name: "bedrock-ipa-inspect", targets: ["BedrockIPAInspect"])
     ],
     dependencies: [
         .package(url: "https://github.com/weichsel/ZIPFoundation.git", exact: "0.9.21")
@@ -31,6 +32,11 @@ let package = Package(
         .target(
             name: "BedrockModCore",
             dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]
+        ),
+        .executableTarget(
+            name: "BedrockIPAInspect",
+            dependencies: ["BedrockModCore"],
+            path: "Sources/BedrockIPAInspect"
         ),
         .testTarget(
             name: "BedrockModCoreTests",

@@ -58,16 +58,19 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Void)?
+    private let onClose: (() -> Void)?
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
 
     public init(
         snapshot: ModMenuSnapshot,
         enabledForNextLaunch: Set<String> = [],
-        onSelectionChange: ((String, Bool) throws -> Void)? = nil
+        onSelectionChange: ((String, Bool) throws -> Void)? = nil,
+        onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
         self.onSelectionChange = onSelectionChange
+        self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
     }
 
@@ -126,6 +129,14 @@ public struct ModMenuView: View {
                 }
             }
             .navigationTitle("Bedrock ModMenu")
+            .toolbar {
+                ToolbarItem(placement: .automatic) {
+                    Button("Done") {
+                        onClose?()
+                    }
+                    .disabled(onClose == nil)
+                }
+            }
         }
     }
 

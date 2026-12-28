@@ -1,0 +1,396 @@
+#!/usr/bin/env python3
+"""Prepare a separate unsigned Minecraft IPA with Bootstrap, built-in ModMenu,
+and optional native MOD frameworks embedded.
+
+Structural packaging only: this does not decrypt, bypass DRM, sign, install,
+or establish runtime compatibility. Re-sign with the user's authorized
+sideloading workflow (for example SideStore). The source IPA is never modified.
+"""
+import argparse
+import json
+import os
+import plistlib
+import shutil
+import stat
+import struct
+import sys
+import tempfile
+import zipfile
+from pathlib import Path, PurePosixPath
+
+MAX_TOTAL_UNCOMPRESSED = 4 * 1024**3
+MAX_SINGLE_FILE = 2 * 1024**3
+MAX_FRAMEWORK_UNCOMPRESSED = 256 * 1024**2
+BOOTSTRAP = ("BedrockBootstrap.framework", "BedrockBootstrap", "org.bedrockios.BedrockBootstrap")
+MODMENU = ("BedrockModMenu.framework", "BedrockModMenu", "org.bedrockios.BedrockModMenu")
+BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+LC_LOAD_DYLIB = 0x0C
+LC_RPATH = 0x8000001C
+LC_ENCRYPTION_INFO_64 = 0x2C
+
+
+class PrepareError(Exception):
+    pass
+
+
+def safe_member(info):
+    name = info.filename
+    if not name or "\\" in name or "\x00" in name:
+        raise PrepareError(f"unsafe ZIP path: {name!r}")
+    parts = name.split("/")
+    if name.endswith("/"):
+        parts = parts[:-1]
+    if name.startswith("/") or not parts or any(x in ("", ".", "..") for x in parts):
+        raise PrepareError(f"unsafe ZIP path: {name!r}")
+    mode = (info.external_attr >> 16) & 0xFFFF
+    if stat.S_ISLNK(mode):
+        raise PrepareError(f"symbolic link not allowed: {name}")
+    if info.file_size > MAX_SINGLE_FILE:
+        raise PrepareError(f"oversized ZIP entry: {name}")
+    return name
+
+
+def read_member(zf, name, limit=MAX_SINGLE_FILE):
+    info = zf.getinfo(name)
+    if info.file_size > limit:
+        raise PrepareError(f"entry too large: {name}")
+    data = zf.read(info)
+    if len(data) != info.file_size:
+        raise PrepareError(f"size mismatch: {name}")
+    return data
+
+
+def le32(data, offset):
+    if offset < 0 or offset + 4 > len(data):
+        raise PrepareError("truncated Mach-O field")
+    return struct.unpack_from("<I", data, offset)[0]
+
+
+def macho_info(data):
+    if len(data) < 32 or data[:4] != b"\xcf\xfa\xed\xfe":
+        raise PrepareError("expected thin 64-bit little-endian Mach-O")
+    if le32(data, 4) != 0x0100000C:
+        raise PrepareError("Mach-O is not arm64")
+    filetype = le32(data, 12)
+    ncmds, sizeofcmds = le32(data, 16), le32(data, 20)
+    end = 32 + sizeofcmds
+    if ncmds > 100_000 or end > len(data):
+        raise PrepareError("malformed Mach-O load-command table")
+    cursor, dylibs, rpaths, cryptids = 32, [], [], []
+    for _ in range(ncmds):
+        if cursor + 8 > end:
+            raise PrepareError("truncated load command")
+        cmd, size = le32(data, cursor), le32(data, cursor + 4)
+        if size < 8 or size % 8 or cursor + size > end:
+            raise PrepareError("invalid load-command size")
+        if cmd in (LC_LOAD_DYLIB, 0x80000018, 0x8000001F):
+            if size < 24:
+                raise PrepareError("malformed dylib load command")
+            name_offset = le32(data, cursor + 8)
+            if name_offset < 24 or name_offset >= size:
+                raise PrepareError("invalid dylib name offset")
+            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
+            dylibs.append(raw.decode("utf-8", "strict"))
+        elif cmd == LC_RPATH:
+            if size < 12:
+                raise PrepareError("malformed LC_RPATH")
+            name_offset = le32(data, cursor + 8)
+            if name_offset < 12 or name_offset >= size:
+                raise PrepareError("invalid LC_RPATH offset")
+            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
+            rpaths.append(raw.decode("utf-8", "strict"))
+        elif cmd == LC_ENCRYPTION_INFO_64:
+            if size < 24:
+                raise PrepareError("malformed LC_ENCRYPTION_INFO_64")
+            cryptids.append(le32(data, cursor + 16))
+        cursor += size
+    if cursor != end:
+        raise PrepareError("load-command byte count mismatch")
+    return {"filetype": filetype, "ncmds": ncmds, "sizeofcmds": sizeofcmds,
+            "dylibs": dylibs, "rpaths": rpaths, "cryptids": cryptids,
+            "command_end": end}
+
+
+def patch_main_executable(data):
+    b = bytearray(data)
+    info = macho_info(b)
+    if info["filetype"] != 2:
+        raise PrepareError("Minecraft executable is not MH_EXECUTE")
+    if not any(x in ("@executable_path/Frameworks", "@loader_path/Frameworks")
+               for x in info["rpaths"]):
+        raise PrepareError("Minecraft executable lacks Frameworks run path")
+    if not info["cryptids"] or any(x != 0 for x in info["cryptids"]):
+        raise PrepareError("encrypted/unknown Mach-O image; refusing to patch")
+    if BOOTSTRAP_INSTALL_NAME in info["dylibs"]:
+        return bytes(b), False
+    name = BOOTSTRAP_INSTALL_NAME.encode("utf-8") + b"\0"
+    command_size = (24 + len(name) + 7) & ~7
+    end = info["command_end"]
+    new_end = end + command_size
+    if info["ncmds"] == 0xFFFFFFFF or info["sizeofcmds"] > 0xFFFFFFFF - command_size:
+        raise PrepareError("load-command counters overflow")
+    if new_end > len(b) or any(b[end:new_end]):
+        raise PrepareError("insufficient zero-filled Mach-O header padding")
+    command = struct.pack("<IIIIII", LC_LOAD_DYLIB, command_size, 24, 0, 0, 0) + name
+    command += b"\0" * (command_size - len(command))
+    b[end:new_end] = command
+    struct.pack_into("<I", b, 16, info["ncmds"] + 1)
+    struct.pack_into("<I", b, 20, info["sizeofcmds"] + command_size)
+    return bytes(b), True
+
+
+def extract_framework(zip_path, temp_root, expected, kind):
+    bundle_name, executable_name, bundle_id = expected
+    target = Path(temp_root) / bundle_name
+    names, total = set(), 0
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        for entry in zf.infolist():
+            name = safe_member(entry)
+            if name in names:
+                raise PrepareError(f"duplicate framework ZIP entry: {name}")
+            names.add(name)
+            total += entry.file_size
+            if total > MAX_FRAMEWORK_UNCOMPRESSED:
+                raise PrepareError("framework ZIP expands beyond 256 MiB")
+            prefix = bundle_name + "/"
+            if not name.startswith(prefix):
+                raise PrepareError(f"{zip_path}: expected {bundle_name}/ at ZIP root")
+            relative = PurePosixPath(name[len(prefix):])
+            if not relative.parts:
+                continue
+            destination = target.joinpath(*relative.parts)
+            if name.endswith("/"):
+                destination.mkdir(parents=True, exist_ok=True)
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(entry) as src, open(destination, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1024 * 1024)
+            mode = (entry.external_attr >> 16) & 0o777
+            if mode:
+                os.chmod(destination, mode)
+    plist_path = target / "Info.plist"
+    binary_path = target / executable_name
+    if not plist_path.is_file() or not binary_path.is_file():
+        raise PrepareError(f"{bundle_name} missing Info.plist or executable")
+    with open(plist_path, "rb") as stream:
+        plist = plistlib.load(stream)
+    if plist.get("CFBundleIdentifier") != bundle_id:
+        raise PrepareError(f"unexpected {kind} bundle identifier")
+    if plist.get("CFBundleExecutable") != executable_name:
+        raise PrepareError(f"unexpected {kind} executable name")
+    try:
+        minimum = tuple(int(x) for x in str(plist.get("MinimumOSVersion", "99")).split("."))
+    except ValueError:
+        raise PrepareError(f"invalid {kind} MinimumOSVersion")
+    if minimum > (27, 2, 1):
+        raise PrepareError(f"{kind} minimum OS is newer than target device")
+    binary_info = macho_info(binary_path.read_bytes())
+    if binary_info["filetype"] != 6:
+        raise PrepareError(f"{kind} executable is not MH_DYLIB")
+    if binary_info["cryptids"] and any(x != 0 for x in binary_info["cryptids"]):
+        raise PrepareError(f"{kind} framework binary is encrypted")
+    os.chmod(binary_path, 0o755)
+    return target, binary_info
+
+
+def validate_mod_framework(zip_path, temp_root):
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        roots, total, seen = set(), 0, set()
+        for entry in zf.infolist():
+            name = safe_member(entry)
+            if name in seen:
+                raise PrepareError(f"duplicate MOD framework ZIP entry: {name}")
+            seen.add(name)
+            total += entry.file_size
+            if total > MAX_FRAMEWORK_UNCOMPRESSED:
+                raise PrepareError("MOD framework ZIP expands beyond 256 MiB")
+            first = PurePosixPath(name).parts[0]
+            if first.endswith(".framework"):
+                roots.add(first)
+        if len(roots) != 1:
+            raise PrepareError("each --mod-framework-zip must contain exactly one .framework")
+        root_name = next(iter(roots))
+        target = Path(temp_root) / root_name
+        for entry in zf.infolist():
+            destination = Path(temp_root).joinpath(*PurePosixPath(entry.filename).parts)
+            if entry.filename.endswith("/"):
+                destination.mkdir(parents=True, exist_ok=True)
+                continue
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with zf.open(entry) as src, open(destination, "wb") as dst:
+                shutil.copyfileobj(src, dst, 1024 * 1024)
+            mode = (entry.external_attr >> 16) & 0o777
+            if mode:
+                os.chmod(destination, mode)
+    plist_path = target / "Info.plist"
+    if not plist_path.is_file():
+        raise PrepareError(f"{root_name} missing Info.plist")
+    with open(plist_path, "rb") as stream:
+        plist = plistlib.load(stream)
+    executable, bundle_id = plist.get("CFBundleExecutable"), plist.get("CFBundleIdentifier")
+    if not isinstance(executable, str) or not executable or "/" in executable:
+        raise PrepareError(f"{root_name} has invalid CFBundleExecutable")
+    if not isinstance(bundle_id, str) or not bundle_id:
+        raise PrepareError(f"{root_name} has invalid CFBundleIdentifier")
+    binary_path = target / executable
+    if not binary_path.is_file():
+        raise PrepareError(f"{root_name} executable missing")
+    if macho_info(binary_path.read_bytes())["filetype"] != 6:
+        raise PrepareError(f"{root_name} executable is not MH_DYLIB")
+    manifest = None
+    for manifest_path in (target / "mod.json", target / "Resources" / "mod.json"):
+        if manifest_path.is_file() and not manifest_path.is_symlink():
+            if manifest_path.stat().st_size > 256 * 1024:
+                raise PrepareError(f"{root_name} mod.json is too large")
+            try:
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            except (ValueError, UnicodeError):
+                raise PrepareError(f"{root_name} mod.json is invalid JSON")
+            break
+    if manifest is None:
+        raise PrepareError(f"{root_name} has no mod.json; cannot show it in built-in ModMenu")
+    if manifest.get("id") != bundle_id:
+        raise PrepareError(f"{root_name} mod.json ID does not match CFBundleIdentifier")
+    if manifest.get("schemaVersion") != 1 or not isinstance(manifest.get("name"), str) or not isinstance(manifest.get("version"), str):
+        raise PrepareError(f"{root_name} mod.json missing required metadata")
+    os.chmod(binary_path, 0o755)
+    return target, bundle_id
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--ipa", required=True, help="original Minecraft IPA; never modified")
+    parser.add_argument("--bootstrap-framework-zip", required=True,
+                        help="BedrockBootstrap-framework.zip from CI")
+    parser.add_argument("--modmenu-framework-zip", required=True,
+                        help="BedrockModMenu-framework.zip from CI")
+    parser.add_argument("--mod-framework-zip", action="append", default=[],
+                        help="optional native MOD framework ZIP; repeat for each MOD")
+    parser.add_argument("--output", required=True, help="new output IPA path")
+    args = parser.parse_args()
+
+    source = Path(args.ipa).expanduser().resolve()
+    bootstrap_zip = Path(args.bootstrap_framework_zip).expanduser().resolve()
+    modmenu_zip = Path(args.modmenu_framework_zip).expanduser().resolve()
+    mod_zips = [Path(x).expanduser().resolve() for x in args.mod_framework_zip]
+    output = Path(args.output).expanduser().resolve()
+    inputs = [source, bootstrap_zip, modmenu_zip, *mod_zips]
+    if any(not x.is_file() for x in inputs):
+        raise PrepareError("one or more input files do not exist")
+    if output.exists() or output in inputs:
+        raise PrepareError("output must be a new path, different from all inputs")
+    output.parent.mkdir(parents=True, exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix="bedrock-ipa-dual-") as temp:
+        temp_root = Path(temp)
+        bootstrap, _ = extract_framework(bootstrap_zip, temp_root / "bootstrap", BOOTSTRAP, "Bootstrap")
+        modmenu, menu_info = extract_framework(modmenu_zip, temp_root / "modmenu", MODMENU, "ModMenu")
+        if BOOTSTRAP_INSTALL_NAME not in menu_info["dylibs"]:
+            raise PrepareError("ModMenu does not link against @rpath/BedrockBootstrap.framework/BedrockBootstrap")
+
+        mod_frameworks, mod_ids = [], []
+        mod_id_set = set()
+        for index, mod_zip in enumerate(mod_zips):
+            target, mod_id = validate_mod_framework(mod_zip, temp_root / f"mod-{index}")
+            if mod_id in mod_id_set or mod_id in (BOOTSTRAP[2], MODMENU[2]):
+                raise PrepareError(f"duplicate or reserved MOD bundle ID: {mod_id}")
+            mod_id_set.add(mod_id)
+            mod_ids.append(mod_id)
+            mod_frameworks.append(target)
+
+        with zipfile.ZipFile(source, "r") as zin:
+            entries, seen, total, app_roots = [], set(), 0, set()
+            for entry in zin.infolist():
+                name = safe_member(entry)
+                if name in seen:
+                    raise PrepareError(f"duplicate IPA ZIP entry: {name}")
+                seen.add(name)
+                total += entry.file_size
+                if total > MAX_TOTAL_UNCOMPRESSED:
+                    raise PrepareError("IPA expands beyond safety limit")
+                parts = PurePosixPath(name).parts
+                if len(parts) == 3 and parts[0] == "Payload" and parts[1].endswith(".app") and parts[2] == "Info.plist":
+                    app_roots.add(name[:-len("Info.plist")])
+                entries.append(entry)
+            if len(app_roots) != 1:
+                raise PrepareError("expected exactly one Payload/*.app bundle")
+            app_root = next(iter(app_roots))
+            plist = plistlib.loads(read_member(zin, app_root + "Info.plist", 4 * 1024 * 1024))
+            if plist.get("CFBundleIdentifier") != "com.mojang.minecraftpe":
+                raise PrepareError("IPA is not Minecraft Bedrock (bundle ID mismatch)")
+            executable = plist.get("CFBundleExecutable")
+            if not isinstance(executable, str) or "/" in executable or "\\" in executable:
+                raise PrepareError("unsafe CFBundleExecutable")
+            executable_path = app_root + executable
+            patched_executable, inserted = patch_main_executable(read_member(zin, executable_path))
+            framework_destinations = [(bootstrap, BOOTSTRAP[0]), (modmenu, MODMENU[0])]
+            framework_destinations += [(item, item.name) for item in mod_frameworks]
+            existing_names = set(zin.namelist())
+            for _, bundle_name in framework_destinations:
+                prefix = app_root + "Frameworks/" + bundle_name + "/"
+                if any(name.startswith(prefix) for name in existing_names):
+                    raise PrepareError(f"{bundle_name} already exists in source IPA; refusing overwrite")
+
+            # The Bootstrap reads this immutable resource from the signed app bundle.
+            # Keep the order identical to the validated --mod-framework-zip arguments.
+            load_order_path = app_root + "BedrockIOSMods/load-order.txt"
+            if load_order_path in existing_names or load_order_path.rsplit("/", 1)[0] + "/" in existing_names:
+                raise PrepareError("BedrockIOSMods/load-order.txt already exists in source IPA; refusing overwrite")
+            load_order_text = ("\n".join(mod_ids) + ("\n" if mod_ids else "")).encode("utf-8")
+
+            with zipfile.ZipFile(output, "w", allowZip64=True) as zout:
+                for entry in entries:
+                    name = entry.filename
+                    data = patched_executable if name == executable_path else (
+                        read_member(zin, name) if not name.endswith("/") else b""
+                    )
+                    zout.writestr(entry, data)
+                for framework_path, _ in framework_destinations:
+                    for item in sorted(framework_path.rglob("*")):
+                        relative = item.relative_to(framework_path.parent).as_posix()
+                        arcname = app_root + "Frameworks/" + relative
+                        if item.is_dir():
+                            zout.writestr(arcname.rstrip("/") + "/", b"")
+                        elif item.is_file():
+                            zout.write(item, arcname)
+                zout.writestr(app_root + "BedrockIOSMods/", b"")
+                zout.writestr(load_order_path, load_order_text)
+
+        with zipfile.ZipFile(output, "r") as check:
+            corrupt = check.testzip()
+            if corrupt:
+                raise PrepareError(f"output ZIP CRC check failed: {corrupt}")
+            patched = read_member(check, executable_path)
+            if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
+                raise PrepareError("Bootstrap load command missing from output executable")
+            required = [BOOTSTRAP[0], MODMENU[0], *[x.name for x in mod_frameworks]]
+            names = check.namelist()
+            for bundle_name in required:
+                prefix = app_root + "Frameworks/" + bundle_name + "/"
+                if not any(name.startswith(prefix) for name in names):
+                    raise PrepareError(f"output missing {bundle_name}")
+            menu_binary = read_member(check, app_root + "Frameworks/" + MODMENU[0] + "/" + MODMENU[1])
+            if BOOTSTRAP_INSTALL_NAME not in macho_info(menu_binary)["dylibs"]:
+                raise PrepareError("embedded ModMenu Bootstrap dependency verification failed")
+            if read_member(check, load_order_path, 8192) != load_order_text:
+                raise PrepareError("embedded Bootstrap load-order resource verification failed")
+            if load_order_text.decode("utf-8").splitlines() != mod_ids:
+                raise PrepareError("embedded Bootstrap load-order IDs do not match packaged MODs")
+
+    print("RESULT=PASS")
+    print(f"OUTPUT={output}")
+    print(f"BOOTSTRAP_LOAD_COMMAND={'already-present' if not inserted else 'inserted'}")
+    print("EMBEDDED=BedrockBootstrap.framework,BedrockModMenu.framework")
+    print(f"EMBEDDED_NATIVE_MODS={len(mod_frameworks)}")
+    print(f"LOAD_ORDER_IDS={','.join(mod_ids) if mod_ids else '(empty)'}")
+    print("SIGNING=REQUIRED (use authorized SideStore signing; output is not install-ready)")
+    print("ORIGINAL=UNCHANGED")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (PrepareError, zipfile.BadZipFile, OSError, plistlib.InvalidFileException,
+            KeyError, ValueError, UnicodeError) as error:
+        print(f"STOP: {error}", file=sys.stderr)
+        sys.exit(2)
