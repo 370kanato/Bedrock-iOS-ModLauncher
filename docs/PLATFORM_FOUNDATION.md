@@ -201,6 +201,9 @@ Developer SDK / CLI / Templates / Documentation
 - C Bootstrapの実行時上限は32 MOD。Swiftのroot-selection store上限256とは役割が異なり、runtime orderは32以下に制限される。
 - 依存解決はSwift側のactivation planで行い、C Bootstrap単体がmanifest依存グラフを再検証する仕組みはまだない。
 - ゲーム機能MODのためのgame-thread scheduler、イベント購読、権限、capability discovery、API version negotiationは未実装。
+- ModMenuViewにはfailed stateが定義されているが、BootstrapSnapshotBridgeが現在取得するのは登録済みMODのactive/inactiveのみ。ロード失敗したMODのID・段階・error codeをUIへ渡す正式なfailure registryは未実装。
+- manifest schemaにはcapabilities欄があるが、現行runtime ABIはcapability discoveryやpermission enforcementを提供しない。現状のcapability文字列を実行時に利用可能なAPIの保証として扱ってはいけない。
+- ModMenuの簡易ModManifestモデルはID/name/version/dependencies/conflicts中心であり、manifest全体のAPI要求・権限モデルとは分離している。
 - CI build成功は、Minecraft内でネイティブMODが動いた証拠ではない。
 
 ## 10. 実装順序とゲート
