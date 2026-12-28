@@ -1,17 +1,8 @@
 name: Build and validate iOS MOD components
 
+# Run manually after a batch of source changes to conserve Actions minutes.
 on:
   workflow_dispatch:
-  push:
-    branches: [main, rebuild/clean-official-ipa-pipeline-20261228]
-    paths:
-      - ".github/workflows/build-hello-mod.yml"
-      - "Package.swift"
-      - "BedrockBootstrap.xcodeproj/**"
-      - "Sources/**"
-      - "Tests/**"
-      - "Examples/**"
-      - "tools/prepare_minecraft_ipa_dual.py"
 
 permissions:
   contents: read
