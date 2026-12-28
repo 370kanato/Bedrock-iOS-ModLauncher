@@ -121,7 +121,9 @@ jobs:
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
-          COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks"\n          test -d "$COMPRESSION_FRAMEWORKS/Compression.framework"\n          xcrun --sdk iphoneos swiftc \
+          COMPRESSION_FRAMEWORKS="$SDK/System/Library/Frameworks"
+          test -d "$COMPRESSION_FRAMEWORKS/Compression.framework"
+          xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
             -parse-as-library \
