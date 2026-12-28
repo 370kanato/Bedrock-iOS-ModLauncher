@@ -152,10 +152,13 @@ jobs:
           set -euo pipefail
           grep -F 'CFBundleCopyBundleURL(main_bundle)' Sources/BedrockBootstrap/Bootstrap.c
           grep -F 'CFSTR("Frameworks")' Sources/BedrockBootstrap/Bootstrap.c
-          if grep -Eq 'static const BIModHostAPI \\*g_host_api|static char g_data_directory' Examples/HelloMod/HelloMod.c; then
+          if grep -Fq 'static const BIModHostAPI *g_host_api' Examples/HelloMod/HelloMod.c || \
+             grep -Fq 'static char g_data_directory' Examples/HelloMod/HelloMod.c; then
             echo "HelloMod must keep state per MOD instance" >&2
             exit 1
           fi
+          grep -F 'calloc(1, sizeof(*state))' Examples/HelloMod/HelloMod.c
+          grep -F 'free(state)' Examples/HelloMod/HelloMod.c
           grep -F 'typedef struct HelloModState' Examples/HelloMod/HelloMod.c
 
       - name: Build and verify minimal arm64 HelloMod framework
