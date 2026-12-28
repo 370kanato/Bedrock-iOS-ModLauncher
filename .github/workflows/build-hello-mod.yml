@@ -115,6 +115,8 @@ jobs:
             Sources/BedrockModCore/ModPackagePath.swift \
             Sources/BedrockModCore/InstallableModPackageInspector.swift \
             Sources/BedrockModCore/InstallableModPackageStore.swift \
+            Sources/BedrockModCore/ModArchivePreflight.swift \
+            Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift \
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
