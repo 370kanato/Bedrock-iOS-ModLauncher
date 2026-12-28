@@ -76,8 +76,13 @@ public final class InstallableModPackageStore {
     /// Removes one exact package version after re-validating its manifest and path.
     public func remove(modID: String, version: String) throws {
         try prepareRoot()
-        let idDirectory = rootURL.appendingPathComponent(modID, isDirectory: true)
-        let packageURL = idDirectory.appendingPathComponent(version, isDirectory: true)
+        let idComponents = try ModPackagePath.components(of: modID)
+        let versionComponents = try ModPackagePath.components(of: version)
+        guard idComponents.count == 1, versionComponents.count == 1 else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        let idDirectory = rootURL.appendingPathComponent(idComponents[0], isDirectory: true)
+        let packageURL = idDirectory.appendingPathComponent(versionComponents[0], isDirectory: true)
         guard isSafeDirectory(idDirectory), isSafeDirectory(packageURL),
               let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
               inspected.manifest.id == modID, inspected.manifest.version == version else {
