@@ -12,6 +12,7 @@ public enum ModMenuPresentation {
         enabledForNextLaunch: Set<String>,
         onSelectionChange: ((String, Bool) throws -> Void)?,
         configurationError: String? = nil,
+        requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) -> UIViewController {
         UIHostingController(
@@ -20,6 +21,7 @@ public enum ModMenuPresentation {
                 enabledForNextLaunch: enabledForNextLaunch,
                 onSelectionChange: onSelectionChange,
                 configurationError: configurationError,
+                requiredDependencyIDs: requiredDependencyIDs,
                 onClose: onClose
             )
         )
