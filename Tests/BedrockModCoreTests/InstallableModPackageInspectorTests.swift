@@ -1,0 +1,74 @@
+import XCTest
+@testable import BedrockModCore
+
+final class InstallableModPackageInspectorTests: XCTestCase {
+    func testInspectsWasmPackageWithoutExecutingIt() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Modules"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.f3debug",
+          "name": "F3 Debug",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "wasm", "entry": "Modules/main.wasm" },
+          "apiRequirements": [{ "id": "core.logging", "version": "1.0", "optional": false }],
+          "permissions": []
+        }
+        """
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try Data([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00]).write(to: root.appendingPathComponent("Modules/main.wasm"))
+
+        let result = try InstallableModPackageInspector.inspect(extractedPackageAt: root)
+        XCTAssertEqual(result.manifest.id, "org.example.f3debug")
+        XCTAssertEqual(result.manifest.runtime.kind, .wasm)
+        XCTAssertEqual(result.payloadURL.lastPathComponent, "main.wasm")
+    }
+
+    func testRejectsInvalidWasmHeader() throws {
+        let root = try makePackage()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try Data([0x00, 0x00, 0x00, 0x00]).write(to: root.appendingPathComponent("Modules/main.wasm"))
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .invalidWasmHeader)
+        }
+    }
+
+    func testRejectsNativeFrameworkPayload() throws {
+        let root = try makePackage()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Frameworks/Evil.framework"), withIntermediateDirectories: true)
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root)) { error in
+            guard case InstallableModPackageError.nativeCodeNotAllowed = error else {
+                return XCTFail("Unexpected error: \(error)")
+            }
+        }
+    }
+
+    func testRejectsTraversalEntry() throws {
+        let root = try makePackage(entry: "Modules/../outside.wasm")
+        defer { try? FileManager.default.removeItem(at: root) }
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: root))
+    }
+
+    private func makePackage(entry: String = "Modules/main.wasm") throws -> URL {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root.appendingPathComponent("Modules"), withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.sample",
+          "name": "Sample",
+          "version": "0.1.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "wasm", "entry": "\(entry)" }
+        }
+        """
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("mod.json"))
+        try Data([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00]).write(to: root.appendingPathComponent("Modules/main.wasm"))
+        return root
+    }
+}
