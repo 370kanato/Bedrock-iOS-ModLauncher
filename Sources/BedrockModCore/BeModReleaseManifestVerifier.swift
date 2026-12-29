@@ -64,6 +64,7 @@ public enum BeModReleaseVerificationError: Error, Equatable, CustomStringConvert
     case unsupportedPlatform
     case unknownKey(String)
     case invalidBase64
+    case oversizedPayload
     case invalidSignature
     case malformedManifest
     case unsupportedSchema(Int)
@@ -80,6 +81,7 @@ public enum BeModReleaseVerificationError: Error, Equatable, CustomStringConvert
         case .unsupportedPlatform: return "Ed25519 verification is unavailable on this platform"
         case .unknownKey(let id): return "Untrusted release signing key: \(id)"
         case .invalidBase64: return "Invalid base64 in signed release envelope"
+        case .oversizedPayload: return "Signed release manifest payload exceeds the size limit"
         case .invalidSignature: return "Release manifest signature is invalid"
         case .malformedManifest: return "Release manifest payload is malformed"
         case .unsupportedSchema(let version): return "Unsupported release manifest schema: \(version)"
@@ -98,17 +100,30 @@ public enum BeModReleaseVerificationError: Error, Equatable, CustomStringConvert
 /// Verifies an Ed25519-signed manifest and validates its security-sensitive metadata.
 /// The key ring must be provisioned by the application, never by the untrusted feed.
 public enum BeModReleaseManifestVerifier {
+    /// A release manifest is metadata, not an artifact. Bound decoding before
+    /// allocating its payload so an untrusted envelope cannot force unbounded memory use.
+    public static let maximumPayloadBytes = 1 * 1024 * 1024
+    public static let ed25519SignatureBytes = 64
+
     public static func verify(
         envelope: BeModSignedReleaseEnvelope,
         trustedPublicKeys: [String: Data],
         minimumSequence: UInt64,
         allowedChannels: Set<String> = ["stable"]
     ) throws -> BeModReleaseManifest {
+        guard envelope.payloadBase64.utf8.count <= ((Self.maximumPayloadBytes + 2) / 3) * 4 + 4 else {
+            throw BeModReleaseVerificationError.oversizedPayload
+        }
         guard let payload = Data(base64Encoded: envelope.payloadBase64),
               let signature = Data(base64Encoded: envelope.signatureBase64) else {
             throw BeModReleaseVerificationError.invalidBase64
         }
-        guard let publicKey = trustedPublicKeys[envelope.keyID] else {
+        guard payload.count <= Self.maximumPayloadBytes else {
+            throw BeModReleaseVerificationError.oversizedPayload
+        }
+        guard signature.count == Self.ed25519SignatureBytes,
+              !envelope.keyID.isEmpty, envelope.keyID.utf8.count <= 128,
+              let publicKey = trustedPublicKeys[envelope.keyID] else {
             throw BeModReleaseVerificationError.unknownKey(envelope.keyID)
         }
 
