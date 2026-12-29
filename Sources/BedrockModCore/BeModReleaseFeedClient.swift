@@ -91,6 +91,8 @@ public struct BeModReleaseFeedClient {
             )
         } catch let error as BeModReleaseFeedClientError {
             throw error
+        } catch let error as BeModReleaseVerificationError {
+            throw error
         } catch is CancellationError {
             throw CancellationError()
         } catch let error as URLError where error.code == .cancelled {
