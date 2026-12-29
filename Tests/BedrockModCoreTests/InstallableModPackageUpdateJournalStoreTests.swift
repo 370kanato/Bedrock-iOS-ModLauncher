@@ -67,6 +67,18 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         XCTAssertNil(try journal.load())
     }
 
+    func testRejectsInvalidPackageIdentityInJournal() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("journal.json"))
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: .init(modID: "../escape", version: "1.0.0"),
+            previousEnabledPackages: []
+        )
+
+        XCTAssertThrowsError(try store.begin(record))
+    }
+
     func testRejectsSymbolicLinkJournalFile() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
