@@ -66,6 +66,41 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
     }
     #endif
 
+    func testRejectsOversizedPayloadBeforeBase64Decoding() {
+        let oversized = Data(repeating: 0x41, count: BeModReleaseManifestVerifier.maximumPayloadBytes + 1)
+        let envelope = BeModSignedReleaseEnvelope(
+            keyID: "release-2026",
+            payloadBase64: oversized.base64EncodedString(),
+            signatureBase64: Data(repeating: 0, count: 64).base64EncodedString()
+        )
+        XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
+            envelope: envelope,
+            trustedPublicKeys: [:],
+            minimumSequence: 0
+        )) { error in
+            XCTAssertEqual(error as? BeModReleaseVerificationError, .oversizedPayload)
+        }
+    }
+
+    #if canImport(CryptoKit)
+    func testRejectsMalformedEd25519SignatureLength() throws {
+        let privateKey = Curve25519.Signing.PrivateKey()
+        let payload = Data("""
+        {"schemaVersion":1,"channel":"stable","sequence":12,"componentID":"org.example.mod","version":"1.2.0","supportedMinecraftBuilds":[],"artifact":{"url":"https://example.org/mod.bemod","size":1024,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","format":"bemod"}}
+        """.utf8)
+        let envelope = BeModSignedReleaseEnvelope(
+            keyID: "release-2026",
+            payloadBase64: payload.base64EncodedString(),
+            signatureBase64: Data(repeating: 0, count: 63).base64EncodedString()
+        )
+        XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
+            envelope: envelope,
+            trustedPublicKeys: ["release-2026": privateKey.publicKey.rawRepresentation],
+            minimumSequence: 0
+        ))
+    }
+    #endif
+
     func testRejectsUnknownSigningKeyBeforeParsing() {
         let envelope = BeModSignedReleaseEnvelope(keyID: "unknown", payloadBase64: "e30=", signatureBase64: "AA==")
         XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
