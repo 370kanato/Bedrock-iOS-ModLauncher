@@ -557,3 +557,37 @@ The six workstreams are being advanced independently where source evidence permi
 - The contract specifies fail-closed behavior, exact stage boundaries, state/failure classes, test matrices, and cross-workstream release gates. It deliberately does not invent game offsets or imply that Wasmi, the resource adapter, update lifecycle, or runtime quarantine has been implemented.
 - Linked the contract from the architecture document and freeze checklist. Checklist marks only the design-contract work complete; implementation and validation items remain unchecked.
 - This is a design/source-document checkpoint. No Rust/Swift compilation, tests, CLI execution, Cargo build, CI, Framework/IPA build, signing, installation, or device validation was run. The conditional build authorization remains inactive because the actual implementation blockers remain open.
+
+
+## Parallel implementation checkpoint (2026-12-30)
+
+The six requested tracks have moved beyond the contract-only checkpoint, but the branch is **not build-ready**:
+
+### WASM / Rust runtime
+- Added `Runtime/BeModWasmRuntime`: Wasmi 2.0.6 exact dependency pin, Rust 1.86.0 toolchain pin, staticlib/rlib crate, C header, and opaque-handle C ABI source.
+- ABI v1 currently admits only no-import modules, rejects WASI and all imports, disables start functions, copies bounded module bytes, enforces per-instance fuel/stack/recursion/memory/table/instance limits, caps each module at 16 MiB, reserves up to 512 MiB aggregate requested memory and 64 MiB aggregate module bytes, and supports cancellation only between calls.
+- Added Rust source tests and an XCFramework packaging script. **Not compiled or tested**. Cargo.lock is not generated; no transitive lock/license inventory; no XCFramework produced; Package.swift/Xcode target does not link the Rust library; no Swift bridge/dispatcher exists. This is a constrained interpreter prototype, not an executable MOD runtime in the app.
+
+### Per-MOD isolation
+- Added durable per-MOD state keyed by ID, package version, SHA-256 and runtime ABI, with desired/observed state, rolling attributable failure window, immediate resource/integrity quarantine, explicit user recovery, atomic persistence and restrictive file permissions.
+- Added source regression tests. It is **not connected** to the Rust/Swift runtime callback boundary; therefore it cannot yet isolate a running MOD in production. Native process-fatal crash attribution remains impossible in-process.
+
+### SDK / CLI / Mock Host
+- Added `bemod-package init <project-directory>`, bundled WASM v1 source template, v2 `mod.json`, C lifecycle starter, build script, Mock Host simulator, and documented `pack` / `inspect` flow.
+- The starter deliberately has no imports and matches the restricted Rust ABI v1. Mock Host is simulation-only; it does not execute Wasm or Minecraft APIs. CLI init/pack/inspect and Mock Host have **not been run**.
+
+### Updater trust / health
+- Added persistent Ed25519 key rotation requiring old-key authorization and new-key proof-of-possession, key revocation by another active key, and per-channel monotonic release sequence checks. Added a feed-client overload using this store.
+- Closed the artifact downloader's public URLSession injection bypass so both feed and artifact sessions enforce same-origin HTTPS redirects.
+- Still open: app-provisioned production roots, tamper/rollback-resistant Keychain-backed trust state, configured endpoint/channel, complete feed-download-install-activate integration, transactional update health confirmation and rollback after a failed launch. No post-update health monitor is implemented.
+
+### .bedatapack
+- Strengthened portable JSON validation: Bedrock resource families now require expected top-level document envelopes and a format_version where applicable; added negative fixture sources.
+- This is still not a complete Bedrock schema validator or image/audio decoder. Packages remain data-only. No Minecraft resource application adapter or applied receipt exists.
+
+### Game Adapter evidence
+- IPA inspection now exposes the exact main-executable SHA-256 alongside existing Mach-O arm64 UUID/version data, and a fail-closed fingerprint equality gate requires complete identity.
+- No target Minecraft IPA/binary has been supplied or fingerprinted in this pass. No symbol/layout/thread/lifetime evidence or adapter implementation exists; all game-dependent APIs remain unavailable.
+
+### Validation boundary
+- No Swift build, Rust/Cargo command, tests, CLI, Mock Host, CI, IPA packaging, signing, install, or device validation was run. All new tests are source-only. The conditional build authorization remains inactive because the implementation and integration blockers above are still open.
