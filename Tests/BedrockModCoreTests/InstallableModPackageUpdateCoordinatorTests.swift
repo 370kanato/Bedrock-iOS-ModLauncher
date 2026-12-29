@@ -53,6 +53,51 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertTrue(try packageStore.containsInstalledPackage(modID: "org.example.mod", version: "2.0.0"))
     }
 
+
+    func testRemoveAndDeactivateSerializesRemovalAndClearsDesiredActivation() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fileManager.removeItem(at: base) }
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.remove",
+          "name": "Remove MOD",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("remove.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let installed = try packageStore.install(archiveAt: archive)
+        _ = try activationStore.setEnabled(true, modID: installed.manifest.id, version: installed.manifest.version)
+
+        try InstallableModPackageUpdateCoordinator.removeAndDeactivate(
+            modID: installed.manifest.id,
+            version: installed.manifest.version,
+            packageStore: packageStore,
+            activationStore: activationStore
+        )
+
+        XCTAssertFalse(try packageStore.containsInstalledPackage(
+            modID: installed.manifest.id,
+            version: installed.manifest.version
+        ))
+        XCTAssertFalse(try activationStore.isEnabled(
+            modID: installed.manifest.id,
+            version: installed.manifest.version
+        ))
+    }
+
     func testRollbackRestoresPreviousVersionAndPreservesOtherMods() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent("bemod-rollback-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: false)
