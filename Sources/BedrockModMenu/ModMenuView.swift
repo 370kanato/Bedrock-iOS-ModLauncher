@@ -70,7 +70,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
-    private let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
+    private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
     private let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
@@ -82,7 +82,7 @@ public struct ModMenuView: View {
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
     @State private var actionError: String?
-    @State private var packageScanError: String?
+    @State private var packageScanError: String?\n    @State private var incomingImportIssues: [IncomingModArchiveIssue] = []
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isWorking = false
@@ -110,7 +110,7 @@ public struct ModMenuView: View {
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
-        onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])? = nil,
+        onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
@@ -302,6 +302,21 @@ public struct ModMenuView: View {
                         .foregroundColor(.secondary)
                 }
                 ForEach(filteredPackages) { package in packageRow(package) }
+                if !incomingImportIssues.isEmpty {
+                    VStack(alignment: .leading, spacing: 7) {
+                        Label("\(incomingImportIssues.count) Incoming archive(s) need attention", systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline.weight(.semibold)).foregroundColor(.orange)
+                        Text("These files were left in Incoming. Fix or remove them in the Files app, then rescan.")
+                            .font(.caption).foregroundColor(.secondary)
+                        ForEach(incomingImportIssues, id: \.fileName) { issue in
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(issue.fileName).font(.caption.weight(.semibold)).textSelection(.enabled)
+                                Text(issue.reason).font(.caption2).foregroundColor(.secondary).textSelection(.enabled)
+                            }
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
                 if let packageScanError {
                     VStack(alignment: .leading, spacing: 6) {
                         Label("Package scan failed", systemImage: "exclamationmark.triangle.fill")
@@ -584,8 +599,9 @@ public struct ModMenuView: View {
             isLoadingPackages = false
         }
         do {
-            let packages = try await Task.detached(priority: .utility) { try loader() }.value
-            installedPackages = Self.sortedPackages(packages)
+            let result = try await Task.detached(priority: .utility) { try loader() }.value
+            installedPackages = Self.sortedPackages(result.packages)
+            incomingImportIssues = result.incomingIssues
             packageScanError = nil
             actionError = nil
         } catch {
