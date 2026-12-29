@@ -39,6 +39,12 @@ public enum InstallableModPackageUpdateCoordinator {
             version: preview.version
         )
         let previousForMod = previous.filter { $0.modID == installed.modID }
+        // A failed duplicate install must never delete a package that was already
+        // present before this transaction. Recovery cleanup owns only new installs.
+        let packageExistedBeforeTransaction = try packageStore.containsInstalledPackage(
+            modID: installed.modID,
+            version: installed.version
+        )
         let next = previous.filter { $0.modID != installed.modID } + [installed]
         let transactionID = UUID()
         try journalStore.begin(.init(
@@ -58,7 +64,8 @@ public enum InstallableModPackageUpdateCoordinator {
             let installationError = error
             // If cleanup fails, leave the pending journal for startup recovery.
             do {
-                if try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version) {
+                if !packageExistedBeforeTransaction,
+                   try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version) {
                     try packageStore.remove(modID: installed.modID, version: installed.version)
                 }
                 try journalStore.clear()
