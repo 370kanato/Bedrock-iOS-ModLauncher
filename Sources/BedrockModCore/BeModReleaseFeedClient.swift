@@ -23,15 +23,58 @@ public enum BeModReleaseFeedClientError: Error, Equatable, CustomStringConvertib
     }
 }
 
+/// Rejects cross-origin and HTTPS-downgrade redirects before URLSession follows them.
+/// Post-response URL checks alone are too late because the redirected request was sent already.
+final class BeModSameOriginHTTPSRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    private let originCheck: (URL, URL) -> Bool
+
+    init(originCheck: @escaping (URL, URL) -> Bool) {
+        self.originCheck = originCheck
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        guard let originalURL = task.originalRequest?.url,
+              let destinationURL = request.url,
+              originCheck(originalURL, destinationURL) else {
+            completionHandler(nil)
+            return
+        }
+        completionHandler(request)
+    }
+}
+
 /// Retrieves and verifies one signed release envelope. This client does not install,
 /// activate, or trust keys supplied by the feed; callers must provide a host-owned key ring.
 public struct BeModReleaseFeedClient {
     public static let maximumEnvelopeBytes = 2 * 1024 * 1024
 
     public let session: URLSession
+    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate?
 
-    public init(session: URLSession = .shared) {
-        self.session = session
+    /// A supplied session is intended for controlled tests/custom transports and
+    /// must enforce the same redirect policy. The default session rejects
+    /// cross-origin and downgrade redirects before following them.
+    public init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+            self.redirectDelegate = nil
+        } else {
+            let delegate = BeModSameOriginHTTPSRedirectDelegate(
+                originCheck: Self.isSameSecureOrigin
+            )
+            self.redirectDelegate = delegate
+            self.session = URLSession(
+                configuration: .ephemeral,
+                delegate: delegate,
+                delegateQueue: nil
+            )
+        }
     }
 
     public func fetchLatest(
