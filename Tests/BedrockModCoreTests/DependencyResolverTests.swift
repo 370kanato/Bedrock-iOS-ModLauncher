@@ -113,7 +113,7 @@ final class DependencyResolverTests: XCTestCase {
         let result = try ModDependencyResolver.resolve(
             enabledModIDs: [mod.id], manifests: [mod.id: mod, core.id: core]
         )
-        XCTAssertEqual(result.map(\\.id), [mod.id])
+        XCTAssertEqual(result.map(\.id), [mod.id])
     }
 
     func testOptionalDependencyPresentIsIncludedInDependencyOrder() throws {
