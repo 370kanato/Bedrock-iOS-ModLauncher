@@ -72,3 +72,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 5. Select and integrate a supported WASM runtime only after its sandbox/host API contract is defined.
 6. Keep game API, data packs, updater, SDK and distribution work evidence-tracked; do not mark any subsystem complete from documentation alone.
 7. Run tests/build/CI and device gates only after explicit user authorization.
+
+
+## Continued source audit: package path safety and scan diagnostics (2026-12-29)
+
+- Package-store root preparation now validates the shared parent directory and each managed child directory one level at a time. This avoids using recursive directory creation through a pre-existing symlink at the managed BedrockIOSMods root.
+- Direct InstallableModPackageStore.install(archiveAt:) now uses the same validated root preparation as package discovery/removal; it no longer has a separate recursive-root-creation path.
+- The generic archive installer rejects a symlinked extraction destination parent.
+- Added an unexecuted regression test source for direct installation through a symlinked shared root. It expects rejection before archive access or external writes.
+- ModMenu now shows package scan failures directly in the Mods screen with the error detail and a retry action. Scan errors are kept separate from import/remove operation errors instead of being copied into the generic action-error field.
+- These changes are source-only. No compiler check, test, build, CI, IPA, signing, installation, or device validation was run. The new regression test is not passed evidence.
