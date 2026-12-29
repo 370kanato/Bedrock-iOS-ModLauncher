@@ -192,3 +192,10 @@
 - API capability registry and platform foundation remain candidate/design documents. Game API, WASM execution, trusted feed integration, startup health checks, SDK/CLI, and target-device Files workflow remain incomplete or unverified.
 - No additional source change was justified by this pass. Do not mark any freeze gate complete based on static review.
 - No compiler, tests, CI, build, IPA, signing, install, or device validation was run. Build/test authorization remains withheld.
+
+
+## Release-input hardening review (2026-12-29)
+
+- Artifact downloader staging-directory creation now avoids recursive directory creation and rejects a missing/unsafe immediate parent or a symlink/non-directory staging path.
+- Signed manifest verification now caps payload size at 1 MiB before and after Base64 decoding and rejects Ed25519 signatures that are not exactly 64 bytes. Regression test source was added for both cases.
+- These changes are uncompiled and untested. No freeze gate is complete based on this source-only change. Full staging path race review and device validation remain open.
