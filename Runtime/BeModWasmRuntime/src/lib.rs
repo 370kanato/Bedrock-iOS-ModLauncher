@@ -1,0 +1,273 @@
+//! Minimal, no-WASI Wasmi runtime boundary for BeMod.
+//!
+//! v0 intentionally admits modules with no imports. This prevents accidental
+//! ambient host access while the versioned host-import dispatcher is developed.
+//! It is an interpreter (no JIT/executable-memory requirement).
+
+use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::slice;
+use std::str;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+
+use wasmi::{Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
+
+const ABI_VERSION: u32 = 1;
+const STATUS_OK: i32 = 0;
+const STATUS_INVALID_ARGUMENT: i32 = 1;
+const STATUS_INVALID_MODULE: i32 = 2;
+const STATUS_IMPORT_REJECTED: i32 = 3;
+const STATUS_RESOURCE_LIMIT: i32 = 4;
+const STATUS_INVALID_HANDLE: i32 = 5;
+const STATUS_CANCELLED: i32 = 6;
+const STATUS_EXPORT_OR_TRAP: i32 = 7;
+const STATUS_INTERNAL: i32 = 255;
+
+const MAX_MODULE_BYTES: usize = 16 * 1024 * 1024;
+const MAX_MEMORY_BYTES: usize = 256 * 1024 * 1024;
+const DEFAULT_FUEL: u64 = 10_000_000;
+const MAX_FUEL: u64 = 100_000_000;
+const MAX_STACK_BYTES: usize = 1024 * 1024;
+const MAX_EXPORT_NAME_BYTES: usize = 96;
+const MAX_INSTANCES: usize = 16;
+
+struct RuntimeInstance {
+    _engine: Engine,
+    store: Store<StoreLimits>,
+    instance: Instance,
+    fuel_per_call: u64,
+    cancelled: AtomicBool,
+}
+
+static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
+static INSTANCES: OnceLock<Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>>> = OnceLock::new();
+
+fn instances() -> &'static Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>> {
+    INSTANCES.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+fn make_engine() -> Engine {
+    let mut config = Config::default();
+    config
+        .consume_fuel(true)
+        .allow_start_fn(false)
+        .wasm_multi_memory(false)
+        .wasm_reference_types(false)
+        .wasm_tail_call(false)
+        .wasm_bulk_memory(false)
+        .set_max_recursion_depth(256)
+        .set_max_stack_height(MAX_STACK_BYTES)
+        .set_max_cached_stacks(0);
+    Engine::new(&config)
+}
+
+fn create_inner(
+    wasm_ptr: *const u8,
+    wasm_len: usize,
+    fuel_per_call: u64,
+    memory_limit: usize,
+    out_handle: *mut u64,
+) -> i32 {
+    if out_handle.is_null() || wasm_ptr.is_null() || wasm_len == 0 {
+        return STATUS_INVALID_ARGUMENT;
+    }
+    unsafe { *out_handle = 0; }
+    if wasm_len > MAX_MODULE_BYTES || fuel_per_call == 0 || fuel_per_call > MAX_FUEL ||
+        memory_limit == 0 || memory_limit > MAX_MEMORY_BYTES {
+        return STATUS_INVALID_ARGUMENT;
+    }
+
+    // Copy caller-owned bytes before parsing; no borrowed FFI buffer escapes this call.
+    let wasm = unsafe { slice::from_raw_parts(wasm_ptr, wasm_len) }.to_vec();
+    let engine = make_engine();
+    let module = match Module::new(&engine, &wasm) {
+        Ok(module) => module,
+        Err(_) => return STATUS_INVALID_MODULE,
+    };
+
+    // Until a complete typed import registry exists, reject every import.
+    if module.imports().next().is_some() {
+        return STATUS_IMPORT_REJECTED;
+    }
+
+    let limits = StoreLimitsBuilder::new()
+        .memory_size(memory_limit)
+        .instances(1)
+        .memories(1)
+        .tables(1)
+        .table_elements(1024)
+        .trap_on_grow_failure(true)
+        .build();
+    let mut store = Store::new(&engine, limits);
+    store.limiter(|limits| limits);
+    let linker = Linker::<StoreLimits>::new(&engine);
+    let instance = match linker.instantiate_and_start(&mut store, &module) {
+        Ok(instance) => instance,
+        Err(_) => return STATUS_RESOURCE_LIMIT,
+    };
+
+    let handle = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
+    if handle == 0 || handle == u64::MAX {
+        return STATUS_INTERNAL;
+    }
+    let runtime = RuntimeInstance {
+        _engine: engine,
+        store,
+        instance,
+        fuel_per_call,
+        cancelled: AtomicBool::new(false),
+    };
+    let mut map = lock_unpoisoned(instances());
+    if map.len() >= MAX_INSTANCES {
+        return STATUS_RESOURCE_LIMIT;
+    }
+    map.insert(handle, Arc::new(Mutex::new(runtime)));
+    unsafe { *out_handle = handle; }
+    STATUS_OK
+}
+
+#[no_mangle]
+pub extern "C" fn bemod_runtime_abi_version() -> u32 {
+    ABI_VERSION
+}
+
+/// Creates an isolated instance from a copied Wasm binary.
+/// Per-memory limits are enforced here; aggregate process limits remain host-owned.
+#[no_mangle]
+pub extern "C" fn bemod_instance_create(
+    wasm_ptr: *const u8,
+    wasm_len: usize,
+    fuel_per_call: u64,
+    memory_limit_bytes: usize,
+    out_handle: *mut u64,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        create_inner(wasm_ptr, wasm_len, fuel_per_call, memory_limit_bytes, out_handle)
+    })).unwrap_or(STATUS_INTERNAL)
+}
+
+/// Calls a no-argument/no-result exported lifecycle function. Guest code cannot
+/// import host functions in ABI v1; a later ABI revision will add typed imports.
+#[no_mangle]
+pub extern "C" fn bemod_instance_call(
+    handle: u64,
+    export_name_ptr: *const u8,
+    export_name_len: usize,
+    out_trap_code: *mut u32,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if handle == 0 || export_name_ptr.is_null() || export_name_len == 0 ||
+            export_name_len > MAX_EXPORT_NAME_BYTES || out_trap_code.is_null() {
+            return STATUS_INVALID_ARGUMENT;
+        }
+        unsafe { *out_trap_code = 0; }
+        let name_bytes = unsafe { slice::from_raw_parts(export_name_ptr, export_name_len) };
+        let name = match str::from_utf8(name_bytes) {
+            Ok(name) if name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') => name,
+            _ => return STATUS_INVALID_ARGUMENT,
+        };
+        let runtime = {
+            let map = lock_unpoisoned(instances());
+            match map.get(&handle) {
+                Some(runtime) => Arc::clone(runtime),
+                None => return STATUS_INVALID_HANDLE,
+            }
+        };
+        let mut runtime = lock_unpoisoned(&runtime);
+        if runtime.cancelled.load(Ordering::Acquire) {
+            return STATUS_CANCELLED;
+        }
+        if runtime.store.set_fuel(runtime.fuel_per_call).is_err() {
+            return STATUS_INTERNAL;
+        }
+        let function = match runtime.instance.get_typed_func::<(), ()>(&runtime.store, name) {
+            Ok(function) => function,
+            Err(_) => return STATUS_EXPORT_OR_TRAP,
+        };
+        match function.call(&mut runtime.store, ()) {
+            Ok(()) => STATUS_OK,
+            Err(_) => STATUS_EXPORT_OR_TRAP,
+        }
+    })).unwrap_or(STATUS_INTERNAL)
+}
+
+/// Cancellation is cooperative and applies between calls only.
+#[no_mangle]
+pub extern "C" fn bemod_instance_cancel_between_calls(handle: u64) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if handle == 0 { return STATUS_INVALID_ARGUMENT; }
+        let runtime = {
+            let map = lock_unpoisoned(instances());
+            match map.get(&handle) {
+                Some(runtime) => Arc::clone(runtime),
+                None => return STATUS_INVALID_HANDLE,
+            }
+        };
+        runtime.cancelled.store(true, Ordering::Release);
+        STATUS_OK
+    })).unwrap_or(STATUS_INTERNAL)
+}
+
+/// Removes the handle. An in-flight call retains its Arc until it returns.
+#[no_mangle]
+pub extern "C" fn bemod_instance_destroy(handle: u64) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if handle == 0 { return STATUS_INVALID_ARGUMENT; }
+        let removed = lock_unpoisoned(instances()).remove(&handle);
+        if removed.is_some() { STATUS_OK } else { STATUS_INVALID_HANDLE }
+    })).unwrap_or(STATUS_INTERNAL)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn abi_version_is_stable() {
+        assert_eq!(bemod_runtime_abi_version(), 1);
+    }
+
+    #[test]
+    fn rejects_null_and_oversized_inputs_before_reading() {
+        let mut handle = 99;
+        assert_eq!(
+            bemod_instance_create(std::ptr::null(), 8, DEFAULT_FUEL, 64 * 1024 * 1024, &mut handle),
+            STATUS_INVALID_ARGUMENT
+        );
+        assert_eq!(handle, 0);
+        assert_eq!(
+            bemod_instance_create(1usize as *const u8, MAX_MODULE_BYTES + 1, DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_INVALID_ARGUMENT
+        );
+    }
+
+    #[test]
+    fn creates_calls_and_destroys_a_valid_no_import_module() {
+        // (module (func (export "on_start")))
+        let wasm: [u8; 38] = [
+            0, 97, 115, 109, 1, 0, 0, 0,
+            1, 4, 1, 96, 0, 0,
+            3, 2, 1, 0,
+            7, 12, 1, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 0,
+            10, 4, 1, 2, 0, 11,
+        ];
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_OK
+        );
+        assert_ne!(handle, 0);
+        let export = b"on_start";
+        let mut trap = 0;
+        assert_eq!(bemod_instance_call(handle, export.as_ptr(), export.len(), &mut trap), STATUS_OK);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_INVALID_HANDLE);
+    }
+}
