@@ -256,3 +256,12 @@
 - [ ] Add an interactive consent queue for archives dropped into the Files-visible Incoming folder (current automatic import leaves missing-grant archives pending and the user must select them via Import).
 - [ ] Add per-WASM-host-import authorization and a real execution sandbox; current checks only gate coarse install/activation and do not sandbox native in-process code.
 - Source changes and source tests are not build/test evidence. No Swift compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
+
+## Permission workflow transaction hardening (2026-12-29)
+
+- [x] Replace the permission prompt with a scrollable review sheet that shows MOD identity, all permission IDs, declared reasons, and a trust warning.
+- [x] Serialize consent, install, activation, rollback, and revoke/deactivation through the package transaction coordinator.
+- [x] Add source regression tests for consent validation, successful consent installation, revocation deactivation, and rollback after duplicate-install failure.
+- [ ] Validate Swift compilation and run the complete test suite after the user authorizes build/test work.
+- [ ] Add consent handling for Incoming-folder imports and implement actual per-host-call enforcement in a sandboxed WASM runtime.
+- These source checks do not establish buildability. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
