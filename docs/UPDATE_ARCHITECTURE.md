@@ -78,10 +78,10 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Define a raw-payload Ed25519 signed release-manifest envelope and fail-closed verifier; add signature, tamper, unknown-key, and sequence rollback tests.
 - [ ] Integrate production trust-root provisioning and key rotation into signed host releases.
 - [ ] Implement HTTPS feed and bounded artifact download into staging.
-4. Reuse existing archive preflight, checksum, and package inspectors.
-5. Implement atomic activation, rollback journal, and crash-safe data migration.
-6. Add ModMenu update UI: check, details, download, verify, install, restart-required state, and rollback.
-7. Add host IPA release notification separately from in-app MOD updates.
-8. Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
+- [ ] Reuse existing archive preflight, checksum, and package inspectors.
+- [ ] Implement atomic activation, rollback journal, and crash-safe data migration.
+- [ ] Add ModMenu update UI: check, details, download, verify, install, restart-required state, and rollback.
+- [ ] Add host IPA release notification separately from in-app MOD updates.
+- [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
 
 No update component is considered implemented until its tests and device behavior are verified.
