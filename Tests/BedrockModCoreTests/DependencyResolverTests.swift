@@ -57,6 +57,24 @@ final class DependencyResolverTests: XCTestCase {
         XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: [mod.id], manifests: [core.id: core, mod.id: mod]))
     }
 
+    func testDependencyResolverUsesSemVerPrereleaseOrdering() throws {
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.2.0-rc.2")
+        let mod = ModManifest(
+            id: "org.example.mod", name: "Mod", version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: ">=1.2.0-rc.1,<1.2.0")]
+        )
+        XCTAssertNoThrow(try ModDependencyResolver.resolve(
+            enabledModIDs: [mod.id], manifests: [core.id: core, mod.id: mod]
+        ))
+    }
+
+    func testDependencyResolverRejectsMalformedSemVer() {
+        let mod = ModManifest(id: "org.example.mod", name: "Mod", version: "01.2.3")
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(
+            enabledModIDs: [mod.id], manifests: [mod.id: mod]
+        ))
+    }
+
     func testMissingEnabledModFails() {
         XCTAssertThrowsError(try ModDependencyResolver.resolve(enabledModIDs: ["org.example.absent"], manifests: [:]))
     }
