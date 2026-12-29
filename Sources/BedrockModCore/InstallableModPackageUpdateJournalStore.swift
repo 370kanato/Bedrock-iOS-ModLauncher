@@ -237,6 +237,7 @@ public final class InstallableModPackageUpdateJournalStore {
     }
 
     private func validateExistingFile() throws {
+        try validateParentDirectoriesIfPresent()
         let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else {
             throw InstallableModPackageUpdateJournalError.unsafeJournalPath
