@@ -1,0 +1,132 @@
+import Foundation
+
+/// Resource limits required by every WASM engine adapter. These values are policy,
+/// not proof that an engine enforces them; activation must remain disabled until
+/// the selected engine maps every field to a native runtime limit.
+public struct BeModWasmExecutionPolicy: Equatable, Sendable {
+    public let maximumLinearMemoryBytes: UInt64
+    public let maximumStackBytes: UInt64
+    public let fuelPerInvocation: UInt64
+    public let wallClockLimitMilliseconds: UInt64
+    public let maximumHostCallPayloadBytes: UInt64
+    public let maximumInstances: UInt32
+
+    public init(
+        maximumLinearMemoryBytes: UInt64 = 64 * 1024 * 1024,
+        maximumStackBytes: UInt64 = 1024 * 1024,
+        fuelPerInvocation: UInt64 = 10_000_000,
+        wallClockLimitMilliseconds: UInt64 = 1_000,
+        maximumHostCallPayloadBytes: UInt64 = 64 * 1024,
+        maximumInstances: UInt32 = 16
+    ) throws {
+        guard maximumLinearMemoryBytes > 0,
+              maximumLinearMemoryBytes <= 256 * 1024 * 1024,
+              maximumStackBytes > 0,
+              maximumStackBytes <= 8 * 1024 * 1024,
+              fuelPerInvocation > 0,
+              fuelPerInvocation <= 100_000_000,
+              wallClockLimitMilliseconds > 0,
+              wallClockLimitMilliseconds <= 10_000,
+              maximumHostCallPayloadBytes > 0,
+              maximumHostCallPayloadBytes <= 1024 * 1024,
+              maximumInstances > 0,
+              maximumInstances <= 64 else {
+            throw BeModWasmPolicyError.invalidLimits
+        }
+        self.maximumLinearMemoryBytes = maximumLinearMemoryBytes
+        self.maximumStackBytes = maximumStackBytes
+        self.fuelPerInvocation = fuelPerInvocation
+        self.wallClockLimitMilliseconds = wallClockLimitMilliseconds
+        self.maximumHostCallPayloadBytes = maximumHostCallPayloadBytes
+        self.maximumInstances = maximumInstances
+    }
+
+    public static func conservativeDefault() -> BeModWasmExecutionPolicy {
+        // The literal values satisfy the validation above.
+        return try! BeModWasmExecutionPolicy()
+    }
+}
+
+public enum BeModWasmPolicyError: Error, Equatable {
+    case invalidLimits
+    case invalidImportName(String)
+    case duplicateImport(String)
+    case importNotDeclared(String)
+    case capabilityNotDeclared(String)
+    case permissionNotDeclared(String)
+    case permissionDenied(String)
+    case hostPayloadTooLarge
+}
+
+/// A host import is callable only when it is explicitly registered and the MOD
+/// declares both its API requirement and any required permission.
+public struct BeModHostImport: Equatable, Sendable {
+    public let name: String
+    public let capabilityID: String
+    public let requiredPermissionID: String?
+
+    public init(name: String, capabilityID: String, requiredPermissionID: String? = nil) throws {
+        guard name.range(of: "^[a-z][a-z0-9_.]{0,95}$", options: .regularExpression) != nil else {
+            throw BeModWasmPolicyError.invalidImportName(name)
+        }
+        guard capabilityID.range(of: "^[a-z][a-z0-9.-]{0,95}$", options: .regularExpression) != nil else {
+            throw BeModWasmPolicyError.capabilityNotDeclared(capabilityID)
+        }
+        if let requiredPermissionID, !ModPermissionID.all.contains(requiredPermissionID) {
+            throw BeModWasmPolicyError.permissionNotDeclared(requiredPermissionID)
+        }
+        self.name = name
+        self.capabilityID = capabilityID
+        self.requiredPermissionID = requiredPermissionID
+    }
+}
+
+/// Immutable allowlist plus per-call authorization. Runtime engines must invoke
+/// authorizeCall for every import, not only at module instantiation.
+public struct BeModHostImportPolicy: Sendable {
+    private let importsByName: [String: BeModHostImport]
+    private let executionPolicy: BeModWasmExecutionPolicy
+
+    public init(imports: [BeModHostImport], executionPolicy: BeModWasmExecutionPolicy = .conservativeDefault()) throws {
+        var table: [String: BeModHostImport] = [:]
+        for item in imports {
+            guard table[item.name] == nil else {
+                throw BeModWasmPolicyError.duplicateImport(item.name)
+            }
+            table[item.name] = item
+        }
+        self.importsByName = table
+        self.executionPolicy = executionPolicy
+    }
+
+    public var allowedImportNames: [String] { importsByName.keys.sorted() }
+    public var limits: BeModWasmExecutionPolicy { executionPolicy }
+
+    public func authorizeCall(
+        importName: String,
+        payloadByteCount: UInt64,
+        modID: String,
+        declaredCapabilities: Set<String>,
+        declaredPermissions: Set<String>,
+        permissionStore: ModPermissionStore
+    ) throws {
+        guard payloadByteCount <= executionPolicy.maximumHostCallPayloadBytes else {
+            throw BeModWasmPolicyError.hostPayloadTooLarge
+        }
+        guard let item = importsByName[importName] else {
+            throw BeModWasmPolicyError.importNotDeclared(importName)
+        }
+        guard declaredCapabilities.contains(item.capabilityID) else {
+            throw BeModWasmPolicyError.capabilityNotDeclared(item.capabilityID)
+        }
+        guard let permission = item.requiredPermissionID else { return }
+        guard declaredPermissions.contains(permission) else {
+            throw BeModWasmPolicyError.permissionNotDeclared(permission)
+        }
+        do {
+            try permissionStore.authorize([permission], for: modID)
+        } catch {
+            throw BeModWasmPolicyError.permissionDenied(permission)
+        }
+    }
+}
