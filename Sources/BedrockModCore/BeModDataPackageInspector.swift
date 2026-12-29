@@ -288,7 +288,7 @@ public enum BeModDataPackageInspector {
                 let trimmed = line.trimmingCharacters(in: .whitespaces)
                 if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
                 guard let separator = trimmed.firstIndex(of: "="),
-                      !trimmed[..<separator].trimmingCharacters(in: .whitespaces).isEmpty else {
+                      !String(trimmed[..<separator]).trimmingCharacters(in: .whitespaces).isEmpty else {
                     throw BeModDataPackageError.invalidResourcePayload(relativePath)
                 }
             }
