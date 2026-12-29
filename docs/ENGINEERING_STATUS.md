@@ -210,3 +210,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Pinned the direct GitHub Actions dependencies in `.github/workflows/one-shot-ipa-validation.yml` to the same full commit SHAs used by the regular workflow: checkout and upload-artifact.
 - Ran the independent direct-reference format check against both workflows. It classified all 6 references in `build-hello-mod.yml` and all 3 references in `one-shot-ipa-validation.yml` as full commit SHAs, with no unresolved direct references. This check does not verify that the referenced commits are authentic/upstream-correct and does not inspect transitive dependencies.
 - No tests, compiler, workflow, CI, framework build, IPA packaging/signing, install, or device validation was run. Foundation freeze gates remain open.
+
+
+## Signed-envelope allocation bound (2026-12-29)
+
+- Extended the pre-decode input bounds to the Ed25519 signature field: Base64 input is capped at the maximum encoding length for a 64-byte signature before allocating decoded Data.
+- Added regression test source for oversized signature input rejection. Test is not executed.
+- This closes the unbounded signature-field allocation path in the verifier; manifest payload and signature length checks remain source-only pending compiler/test validation.
