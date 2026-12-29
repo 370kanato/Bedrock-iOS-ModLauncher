@@ -61,4 +61,25 @@ final class BeModArtifactDownloaderTests: XCTestCase {
         }
     }
     #endif
+
+    func testRejectsCredentialBearingArtifactURLBeforeNetworkAccess() async throws {
+        let artifact = BeModReleaseManifest.Artifact(
+            url: URL(string: "https://user:password@example.org/mod.bemod")!,
+            size: 1,
+            sha256: String(repeating: "a", count: 64),
+            format: "bemod"
+        )
+        let downloader = BeModArtifactDownloader()
+        do {
+            _ = try await downloader.download(
+                artifact: artifact,
+                to: FileManager.default.temporaryDirectory
+                    .appendingPathComponent("BeModDownloaderTests-\(UUID().uuidString)", isDirectory: true)
+            )
+            XCTFail("Expected credential-bearing artifact URL to be rejected")
+        } catch {
+            XCTAssertEqual(error as? BeModArtifactDownloadError, .invalidArtifactURL)
+        }
+    }
+
 }
