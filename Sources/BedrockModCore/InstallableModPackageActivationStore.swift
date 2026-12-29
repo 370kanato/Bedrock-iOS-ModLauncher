@@ -143,6 +143,7 @@ public final class InstallableModPackageActivationStore {
 
     private func loadUnlocked() throws -> InstallableModActivationConfiguration {
         try validateParentDirectoriesIfPresent()
+        try rejectSymlink(at: fileURL)
         guard fileManager.fileExists(atPath: fileURL.path) else {
             return InstallableModActivationConfiguration()
         }
@@ -172,6 +173,7 @@ public final class InstallableModPackageActivationStore {
     private func validateParentDirectoriesIfPresent() throws {
         let parent = fileURL.deletingLastPathComponent()
         for directory in [parent, parent.deletingLastPathComponent()] {
+            try rejectSymlink(at: directory)
             guard fileManager.fileExists(atPath: directory.path) else { continue }
             let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isDirectory == true, values.isSymbolicLink != true else {
@@ -188,6 +190,9 @@ public final class InstallableModPackageActivationStore {
         // Validate the existing ancestor before creating State. Recursive creation
         // here could follow a pre-existing BedrockIOSMods symlink and redirect writes.
         let ancestor = directory.deletingLastPathComponent()
+        try rejectSymlink(at: ancestor)
+        try rejectSymlink(at: directory)
+        try rejectSymlink(at: fileURL)
         let ancestorValues = try ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
             throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
@@ -247,6 +252,12 @@ public final class InstallableModPackageActivationStore {
             throw error
         }
         return configuration
+    }
+
+    private func rejectSymlink(at url: URL) throws {
+        if (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+        }
     }
 
     private static func validate(_ configuration: InstallableModActivationConfiguration) throws {
