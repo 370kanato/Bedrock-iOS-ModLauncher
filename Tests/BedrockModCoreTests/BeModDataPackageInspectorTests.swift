@@ -19,6 +19,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         }
         let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
         let checksum = checksumOverride ?? digest
+        try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
         let manifest = """
         {
           "schemaVersion": 1,
@@ -30,7 +31,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
             "game": "minecraft-bedrock",
             "minecraftVersions": ["1.26.71"]
           },
-          "content": { "root": "Resources", "kind": "localization" },
+          "content": { "root": "Resources", "kind": "\(contentKind)" },
           "files": [
             { "path": "Resources/texts/en_US.lang", "sha256": "\(checksum)", "size": \(payload.count) }
           ]
@@ -254,6 +255,34 @@ final class BeModDataPackageInspectorTests: XCTestCase {
 
         XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
             XCTAssertEqual(error as? BeModDataPackageError, .unsupportedResourceType("Resources/unknown/payload.json"))
+        }
+    }
+
+
+    func testRejectsMalformedLocalizationPayload() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base, payload: Data("not a localization entry".utf8))
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .invalidResourcePayload("Resources/texts/en_US.lang"))
+        }
+    }
+
+    func testRejectsMalformedConfigurationJSON() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(
+            under: base,
+            payload: Data("{ invalid json".utf8),
+            contentKind: "configuration",
+            resourcePath: "Resources/config/settings.json"
+        )
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .invalidResourcePayload("Resources/config/settings.json"))
         }
     }
 
