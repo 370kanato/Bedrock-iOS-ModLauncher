@@ -866,7 +866,7 @@ public struct ModMenuView: View {
                 let package = try await Task.detached(priority: .userInitiated) {
                     try importer(url, consentedPermissions)
                 }.value
-                installedPackages = Self.sortedPackages(installedPackages.filter { $0.modID != package.modID } + [package])
+                installedPackages = Self.sortedPackages(installedPackages.filter { $0.id != package.id } + [package])
             } catch {
                 actionError = error.localizedDescription
             }
