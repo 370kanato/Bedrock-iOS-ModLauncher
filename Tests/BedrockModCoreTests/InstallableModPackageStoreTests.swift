@@ -131,6 +131,27 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: archive.path))
     }
 
+    func testRemovesAbandonedPrivateInstallDirectoriesDuringDiscovery() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let root = base.appendingPathComponent("BedrockIOSMods/Packages", isDirectory: true)
+        try fileManager.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let abandonedStaging = root.appendingPathComponent(".bemod-staging-crash", isDirectory: true)
+        let abandonedIncoming = root.appendingPathComponent(".incoming-crash", isDirectory: true)
+        let unrelatedHiddenDirectory = root.appendingPathComponent(".user-hidden", isDirectory: true)
+        for directory in [abandonedStaging, abandonedIncoming, unrelatedHiddenDirectory] {
+            try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
+        }
+
+        _ = try InstallableModPackageStore(rootURL: root, fileManager: fileManager).installedPackagesWithImportReport()
+
+        XCTAssertFalse(fileManager.fileExists(atPath: abandonedStaging.path))
+        XCTAssertFalse(fileManager.fileExists(atPath: abandonedIncoming.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: unrelatedHiddenDirectory.path))
+    }
+
     func testLeavesInvalidIncomingArchiveForInspection() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
