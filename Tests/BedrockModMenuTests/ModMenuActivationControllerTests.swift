@@ -82,6 +82,28 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: controller.activationOrderURL), previousOrder)
     }
 
+    func testIncompatibleOptionalDependencyIsNotReportedAsRequired() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "2.0.0")
+        let addon = ModManifest(
+            id: "org.example.addon",
+            name: "Addon",
+            version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: "<2.0.0", optional: true)]
+        )
+        let controller = makeController(
+            root: root,
+            manifests: [core.id: core, addon.id: addon],
+            embeddedIDs: [core.id, addon.id]
+        )
+
+        _ = try controller.setEnabled(true, for: addon.id)
+        XCTAssertEqual(try controller.loadRequiredDependencyIDs(), [])
+        XCTAssertEqual(try controller.loadEffectiveSelection(), [addon.id])
+    }
+
     private func makeController(
         root: URL,
         manifests: [String: ModManifest],
