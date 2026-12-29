@@ -10,7 +10,7 @@ public enum ModMenuPresentation {
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String>,
         onSelectionChange: ((String, Bool) throws -> Set<String>)?,
-        onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])? = nil,
+        onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
