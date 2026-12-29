@@ -412,7 +412,17 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - The user has now explicitly authorized build/test/CI use **only after all identified problems have been resolved**. This supersedes the earlier requirement for a separate blanket authorization, but it does not authorize premature validation while known source/architecture blockers remain.
 - Reconciled `.bedatapack` documentation with the implementation: Incoming auto-import is present in `BeModDataPackageStore.swift`; valid/duplicate archives move to Imported and invalid archives remain available in Incoming with an issue surfaced by the Mod Menu.
 - Added a content-kind-specific path/extension allowlist in `BeModDataPackageInspector`: localization is limited to `Resources/texts/*.lang`; configuration to `Resources/config/*.json`; resource/mixed packages to a fixed list of data asset directories/extensions. Added bounded structural checks for JSON object syntax, UTF-8 localization key/value lines, PNG/TGA headers, and Ogg page signatures. These are basic format checks, not full media decoding or verified Minecraft compatibility.
-- Added source regression cases for rejecting non-localization files, unknown resource directories, malformed localization lines, and malformed configuration JSON. Neither test has been executed.
+- Added source regression cases for rejecting non-localization files, unknown resource directories, malformed localization lines, malformed configuration JSON, and credential-bearing artifact URLs. Neither test has been executed.
 - Updated `docs/BEDATAPACK_FORMAT.md` to accurately distinguish source implementation from semantic validation, adapter, activation, and device evidence.
 - Still unresolved: WASM engine and actual sandbox/dispatch; Minecraft binary fingerprint and game adapter/APIs; complete updater trust-root/update-health integration; SDK/package-builder/mock-host/contract-test gaps; native runtime crash quarantine; full semantic validation of structured resource files and complete media decoding; all compiler/test/CI and device validation.
 - No compiler, test runner, Cargo build, GitHub Actions workflow, framework build, IPA packaging/signing, installation, or device validation has been run. The conditional authorization is not yet activated because the blockers above remain.
+
+
+## Release transport redirect audit (2026-12-29)
+
+- Static review found that checking `response.url` after `URLSession` completed was too late to prevent a cross-origin redirect request from already being sent.
+- Default release-feed and artifact downloaders now use an ephemeral URLSession with a redirect delegate that rejects cross-origin, port-changing, and HTTPS-downgrade redirects before following them. Existing post-response same-origin checks remain in place.
+- Caller-injected URLSession instances are explicitly documented as custom transports that must provide equivalent redirect enforcement. Default production construction is protected.
+- Artifact URLs containing user credentials or fragments are rejected before network access. A source regression case was added for credential-bearing URLs.
+- Source changes: release feed client `f24a9b8c03a95d454ac532dbede6a6bd5cb7f939`; downloader `958ada7b96eec759dae6dd19563d23e911a61b26`; regression source `df54771ccc0e2a495ce2dd04e9e008d0cc38a096` and CryptoKit guard `45ce155263512621abc0cf670924c0daa222de19`; update architecture documentation `fb268ad603fb78b010ec737c433f251bb8f135fd`.
+- No network integration test, compiler, unit test, CI, build, IPA, signing, installation, or device validation has been performed. Redirect enforcement still needs a dedicated transport integration test in the authorized validation phase.
