@@ -7,8 +7,8 @@
 - [x] SDK / CLI / manifest / .bemod / dependency / permission / diagnostics / mock hostを開発者向け基盤要件に追加
 - [x] Bootstrap failure snapshot API（MOD ID / failure stage / error code）とModMenu bridgeの実装を追加
 - [ ] failure snapshotをCIでビルド・テストし、実機でFailed表示と各失敗経路を検証
-- [x] ModMenuで依存MODを自動選択し、依存としてのみ必要なMODの個別OFF操作をロック表示（CI検証待ち）
-- [x] Activation設定の読み込み失敗をModMenu上に理由付きで表示（CI検証待ち）
+- [x] ModMenuで依存MODを自動選択し、依存としてのみ必要なMODの個別OFF操作をロック表示（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功・実機表示は別途確認）
+- [x] Activation設定の読み込み失敗をModMenu上に理由付きで表示（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功・実機表示は別途確認）
 - [x] Litematica風設計図MODの段階仕様を作成（.litematic import / material list / transform / world compare / ghost render / guided placement。実装は未着手）
 - [ ] manifest capability / permission宣言とruntime API availability・authorizationを接続
 - [ ] ABI / API領域ごとのversioning・capability discovery・threading contractを実装
@@ -59,12 +59,12 @@
 - [x] MOD manifest / パッケージ構造のドラフト
 - [x] Swift MOD Core（manifestモデル・検証・依存解決）
 - [x] 展開済み .bemod のmanifest / Framework構造検査器
-- [x] .bemod検査時にFrameworkBundleInspectorとarm64 Mach-O検査を統合（テスト未実行）
+- [x] .bemod検査時にFrameworkBundleInspectorとarm64 Mach-O検査を統合（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] ZIP central-directory metadata preflight
 - [x] ZIPFoundation 0.9.21の依存宣言
 - [x] ZIPFoundationアーカイブ読込・staging展開アダプターのソース追加
 - [x] raw ZIP central-directory scanner（暗号化・圧縮方式・multi-disk・ZIP64 sentinel・件数検査）
-- [x] ZIP local headerとcentral directoryのflag / method / filename / CRC / sizes整合性検査、data descriptor検査、local record overlap検査をO(n log n)で実施（テスト未実行）
+- [x] ZIP local headerとcentral directoryのflag / method / filename / CRC / sizes整合性検査、data descriptor検査、local record overlap検査をO(n log n)で実施（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] MOD archive 640 MiB、IPA archive 2 GiB / 50,000 entriesの上限設定
 - [x] case-folded implicit parent path collision検査
 - [x] symlinked package root拒否とテストソース追加（未実行）
@@ -73,15 +73,15 @@
 - [x] fat architecture tableとslice CPU type / subtypeの整合、重複architecture、slice overlap、FAT64 reserved field検査
 - [x] iOS Framework bundle Info.plist / Mach-O / install name / dependency inspectorのソース追加
 - [x] Framework path traversal / nested symlink拒否の強化とテスト追加（未実行）
-- [x] Framework bundle内のsymlink列挙が失敗した場合に検査を継続せずfail closed（テスト未実行）
-- [x] Framework Info.plist / executableの検査サイズ上限を追加し、oversized入力拒否テストを追加（テスト未実行）
+- [x] Framework bundle内のsymlink列挙が失敗した場合に検査を継続せずfail closed（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
+- [x] Framework Info.plist / executableの検査サイズ上限を追加し、oversized入力拒否テストを追加（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] iOS専用MOD runtimeとgame adapterの境界・安全ゲートを文書化（Minecraft hook未実装）
 - [x] iPhone-only IPA取得・注入候補（Decryptonite / BuildBox）の公開ソース有無・release hash・秘密情報リスクを監査（実機検証未実施）
 - [x] LC_SYMTAB nlist_64から定義済み外部symbolを検査
 - [x] dyld export trieからstrip済みFrameworkのexported symbolを検査
 - [x] BIModGetRegistrationのexport有無をFramework検査に統合
 - [x] symbol table / export trieの正常系・欠落系テストソースを追加（未実行）
-- [x] IPA ZIP構造・Info.plist・bundle ID・main executableの読み取り専用検査器を追加（テスト未実行）
+- [x] IPA ZIP構造・Info.plist・bundle ID・main executableの読み取り専用検査器を追加（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] IPA main executableのMH_EXECUTE / arm64検査を追加
 - [x] IPA main executableのLC_LOAD_DYLIB / LC_RPATH / LC_CODE_SIGNATURE blob metadata検査
 - [x] Mach-O load-command追加に必要なheader padding / encryptionのread-only preflight source追加（単体typecheck・合成実行済み）
@@ -92,22 +92,22 @@
 - [x] MOD activation configの永続化・ON/OFF API
 - [x] ModMenuの選択からmanifest依存を解決し、dependency-first `activation-order.txt` をApplication Supportへatomic保存
 - [x] Bootstrap constructorがuser activation-orderを優先読込（O_NOFOLLOW / regular file / 8 KiB / ID・重複・32件・embedded Framework検査、空ファイルは全MOD無効、欠落時のみIPA内load-orderへfallback）
-- [x] Swift/C共通のactivation-order format contractを追加し、Swift codecでUTF-8 / NUL / duplicate / 32件 / 8 KiBを検査、C parserもbounded readでNUL truncationを拒否（XCTest source未実行）
+- [x] Swift/C共通のactivation-order format contractを追加し、Swift codecでUTF-8 / NUL / duplicate / 32件 / 8 KiBを検査、C parserもbounded readでNUL truncationを拒否（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] 必須依存MODをOFFにできないようModMenu選択とeffective selectionを整合（テストソース追加・未実行）
 - [x] enabled MODとinstalled manifestsからembedded Frameworkのdependency-first runtime load planを作成
 - [x] signed IPA内のload-order.txtを検査するBootstrap load-order inspector（重複Framework ID / entry symbolも検証）
 - [x] C Bootstrap constructorのload-order自動起動・batch rollback・disable後の再enable source追加（iOS compile未確認）
-- [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・テスト未実行）
-- [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・テスト未実行）
+- [x] Embedded code signature SuperBlob / CodeDirectory metadata parser source追加（署名検証ではない・Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
+- [x] LC_CODE_SIGNATURE blob locatorとIPA main executable CodeDirectory metadata統合（署名検証ではない・Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [ ] ZIPFoundation依存を含むフルパッケージをビルド・テスト
 - [ ] 追加したMach-O / Framework / IPA inspectorテストを実行
-- [x] IPA inspectorにBootstrap LC_LOAD_DYLIB追加サイズ・全slice header padding・暗号化状態のread-only preflightを統合（テスト未実行）
+- [x] IPA inspectorにBootstrap LC_LOAD_DYLIB追加サイズ・全slice header padding・暗号化状態のread-only preflightを統合（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [ ] Mach-O patch preflight/editorが実際のMinecraft実行ファイルを正しく判定・編集できるか確認
 - [ ] IPAEmbeddedFrameworkInspector / IPAArchiveInspector統合テストを実行
 - [ ] MachOPatchReadinessInspector / MachOLoadCommandEditor / IPASigningPlanBuilder XCTestを実行
 - [ ] ModActivationStore / ModRuntimeLoadPlanBuilder XCTestを実行
 - [ ] ZIP malicious fixturesと実MODアーカイブのテスト
-- [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（テスト未実行）
+- [x] streaming SHA-256とChecksums/SHA256SUMSによるpackage-wide file hash検証ソース追加（Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [ ] IPAコード署名 / entitlements / Team IDの暗号学的・provisioning検査
 - [ ] SideSign/CodeSignKitのライセンス条件とiPhone上のbuild可否を解決（GPL/AGPL依存のため導入保留）
 - [x] CodeSignatureBlobInspectorを埋め込みFramework signature blobへ統合（暗号学的検証ではない）
@@ -115,10 +115,10 @@
 - [x] CFBundleベースのC Bootstrap / MOD callback loader初期ソース追加（iOS build・Framework packaging・実行未検証）
 - [x] Bootstrap constructorからのMOD実ロードをmain queueへ延期し、dyld constructor中の追加Framework loadを回避（iOS実機タイミング未検証）
 - [x] Bootstrap registryのLoad / DisableAll / LoadedCountをmain threadに限定し、header contractを明記（iOS SDK build未実施）
-- [x] 正規iOS Framework product typeのXcode project / shared scheme / umbrella headerを追加（source only、未ビルド）
+- [x] 正規iOS Framework product typeのXcode project / shared scheme / umbrella headerを追加（Xcode project単体のbuildは未実施。Framework CI buildは別経路で成功）
 - [ ] BedrockBootstrap.xcodeprojをApple toolchainでbuildし、正規Framework bundleのInfo.plist / Mach-O install name / public headersを検査
 - [ ] Bootstrapを正規Framework形式でMinecraftへ組み込み、Minecraft内で起動実証
-- [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。テスト未実行）
+- [x] MachOLoadCommandEditorの安全側ソース初期実装（LC_RPATH・header padding・暗号化slice事前検査。Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [ ] BuildBox 2.2.xの.deb injectionが正規Framework bundle・load-order resource・LC_LOAD_DYLIBを正しく扱うか、テストアプリで出力IPAを検査
 - [x] FairPlayed研究を調査（stock iPhone iOS 27.0.1の実績はあるが、標準pipelineはMac/Xcode必須のためiPhone単体条件には不適合）
 - [ ] 同梱MOD Frameworkのロードと登録API呼び出しを実証
@@ -130,7 +130,7 @@
 
 詳細: [SIGNING_BACKEND_AUDIT.md](SIGNING_BACKEND_AUDIT.md)、[BOOTSTRAP_AND_MOD_LOADER_SPEC.md](BOOTSTRAP_AND_MOD_LOADER_SPEC.md)、[MOD_PACKAGE_INSPECTION.md](MOD_PACKAGE_INSPECTION.md)、[ZIP_ARCHIVE_RESEARCH.md](ZIP_ARCHIVE_RESEARCH.md)、[ON_DEVICE_IPA_INJECTION_RESEARCH.md](ON_DEVICE_IPA_INJECTION_RESEARCH.md)。
 
-- [x] MOD manifestのtarget / loader / capability / signature metadataをpackage inspectorで検証（ソース追加・テスト未実行）
+- [x] MOD manifestのtarget / loader / capability / signature metadataをpackage inspectorで検証（ソース追加・Swift全テストはCI run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) で成功）
 - [x] Mach-O arm64実行ファイル / FrameworkのLC_UUIDをslice単位で抽出（テストソース追加・未実行）
 - [x] BootstrapのMODデータ領域をMOD IDごとに分離し、pthread mutex / onceと0700 permission checkを追加（C source only）
 - [x] ZIP preflightでsymlink archive URLとread時のfile size変化を拒否し、installerはサイズ制限付きのapp-private read-only temporary snapshotをpreflight / enumerate / extractで共用（テストソース追加・未実行）
@@ -140,8 +140,8 @@
 - [ ] ModActivationStoreと依存解決を接続し、選択MODのload-orderを出力
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
-- [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（build未実行）
-- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUI build未実行）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（SwiftPM CIでコンパイル・テスト済み。実機動作は未検証）
+- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUIを含むModMenu arm64 Framework CI build成功・実機操作は未検証）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
