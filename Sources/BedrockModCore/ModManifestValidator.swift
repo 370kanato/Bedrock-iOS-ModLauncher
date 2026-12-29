@@ -10,6 +10,8 @@ public enum ModManifestValidationError: Error, Equatable, CustomStringConvertibl
     case invalidDependency(String)
     case duplicateConflict(String)
     case selfConflict
+    case duplicatePermission(String)
+    case unknownPermission(String)
 
     public var description: String {
         switch self {
@@ -22,6 +24,8 @@ public enum ModManifestValidationError: Error, Equatable, CustomStringConvertibl
         case .invalidDependency(let id): return "Invalid dependency declaration: \(id)"
         case .duplicateConflict(let id): return "Duplicate conflict declaration: \(id)"
         case .selfConflict: return "MOD cannot conflict with itself"
+        case .duplicatePermission(let id): return "Duplicate permission request: \(id)"
+        case .unknownPermission(let id): return "Unknown permission request: \(id)"
         }
     }
 }
@@ -59,6 +63,16 @@ public enum ModManifestValidator {
             }
             guard dependencyIDs.insert(dependency.id).inserted else {
                 throw ModManifestValidationError.duplicateDependency(dependency.id)
+            }
+        }
+
+        var permissionIDs = Set<String>()
+        for permission in manifest.requestedPermissions {
+            guard ModPermissionID.all.contains(permission) else {
+                throw ModManifestValidationError.unknownPermission(permission)
+            }
+            guard permissionIDs.insert(permission).inserted else {
+                throw ModManifestValidationError.duplicatePermission(permission)
             }
         }
 
