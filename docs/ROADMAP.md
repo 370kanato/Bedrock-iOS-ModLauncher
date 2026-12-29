@@ -141,7 +141,10 @@
 - [ ] IPA再構築・再署名・再インストールが必要なことをUI上で明示
 - [ ] 実機でMOD選択変更→再構築→起動時反映を検証
 - [x] BedrockModMenu SwiftPM source slice（read-only SwiftUI list / Bootstrap registry bridge / snapshot tests source）を追加（SwiftPM CIでコンパイル・テスト済み。実機動作は未検証）
-- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUIを含むModMenu arm64 Framework CI build成功・実機操作は未検証）\n- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）\n- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む\n- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
+- [x] BedrockModMenuに次回起動用ON/OFFスイッチと保存エラー表示を追加（controller handler / test source追加、SwiftUIを含むModMenu arm64 Framework CI build成功・実機操作は未検証）
+- [x] Minecraft app containerのApplication Supportへ次回起動用MOD選択を保存するcontroller sourceと未同梱ID拒否testsを追加（Bootstrap側での設定読込・load-order反映は未実装）
+- [ ] IPA内蔵ModMenu dynamic Framework targetを作成・buildしMinecraft IPAへ組み込む
+- [ ] ゲーム内ModMenuはMinecraft UI/render/input連携方式が実証されてから実装
 - [ ] iOSネイティブUI
 - [ ] MOD導入・削除・有効化・無効化
 - [ ] 依存関係・競合・ゲームバージョン管理
