@@ -147,3 +147,14 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Custom package validation/store errors now expose their existing descriptions via `LocalizedError.errorDescription`. The localized witness declarations were re-fetched and corrected to sit on the intended error enums (not nested runtime/entry-kind enums).
 - Reviewed Settings controls: appearance, compact cards, identifier visibility, advanced diagnostics, removal confirmation, storage paths, manual rescan, reset, app/build metadata, and explicit unavailable runtime/update status. No fake update or WASM control was found in the reviewed section.
 - No runtime concurrency test, test suite, compiler check, build, CI, IPA, signing, installation, or device validation was performed.
+
+
+## Transaction-locked activation reconciliation (2026-12-29)
+
+- Found a race in the previous discovery flow: activation reconciliation consumed the package list captured before acquiring the coordinator transaction lock. A concurrent install between discovery and reconciliation could therefore be omitted from the stale snapshot and have its newly enabled reference removed.
+- Added a package-store identity scan that does not import Incoming files, and added a coordinator overload that re-reads installed package references while holding the transaction lock and package filesystem lock before reconciling activation.
+- Updated ModMenu discovery to use the transaction-locked fresh-store reconciliation path. This preserves the existing Incoming import ordering while preventing a stale scan snapshot from deactivating a concurrently installed package.
+- Added regression test source simulating Files-app package removal with stale activation and confirming reconciliation uses current store state without importing a pending Incoming archive. Test is unexecuted.
+- Stale staging cleanup is age-gated to directories whose modification time is older than 24 hours; fresh reserved staging directories are preserved to avoid deleting an active direct installer operation. Test source covers stale cleanup, unrelated hidden-directory preservation, and fresh staging preservation.
+- Source-only. No tests, compiler, build, CI, IPA, signing, install, or device validation.
+- Implementation head at this source review point: `c50d6d617012d56ce5cf2e45d7b7a109847ce2e1` (87 commits ahead, 0 behind base).
