@@ -187,4 +187,22 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
 
         XCTAssertThrowsError(try InstallableModPackageUpdateJournalStore(fileURL: link).load())
     }
+
+    func testRejectsDanglingJournalSymlinkOnLoadAndClear() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let missingTarget = base.appendingPathComponent("missing-journal.json")
+        let link = base.appendingPathComponent("journal.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: missingTarget)
+        let store = InstallableModPackageUpdateJournalStore(fileURL: link)
+
+        XCTAssertThrowsError(try store.load()) { error in
+            XCTAssertEqual(error as? InstallableModPackageUpdateJournalError, .unsafeJournalPath)
+        }
+        XCTAssertThrowsError(try store.clear()) { error in
+            XCTAssertEqual(error as? InstallableModPackageUpdateJournalError, .unsafeJournalPath)
+        }
+    }
+
 }
