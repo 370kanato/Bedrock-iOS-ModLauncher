@@ -390,3 +390,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Updated `docs/WASM_RUNTIME_DECISION.md` with exact source-level constraints and a stricter integration gate. Recommended build configuration is an isolated Rust staticlib with exact dependency pin, lockfile and toolchain pin; default features disabled; explicit minimal features and portable dispatch; no WASI; strict parser limits; fuel, stack, recursion, per-instance and host aggregate budgets; typed import allowlist; opaque C ABI.
 - Important safety clarification: Wasmi fuel can deterministically stop guest instruction execution, but cannot preempt an indefinitely blocked or unbounded host callback. The current 1-second wall-clock field is diagnostic/soft only. Host callbacks must be bounded and cancellation must occur between calls; never block the game/UI thread.
 - No Rust dependency, Cargo project, bridge, Package.swift linkage, compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed. The existing host-policy file remains authorization scaffolding only; .bemod WASM remains non-executable.
+
+## .bedatapack Incoming folder integration (2026-12-29)
+
+- Added source-level automatic discovery/import of `.bedatapack` files from the shared Files-visible `Documents/BedrockIOSMods/Incoming` folder. Successful and duplicate packages move to `Imported`; invalid archives remain in `Incoming` and their issue is included in the existing Mod Menu incoming-issue presentation.
+- The scanner uses the MOD package store's shared Incoming lock. Lock ordering was reviewed and corrected so it does not wait for the Incoming lock while holding the data package filesystem lock; each install acquires the filesystem lock only after the shared scan lock is held, matching the MOD scanner's ordering.
+- Added source test cases for successful import/archive move, invalid archive retention/reporting, and duplicate package preservation/archive move. Tests remain unexecuted.
+- The workflow's manual Swift source list needs no new entry because the implementation extends the already-listed `BeModDataPackageStore.swift`; no new source file was added.
+- Data package activation/resource allowlist/Bedrock adapter remain missing. This change does not apply data assets in Minecraft.
+- No compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed.
