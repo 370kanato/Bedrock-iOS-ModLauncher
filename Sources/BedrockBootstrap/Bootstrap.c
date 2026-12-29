@@ -809,10 +809,19 @@ static void bi_load_startup_mods(void) {
                 valid = false;
                 break;
             }
+            bool duplicate_id = false;
             for (uint32_t index = 0; index < mod_count; index++) {
-                if (strcmp(mod_ids[index], line) == 0) valid = false;
+                if (strcmp(mod_ids[index], line) == 0) {
+                    duplicate_id = true;
+                    break;
+                }
             }
-            if (!valid) break;
+            if (duplicate_id) {
+                bi_record_failure(line, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
+                bi_host_log(&g_host_context, 0, "Duplicate MOD identifier in activation order");
+                valid = false;
+                break;
+            }
 
             CFURLRef framework_url = NULL;
             if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
