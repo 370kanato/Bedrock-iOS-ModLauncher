@@ -72,3 +72,8 @@ See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated st
 ## BeMod data-only package boundary
 
 The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as Java datapack or native Bedrock add-on compatibility. Source now includes bounded ZIP inspection/extraction, strict manifest/file-set validation, SHA-256 verification, and a host CLI report. There is still no managed data-package store, activation path, resource-type adapter, or verified Minecraft asset application. See [BEDATAPACK_FORMAT.md](BEDATAPACK_FORMAT.md).
+
+
+## Data package storage status
+
+`BeModDataPackageStore` now provides validated install/list/remove under the app-owned `Documents/BedrockIOSMods/DataPackages/<id>/<version>` hierarchy. It stages on the same managed filesystem, serializes operations, preserves already-installed versions on duplicate rejection, and cleans stale private staging directories. It is not yet wired to the Mod Menu or Files picker; no activation or Minecraft resource adapter exists.
