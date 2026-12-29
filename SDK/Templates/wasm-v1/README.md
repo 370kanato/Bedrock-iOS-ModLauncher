@@ -12,11 +12,8 @@ This is a source project for the initial BeMod Wasmi ABI v1 prototype.
 Run `./build.sh`. The output is written to `dist/mod.wasm`.
 
 The module intentionally imports nothing. It exports only
-`bemod_on_start` and `bemod_on_stop`, each with signature `() -> i32`.
-The current Rust runtime bridge only calls no-argument/no-result exports, so
-these starter exports must be adapted to `() -> ()` before execution. This
-template documents the package direction but is not yet a directly loadable
-.bemod package.
+`bemod_on_start` and `bemod_on_stop`, each with signature `() -> ()`. This template is not yet a directly
+loadable .bemod package.
 
 ## Mock Host
 
