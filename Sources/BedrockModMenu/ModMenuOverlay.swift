@@ -182,7 +182,17 @@ private final class ModMenuOverlayController: NSObject {
                 // Discovery may import Incoming archives and update activation state,
                 // so read enablement only after discovery has completed.
                 let packages = try store.installedPackages()
-                let enabled = Set(try activationStore.load().enabledPackages)
+                let installedReferences = Set(packages.map {
+                    InstallableModPackageReference(
+                        modID: $0.manifest.id,
+                        version: $0.manifest.version
+                    )
+                })
+                // Files may have removed, moved or changed a package since the
+                // previous launch. Keep desired activation only for packages
+                // that passed a fresh on-disk inspection.
+                let activation = try activationStore.reconcileInstalledPackages(installedReferences)
+                let enabled = Set(activation.enabledPackages)
                 return packages.map { package in
                     let reference = InstallableModPackageReference(
                         modID: package.manifest.id,
