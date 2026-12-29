@@ -123,4 +123,20 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
         ))
         #endif
     }
+
+    func testRejectsOversizedSignatureBeforeBase64Decoding() {
+        let envelope = BeModSignedReleaseEnvelope(
+            keyID: "release-2026",
+            payloadBase64: "e30=",
+            signatureBase64: String(repeating: "A", count: 1024 * 1024)
+        )
+        XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
+            envelope: envelope,
+            trustedPublicKeys: [:],
+            minimumSequence: 0
+        )) { error in
+            XCTAssertEqual(error as? BeModReleaseVerificationError, .invalidSignature)
+        }
+    }
+
 }
