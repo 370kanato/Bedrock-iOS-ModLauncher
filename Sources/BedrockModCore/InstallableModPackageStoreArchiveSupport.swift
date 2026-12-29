@@ -9,7 +9,7 @@ public extension InstallableModPackageStore {
     /// pipeline protects both transaction planning and installation.
     func inspectArchive( at archiveURL: URL) throws -> InstallableModManifest {
         let parent = fileManager.temporaryDirectory.appendingPathComponent(
-            ".bemod-preview-\\(UUID().uuidString)", isDirectory: true
+            ".bemod-preview-\(UUID().uuidString)", isDirectory: true
         )
         try fileManager.createDirectory(at: parent, withIntermediateDirectories: false)
         defer { try? fileManager.removeItem(at: parent) }
