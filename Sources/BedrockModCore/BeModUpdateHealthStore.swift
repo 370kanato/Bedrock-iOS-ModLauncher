@@ -70,7 +70,8 @@ public final class BeModUpdateHealthStore {
     ) throws -> BeModUpdateHealthRecord {
         try Self.lock.synchronized {
             var file = try loadUnlocked()
-            if file.record?.status == .pending {
+            if let status = file.record?.status,
+               status == .pending || status == .rollbackRequired {
                 throw BeModUpdateHealthError.updateAlreadyPending
             }
             guard Self.validIdentifier(componentID),
@@ -129,8 +130,10 @@ public final class BeModUpdateHealthStore {
             guard var record = file.record, record.transactionID == transactionID else {
                 throw BeModUpdateHealthError.noPendingUpdate
             }
-            guard record.status == .pending,
-                  stableCode.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil else {
+            guard record.status == .pending else {
+                throw BeModUpdateHealthError.invalidTransition
+            }
+            guard stableCode.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil else {
                 throw BeModUpdateHealthError.invalidFailureCode
             }
             record.status = .rollbackRequired
@@ -236,7 +239,8 @@ public final class BeModUpdateHealthStore {
                   BeModVersion(record.candidateVersion) != nil,
                   record.successfulChecks.count <= Self.requiredChecks.count,
                   record.status != .healthy || Self.requiredChecks.isSubset(of: record.successfulChecks),
-                  (record.status == .rollbackRequired) == (record.failureCode != nil) else {
+                  (record.status == .rollbackRequired || record.status == .rolledBack) == (record.failureCode != nil),
+                  record.failureCode == nil || record.failureCode!.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil else {
                 throw BeModUpdateHealthError.corruptStore
             }
         }
