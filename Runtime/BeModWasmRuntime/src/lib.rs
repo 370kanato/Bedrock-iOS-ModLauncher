@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice;
 use std::str;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use wasmi::{Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
@@ -31,6 +31,8 @@ const MAX_FUEL: u64 = 100_000_000;
 const MAX_STACK_BYTES: usize = 1024 * 1024;
 const MAX_EXPORT_NAME_BYTES: usize = 96;
 const MAX_INSTANCES: usize = 16;
+const MAX_AGGREGATE_MEMORY_BYTES: usize = 512 * 1024 * 1024;
+const MAX_AGGREGATE_MODULE_BYTES: usize = 64 * 1024 * 1024;
 
 struct RuntimeInstance {
     _engine: Engine,
@@ -38,9 +40,65 @@ struct RuntimeInstance {
     instance: Instance,
     fuel_per_call: u64,
     cancelled: AtomicBool,
+    reserved_memory_bytes: usize,
+    reserved_module_bytes: usize,
+}
+
+impl Drop for RuntimeInstance {
+    fn drop(&mut self) {
+        RESERVED_MEMORY_BYTES.fetch_sub(self.reserved_memory_bytes, Ordering::AcqRel);
+        RESERVED_MODULE_BYTES.fetch_sub(self.reserved_module_bytes, Ordering::AcqRel);
+    }
+}
+
+struct ResourceReservation {
+    memory_bytes: usize,
+    module_bytes: usize,
+    committed: bool,
+}
+
+impl ResourceReservation {
+    fn acquire(memory_bytes: usize, module_bytes: usize) -> Option<Self> {
+        if !reserve(&RESERVED_MEMORY_BYTES, memory_bytes, MAX_AGGREGATE_MEMORY_BYTES) {
+            return None;
+        }
+        if !reserve(&RESERVED_MODULE_BYTES, module_bytes, MAX_AGGREGATE_MODULE_BYTES) {
+            RESERVED_MEMORY_BYTES.fetch_sub(memory_bytes, Ordering::AcqRel);
+            return None;
+        }
+        Some(Self { memory_bytes, module_bytes, committed: false })
+    }
+
+    fn commit(mut self) -> (usize, usize) {
+        self.committed = true;
+        (self.memory_bytes, self.module_bytes)
+    }
+}
+
+impl Drop for ResourceReservation {
+    fn drop(&mut self) {
+        if !self.committed {
+            RESERVED_MEMORY_BYTES.fetch_sub(self.memory_bytes, Ordering::AcqRel);
+            RESERVED_MODULE_BYTES.fetch_sub(self.module_bytes, Ordering::AcqRel);
+        }
+    }
+}
+
+fn reserve(counter: &AtomicUsize, amount: usize, maximum: usize) -> bool {
+    let mut current = counter.load(Ordering::Acquire);
+    loop {
+        let Some(next) = current.checked_add(amount) else { return false; };
+        if next > maximum { return false; }
+        match counter.compare_exchange_weak(current, next, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => return true,
+            Err(observed) => current = observed,
+        }
+    }
 }
 
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
+static RESERVED_MEMORY_BYTES: AtomicUsize = AtomicUsize::new(0);
+static RESERVED_MODULE_BYTES: AtomicUsize = AtomicUsize::new(0);
 static INSTANCES: OnceLock<Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>>> = OnceLock::new();
 
 fn instances() -> &'static Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>> {
@@ -98,6 +156,10 @@ fn create_inner(
         return STATUS_INVALID_ARGUMENT;
     }
 
+    let reservation = match ResourceReservation::acquire(memory_limit, wasm_len) {
+        Some(reservation) => reservation,
+        None => return STATUS_RESOURCE_LIMIT,
+    };
     // Copy caller-owned bytes before parsing; no borrowed FFI buffer escapes this call.
     let wasm = unsafe { slice::from_raw_parts(wasm_ptr, wasm_len) }.to_vec();
     let engine = make_engine();
@@ -131,12 +193,15 @@ fn create_inner(
         Some(handle) => handle,
         None => return STATUS_INTERNAL,
     };
+    let (reserved_memory_bytes, reserved_module_bytes) = reservation.commit();
     let runtime = RuntimeInstance {
         _engine: engine,
         store,
         instance,
         fuel_per_call,
         cancelled: AtomicBool::new(false),
+        reserved_memory_bytes,
+        reserved_module_bytes,
     };
     let mut map = lock_unpoisoned(instances());
     if map.len() >= MAX_INSTANCES {
@@ -153,7 +218,7 @@ pub extern "C" fn bemod_runtime_abi_version() -> u32 {
 }
 
 /// Creates an isolated instance from a copied Wasm binary.
-/// Per-memory limits are enforced here; aggregate process limits remain host-owned.
+/// Per-memory, aggregate reserved-memory, and aggregate compiled-module byte limits are enforced here.
 #[no_mangle]
 pub extern "C" fn bemod_instance_create(
     wasm_ptr: *const u8,
