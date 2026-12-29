@@ -1,5 +1,25 @@
 import Foundation
 
+public struct IncomingModArchiveIssue: Equatable, Sendable {
+    public let fileName: String
+    public let reason: String
+
+    public init(fileName: String, reason: String) {
+        self.fileName = fileName
+        self.reason = reason
+    }
+}
+
+public struct InstallableModPackageScanResult: Equatable, Sendable {
+    public let packages: [InstalledModPackage]
+    public let incomingIssues: [IncomingModArchiveIssue]
+
+    public init(packages: [InstalledModPackage], incomingIssues: [IncomingModArchiveIssue]) {
+        self.packages = packages
+        self.incomingIssues = incomingIssues
+    }
+}
+
 public struct InstalledModPackage: Equatable, Sendable {
     public let manifest: InstallableModManifest
     public let packageURL: URL
@@ -58,11 +78,15 @@ public final class InstallableModPackageStore {
     /// Returns valid installed packages. Incoming .bemod files are imported first.
     /// Invalid archives are left in Incoming for the user to inspect or remove.
     public func installedPackages() throws -> [InstalledModPackage] {
+        try installedPackagesWithImportReport().packages
+    }
+
+    public func installedPackagesWithImportReport() throws -> InstallableModPackageScanResult {
         try withExclusiveAccess { try prepareRoot() }
         // Do not hold filesystemLock while importing: the coordinator acquires
         // its transaction lock before entering withExclusiveAccess.
-        importIncomingArchivesBestEffort()
-        return try withExclusiveAccess {
+        let incomingIssues = importIncomingArchivesBestEffort()
+        let packages = try withExclusiveAccess {
             let ids = try fileManager.contentsOfDirectory(
                 at: rootURL,
                 includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
@@ -94,6 +118,7 @@ public final class InstallableModPackageStore {
                 return $0.manifest.id < $1.manifest.id
             }
         }
+        return InstallableModPackageScanResult(packages: packages, incomingIssues: incomingIssues)
     }
 
     /// Removes one exact package version after re-validating its manifest and path.
@@ -143,7 +168,7 @@ public final class InstallableModPackageStore {
     /// Imports regular .bemod/.zip files dropped into the shared Incoming folder.
     /// Successful and duplicate archives are moved to Imported; invalid archives remain
     /// in Incoming so a failed package is never silently discarded.
-    private func importIncomingArchivesBestEffort() {
+    private func importIncomingArchivesBestEffort() -> [IncomingModArchiveIssue] {
         Self.incomingImportLock.lock()
         defer { Self.incomingImportLock.unlock() }
 
@@ -154,16 +179,26 @@ public final class InstallableModPackageStore {
                 at: incoming,
                 includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
                 options: [.skipsHiddenFiles]
-              ) else { return }
+              ) else { return [] }
 
         let imported = sharedRoot.appendingPathComponent("Imported", isDirectory: true)
-        do { try createSafeDirectory(imported) } catch { return }
+        do { try createSafeDirectory(imported) } catch {
+            return files.compactMap { url in
+                let ext = url.pathExtension.lowercased()
+                guard ext == "bemod" || ext == "zip" else { return nil }
+                return IncomingModArchiveIssue(fileName: url.lastPathComponent, reason: error.localizedDescription)
+            }
+        }
 
+        var issues: [IncomingModArchiveIssue] = []
         for archiveURL in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
             let ext = archiveURL.pathExtension.lowercased()
-            guard ext == "bemod" || ext == "zip",
-                  let values = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
-                  values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+            guard ext == "bemod" || ext == "zip" else { continue }
+            guard let values = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else {
+                issues.append(IncomingModArchiveIssue(fileName: archiveURL.lastPathComponent, reason: "Not a regular file or the file is a symbolic link."))
+                continue
+            }
 
             do {
                 let stateRoot = sharedRoot.appendingPathComponent("State", isDirectory: true)
@@ -184,9 +219,10 @@ public final class InstallableModPackageStore {
                 try? moveImportedArchive(archiveURL, into: imported)
             } catch {
                 // Keep invalid/unsupported archives in Incoming for user inspection.
-                continue
+                issues.append(IncomingModArchiveIssue(fileName: archiveURL.lastPathComponent, reason: error.localizedDescription))
             }
         }
+        return issues
     }
 
     private func moveImportedArchive(_ source: URL, into directory: URL) throws {
