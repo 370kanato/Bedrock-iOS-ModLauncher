@@ -15,6 +15,31 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         XCTAssertFalse(try store.isEnabled(modID: "org.example.mod", version: "1.2.0"))
     }
 
+    func testEnablingNewVersionReplacesPreviousVersionForSameMOD() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("packages.json"))
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        _ = try store.replaceEnabledPackages([previous])
+
+        let updated = try store.setEnabled(true, modID: "org.example.mod", version: "2.0.0")
+
+        XCTAssertEqual(updated.enabledPackages, [
+            .init(modID: "org.example.mod", version: "2.0.0")
+        ])
+    }
+
+    func testRejectsTwoEnabledVersionsOfSameMOD() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("packages.json"))
+
+        XCTAssertThrowsError(try store.replaceEnabledPackages([
+            .init(modID: "org.example.mod", version: "1.0.0"),
+            .init(modID: "org.example.mod", version: "2.0.0")
+        ]))
+    }
+
     func testPersistsAndSortsEnabledPackages() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
