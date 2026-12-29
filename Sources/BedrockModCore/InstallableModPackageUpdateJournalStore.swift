@@ -9,17 +9,22 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
     public let transactionID: UUID
     public let installedPackage: InstallableModPackageReference
     public let previousEnabledPackages: [InstallableModPackageReference]
-    public var phase: Phase
+    /// True when the exact package version existed before the transaction began.
+    /// Recovery must never delete a package it did not create.
+    public let packageExistedBeforeTransaction: Bool
+    public var phase
 
     public init(
         transactionID: UUID = UUID(),
         installedPackage: InstallableModPackageReference,
         previousEnabledPackages: [InstallableModPackageReference],
+        packageExistedBeforeTransaction: Bool = false,
         phase: Phase = .activationPending
     ) {
         self.transactionID = transactionID
         self.installedPackage = installedPackage
         self.previousEnabledPackages = previousEnabledPackages
+        self.packageExistedBeforeTransaction = packageExistedBeforeTransaction
         self.phase = phase
     }
 }
@@ -108,7 +113,8 @@ public final class InstallableModPackageUpdateJournalStore {
             // Restore the previous known state instead of retaining a dangling reference.
             _ = try activationStore.replaceEnabledPackages(record.previousEnabledPackages)
         }
-        if record.phase == .activationPending, isInstalled {
+        if record.phase == .activationPending, isInstalled,
+           !record.packageExistedBeforeTransaction {
             try packageStore.remove(
                 modID: record.installedPackage.modID,
                 version: record.installedPackage.version
