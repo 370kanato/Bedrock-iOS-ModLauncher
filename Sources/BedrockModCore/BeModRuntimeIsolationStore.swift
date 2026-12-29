@@ -188,8 +188,9 @@ public final class BeModRuntimeIsolationStore {
         }
     }
 
-    /// Resource exhaustion and Wasm traps quarantine immediately. Other attributable,
-    /// non-transient failures quarantine after three events in the rolling ten-minute window.
+    /// Resource exhaustion and host-integrity failures quarantine immediately.
+    /// Attributable Wasm traps and lifecycle timeouts quarantine after three events
+    /// in the rolling ten-minute window.
     /// Transient host service failures are recorded but do not count toward quarantine.
     @discardableResult
     public func recordFailure(
