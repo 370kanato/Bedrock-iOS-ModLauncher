@@ -278,9 +278,10 @@ public enum BeModDataPackageInspector {
         switch fileExtension {
         case "json":
             let data = try Data(contentsOf: url, options: [.mappedIfSafe])
-            guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
+            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 throw BeModDataPackageError.invalidResourcePayload(relativePath)
             }
+            try validateJSONResource(object, relativePath: relativePath)
         case "lang":
             guard let text = try? String(contentsOf: url, encoding: .utf8),
                   !text.contains("\0") else {
@@ -329,6 +330,46 @@ public enum BeModDataPackageInspector {
             }
         default:
             throw BeModDataPackageError.invalidResourcePayload(relativePath)
+        }
+    }
+
+    /// Validates Bedrock resource-document envelopes without pretending to
+    /// implement the full, build-specific Bedrock schema. Full semantic validation
+    /// remains the responsibility of a matching Minecraft resource adapter.
+    private static func validateJSONResource(_ object: [String: Any], relativePath: String) throws {
+        let components = relativePath.split(separator: "/")
+        guard components.count >= 3 else {
+            throw BeModDataPackageError.invalidResourcePayload(relativePath)
+        }
+        let directory = String(components[1])
+        if directory == "config" || directory == "ui" { return }
+
+        let requiredRootKeys: [String: String] = [
+            "models": "minecraft:geometry",
+            "animations": "animations",
+            "animation_controllers": "animation_controllers",
+            "attachables": "minecraft:attachable",
+            "entity": "minecraft:entity",
+            "fogs": "minecraft:fog_settings",
+            "materials": "materials",
+            "particles": "particle_effect",
+            "render_controllers": "render_controllers"
+        ]
+        guard let rootKey = requiredRootKeys[directory],
+              let formatVersion = object["format_version"] as? String,
+              !formatVersion.isEmpty, formatVersion.utf8.count <= 32,
+              object[rootKey] != nil else {
+            throw BeModDataPackageError.invalidResourcePayload(relativePath)
+        }
+        switch directory {
+        case "models":
+            guard object[rootKey] is [[String: Any]] else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+        default:
+            guard object[rootKey] is [String: Any] else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
         }
     }
 
