@@ -52,7 +52,7 @@ public struct BeModArtifactDownloader {
         guard artifact.url.scheme?.lowercased() == "https", artifact.url.host != nil,
               artifact.size > 0, artifact.size <= 512 * 1024 * 1024,
               artifact.sha256.count == 64,
-              artifact.sha256.allSatisfy({ $0.isHexDigit }) else {
+              artifact.sha256.allSatisfy({ $0.isHexDigit }),\n              ["bemod", "zip", "ipa"].contains(artifact.format) else {
             throw BeModArtifactDownloadError.invalidArtifactURL
         }
         let directory = stagingDirectory.standardizedFileURL
