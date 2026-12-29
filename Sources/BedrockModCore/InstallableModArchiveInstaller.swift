@@ -2,7 +2,6 @@ import Foundation
 import ZIPFoundation
 
 public enum InstallableModArchiveInstallError: Error, LocalizedError, Equatable, CustomStringConvertible {
-    public var errorDescription: String? { description }
     case unreadableArchive
     case destinationAlreadyExists
     case destinationMustBeDirectory
@@ -16,6 +15,7 @@ public enum InstallableModArchiveInstallError: Error, LocalizedError, Equatable,
         case .invalidArchiveMetadata: return "The MOD archive contains unsupported or invalid ZIP metadata"
         }
     }
+    public var errorDescription: String? { description }
 }
 
 /// Installs v2 WASM/resource packages into a caller-selected app-owned directory.
