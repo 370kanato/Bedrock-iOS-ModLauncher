@@ -23,76 +23,6 @@ public enum ModResolutionError: Error, Equatable, CustomStringConvertible {
     }
 }
 
-private struct SemanticVersion: Comparable {
-    let major: Int
-    let minor: Int
-    let patch: Int
-
-    init?(_ string: String) {
-        let parts = string.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts.count == 3,
-              parts.allSatisfy({ !$0.isEmpty && $0.allSatisfy(\.isNumber) }),
-              let major = Int(parts[0]), let minor = Int(parts[1]), let patch = Int(parts[2]) else {
-            return nil
-        }
-        self.major = major
-        self.minor = minor
-        self.patch = patch
-    }
-
-    static func < (lhs: Self, rhs: Self) -> Bool {
-        (lhs.major, lhs.minor, lhs.patch) < (rhs.major, rhs.minor, rhs.patch)
-    }
-}
-
-private struct VersionRequirement {
-    let clauses: [(operator: String, version: SemanticVersion)]
-
-    init?(_ expression: String) {
-        let rawClauses = expression.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
-        guard !rawClauses.isEmpty else { return nil }
-        var parsed: [(String, SemanticVersion)] = []
-        for raw in rawClauses {
-            let op: String
-            let value: String
-            if raw.hasPrefix(">=") || raw.hasPrefix("<=") {
-                op = String(raw.prefix(2)); value = String(raw.dropFirst(2))
-            } else if raw.hasPrefix(">") || raw.hasPrefix("<") || raw.hasPrefix("^") || raw.hasPrefix("~") {
-                op = String(raw.prefix(1)); value = String(raw.dropFirst())
-            } else {
-                op = "="; value = raw
-            }
-            guard let version = SemanticVersion(value.trimmingCharacters(in: .whitespaces)) else { return nil }
-            parsed.append((op, version))
-        }
-        clauses = parsed
-    }
-
-    func contains(_ candidate: SemanticVersion) -> Bool {
-        clauses.allSatisfy { clause in
-            let v = clause.version
-            switch clause.operator {
-            case "=": return candidate == v
-            case ">": return candidate > v
-            case ">=": return candidate >= v
-            case "<": return candidate < v
-            case "<=": return candidate <= v
-            case "^":
-                if v.major > 0 {
-                    return candidate.major == v.major && candidate >= v
-                } else if v.minor > 0 {
-                    return candidate.major == 0 && candidate.minor == v.minor && candidate >= v
-                } else {
-                    return candidate.major == 0 && candidate.minor == 0 && candidate.patch == v.patch
-                }
-            case "~":
-                return candidate.major == v.major && candidate.minor == v.minor && candidate >= v
-            default: return false
-            }
-        }
-    }
-}
-
 /// Deterministic dependency resolver. Dependencies are included automatically;
 /// optional dependencies are included only when present in the supplied catalog.
 /// Output is dependency-first and safe to reverse for teardown.
@@ -117,7 +47,7 @@ public enum ModDependencyResolver {
                 throw ModResolutionError.dependencyCycle(Array(visiting[start...]) + [id])
             }
             guard let manifest = manifests[id] else { throw ModResolutionError.missingMod(id) }
-            guard SemanticVersion(manifest.version) != nil else {
+            guard BeModVersion(manifest.version) != nil else {
                 throw ModResolutionError.invalidVersion(modID: id, value: manifest.version)
             }
 
@@ -127,8 +57,8 @@ public enum ModDependencyResolver {
                     if dependency.optional { continue }
                     throw ModResolutionError.missingDependency(modID: id, dependencyID: dependency.id)
                 }
-                guard let requirement = VersionRequirement(dependency.version),
-                      let dependencyVersion = SemanticVersion(dependencyManifest.version),
+                guard let requirement = try? BeModVersionRequirement(dependency.version),
+                      let dependencyVersion = BeModVersion(dependencyManifest.version),
                       requirement.contains(dependencyVersion) else {
                     throw ModResolutionError.incompatibleDependency(
                         modID: id, dependencyID: dependency.id,
