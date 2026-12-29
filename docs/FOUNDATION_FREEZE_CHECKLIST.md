@@ -289,7 +289,8 @@
 - [x] Add strict schema-v1 extracted-directory validation, bounded ZIP central-directory preflight, staged extraction, exact manifest/file-set checks, SHA-256 verification, and executable/symlink/path-collision rejection.
 - [x] Add a validated local data package store with versioned paths, duplicate protection, list/remove, and stale staging cleanup.
 - [x] Add host CLI inspection and Mod Menu Files-picker import/list/remove with a DATA ONLY state and Settings path display.
-- [ ] Add Incoming-folder auto-import, resource-type allowlist/semantic validation, data-package activation, and a verified Minecraft Bedrock resource adapter.
+- [x] Add shared Files-visible Incoming-folder `.bedatapack` import with a shared archive-scan lock, regular-file/symlink checks, validated install, duplicate handling, Imported archival, and invalid-file retention; surface scan issues in Mod Menu.
+- [ ] Add resource-type allowlist/semantic validation, data-package activation, and a verified Minecraft Bedrock resource adapter.
 - [ ] Verify Files visibility, import/remove, recovery, and actual resource application on the installed iPhone.
 - Source tests are added but not executed. These checkmarks indicate source implementation only; they do not close a freeze gate. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run.
 
@@ -304,3 +305,13 @@
 - [ ] Add source tests for malformed imports/modules, fuel exhaustion, stack/recursion, memory/table/instance caps, aggregate budget, and repeated create/destroy.
 - [ ] Obtain explicit user authorization before any Rust/Swift compilation, tests, CI, iOS static-library build, or device validation.
 - This section records source research only. No Rust dependency or bridge is integrated; .bemod WASM remains inert and all execution-related freeze gates remain open.
+
+
+## .bedatapack Incoming folder source integration (2026-12-29)
+
+- [x] Scan the shared `Documents/BedrockIOSMods/Incoming` folder for `.bedatapack` files during Mod Menu package discovery.
+- [x] Reuse the MOD package store's shared Incoming scan lock and preserve lock ordering: release the data-store filesystem lock before waiting for the Incoming lock; acquire filesystem access only inside each validated install.
+- [x] Validate regular-file/non-symlink status, install through the existing bounded ZIP preflight + manifest/file-set/hash validation pipeline, move successful and duplicate archives to `Imported`, and leave invalid files in `Incoming` with a surfaced issue.
+- [x] Add source regression cases for successful import, invalid-file retention, and duplicate preservation.
+- [ ] Execute the tests and verify Files-provider behavior only after explicit user authorization.
+- Incoming integration is source-only; no test, compiler, CI, IPA, signing, install, or device validation was run. Data packages remain stored only and are not applied to Minecraft.
