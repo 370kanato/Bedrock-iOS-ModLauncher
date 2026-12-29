@@ -124,6 +124,13 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
         let installed = try packageStore.install(archiveAt: archive)
         _ = try activationStore.setEnabled(true, modID: installed.manifest.id, version: installed.manifest.version)
+        let reconciledWhilePresent = try InstallableModPackageUpdateCoordinator.reconcileActivation(
+            packageStore: packageStore,
+            activationStore: activationStore
+        )
+        XCTAssertTrue(reconciledWhilePresent.enabledPackages.contains(
+            .init(modID: installed.manifest.id, version: installed.manifest.version)
+        ))
 
         // Simulate an external Files-app removal that did not update activation state.
         try packageStore.remove(modID: installed.manifest.id, version: installed.manifest.version)
