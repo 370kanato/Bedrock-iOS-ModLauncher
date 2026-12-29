@@ -57,6 +57,15 @@ public final class BeModUpdateHealthStore {
         self.fileURL = fileURL.standardizedFileURL
     }
 
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return support
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("update-health.json", isDirectory: false)
+    }
+
     public func current() throws -> BeModUpdateHealthRecord? {
         try Self.lock.withBeModUpdateHealthLock { try loadUnlocked().record }
     }
