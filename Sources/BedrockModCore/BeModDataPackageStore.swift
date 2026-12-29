@@ -106,6 +106,78 @@ public final class BeModDataPackageStore {
         )
     }
 
+    /// Imports validated .bedatapack files from the shared Files-visible Incoming folder.
+    /// Invalid files remain in Incoming; successful and duplicate files move to Imported.
+    public func importIncomingArchivesBestEffort() throws -> [IncomingModArchiveIssue] {
+        Self.filesystemLock.lock()
+        defer { Self.filesystemLock.unlock() }
+        try prepareRoot()
+        Self.incomingImportLock.lock()
+        defer { Self.incomingImportLock.unlock() }
+
+        let sharedRoot = rootURL.deletingLastPathComponent()
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        guard isSafeDirectory(incoming),
+              let files = try? fileManager.contentsOfDirectory(
+                at: incoming,
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+              ) else { return [] }
+
+        let imported = sharedRoot.appendingPathComponent("Imported", isDirectory: true)
+        do {
+            try createSafeDirectory(imported)
+        } catch {
+            return files.compactMap { url in
+                guard url.pathExtension.lowercased() == "bedatapack" else { return nil }
+                return IncomingModArchiveIssue(fileName: url.lastPathComponent, reason: error.localizedDescription)
+            }
+        }
+
+        var issues: [IncomingModArchiveIssue] = []
+        for archiveURL in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            guard archiveURL.pathExtension.lowercased() == "bedatapack" else { continue }
+            guard let values = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else {
+                issues.append(IncomingModArchiveIssue(
+                    fileName: archiveURL.lastPathComponent,
+                    reason: "Not a regular file or the file is a symbolic link."
+                ))
+                continue
+            }
+
+            do {
+                _ = try install(archiveAt: archiveURL)
+                try moveImportedArchive(archiveURL, into: imported)
+            } catch BeModDataPackageStoreError.duplicatePackage(_, _) {
+                do {
+                    try moveImportedArchive(archiveURL, into: imported)
+                } catch {
+                    issues.append(IncomingModArchiveIssue(
+                        fileName: archiveURL.lastPathComponent,
+                        reason: error.localizedDescription
+                    ))
+                }
+            } catch {
+                // Invalid or unsupported archives remain available for user inspection.
+                issues.append(IncomingModArchiveIssue(
+                    fileName: archiveURL.lastPathComponent,
+                    reason: error.localizedDescription
+                ))
+            }
+        }
+        return issues
+    }
+
+    private func moveImportedArchive(_ source: URL, into directory: URL) throws {
+        var destination = directory.appendingPathComponent(source.lastPathComponent)
+        if fileManager.fileExists(atPath: destination.path) {
+            let stem = source.deletingPathExtension().lastPathComponent
+            destination = directory.appendingPathComponent("\(stem)-\(UUID().uuidString).bedatapack")
+        }
+        try fileManager.moveItem(at: source, to: destination)
+    }
+
     public func installedPackages() throws -> [InstalledBeModDataPackage] {
         Self.filesystemLock.lock()
         defer { Self.filesystemLock.unlock() }
@@ -171,6 +243,7 @@ public final class BeModDataPackageStore {
         }
         try createSafeDirectory(sharedRoot)
         try createSafeDirectory(rootURL)
+        try createSafeDirectory(sharedRoot.appendingPathComponent("Incoming", isDirectory: true))
         try removeAbandonedInstallDirectories()
         try removeAbandonedPreviewDirectories(in: sharedRoot)
     }
