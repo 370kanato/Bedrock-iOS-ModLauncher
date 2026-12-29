@@ -4,14 +4,15 @@
 //! ambient host access while the versioned host-import dispatcher is developed.
 //! It is an interpreter (no JIT/executable-memory requirement).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::slice;
+use std::ptr;
 use std::str;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use wasmi::{CompilationMode, Config, Engine, EnforcedLimits, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
+use wasmi::{Caller, CompilationMode, Config, Engine, EnforcedLimits, Extern, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 
 const ABI_VERSION: u32 = 1;
 const STATUS_OK: i32 = 0;
@@ -23,7 +24,15 @@ const STATUS_INVALID_HANDLE: i32 = 5;
 const STATUS_CANCELLED: i32 = 6;
 const STATUS_EXPORT_OR_TRAP: i32 = 7;
 const STATUS_BUSY: i32 = 8;
+const STATUS_NO_LOG: i32 = 9;
+const STATUS_BUFFER_TOO_SMALL: i32 = 10;
 const STATUS_INTERNAL: i32 = 255;
+
+const MAX_HOST_CALLS_PER_INSTANCE: u32 = 128;
+const MAX_HOST_BYTES_PER_INSTANCE: usize = 64 * 1024;
+const MAX_LOG_ENTRY_BYTES: usize = 4 * 1024;
+const MAX_LOG_QUEUE_BYTES: usize = 16 * 1024;
+const MAX_LOG_QUEUE_ENTRIES: usize = 32;
 
 const MAX_MODULE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_MEMORY_BYTES: usize = 256 * 1024 * 1024;
@@ -37,9 +46,17 @@ const MAX_CONCURRENT_COMPILATIONS: usize = 2;
 const MAX_AGGREGATE_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_AGGREGATE_MODULE_BYTES: usize = 64 * 1024 * 1024;
 
+struct HostState {
+    limits: StoreLimits,
+    host_calls: u32,
+    host_bytes: usize,
+    log_bytes: usize,
+    logs: VecDeque<Vec<u8>>,
+}
+
 struct RuntimeInstance {
     _engine: Engine,
-    store: Store<StoreLimits>,
+    store: Store<HostState>,
     instance: Instance,
     fuel_per_call: u64,
     cancelled: AtomicBool,
@@ -211,6 +228,9 @@ fn create_inner(
         return STATUS_IMPORT_REJECTED;
     }
 
+    if module.imports().any(|item| item.module() != "bemod" || item.name() != "log") {
+        return STATUS_IMPORT_REJECTED;
+    }
     let limits = StoreLimitsBuilder::new()
         .memory_size(memory_limit)
         .instances(1)
@@ -219,12 +239,55 @@ fn create_inner(
         .table_elements(1024)
         .trap_on_grow_failure(true)
         .build();
-    let mut store = Store::new(&engine, limits);
-    store.limiter(|limits| limits);
-    let linker = Linker::<StoreLimits>::new(&engine);
+    let mut store = Store::new(&engine, HostState {
+        limits,
+        host_calls: 0,
+        host_bytes: 0,
+        log_bytes: 0,
+        logs: VecDeque::new(),
+    });
+    store.limiter(|state| &mut state.limits);
+    let mut linker = Linker::<HostState>::new(&engine);
+    if linker.func_wrap("bemod", "log", |mut caller: Caller<'_, HostState>, ptr: i32, len: i32| -> i32 {
+        if ptr < 0 || len < 0 || len as usize > MAX_LOG_ENTRY_BYTES {
+            return -1;
+        }
+        let length = len as usize;
+        let (calls, bytes) = {
+            let state = caller.data();
+            (state.host_calls, state.host_bytes)
+        };
+        if calls >= MAX_HOST_CALLS_PER_INSTANCE ||
+           bytes.checked_add(length).map_or(true, |next| next > MAX_HOST_BYTES_PER_INSTANCE) {
+            return -3;
+        }
+        let memory = match caller.get_export("memory").and_then(Extern::into_memory) {
+            Some(memory) => memory,
+            None => return -2,
+        };
+        let mut payload = vec![0u8; length];
+        if memory.read(&caller, ptr as usize, &mut payload).is_err() {
+            return -2;
+        }
+        let state = caller.data_mut();
+        state.host_calls += 1;
+        state.host_bytes += length;
+        if state.log_bytes + length > MAX_LOG_QUEUE_BYTES || state.logs.len() >= MAX_LOG_QUEUE_ENTRIES {
+            if let Some(oldest) = state.logs.pop_front() {
+                state.log_bytes = state.log_bytes.saturating_sub(oldest.len());
+            }
+        }
+        if length <= MAX_LOG_QUEUE_BYTES {
+            state.log_bytes += length;
+            state.logs.push_back(payload);
+        }
+        0
+    }).is_err() {
+        return STATUS_INTERNAL;
+    }
     let instance = match linker.instantiate_and_start(&mut store, &module) {
         Ok(instance) => instance,
-        Err(_) => return STATUS_RESOURCE_LIMIT,
+        Err(_) => return STATUS_INVALID_MODULE,
     };
 
     let handle = match allocate_handle() {
@@ -333,6 +396,43 @@ pub extern "C" fn bemod_instance_call(
             STATUS_INTERNAL
         }
     }
+}
+
+/// Reads one bounded log record produced by the `bemod.log` import.
+/// Returns STATUS_NO_LOG when the queue is empty and preserves a record when the buffer is too small.
+#[no_mangle]
+pub extern "C" fn bemod_instance_read_log(
+    handle: u64,
+    out_ptr: *mut u8,
+    out_capacity: usize,
+    out_length: *mut usize,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if handle == 0 || out_length.is_null() || (out_capacity > 0 && out_ptr.is_null()) {
+            return STATUS_INVALID_ARGUMENT;
+        }
+        unsafe { *out_length = 0; }
+        let runtime = {
+            let map = lock_unpoisoned(instances());
+            match map.get(&handle) {
+                Some(runtime) => Arc::clone(runtime),
+                None => return STATUS_INVALID_HANDLE,
+            }
+        };
+        let mut runtime = lock_unpoisoned(&runtime);
+        let Some(record) = runtime.store.data().logs.front() else { return STATUS_NO_LOG; };
+        if record.len() > out_capacity {
+            unsafe { *out_length = record.len(); }
+            return STATUS_BUFFER_TOO_SMALL;
+        }
+        let record = runtime.store.data_mut().logs.pop_front().expect("front checked");
+        runtime.store.data_mut().log_bytes = runtime.store.data().log_bytes.saturating_sub(record.len());
+        if !record.is_empty() {
+            unsafe { ptr::copy_nonoverlapping(record.as_ptr(), out_ptr, record.len()); }
+        }
+        unsafe { *out_length = record.len(); }
+        STATUS_OK
+    })).unwrap_or(STATUS_INTERNAL)
 }
 
 /// Cancellation is cooperative and applies between calls only.
