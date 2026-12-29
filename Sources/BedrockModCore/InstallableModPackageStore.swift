@@ -200,11 +200,13 @@ public final class InstallableModPackageStore {
     }
 
     private func prepareRoot() throws {
-        if !fileManager.fileExists(atPath: rootURL.path) {
-            try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        }
-        guard isSafeDirectory(rootURL) else { throw InstallableModPackageStoreError.unsafeStoreDirectory }
-        try createSafeDirectory(rootURL.deletingLastPathComponent().appendingPathComponent("Incoming", isDirectory: true))
+        // Create and validate each managed directory one level at a time. Using
+        // intermediateDirectories here could silently traverse a pre-existing
+        // symlink at BedrockIOSMods and redirect package writes outside Documents.
+        let sharedRoot = rootURL.deletingLastPathComponent()
+        try createSafeDirectory(sharedRoot)
+        try createSafeDirectory(rootURL)
+        try createSafeDirectory(sharedRoot.appendingPathComponent("Incoming", isDirectory: true))
     }
 
     private func createSafeDirectory(_ url: URL) throws {
