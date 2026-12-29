@@ -48,7 +48,8 @@ public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
     }
 }
 
-public struct InstallableModPermissionPrompt: Equatable, Sendable {
+public struct InstallableModPermissionPrompt: Identifiable, Equatable, Sendable {
+    public var id: String { "\(modID)@\(version)" }
     public struct RequestedPermission: Identifiable, Equatable, Sendable {
         public var id: String { permissionID }
         public let permissionID: String
@@ -233,6 +234,14 @@ public struct ModMenuView: View {
                 allowsMultipleSelection: false,
                 onCompletion: handleImport
             )
+            .sheet(
+                isPresented: Binding(
+                    get: { pendingPermissionPrompt != nil },
+                    set: { if !$0 { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil } }
+                )
+            ) {
+                permissionConsentSheet
+            }
             .alert(isPresented: $showResetSettingsConfirmation) {
                 Alert(
                     title: Text("Reset display preferences?"),
@@ -240,19 +249,6 @@ public struct ModMenuView: View {
                     primaryButton: .destructive(Text("Reset")) { resetDisplayPreferences() },
                     secondaryButton: .cancel()
                 )
-            }
-            .confirmationDialog(
-                "Allow permissions for \(pendingPermissionPrompt?.displayName ?? "MOD")?",
-                isPresented: Binding(
-                    get: { pendingPermissionPrompt != nil },
-                    set: { if !$0 { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil } }
-                ),
-                titleVisibility: .visible
-            ) {
-                Button("Allow and import") { approvePendingImport() }
-                Button("Cancel", role: .cancel) { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil }
-            } message: {
-                Text((pendingPermissionPrompt?.permissions.map { "\($0.permissionID): \($0.reason)" } ?? []).joined(separator: "\n"))
             }
             .confirmationDialog(
                 "Remove \(packagePendingRemoval?.displayName ?? "package")?",
@@ -510,6 +506,9 @@ public struct ModMenuView: View {
                     }
                     .disabled(isWorking)
                 }
+                if let actionError {
+                    Text(actionError).font(.caption).foregroundColor(.red).textSelection(.enabled)
+                }
             }
             Section("Runtime and compatibility") {
                 settingsValueRow("WASM runtime", value: "Not available")
@@ -560,6 +559,55 @@ public struct ModMenuView: View {
         #endif
         .navigationTitle("Settings")
         .task { await loadPermissionGrants() }
+    }
+
+    private var permissionConsentSheet: some View {
+        NavigationView {
+            VStack(spacing: 0) {
+                List {
+                    if let prompt = pendingPermissionPrompt {
+                        Section {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(prompt.displayName).font(.headline)
+                                Text("\(prompt.modID) · v\(prompt.version)")
+                                    .font(.caption.monospaced()).foregroundColor(.secondary)
+                            }
+                            Text("Review each requested capability. The reason is supplied by the package manifest and is not independently verified.")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                        Section("Requested permissions · \(prompt.permissions.count)") {
+                            ForEach(prompt.permissions) { permission in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(permission.permissionID)
+                                        .font(.subheadline.monospaced()).textSelection(.enabled)
+                                    Text(permission.reason)
+                                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                                }
+                                .padding(.vertical, 3)
+                            }
+                        }
+                    }
+                    Section {
+                        Label("Only approve a MOD you trust. You can revoke grants later in Settings.", systemImage: "exclamationmark.shield")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                }
+                HStack {
+                    Button("Cancel", role: .cancel) {
+                        pendingPermissionPrompt = nil
+                        pendingPermissionArchiveURL = nil
+                    }
+                    Spacer()
+                    Button("Allow and import") { approvePendingImport() }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(pendingPermissionPrompt == nil || pendingPermissionArchiveURL == nil || isWorking)
+                }
+                .padding()
+            }
+            .navigationTitle("Review permissions")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .navigationViewStyle(StackNavigationViewStyle())
     }
 
     private func resetDisplayPreferences() {
