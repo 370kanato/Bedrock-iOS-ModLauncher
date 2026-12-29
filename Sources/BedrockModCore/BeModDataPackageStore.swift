@@ -51,7 +51,7 @@ public final class BeModDataPackageStore {
 
         // Inspect once into a unique staging directory under the final ID directory.
         // The archive inspector validates all bytes before returning.
-        let previewRoot = fileManager.temporaryDirectory.appendingPathComponent(
+        let previewRoot = rootURL.deletingLastPathComponent().appendingPathComponent(
             ".bedatapack-preview-\(UUID().uuidString)",
             isDirectory: true
         )
@@ -172,6 +172,22 @@ public final class BeModDataPackageStore {
         try createSafeDirectory(sharedRoot)
         try createSafeDirectory(rootURL)
         try removeAbandonedInstallDirectories()
+        try removeAbandonedPreviewDirectories(in: sharedRoot)
+    }
+
+    private func removeAbandonedPreviewDirectories(in directory: URL) throws {
+        let staleBefore = Date().addingTimeInterval(-24 * 60 * 60)
+        let children = try fileManager.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey],
+            options: []
+        )
+        for child in children where child.lastPathComponent.hasPrefix(".bedatapack-preview-") {
+            guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]),
+                  values.isDirectory == true, values.isSymbolicLink != true,
+                  let modifiedAt = values.contentModificationDate, modifiedAt < staleBefore else { continue }
+            try fileManager.removeItem(at: child)
+        }
     }
 
     private func removeAbandonedInstallDirectories() throws {
