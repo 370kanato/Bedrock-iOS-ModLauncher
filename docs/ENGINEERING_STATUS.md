@@ -188,3 +188,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Bounded signed release-manifest envelope input before Base64 decoding and after decoding (1 MiB payload cap), and required the Ed25519 signature to have its exact 64-byte length. Added source-level regression tests for oversized payload rejection and malformed signature length/diagnostic.
 - These are source and test-source changes only. The new and existing tests were not executed; no Swift parser/compiler, CI, build, IPA, signing, install, or device validation was run.
 - No trusted release key ring, release-feed client, downloader-to-package-store transaction, runtime activation, or startup health-check flow was added. Those remain implementation gates rather than implied capabilities.
+
+
+## Additional staging-path regression coverage (2026-12-29)
+
+- Added `BeModArtifactDownloaderTests.swift` with source-level cases for a symlinked immediate parent and a symlinked staging directory. Both assert rejection before any network transfer is attempted.
+- Swift Package Manager declares the test target over `Tests/BedrockModCoreTests`, so the new test source is within the target's conventional source directory. This was checked from `Package.swift`; no package resolution, build, or test discovery was executed.
+- Tests remain unexecuted. The source change does not close filesystem race or real-device validation gates.
