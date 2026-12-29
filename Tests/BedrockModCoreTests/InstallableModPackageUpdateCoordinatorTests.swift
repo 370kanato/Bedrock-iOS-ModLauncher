@@ -170,7 +170,11 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
             previousEnabledPackages: beforeActivation.enabledPackages,
             packageExistedBeforeTransaction: true
         ))
-        XCTAssertTrue(try journalStore.recover(activationStore: activationStore, packageStore: packageStore))
+        XCTAssertTrue(try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
+            journalStore: journalStore,
+            packageStore: packageStore,
+            activationStore: activationStore
+        ))
         XCTAssertTrue(try packageStore.containsInstalledPackage(
             modID: existing.manifest.id,
             version: existing.manifest.version
