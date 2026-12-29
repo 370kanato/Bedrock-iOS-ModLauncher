@@ -101,3 +101,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Update-journal reads now perform the same ancestor validation. Existing write-side checks remain in place.
 - Added unexecuted regression tests that place valid JSON outside the managed root and attempt to read it through a symlinked State directory; both activation and journal paths must reject the read.
 - These checks complement the previous symlink-parent write tests. They are source-level changes only; no tests or compiler validation were run.
+
+
+## Continued journal cleanup audit (2026-12-29)
+
+- A follow-up review found that journal `clear()` validated the journal file itself but did not independently validate its parent chain. A journal located through a symlinked State directory could therefore have been deleted outside the managed root.
+- `validateExistingFile()` now validates the State directory and its immediate ancestor before file metadata checks or deletion.
+- Added an unexecuted regression test asserting that cleanup through a symlinked State directory is rejected and the external journal remains present.
+- No test/compiler/build/CI or device validation was run.
