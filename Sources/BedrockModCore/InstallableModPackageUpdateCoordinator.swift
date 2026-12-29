@@ -17,7 +17,7 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
 }
 
 /// Coordinates package installation with persisted enablement and crash recovery.
-public enum InstallableModPackageUpdateCoordinator {
+public enum InstallableModPackageUpdateCoordinator {\n    private static let transactionLock = NSLock()
     @discardableResult
     public static func installAndActivate(
         archiveAt archiveURL: URL,
