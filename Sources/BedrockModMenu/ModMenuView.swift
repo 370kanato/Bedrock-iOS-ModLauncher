@@ -82,7 +82,8 @@ public struct ModMenuView: View {
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
     @State private var actionError: String?
-    @State private var packageScanError: String?\n    @State private var incomingImportIssues: [IncomingModArchiveIssue] = []
+    @State private var packageScanError: String?
+    @State private var incomingImportIssues: [IncomingModArchiveIssue] = []
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isWorking = false
@@ -641,6 +642,7 @@ public struct ModMenuView: View {
             }
             isWorking = false
             hasStartedPackageLoad = false
+            packageReloadRequested = false
             await loadInstalledPackages()
         }
     }
