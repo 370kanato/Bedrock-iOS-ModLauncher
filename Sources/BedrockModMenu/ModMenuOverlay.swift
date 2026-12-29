@@ -242,6 +242,9 @@ private final class ModMenuOverlayController: NSObject {
                 let requestedPermissions = Set(manifest.permissions.map(\\.id))
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                 let previousGrants = try permissionStore.grantedPermissions(for: manifest.id)
+                guard consentedPermissions.isSubset(of: requestedPermissions) else {
+                    throw ModPermissionError.unknownPermission(consentedPermissions.subtracting(requestedPermissions).sorted().first ?? "")
+                }
                 let nextGrants = previousGrants.union(consentedPermissions)
                 guard requestedPermissions.isSubset(of: nextGrants) else {
                     throw ModPermissionError.denied(
@@ -277,8 +280,17 @@ private final class ModMenuOverlayController: NSObject {
                         enabledForNextLaunch: true
                     )
                 } catch {
-                    try? permissionStore.setGrantedPermissions(previousGrants, for: manifest.id)
-                    throw error
+                    let importError = error
+                    do {
+                        try permissionStore.setGrantedPermissions(previousGrants, for: manifest.id)
+                    } catch {
+                        throw NSError(
+                            domain: "org.bedrockios.bemod.permission-rollback",
+                            code: 1,
+                            userInfo: [NSLocalizedDescriptionKey: "Import failed (\\(importError.localizedDescription)) and previous permission grants could not be restored (\\(error.localizedDescription)). The MOD remains denied until its grants are reviewed in Settings."]
+                        )
+                    }
+                    throw importError
                 }
             }
             onLoadPermissionGrants = {
