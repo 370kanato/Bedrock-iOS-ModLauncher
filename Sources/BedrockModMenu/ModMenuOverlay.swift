@@ -227,7 +227,8 @@ private final class ModMenuOverlayController: NSObject {
                     modID: package.manifest.id,
                     displayName: package.manifest.name,
                     version: package.manifest.version,
-                    runtimeKind: package.manifest.runtime.kind.rawValue
+                    runtimeKind: package.manifest.runtime.kind.rawValue,
+                    enabledForNextLaunch: true
                 )
             }
             onRemovePackage = { package in
