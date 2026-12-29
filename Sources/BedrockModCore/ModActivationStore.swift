@@ -89,6 +89,10 @@ public final class ModActivationStore {
     }
 
     private func loadUnlocked() throws -> ModActivationConfiguration {
+        guard try validateParentDirectory(createIfMissing: false) else {
+            return ModActivationConfiguration()
+        }
+        try rejectConfigurationFileSymlink()
         guard fileManager.fileExists(atPath: fileURL.path) else {
             return ModActivationConfiguration()
         }
@@ -117,16 +121,8 @@ public final class ModActivationStore {
 
     private func saveUnlocked(_ configuration: ModActivationConfiguration) throws -> ModActivationConfiguration {
         try Self.validate(configuration)
-        let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
-            throw ModActivationStoreError.unsafeConfigurationFile
-        }
+        try validateParentDirectory(createIfMissing: true)
+        try rejectConfigurationFileSymlink()
         if fileManager.fileExists(atPath: fileURL.path) {
             let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
             guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -172,6 +168,52 @@ public final class ModActivationStore {
             throw error
         }
         return configuration
+    }
+
+    /// Validates the existing state-root ancestor before creating the activation
+    /// directory. Recursive creation could follow a pre-existing symlink.
+    private func validateParentDirectory(createIfMissing: Bool) throws -> Bool {
+        let directory = fileURL.deletingLastPathComponent()
+        let ancestor = directory.deletingLastPathComponent()
+        try rejectSymlink(at: ancestor)
+        guard fileManager.fileExists(atPath: ancestor.path) else {
+            if createIfMissing { throw ModActivationStoreError.unsafeConfigurationFile }
+            return false
+        }
+        let ancestorValues = try ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw ModActivationStoreError.unsafeConfigurationFile
+        }
+
+        try rejectSymlink(at: directory)
+        if fileManager.fileExists(atPath: directory.path) {
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw ModActivationStoreError.unsafeConfigurationFile
+            }
+            return true
+        }
+        guard createIfMissing else { return false }
+        try fileManager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard values.isDirectory == true, values.isSymbolicLink != true else {
+            throw ModActivationStoreError.unsafeConfigurationFile
+        }
+        return true
+    }
+
+    private func rejectConfigurationFileSymlink() throws {
+        try rejectSymlink(at: fileURL)
+    }
+
+    private func rejectSymlink(at url: URL) throws {
+        if (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw ModActivationStoreError.unsafeConfigurationFile
+        }
     }
 
     private static func validate(_ configuration: ModActivationConfiguration) throws {
