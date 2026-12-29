@@ -131,6 +131,18 @@ public enum InstallableModPackageUpdateCoordinator {
         )
     }
 
+    /// Reconciles desired activation under the same transaction lock used by
+    /// install/remove so an in-process package operation cannot race the scan result.
+    @discardableResult
+    public static func reconcileActivation(
+        installedPackages: Set<InstallableModPackageReference>,
+        activationStore: InstallableModPackageActivationStore
+    ) throws -> InstallableModActivationConfiguration {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        return try activationStore.reconcileInstalledPackages(installedPackages)
+    }
+
     /// Removes a stored package and clears its desired activation under the same
     /// transaction lock used by install/update. This prevents an install/remove race
     /// from leaving activation enabled for a package that was just deleted.
