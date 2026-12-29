@@ -72,9 +72,12 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Define a raw-payload Ed25519 signed release-manifest envelope and fail-closed verifier with tests.
 - [x] Persist desired enablement for exact installable package ID/version pairs with atomic file replacement and validation tests. This is state persistence only; it does not execute packages.
 - [ ] Integrate production trust-root provisioning and key rotation into signed host releases.
-- [ ] Implement HTTPS release-feed retrieval and signed-envelope verification integration.\n- [x] Stream signed artifacts into unique staging files with a hard byte cap, HTTPS final-response enforcement, exact size checks, and SHA-256 verification.\n- [ ] Connect the downloader to the package store's inspect/install pipeline.
+- [ ] Implement HTTPS release-feed retrieval and signed-envelope verification integration.
+- [x] Stream signed artifacts into unique staging files with a hard byte cap, HTTPS final-response enforcement, exact size checks, and SHA-256 verification.
+- [ ] Connect the downloader to the package store's inspect/install pipeline.
 - [ ] Reuse existing archive preflight, checksum, and package inspectors for downloaded artifacts.
-- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version.\n- [ ] Implement runtime activation, startup health checks, persistent rollback journal, and crash-safe data migration.
+- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version.
+- [ ] Implement runtime activation, startup health checks, persistent rollback journal, and crash-safe data migration.
 - [ ] Connect package enablement to ModMenu UI and the future runtime.
 - [ ] Add host IPA release notification separately from in-app MOD updates.
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
