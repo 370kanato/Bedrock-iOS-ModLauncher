@@ -147,6 +147,13 @@ public struct BeModArtifactDownloader {
             return destination
         } catch let error as BeModArtifactDownloadError {
             throw error
+        } catch is CancellationError {
+            // Preserve cooperative task cancellation so callers can stop an update
+            // without presenting it as a network failure. The outer defer removes
+            // the incomplete staging file in either case.
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
         } catch {
             throw BeModArtifactDownloadError.transportFailure
         }
