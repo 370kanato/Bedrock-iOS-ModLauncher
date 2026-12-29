@@ -27,7 +27,6 @@ public struct InstalledModPackage: Equatable, Sendable {
 }
 
 public enum InstallableModPackageStoreError: Error, LocalizedError, Equatable, CustomStringConvertible {
-    public var errorDescription: String? { description }
     case unsafeStoreDirectory
     case duplicatePackage(String, String)
     case invalidPackageDirectory
@@ -39,6 +38,7 @@ public enum InstallableModPackageStoreError: Error, LocalizedError, Equatable, C
         case .invalidPackageDirectory: return "The MOD package directory is invalid"
         }
     }
+    public var errorDescription: String? { description }
 }
 
 /// File-app-visible storage facade for installable v2 packages.
