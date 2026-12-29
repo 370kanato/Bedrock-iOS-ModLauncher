@@ -35,7 +35,7 @@ public enum InstallableModPackageUpdateJournalError: Error, Equatable {
 
 /// A single-record, atomic journal for the install/activation boundary.
 /// Pending transactions restore the complete previous enablement set on recovery.
-public final class InstallableModPackageUpdateJournalStore {
+public final class InstallableModPackageUpdateJournalStore {\n    private static let modIDExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
     public static let maximumJournalBytes = 64 * 1024
     public let fileURL: URL
     private let fileManager: FileManager
@@ -159,7 +159,7 @@ public final class InstallableModPackageUpdateJournalStore {
         }
     }
 
-    private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
+    private static func isValidModID(_ value: String) -> Bool {\n        guard value.utf8.count <= 128 else { return false }\n        let range = NSRange(value.startIndex..<value.endIndex, in: value)\n        return modIDExpression.firstMatch(in: value, range: range)?.range == range\n    }\n\n    private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
         guard record.previousEnabledPackages.count <= InstallableModPackageActivationStore.maximumEnabledPackages,
               Set(record.previousEnabledPackages).count == record.previousEnabledPackages.count,
               record.installedPackage.modID.utf8.count <= 128,
