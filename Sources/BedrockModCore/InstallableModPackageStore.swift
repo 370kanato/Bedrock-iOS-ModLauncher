@@ -223,11 +223,15 @@ public final class InstallableModPackageStore {
                 let journalStore = InstallableModPackageUpdateJournalStore(
                     fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
                 )
+                let permissionStore = ModPermissionStore(
+                    fileURL: try ModPermissionStore.defaultFileURL(fileManager: fileManager)
+                )
                 _ = try InstallableModPackageUpdateCoordinator.installAndActivate(
                     archiveAt: archiveURL,
                     packageStore: self,
                     activationStore: activationStore,
-                    journalStore: journalStore
+                    journalStore: journalStore,
+                    permissionStore: permissionStore
                 )
                 try moveImportedArchive(archiveURL, into: imported)
             } catch InstallableModPackageStoreError.duplicatePackage(_, _) {
