@@ -104,6 +104,25 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertEqual(try controller.loadEffectiveSelection(), [addon.id])
     }
 
+    func testReplaceSelectionWithEmptyDisablesAllNativeMODs() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let first = ModManifest(id: "org.example.first", name: "First", version: "1.0.0")
+        let second = ModManifest(id: "org.example.second", name: "Second", version: "1.0.0")
+        let controller = makeController(
+            root: root,
+            manifests: [first.id: first, second.id: second],
+            embeddedIDs: [first.id, second.id]
+        )
+        _ = try controller.replaceSelection([first.id, second.id])
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [first.id, second.id])
+
+        _ = try controller.replaceSelection([])
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [])
+        XCTAssertEqual(try String(contentsOf: controller.activationOrderURL, encoding: .utf8), "")
+    }
+
     func testInstallablePackageEntryExposesNextLaunchEnablement() {
         let enabled = InstallableModMenuEntry(
             modID: "org.example.package",
