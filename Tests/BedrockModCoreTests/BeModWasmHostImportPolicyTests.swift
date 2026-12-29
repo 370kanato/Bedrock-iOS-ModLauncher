@@ -95,8 +95,9 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
             maximumPayloadBytes: 8,
             maximumWorkUnits: 8
         )
+        try budget.charge(payloadBytes: 8, workUnits: 1)
         XCTAssertThrowsError(try budget.charge(payloadBytes: UInt64.max, workUnits: 1))
-        XCTAssertEqual(budget.snapshot().calls, 0)
+        XCTAssertEqual(budget.snapshot().calls, 1)
     }
 
     func testPayloadLimitIsEnforcedBeforeDispatch() throws {
