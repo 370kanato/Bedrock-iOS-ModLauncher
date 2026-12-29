@@ -121,8 +121,10 @@ public enum BeModReleaseManifestVerifier {
         guard payload.count <= Self.maximumPayloadBytes else {
             throw BeModReleaseVerificationError.oversizedPayload
         }
-        guard signature.count == Self.ed25519SignatureBytes,
-              !envelope.keyID.isEmpty, envelope.keyID.utf8.count <= 128,
+        guard signature.count == Self.ed25519SignatureBytes else {
+            throw BeModReleaseVerificationError.invalidSignature
+        }
+        guard !envelope.keyID.isEmpty, envelope.keyID.utf8.count <= 128,
               let publicKey = trustedPublicKeys[envelope.keyID] else {
             throw BeModReleaseVerificationError.unknownKey(envelope.keyID)
         }
