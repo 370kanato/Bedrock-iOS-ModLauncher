@@ -16,7 +16,7 @@ This is an evidence-based snapshot of the feature branch. It is not a release-re
 
 **Source implemented; current branch changes not test-passed.** .bemod v2 static inspection, ZIP preflight, safe staging/extraction, package storage, listing, duplicate rejection, import, and removal source paths exist. Incoming folder archives are inspected and installed during package discovery. Package selection is desired next-launch state only. A stored package is not a running MOD.
 
-The update coordinator now serializes install/activate and remove/deactivate transactions under a shared transaction lock. A regression test source was added for remove/deactivate behavior; it has not been run.
+The update coordinator now serializes install/activate, remove/deactivate, activation reconciliation, startup journal recovery, and activation rollback under a shared transaction lock. Regression test source covers remove/deactivate and exercises the coordinator recovery entry point; tests have not been run.
 
 ## 3. Files app workflow
 
@@ -46,7 +46,7 @@ The app rescans on initial menu load, manual refresh, and app activation. It is 
 
 ## 8. Developer experience, distribution, and optimization
 
-**Partial source/docs; not release-ready.** Developer documentation and sample HelloMod exist, but the stable ABI/SDK and complete beginner-facing package toolchain are not finished. This branch adds a left Mods/Settings navigation, richer native/package cards, persisted appearance and density preferences, identifier visibility, diagnostics visibility, removal confirmation, and manual package rescan. It also keeps package scanning and archive operations off the SwiftUI UI task and reconciles stale package activation after discovery.
+**Partial source/docs; not release-ready.** Developer documentation and sample HelloMod exist, but the stable ABI/SDK and complete beginner-facing package toolchain are not finished. This branch adds a left Mods/Settings navigation, richer native/package cards, persisted System/Light/Dark appearance and density preferences, identifier visibility, diagnostics visibility, removal confirmation, manual package rescan, reset-to-default display preferences, and app version/build information. Package import/removal now disables conflicting UI actions and reloads package state after completion. It also keeps package scanning and archive operations off the SwiftUI UI task and reconciles stale package activation after discovery.
 
 No profiling, compiler validation, tests, IPA packaging, signing, install, or device verification has been performed for this branch. Do not claim performance gains or UI correctness on device without evidence.
 
@@ -58,7 +58,8 @@ No profiling, compiler validation, tests, IPA packaging, signing, install, or de
 - Show/hide advanced diagnostics.
 - Confirm before package removal.
 - Manual package-folder rescan.
-- Read-only storage paths and explicit runtime/update/API availability states.
+- Read-only storage paths (Packages, Incoming, Imported, State) and explicit runtime/update/API availability states.
+- Reset display preferences to defaults, plus app version/build metadata.
 
 Each implemented preference is persisted with @AppStorage and is connected to the corresponding UI behavior. Update channel, automatic checks, runtime permissions, and gameplay compatibility controls are intentionally not exposed as fake switches while their subsystems are absent.
 
