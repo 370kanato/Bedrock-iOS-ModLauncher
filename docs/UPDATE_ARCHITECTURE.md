@@ -92,3 +92,9 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
 
 No update component is considered complete until its tests and device behavior are verified.
+
+
+## Cancellation and workflow supply-chain notes
+
+- Artifact download cancellation is propagated as cancellation rather than reported as a generic transport failure; incomplete staging files remain covered by deferred cleanup. Source-only correction; cancellation behavior still needs automated and device validation.
+- Both repository workflows now pin their direct checkout and artifact-upload actions to full commit SHAs. A format-only audit classified all direct references as SHA-pinned; it does not validate upstream commit provenance or transitive action dependencies.
