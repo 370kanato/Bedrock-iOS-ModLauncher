@@ -29,6 +29,9 @@ public final class InstallableModPackageStore {
     // Shared by every store instance in this process. Recursive because the
     // coordinator holds this lock across a transaction and calls store methods.
     private static let filesystemLock = NSRecursiveLock()
+    // Incoming-folder scans/moves are serialized separately so they never race
+    // while filesystemLock is deliberately released before coordinator entry.
+    private static let incomingImportLock = NSLock()
 
     func withExclusiveAccess<T>(_ operation: () throws -> T) rethrows -> T {
         Self.filesystemLock.lock()
@@ -141,6 +144,9 @@ public final class InstallableModPackageStore {
     /// Successful and duplicate archives are moved to Imported; invalid archives remain
     /// in Incoming so a failed package is never silently discarded.
     private func importIncomingArchivesBestEffort() {
+        Self.incomingImportLock.lock()
+        defer { Self.incomingImportLock.unlock() }
+
         let sharedRoot = rootURL.deletingLastPathComponent()
         let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
         guard isSafeDirectory(incoming),
