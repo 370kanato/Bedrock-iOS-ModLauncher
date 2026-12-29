@@ -217,3 +217,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Extended the pre-decode input bounds to the Ed25519 signature field: Base64 input is capped at the maximum encoding length for a 64-byte signature before allocating decoded Data.
 - Added regression test source for oversized signature input rejection. Test is not executed.
 - This closes the unbounded signature-field allocation path in the verifier; manifest payload and signature length checks remain source-only pending compiler/test validation.
+
+
+## Release verifier negative-test precision (2026-12-29)
+
+- Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
+- Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
+- Test source only; no test or compiler execution. Foundation freeze gates remain open.
