@@ -32,12 +32,15 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 
 ## Current source implementation (2026-12-29)
 
-`BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions. It is an extracted-directory validator only; it does not safely extract ZIP archives, install or activate packages, apply assets to Minecraft, or verify game compatibility. Regression test source covers a valid package, digest mismatch, unlisted file, and traversal path. Tests have not been run.
+- `BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and case-folded file/directory collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions.
+- `BeModDataPackageArchiveInspector.inspect(archiveAt:extractingTo:)` performs raw ZIP central-directory checks, ZIPFoundation entry metadata checks with .bedatapack-specific limits, staged extraction, then the full extracted-directory validation before moving the validated directory to the requested destination.
+- `bemod-package inspect <archive.bedatapack>` now reports manifest identity, content kind, file count, and successful SHA-256 validation. This is inspect/extract only; it does not install into the managed package store, activate, apply assets to Minecraft, or verify game compatibility.
+- Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, and valid ZIP extraction. Tests have not been run.
 
 ## Required implementation gates
 
-1. Strict archive preflight and manifest parser.
-2. Per-file size and SHA-256 verification; exact archive/manifest file-set equality.
+1. ~~Strict archive preflight and manifest parser.~~ Source implemented; build/test evidence pending.
+2. ~~Per-file size and SHA-256 verification; exact archive/manifest file-set equality.~~ Source implemented; build/test evidence pending.
 3. Safe staged install, list, activate/deactivate, remove, and rollback.
 4. Asset-type allowlist and schema validation for each supported resource class.
 5. Build-specific Bedrock resource adapter with explicit capability discovery.
@@ -45,4 +48,4 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 7. Tests for traversal, symlink, Unicode/case collisions, oversized entries, hash mismatch, unlisted files, and interrupted commit.
 8. Device verification before describing any asset class as active in Minecraft.
 
-Until those gates are met, `.bedatapack` is a documented format proposal, not an operational feature.
+Until the remaining store/activation/adapter/device gates are met, `.bedatapack` is inspectable but not an operational in-game feature.
