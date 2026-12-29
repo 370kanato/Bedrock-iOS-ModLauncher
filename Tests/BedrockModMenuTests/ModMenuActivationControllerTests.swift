@@ -21,7 +21,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             embeddedIDs: [core.id, addon.id]
         )
 
-        let handler = try controller.selectionChangeHandler()
+        let handler = controller.selectionChangeHandler()
         let required = try handler(addon.id, true)
 
         XCTAssertEqual(required, [core.id])
