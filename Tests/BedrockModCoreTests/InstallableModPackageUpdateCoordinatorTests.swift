@@ -97,15 +97,31 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertFalse(try packageStore.containsInstalledPackage(modID: "org.example.networked", version: "1.0.0"))
 
         let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("permissions.json"))
-        try permissionStore.grant(ModPermissionID.outboundNetwork, to: "org.example.networked")
-        _ = try InstallableModPackageUpdateCoordinator.installAndActivate(
+        let outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
             archiveAt: archive,
             packageStore: packageStore,
             activationStore: activationStore,
             journalStore: journalStore,
-            permissionStore: permissionStore
+            permissionStore: permissionStore,
+            consentedPermissions: [ModPermissionID.outboundNetwork]
+        )
+        XCTAssertEqual(outcome.manifest.id, "org.example.networked")
+        XCTAssertEqual(
+            try permissionStore.grantedPermissions(for: "org.example.networked"),
+            Set([ModPermissionID.outboundNetwork])
         )
         XCTAssertTrue(try packageStore.containsInstalledPackage(modID: "org.example.networked", version: "1.0.0"))
+        XCTAssertTrue(try activationStore.isEnabled(modID: "org.example.networked", version: "1.0.0"))
+
+        try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+            ModPermissionID.outboundNetwork,
+            from: "org.example.networked",
+            packageStore: packageStore,
+            activationStore: activationStore,
+            permissionStore: permissionStore
+        )
+        XCTAssertFalse(try activationStore.isEnabled(modID: "org.example.networked", version: "1.0.0"))
+        XCTAssertTrue(try permissionStore.grantedPermissions(for: "org.example.networked").isEmpty)
     }
 
     func testDeactivateForPermissionRevocationPreservesOtherMODs() throws {
