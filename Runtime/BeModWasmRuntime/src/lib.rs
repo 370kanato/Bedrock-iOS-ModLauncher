@@ -260,7 +260,7 @@ pub extern "C" fn bemod_instance_call(
     export_name_len: usize,
     out_trap_code: *mut u32,
 ) -> i32 {
-    catch_unwind(AssertUnwindSafe(|| {
+    let result = catch_unwind(AssertUnwindSafe(|| {
         if handle == 0 || export_name_ptr.is_null() || export_name_len == 0 ||
             export_name_len > MAX_EXPORT_NAME_BYTES || out_trap_code.is_null() {
             return STATUS_INVALID_ARGUMENT;
@@ -300,7 +300,20 @@ pub extern "C" fn bemod_instance_call(
                 STATUS_EXPORT_OR_TRAP
             },
         }
-    })).unwrap_or(STATUS_INTERNAL)
+    }));
+    match result {
+        Ok(status) => status,
+        Err(_) => {
+            let runtime = {
+                let map = lock_unpoisoned(instances());
+                map.get(&handle).map(Arc::clone)
+            };
+            if let Some(runtime) = runtime {
+                runtime.cancelled.store(true, Ordering::Release);
+            }
+            STATUS_INTERNAL
+        }
+    }
 }
 
 /// Cancellation is cooperative and applies between calls only.
