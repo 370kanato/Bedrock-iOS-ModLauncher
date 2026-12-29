@@ -226,3 +226,10 @@
 
 - Added a pre-decode maximum Base64 input length for the Ed25519 signature field, in addition to the existing signed-payload bound, and added an oversized-signature regression test source.
 - Source-only; test and compiler validation remain pending. Gate 0–7 remain open.
+
+
+## Release verifier negative-test precision (2026-12-29)
+
+- Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
+- Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
+- Test source only; no test or compiler execution. Foundation freeze gates remain open.
