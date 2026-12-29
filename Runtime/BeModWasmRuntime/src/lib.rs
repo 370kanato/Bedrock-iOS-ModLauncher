@@ -354,4 +354,15 @@ mod tests {
         assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
         assert_eq!(bemod_instance_destroy(handle), STATUS_INVALID_HANDLE);
     }
+
+    #[test]
+    fn aggregate_reservation_rejects_cap_and_integer_overflow() {
+        let counter = AtomicUsize::new(0);
+        assert!(reserve(&counter, 100, 150));
+        assert!(!reserve(&counter, 51, 150));
+        assert!(!reserve(&counter, usize::MAX, usize::MAX));
+        assert_eq!(counter.load(Ordering::Acquire), 100);
+    }
+
+
 }
