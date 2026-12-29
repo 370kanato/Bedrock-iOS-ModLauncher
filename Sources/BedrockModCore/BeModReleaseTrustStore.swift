@@ -122,8 +122,8 @@ public final class BeModReleaseTrustStore {
                 minimumSequence: lastForChannel + 1,
                 allowedChannels: allowedChannels
             )
-            guard manifest.channel == preview.channel, manifest.sequence > lastForChannel else {
-                throw BeModReleaseTrustError.sequenceExhausted
+            guard manifest.channel == preview.channel else {
+                throw BeModReleaseTrustError.invalidSignature
             }
             state.highestSequenceByChannel[manifest.channel] = manifest.sequence
             try Self.save(state, to: fileURL)
