@@ -544,3 +544,8 @@ The six workstreams are being advanced independently where source evidence permi
 - Release-feed transport no longer accepts a caller-provided URLSession that could bypass redirect validation.
 - The new host-call budget and tests are source-only.
 - No Swift compiler, tests, Rust build, CLI run, GitHub Actions, Framework/IPA build, signing, installation, or device validation was run.
+
+
+### Follow-up verification note (2026-12-30)
+- Tightened the CLI symlink check to use `FileManager.destinationOfSymbolicLink(atPath:)` directly, so dangling symlinks are detected from the directory entry rather than relying on URL resource-value lookup. The subsequent regular-file check still rejects directories and other non-regular inputs.
+- Commit: `7fde09c74bd327e537da460f0b604b184d6f9d52`. Re-fetched the changed CLI file and confirmed both guards are present. No CLI execution or tests were run.
