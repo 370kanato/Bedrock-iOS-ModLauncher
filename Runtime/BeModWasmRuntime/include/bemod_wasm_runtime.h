@@ -18,6 +18,8 @@ enum BeModRuntimeStatus {
     BEMOD_RUNTIME_CANCELLED = 6,
     BEMOD_RUNTIME_EXPORT_OR_TRAP = 7,
     BEMOD_RUNTIME_BUSY = 8,
+    BEMOD_RUNTIME_NO_LOG = 9,
+    BEMOD_RUNTIME_BUFFER_TOO_SMALL = 10,
     BEMOD_RUNTIME_INTERNAL = 255
 };
 
@@ -27,6 +29,7 @@ int32_t bemod_instance_create(const uint8_t *wasm_ptr, size_t wasm_len,
                               uint64_t *out_handle);
 int32_t bemod_instance_call(uint64_t handle, const uint8_t *export_name_ptr,
                             size_t export_name_len, uint32_t *out_trap_code);
+int32_t bemod_instance_read_log(uint64_t handle, uint8_t *out_ptr, size_t out_capacity, size_t *out_length);
 int32_t bemod_instance_cancel_between_calls(uint64_t handle);
 int32_t bemod_instance_destroy(uint64_t handle);
 
