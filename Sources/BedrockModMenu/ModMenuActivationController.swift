@@ -210,8 +210,7 @@ public final class ModMenuActivationController {
     }
 
     private func rejectActivationOrderFileSymlink() throws {
-        if let values = try? activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey]),
-           values.isSymbolicLink == true {
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: activationOrderURL.path)) != nil {
             throw ModMenuActivationError.unsafeActivationOrderFile
         }
     }
