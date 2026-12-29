@@ -58,7 +58,7 @@ public final class BeModUpdateHealthStore {
     }
 
     public func current() throws -> BeModUpdateHealthRecord? {
-        try Self.lock.synchronized { try loadUnlocked().record }
+        try Self.lock.withBeModUpdateHealthLock { try loadUnlocked().record }
     }
 
     public func begin(
@@ -68,7 +68,7 @@ public final class BeModUpdateHealthStore {
         transactionID: UUID = UUID(),
         at date: Date = Date()
     ) throws -> BeModUpdateHealthRecord {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             if let status = file.record?.status,
                status == .pending || status == .rollbackRequired {
@@ -102,7 +102,7 @@ public final class BeModUpdateHealthStore {
         _ check: BeModUpdateHealthCheck,
         transactionID: UUID
     ) throws -> BeModUpdateHealthRecord {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             guard var record = file.record, record.transactionID == transactionID else {
                 throw BeModUpdateHealthError.noPendingUpdate
@@ -125,7 +125,7 @@ public final class BeModUpdateHealthStore {
         transactionID: UUID,
         at date: Date = Date()
     ) throws -> BeModUpdateHealthRecord {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             guard var record = file.record, record.transactionID == transactionID else {
                 throw BeModUpdateHealthError.noPendingUpdate
@@ -149,7 +149,7 @@ public final class BeModUpdateHealthStore {
     /// health proof. Startup must roll it back before consuming candidate state.
     @discardableResult
     public func recoverAfterRelaunch(at date: Date = Date()) throws -> BeModUpdateHealthRecord? {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             guard var record = file.record, record.status == .pending else {
                 return file.record
@@ -165,7 +165,7 @@ public final class BeModUpdateHealthStore {
 
     @discardableResult
     public func markRollbackCompleted(transactionID: UUID, at date: Date = Date()) throws -> BeModUpdateHealthRecord {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             guard var record = file.record, record.transactionID == transactionID else {
                 throw BeModUpdateHealthError.noPendingUpdate
@@ -182,7 +182,7 @@ public final class BeModUpdateHealthStore {
     }
 
     public func clearCompletedRecord() throws {
-        try Self.lock.synchronized {
+        try Self.lock.withBeModUpdateHealthLock {
             var file = try loadUnlocked()
             guard let record = file.record,
                   record.status == .healthy || record.status == .rolledBack else {
@@ -259,7 +259,7 @@ public final class BeModUpdateHealthStore {
 }
 
 private extension NSLock {
-    func synchronized<T>(_ body: () throws -> T) rethrows -> T {
+    func withBeModUpdateHealthLock<T>(_ body: () throws -> T) rethrows -> T {
         lock()
         defer { unlock() }
         return try body()
