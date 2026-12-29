@@ -4,6 +4,7 @@ public enum ModArchiveEntryKind: Sendable, Equatable {
     case file
     case directory
     case symbolicLink
+    public var errorDescription: String? { description }
 }
 
 /// Metadata read from a ZIP central-directory entry before any file is extracted.
@@ -22,7 +23,6 @@ public struct ModArchiveEntryMetadata: Sendable, Equatable {
 }
 
 public enum ModArchivePreflightError: Error, LocalizedError, Equatable, CustomStringConvertible {
-    public var errorDescription: String? { description }
     case tooManyEntries
     case symbolicLinkEntry(String)
     case invalidEntryPath(String)
