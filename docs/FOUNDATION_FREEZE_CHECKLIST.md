@@ -240,7 +240,7 @@
 - [x] Add bounded HTTPS signed-feed transport client and source-level endpoint/redirect tests.
 - [x] Add deny-by-default permission store, permission declaration validation, and coarse activation/import gates; tests added but not executed.
 - [x] Add first `bemod-package inspect|validate` CLI source target; not built or run.
-- [ ] Select and embed a maintained iOS-compatible WASM interpreter with explicit resource limits and host-import sandbox.
+- [ ] Integrate a maintained iOS-compatible WASM interpreter with explicit resource limits and host-import sandbox. Wasmi 2.0.6 is the preferred integration-spike candidate only; it is not pinned, embedded, or validated on iOS arm64.
 - [ ] Connect every WASM host import to per-call capability and permission checks; consent/revocation UI source integration is present but still unvalidated.
 - [ ] Implement verified Minecraft build adapter and at least one reversible, read-only game API.
 - [x] Add persistent marker and safe-mode quarantine for synchronous startup MOD load interruption (source only; not device validated).
@@ -282,3 +282,13 @@
 - [x] Add a source regression test for clearing all native MOD selections as part of startup recovery.
 - [ ] Verify the permission-store rollback path and startup marker behavior through authorized test/build/device validation.
 - No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All foundation freeze gates remain open.
+
+
+## .bedatapack source implementation and Mod Menu integration (2026-12-29)
+
+- [x] Add strict schema-v1 extracted-directory validation, bounded ZIP central-directory preflight, staged extraction, exact manifest/file-set checks, SHA-256 verification, and executable/symlink/path-collision rejection.
+- [x] Add a validated local data package store with versioned paths, duplicate protection, list/remove, and stale staging cleanup.
+- [x] Add host CLI inspection and Mod Menu Files-picker import/list/remove with a DATA ONLY state and Settings path display.
+- [ ] Add Incoming-folder auto-import, resource-type allowlist/semantic validation, data-package activation, and a verified Minecraft Bedrock resource adapter.
+- [ ] Verify Files visibility, import/remove, recovery, and actual resource application on the installed iPhone.
+- Source tests are added but not executed. These checkmarks indicate source implementation only; they do not close a freeze gate. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run.
