@@ -165,3 +165,11 @@
 - Source-reviewed journal recovery, activation reconciliation, coordinated install/remove locking, and Settings control wiring.
 - Custom package/archive errors now expose human-readable diagnostics through `LocalizedError`.
 - Review is static only; no concurrency tests, compiler checks, builds, Actions, IPA, or device validation were run. All freeze gates remain open pending evidence.
+
+
+## Activation reconciliation race review (2026-12-29)
+
+- Replaced stale-snapshot activation reconciliation in ModMenu with a coordinator-locked fresh package-store scan. Incoming import is deliberately excluded from the fresh scan to avoid re-entering the transaction coordinator.
+- Added a regression test source for external package removal/stale activation and preservation of a pending Incoming file. Not executed.
+- Abandoned private staging cleanup is restricted to directories older than 24 hours; fresh staging and unrelated hidden directories are preserved.
+- No compiler/test/build/CI/IPA/device validation. Freeze gates remain open.
