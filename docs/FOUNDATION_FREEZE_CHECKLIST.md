@@ -331,3 +331,5 @@
 - Added rejection for unlisted root entries, extra WASM modules, common script file extensions, and Mach-O/ELF/PE/shebang/WASM executable sidecars. Existing resource test fixtures using inert `.bin` data remain supported.
 - Added source regression cases for an unexpected root file, script sidecar, and unlisted WASM module. Tests have not been executed; this is not compiler evidence.
 - Found and fixed a non-exhaustive error-description switch while adding the new package-tree error cases; source review only, compile not run.
+
+- `ModMenuActivationController` のactivation-order保存先について、symlink parentを作成前に拒否するsource fixと回帰テストを追加。テスト未実行。
