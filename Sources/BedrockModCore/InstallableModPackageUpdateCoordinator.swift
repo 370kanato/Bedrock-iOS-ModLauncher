@@ -55,6 +55,7 @@ public enum InstallableModPackageUpdateCoordinator {
                 throw InstallableModPackageStoreError.invalidPackageDirectory
             }
         } catch {
+            let installationError = error
             // If cleanup fails, leave the pending journal for startup recovery.
             do {
                 if try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version) {
@@ -64,7 +65,7 @@ public enum InstallableModPackageUpdateCoordinator {
             } catch {
                 throw error
             }
-            throw error
+            throw installationError
         }
 
         do {
