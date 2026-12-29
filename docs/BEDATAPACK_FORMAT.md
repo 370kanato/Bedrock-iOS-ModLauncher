@@ -32,19 +32,19 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 
 ## Current source implementation (2026-12-29)
 
-- `BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and case-folded file/directory collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions.
+- `BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and case-folded file/directory collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions, content-kind path/extension allowlisting, and bounded structural payload checks (JSON object syntax, UTF-8 localization key/value lines, PNG/TGA headers, and Ogg page signature). These checks do not replace full media decoding or game-specific semantic validation.
 - `BeModDataPackageArchiveInspector.inspect(archiveAt:extractingTo:)` performs raw ZIP central-directory checks, ZIPFoundation entry metadata checks with .bedatapack-specific limits, staged extraction, then the full extracted-directory validation before moving the validated directory to the requested destination.
 - `bemod-package inspect <archive.bedatapack>` reports manifest identity, content kind, file count, and successful SHA-256 validation.
 - `BeModDataPackageStore` provides validated install/list/remove under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`, rejects duplicate versions without replacing the existing package, serializes filesystem operations, and removes stale private staging directories. It also scans `Documents/BedrockIOSMods/Incoming`; valid and duplicate archives move to `Imported`, while invalid archives remain in `Incoming` and are surfaced in the Mod Menu. The Mod Menu lists data packages separately, imports via Files picker, supports removal, and Settings shows the store location. All of this is source-level implementation; tests and iPhone Files behavior are unverified.
 - The inspector now applies a content-kind-specific allowlist: localization accepts only `Resources/texts/*.lang`; configuration accepts only `Resources/config/*.json`; resource/mixed packages accept only the documented asset directories and file extensions. This is a BeMod package-format safety allowlist, not proof of Minecraft compatibility.
-- Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, valid ZIP extraction, store install/list/remove, duplicate-install preservation, Incoming import/retention, and unsupported content-kind paths. Tests have not been run.
+- Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, valid ZIP extraction, store install/list/remove, duplicate-install preservation, Incoming import/retention, unsupported content-kind paths, malformed localization lines, and malformed configuration JSON. Tests have not been run.
 
 ## Required implementation gates
 
 1. ~~Strict archive preflight and manifest parser.~~ Source implemented; build/test evidence pending.
 2. ~~Per-file size and SHA-256 verification; exact archive/manifest file-set equality.~~ Source implemented; build/test evidence pending.
 3. ~~Safe staged install, list, and remove.~~ Core store source implemented; tests pending. Activation/deactivation and rollback policy remain.
-4. ~~Asset-type allowlist and schema validation for each supported resource class.~~ Source-level path/extension allowlist implemented; class-specific semantic validation and build/device evidence remain.
+4. ~~Asset-type allowlist and basic payload validation.~~ Source-level path/extension allowlist plus basic JSON/localization/image/audio signature checks implemented; full media decoding and game-specific semantic validation remain.
 5. Build-specific Bedrock resource adapter with explicit capability discovery.
 6. Offline operation after package acquisition.
 7. Tests for traversal, symlink, Unicode/case collisions, oversized entries, hash mismatch, unlisted files, and interrupted commit.
