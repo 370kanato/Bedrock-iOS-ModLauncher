@@ -721,7 +721,7 @@ static bool bi_startup_state_exists(const char *name, bool *unsafe) {
         return false;
     }
     if (!S_ISREG(item_stat.st_mode) || S_ISLNK(item_stat.st_mode) ||
-        item_stat.st_size < 0 || item_stat.st_size > BI_STARTUP_STATE_MAX_BYTES) {
+        item_stat.st_size < 0 || (uint64_t)item_stat.st_size > (uint64_t)BI_STARTUP_STATE_MAX_BYTES) {
         if (unsafe != NULL) *unsafe = true;
     }
     return true;
