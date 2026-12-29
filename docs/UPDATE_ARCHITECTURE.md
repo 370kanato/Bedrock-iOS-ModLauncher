@@ -67,7 +67,7 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 ## Implementation gates
 
 - [x] Bound signed manifest payload decoding to 1 MiB and reject malformed Ed25519 signature lengths (source/test added; test execution pending).
-- [ ] Validate artifact staging path behavior against symlink/race cases on supported iOS filesystems; current source only rejects recursive creation and an unsafe immediate parent.
+- [ ] Validate artifact staging path behavior against symlink/race cases on supported iOS filesystems; source rejects recursive creation and symlinked immediate-parent/final staging paths, with regression test source added but not executed.
 
 - [x] Add a shared SemVer 2.0.0 parser/comparator, including prerelease precedence and build-metadata-insensitive equality.
 - [x] Add pure compatibility checks for host minimum/maximum, required API version, and Minecraft build fingerprint.
