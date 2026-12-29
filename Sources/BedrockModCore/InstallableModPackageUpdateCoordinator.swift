@@ -165,6 +165,83 @@ public enum InstallableModPackageUpdateCoordinator {
         )
     }
 
+    /// Applies explicit permission consent and installs under one package transaction.
+    /// The previous grant set is restored if the install transaction fails.
+    public static func installAndActivateWithConsent(
+        archiveAt archiveURL: URL,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore,
+        permissionStore: ModPermissionStore,
+        consentedPermissions: Set<String>
+    ) throws -> (update: InstallableModPackageUpdateResult, manifest: InstallableModManifest) {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        return try packageStore.withExclusiveAccess {
+            let preview = try packageStore.inspectArchive(at: archiveURL)
+            let requested = Set(preview.permissions.map(\.id))
+            let previousGrants = try permissionStore.grantConsentedPermissions(
+                consentedPermissions,
+                for: preview.id,
+                requiring: requested
+            )
+
+            do {
+                let update = try installAndActivateExclusively(
+                    archiveAt: archiveURL,
+                    packageStore: packageStore,
+                    activationStore: activationStore,
+                    journalStore: journalStore,
+                    permissionStore: permissionStore
+                )
+                guard update.installed.modID == preview.id,
+                      update.installed.version == preview.version else {
+                    let current = try activationStore.load().enabledPackages
+                    let retained = current.filter { $0.modID != update.installed.modID }
+                    _ = try activationStore.replaceEnabledPackages(retained + update.previousEnabledPackages)
+                    try packageStore.remove(modID: update.installed.modID, version: update.installed.version)
+                    throw InstallableModPackageStoreError.invalidPackageDirectory
+                }
+                return (update, preview)
+            } catch {
+                let installError = error
+                do {
+                    try permissionStore.setGrantedPermissions(previousGrants, for: preview.id)
+                } catch {
+                    throw NSError(
+                        domain: "org.bedrockios.bemod.permission-rollback",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "Package installation failed (\(installError.localizedDescription)) and previous permission grants could not be restored (\(error.localizedDescription)). Review this MOD's grants in Settings."]
+                    )
+                }
+                throw installError
+            }
+        }
+    }
+
+    /// Revokes one permission only after disabling the MOD's selected package,
+    /// serialized against install/update transactions.
+    public static func revokePermissionAndDeactivate(
+        _ permissionID: String,
+        from modID: String,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        permissionStore: ModPermissionStore
+    ) throws {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        try packageStore.withExclusiveAccess {
+            let current = try activationStore.load()
+            let retained = current.enabledPackages.filter { $0.modID != modID }
+            if retained != current.enabledPackages {
+                _ = try activationStore.replaceEnabledPackages(retained)
+            }
+            try permissionStore.revoke(permissionID, from: modID)
+        }
+    }
+
     /// Reconciles desired activation under the same transaction lock used by
     /// install/remove so an in-process package operation cannot race the scan result.
     @discardableResult
