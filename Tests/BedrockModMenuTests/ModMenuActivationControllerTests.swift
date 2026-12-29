@@ -104,6 +104,25 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertEqual(try controller.loadEffectiveSelection(), [addon.id])
     }
 
+    func testInstallablePackageEntryExposesNextLaunchEnablement() {
+        let enabled = InstallableModMenuEntry(
+            modID: "org.example.package",
+            displayName: "Package",
+            version: "1.0.0",
+            runtimeKind: "resources",
+            enabledForNextLaunch: true
+        )
+        let disabled = InstallableModMenuEntry(
+            modID: "org.example.other",
+            displayName: "Other",
+            version: "1.0.0",
+            runtimeKind: "wasm"
+        )
+
+        XCTAssertTrue(enabled.enabledForNextLaunch)
+        XCTAssertFalse(disabled.enabledForNextLaunch)
+    }
+
     private func makeController(
         root: URL,
         manifests: [String: ModManifest],
