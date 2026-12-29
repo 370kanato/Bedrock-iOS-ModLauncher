@@ -93,6 +93,8 @@ public struct ModMenuView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
+    @AppStorage("org.bedrockios.bemod.settings.compactModRows") private var compactModRows = false
+    @AppStorage("org.bedrockios.bemod.settings.showPackageIdentifiers") private var showPackageIdentifiers = true
 
     private enum ModMenuSection: String, CaseIterable {
         case mods = "Mods"
@@ -232,14 +234,25 @@ public struct ModMenuView: View {
     private var modsContent: some View {
         List {
             Section {
-                HStack(spacing: 0) {
-                    summary("Active", value: snapshot.activeCount)
-                    Spacer(minLength: 6)
-                    summary("Inactive", value: snapshot.inactiveCount)
-                    Spacer(minLength: 6)
-                    summary("Failed", value: snapshot.failedCount)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Your MODs").font(.title3.weight(.bold))
+                            Text("\(snapshot.entries.count) registered native MODs")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
+                        Spacer()
+                        Image(systemName: "square.grid.2x2.fill")
+                            .font(.title2).foregroundColor(.accentColor)
+                    }
+                    HStack(spacing: 8) {
+                        summaryTile("Active", value: snapshot.activeCount, symbol: "checkmark.circle.fill")
+                        summaryTile("Inactive", value: snapshot.inactiveCount, symbol: "pause.circle")
+                        summaryTile("Failed", value: snapshot.failedCount, symbol: "exclamationmark.circle.fill")
+                    }
                 }
-                .accessibilityElement(children: .combine)
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .contain)
             }
             Section("Native MODs · \(filteredNativeMods.count)") {
                 if filteredNativeMods.isEmpty {
@@ -321,9 +334,13 @@ public struct ModMenuView: View {
 
     private var settingsContent: some View {
         List {
-            Section("General") {
+            Section("Appearance and behavior") {
+                Toggle("Compact MOD cards", isOn: $compactModRows)
+                Toggle("Show package identifiers", isOn: $showPackageIdentifiers)
                 Toggle("Show advanced diagnostics", isOn: $showAdvancedDiagnostics)
                 Toggle("Confirm before removing a package", isOn: $confirmPackageRemoval)
+                Text("These preferences are saved automatically and remain in effect after restarting Minecraft.")
+                    .font(.caption).foregroundColor(.secondary)
             }
             Section("Package storage") {
                 VStack(alignment: .leading, spacing: 5) {
@@ -355,12 +372,24 @@ public struct ModMenuView: View {
             Section("Diagnostics") {
                 settingsValueRow("Native MODs", value: String(snapshot.entries.count))
                 settingsValueRow("Stored packages", value: String(installedPackages.count))
+                settingsValueRow("Package scan", value: isLoadingPackages ? "Scanning…" : (actionError == nil ? "Last scan completed" : "Scan needs attention"))
                 if showAdvancedDiagnostics {
-                    settingsValueRow("Active", value: String(snapshot.activeCount))
-                    settingsValueRow("Failed", value: String(snapshot.failedCount))
+                    settingsValueRow("Active native MODs", value: String(snapshot.activeCount))
+                    settingsValueRow("Inactive native MODs", value: String(snapshot.inactiveCount))
+                    settingsValueRow("Failed native MODs", value: String(snapshot.failedCount))
+                    if let actionError {
+                        Text(actionError).font(.caption).foregroundColor(.red).textSelection(.enabled)
+                    }
                     Text("Stored package files are validated but are not proof of runtime execution.")
                         .font(.caption).foregroundColor(.secondary)
                 }
+                Button {
+                    hasStartedPackageLoad = false
+                    Task { await loadInstalledPackages() }
+                } label: {
+                    Label("Rescan package folders", systemImage: "arrow.clockwise")
+                }
+                .disabled(isLoadingPackages || isWorking)
             }
             Section("About") {
                 settingsValueRow("BeMod", value: "iOS Mod Platform")
@@ -395,52 +424,88 @@ public struct ModMenuView: View {
     }
 
     private func nativeRow(_ entry: ModMenuEntry) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(entry.displayName).font(.headline).lineLimit(1)
-                Spacer(minLength: 8)
+        VStack(alignment: .leading, spacing: compactModRows ? 5 : 9) {
+            HStack(spacing: 9) {
+                Image(systemName: statusSymbol(for: entry.state))
+                    .font(.title3.weight(.semibold))
+                    .foregroundColor(color(for: entry.state))
+                    .frame(width: 25)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(entry.displayName).font(.headline).lineLimit(1)
+                    if showPackageIdentifiers {
+                        Text(entry.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 6)
                 Text(entry.state.rawValue.uppercased())
-                    .font(.caption2.weight(.bold)).foregroundColor(color(for: entry.state))
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    .background(color(for: entry.state).opacity(0.12))
+                    .foregroundColor(color(for: entry.state))
+                    .clipShape(Capsule())
             }
-            Text(entry.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
-            HStack(spacing: 8) {
-                Text("v\(entry.version)")
-                if requiredDependencyIDs.contains(entry.modID) { Text("Required dependency") }
-            }.font(.caption).foregroundColor(.secondary)
+            HStack {
+                Label("v\(entry.version)", systemImage: "tag")
+                if requiredDependencyIDs.contains(entry.modID) {
+                    Label("Required", systemImage: "link")
+                }
+                Spacer(minLength: 4)
+            }
+            .font(.caption).foregroundColor(.secondary)
             Toggle("Enable next launch", isOn: Binding(
                 get: { enabledForNextLaunch.contains(entry.modID) },
                 set: { saveSelection($0, for: entry.modID) }
-            )).disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
+            ))
+            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
+            .font(.subheadline)
             if let detail = entry.detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundColor(.secondary).lineLimit(3)
             }
-        }.padding(.vertical, 2)
+        }
+        .padding(compactModRows ? 9 : 13)
+        .background(Color.primary.opacity(0.035))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, compactModRows ? 1 : 3)
     }
 
     private func packageRow(_ package: InstallableModMenuEntry) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(package.displayName).font(.headline).lineLimit(1)
-                Spacer(minLength: 8)
-                Text("STORED").font(.caption2.weight(.bold)).foregroundColor(.secondary)
+        VStack(alignment: .leading, spacing: compactModRows ? 5 : 8) {
+            HStack(spacing: 9) {
+                Image(systemName: "shippingbox")
+                    .font(.title3.weight(.semibold)).foregroundColor(.secondary).frame(width: 25)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(package.displayName).font(.headline).lineLimit(1)
+                    if showPackageIdentifiers {
+                        Text(package.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 6)
+                Text("STORED")
+                    .font(.caption2.weight(.bold))
+                    .padding(.horizontal, 7).padding(.vertical, 4)
+                    .background(Color.secondary.opacity(0.12))
+                    .clipShape(Capsule())
             }
-            Text(package.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
             Text("v\(package.version) · \(package.runtimeKind)")
                 .font(.caption).foregroundColor(.secondary)
-            HStack {
-                Text(package.enabledForNextLaunch ? "Enabled next launch · Runtime unavailable" : "Stored · Not enabled · Runtime unavailable")
+            HStack(alignment: .center, spacing: 8) {
+                Label(package.enabledForNextLaunch ? "Selected for next launch" : "Not selected", systemImage: package.enabledForNextLaunch ? "checkmark.circle" : "circle")
                     .font(.caption)
                     .foregroundColor(package.enabledForNextLaunch ? .secondary : .orange)
-                Spacer()
+                Spacer(minLength: 4)
                 if onRemovePackage != nil {
-                    Button("Remove", role: .destructive) {
-                        requestRemoval(package)
-                    }
-                    .font(.caption)
-                    .disabled(isWorking)
+                    Button("Remove", role: .destructive) { requestRemoval(package) }
+                        .font(.caption.weight(.semibold))
+                        .disabled(isWorking)
                 }
             }
-        }.padding(.vertical, 2)
+            Text("Execution runtime unavailable")
+                .font(.caption2).foregroundColor(.secondary)
+        }
+        .padding(compactModRows ? 9 : 13)
+        .background(Color.primary.opacity(0.035))
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .padding(.vertical, compactModRows ? 1 : 3)
     }
 
     private func loadInstalledPackages() async {
@@ -518,10 +583,24 @@ public struct ModMenuView: View {
         } catch { saveError = String(describing: error) }
     }
 
-    private func summary(_ title: String, value: Int) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(title).font(.caption).foregroundColor(.secondary)
-            Text(String(value)).font(.title3.weight(.semibold).monospacedDigit())
+    private func summaryTile(_ title: String, value: Int, symbol: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Image(systemName: symbol).font(.caption.weight(.semibold)).foregroundColor(.secondary)
+            Text(String(value)).font(.title3.weight(.bold).monospacedDigit())
+            Text(title).font(.caption2).foregroundColor(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(9)
+        .background(Color.primary.opacity(0.04))
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+
+    private func statusSymbol(for state: ModMenuRuntimeState) -> String {
+        switch state {
+        case .active: return "checkmark.circle.fill"
+        case .inactive: return "pause.circle"
+        case .failed: return "exclamationmark.circle.fill"
+        case .unavailable: return "questionmark.circle"
         }
     }
 
