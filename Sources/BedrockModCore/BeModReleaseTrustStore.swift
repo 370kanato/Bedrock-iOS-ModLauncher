@@ -61,6 +61,15 @@ public final class BeModReleaseTrustStore {
     private static let maximumStoreBytes = 128 * 1024
     private let fileURL: URL
 
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return support
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("release-trust.json", isDirectory: false)
+    }
+
     public init(fileURL: URL, pinnedPublicKeys: [String: Data]) throws {
         guard !pinnedPublicKeys.isEmpty,
               pinnedPublicKeys.count <= 16,
