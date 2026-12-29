@@ -13,8 +13,7 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
         public enum Kind: String, Codable, Sendable, Equatable {
             case wasm
             case resources
-            public var errorDescription: String? { description }
-}
+        }
         public let kind: Kind
         public let entry: String
     }
@@ -97,6 +96,7 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
         case .nativeCodeNotAllowed(let path): return "Native executable payloads are not supported in installable packages: \(path)"
         }
     }
+    public var errorDescription: String? { description }
 }
 
 public struct InstallableModPackageInspection: Sendable {
