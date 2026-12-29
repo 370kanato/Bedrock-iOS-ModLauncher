@@ -53,7 +53,16 @@ public final class ModPermissionStore {
     private let lock = NSLock()
 
     public init(fileURL: URL) {
-        self.fileURL = fileURL
+        self.fileURL = fileURL.standardizedFileURL
+    }
+
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return support
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("permissions.json", isDirectory: false)
     }
 
     public func grantedPermissions(for modID: String) throws -> Set<String> {
@@ -97,6 +106,7 @@ public final class ModPermissionStore {
     private func loadUnlocked() throws -> [String: Set<String>] {
         let manager = FileManager.default
         let parent = fileURL.deletingLastPathComponent()
+        guard manager.fileExists(atPath: parent.path) else { return [:] }
         guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
             throw ModPermissionError.unsafeStorePath
@@ -131,6 +141,18 @@ public final class ModPermissionStore {
 
     private func saveUnlocked(_ grants: [String: Set<String>]) throws {
         let parent = fileURL.deletingLastPathComponent()
+        let ancestor = parent.deletingLastPathComponent()
+        guard let ancestorValues = try? ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw ModPermissionError.unsafeStorePath
+        }
+        if !FileManager.default.fileExists(atPath: parent.path) {
+            try FileManager.default.createDirectory(
+                at: parent,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
         guard let values = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               values.isDirectory == true, values.isSymbolicLink != true else {
             throw ModPermissionError.unsafeStorePath
