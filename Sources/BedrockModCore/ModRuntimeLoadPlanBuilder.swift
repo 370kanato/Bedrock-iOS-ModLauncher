@@ -7,6 +7,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
     case duplicateFrameworkPath(String)
     case invalidEmbeddedFramework(String)
     case tooManyRuntimeMods
+    case permissionDenied(modID: String, permissions: [String])
 
     public var description: String {
         switch self {
@@ -46,7 +47,8 @@ public enum ModRuntimeLoadPlanBuilder {
         configuration: ModActivationConfiguration,
         installedManifests: [String: ModManifest],
         embeddedFrameworkURLs: [String: URL],
-        appFrameworksDirectory: URL
+        appFrameworksDirectory: URL,
+        permissionStore: ModPermissionStore? = nil
     ) throws -> ModRuntimeLoadPlan {
         try ModManifestValidator.validateCatalog(installedManifests)
         let orderedManifests = try ModDependencyResolver.resolve(
@@ -67,6 +69,22 @@ public enum ModRuntimeLoadPlanBuilder {
         var entries: [ModRuntimeLoadEntry] = []
 
         for manifest in orderedManifests {
+            if !manifest.requestedPermissions.isEmpty {
+                guard let permissionStore else {
+                    throw ModRuntimeLoadPlanError.permissionDenied(
+                        modID: manifest.id,
+                        permissions: manifest.requestedPermissions.sorted()
+                    )
+                }
+                do {
+                    try permissionStore.authorize(manifest.requestedPermissions, for: manifest.id)
+                } catch let error as ModPermissionError {
+                    if case .denied(_, let permissions) = error {
+                        throw ModRuntimeLoadPlanError.permissionDenied(modID: manifest.id, permissions: permissions)
+                    }
+                    throw error
+                }
+            }
             guard let frameworkURL = embeddedFrameworkURLs[manifest.id] else {
                 throw ModRuntimeLoadPlanError.missingEmbeddedFramework(manifest.id)
             }
