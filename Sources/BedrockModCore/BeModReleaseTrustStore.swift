@@ -236,6 +236,11 @@ public final class BeModReleaseTrustStore {
               values.isRegularFile == true, values.isSymbolicLink != true else {
             throw BeModReleaseTrustError.unsafeStorePath
         }
+        let attributes = try manager.attributesOfItem(atPath: url.path)
+        guard let storedSize = attributes[.size] as? NSNumber,
+              storedSize.uint64Value <= UInt64(maximumStoreBytes) else {
+            throw BeModReleaseTrustError.corruptStore
+        }
         let data = try Data(contentsOf: url, options: [.mappedIfSafe])
         let decoder = JSONDecoder()
         guard data.count <= maximumStoreBytes,
