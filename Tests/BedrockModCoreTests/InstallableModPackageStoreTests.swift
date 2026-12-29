@@ -186,4 +186,61 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertTrue(fileManager.fileExists(atPath: sharedRoot.appendingPathComponent("Imported/duplicate.bemod").path))
     }
 
+
+    func testConcurrentStoreInstancesSerializeDuplicateInstall() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let root = base.appendingPathComponent("Packages", isDirectory: true)
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.concurrent",
+          "name": "Concurrent Store",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("concurrent.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let resultLock = NSLock()
+        var successfulInstalls = 0
+        var duplicateFailures = 0
+        var unexpectedFailures: [String] = []
+        DispatchQueue.concurrentPerform(iterations: 2) { _ in
+            let store = InstallableModPackageStore(rootURL: root)
+            do {
+                _ = try store.install(archiveAt: archive)
+                resultLock.lock()
+                successfulInstalls += 1
+                resultLock.unlock()
+            } catch let error as InstallableModPackageStoreError {
+                resultLock.lock()
+                if case .duplicatePackage = error {
+                    duplicateFailures += 1
+                } else {
+                    unexpectedFailures.append(error.description)
+                }
+                resultLock.unlock()
+            } catch {
+                resultLock.lock()
+                unexpectedFailures.append(String(describing: error))
+                resultLock.unlock()
+            }
+        }
+
+        XCTAssertEqual(successfulInstalls, 1)
+        XCTAssertEqual(duplicateFailures, 1)
+        XCTAssertTrue(unexpectedFailures.isEmpty, unexpectedFailures.joined(separator: "; "))
+        XCTAssertEqual(try InstallableModPackageStore(rootURL: root).installedPackages().count, 1)
+    }
+
 }
