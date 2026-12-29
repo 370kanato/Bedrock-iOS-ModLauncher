@@ -30,7 +30,7 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
         let privateKey = Curve25519.Signing.PrivateKey()
         for builds in ["[\"1.26.71\",\"1.26.71\"]", "[\"\"]", "[\"1.26.71/evil\"]"] {
             let payload = Data("""
-            {"schemaVersion":1,"channel":"stable","sequence":12,"componentID":"org.example.mod","version":"1.2.0","supportedMinecraftBuilds":\\(builds),"artifact":{"url":"https://example.org/mod.bemod","size":1024,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","format":"bemod"}}
+            {"schemaVersion":1,"channel":"stable","sequence":12,"componentID":"org.example.mod","version":"1.2.0","supportedMinecraftBuilds":\(builds),"artifact":{"url":"https://example.org/mod.bemod","size":1024,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","format":"bemod"}}
             """.utf8)
             let signature = try privateKey.signature(for: payload)
             let envelope = BeModSignedReleaseEnvelope(
