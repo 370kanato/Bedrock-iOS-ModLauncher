@@ -57,6 +57,13 @@ public enum ModArchivePreflight {
     public static let maximumTotalUncompressedBytes: UInt64 = 512 * 1_024 * 1_024
     public static let maximumCompressionRatio: UInt64 = 200
 
+    /// Canonical Unicode normalization plus locale-stable case folding prevents
+    /// visually equivalent NFC/NFD names from bypassing path-collision checks.
+    private static func collisionKey(for path: String) -> String {
+        path.precomposedStringWithCanonicalMapping
+            .folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+    }
+
     public static func validate(_ entries: [ModArchiveEntryMetadata]) throws {
         guard entries.count <= maximumEntryCount else { throw ModArchivePreflightError.tooManyEntries }
 
@@ -80,7 +87,7 @@ public enum ModArchivePreflight {
             guard exactPaths.insert(path).inserted else {
                 throw ModArchivePreflightError.duplicateEntry(path)
             }
-            let folded = path.lowercased()
+            let folded = collisionKey(for: path)
             guard foldedPaths.insert(folded).inserted else {
                 throw ModArchivePreflightError.caseInsensitivePathCollision(path)
             }
@@ -108,7 +115,7 @@ public enum ModArchivePreflight {
         }
 
         let entriesByFoldedPath = Dictionary(
-            uniqueKeysWithValues: normalized.map { ($0.path.lowercased(), $0) }
+            uniqueKeysWithValues: normalized.map { (collisionKey(for: $0.path), $0) }
         )
         // Check explicit ancestors first so a file used as a parent is
         // reported as the conflicting file path, independent of entry order.
@@ -117,7 +124,7 @@ public enum ModArchivePreflight {
             if components.count > 1 {
                 for count in 1..<components.count {
                     let parent = components.prefix(count).joined(separator: "/")
-                    if let existingParent = entriesByFoldedPath[parent.lowercased()] {
+                    if let existingParent = entriesByFoldedPath[collisionKey(for: parent)] {
                         if existingParent.kind == .file {
                             throw ModArchivePreflightError.fileDirectoryCollision(existingParent.path)
                         }
@@ -131,8 +138,8 @@ public enum ModArchivePreflight {
         // Then detect files which shadow descendants when no explicit parent
         // entry exists.
         for item in normalized where item.kind == .file {
-            let foldedPrefix = item.path.lowercased() + "/"
-            if let descendant = normalized.first(where: { $0.path.lowercased().hasPrefix(foldedPrefix) }) {
+            let foldedPrefix = collisionKey(for: item.path) + "/"
+            if let descendant = normalized.first(where: { collisionKey(for: $0.path).hasPrefix(foldedPrefix) }) {
                 throw ModArchivePreflightError.fileDirectoryCollision(descendant.path)
             }
         }
