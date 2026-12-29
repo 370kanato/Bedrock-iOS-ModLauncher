@@ -688,6 +688,7 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
 
 #define BI_STARTUP_PENDING_FILE "bootstrap-startup-pending.txt"
 #define BI_STARTUP_RECOVERY_FILE "bootstrap-startup-recovery.txt"
+#define BI_STARTUP_STATE_MAX_BYTES (BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 128u)
 
 static bool bi_startup_state_path(const char *name, char *path, size_t capacity) {
     const char *home = getenv("HOME");
@@ -720,7 +721,7 @@ static bool bi_startup_state_exists(const char *name, bool *unsafe) {
         return false;
     }
     if (!S_ISREG(item_stat.st_mode) || S_ISLNK(item_stat.st_mode) ||
-        item_stat.st_size < 0 || item_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+        item_stat.st_size < 0 || item_stat.st_size > BI_STARTUP_STATE_MAX_BYTES) {
         if (unsafe != NULL) *unsafe = true;
     }
     return true;
@@ -745,8 +746,8 @@ static bool bi_write_startup_state(const char *name, const char *contents) {
     if (descriptor < 0) return false;
 
     bool ok = fchmod(descriptor, 0600) == 0;
-    size_t length = strnlen(contents, BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 1u);
-    if (length > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) ok = false;
+    size_t length = strnlen(contents, BI_STARTUP_STATE_MAX_BYTES + 1u);
+    if (length > BI_STARTUP_STATE_MAX_BYTES) ok = false;
     size_t offset = 0;
     while (ok && offset < length) {
         ssize_t count = write(descriptor, contents + offset, length - offset);
@@ -806,7 +807,7 @@ static bool bi_enter_startup_recovery_safe_mode(void) {
 
 static bool bi_write_startup_pending(const char mod_ids[][BI_BOOTSTRAP_STRING_LIMIT],
                                      uint32_t count) {
-    char contents[BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 1u];
+    char contents[BI_STARTUP_STATE_MAX_BYTES + 1u];
     size_t used = (size_t)snprintf(contents, sizeof(contents), "BEMOD_STARTUP_PENDING_V1\n");
     if (used >= sizeof(contents)) return false;
     for (uint32_t index = 0; index < count; index++) {
