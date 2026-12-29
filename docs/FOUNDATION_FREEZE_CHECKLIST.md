@@ -24,6 +24,13 @@
 - CI artifactは期限付き（Framework等は2027-01-01、統合梱包artifactは2027-01-12まで）。再利用時は同じrunの統合artifactを取得し、同梱checksumとprovenanceを照合する。
 - Gate 0〜7のチェックボックスは、CI成功だけを理由に完了へ変更しない。実装・自動テスト・実機検証の証拠を各項目ごとに確認する。
 
+## 最新検証追記（2026-12-29）
+
+- 現在の基準点はPR #9のhead `6542c625ea74c7340e0728a9466b0924ee0911bd`。GitHub Actions run [52487093158](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52487093158) の17工程がすべて成功。
+- ただし、その後に公開ABIヘッダーの重複コピーを正本 `Sources/BedrockBootstrap/include/BIModAPI.h` と同期する修正を追加した（commit `7e5501872a5a7d8bc82a12859212950cce620274`）。この最新コミットのCIは別途必要であり、完了するまで最新headをCI greenとは扱わない。
+- 同期した理由: ルート `include/BIModAPI.h` がABI 0.1の古い内容で、Bootstrap実装のABI 1.1と不一致だった。二重管理のズレを解消し、ルート側を正本の互換コピーとして明記した。
+- この修正はヘッダー内容の同期であり、ABI v1のfreeze承認やMinecraft gameplay APIの実装を意味しない。
+
 ## Gate 0 — 基板仕様の一元化
 
 - [ ] ABI、manifest、package schema、API namespace、permission、Minecraft Adapter、host versionの責務を分離して定義
