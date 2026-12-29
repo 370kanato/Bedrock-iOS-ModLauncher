@@ -131,6 +131,28 @@ public enum InstallableModPackageUpdateCoordinator {
         )
     }
 
+    /// Removes a stored package and clears its desired activation under the same
+    /// transaction lock used by install/update. This prevents an install/remove race
+    /// from leaving activation enabled for a package that was just deleted.
+    public static func removeAndDeactivate(
+        modID: String,
+        version: String,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        try packageStore.withExclusiveAccess {
+            // Clear desired activation first. If filesystem removal fails, the package
+            // remains safely disabled and can be removed again after the error is fixed.
+            _ = try activationStore.setEnabled(false, modID: modID, version: version)
+            if try packageStore.containsInstalledPackage(modID: modID, version: version) {
+                try packageStore.remove(modID: modID, version: version)
+            }
+        }
+    }
+
     @discardableResult
     public static func rollback(
         _ update: InstallableModPackageUpdateResult,
