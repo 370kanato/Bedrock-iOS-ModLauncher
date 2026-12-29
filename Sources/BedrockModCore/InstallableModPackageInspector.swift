@@ -80,6 +80,9 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
     case nativeCodeNotAllowed(String)
     case unknownPermission(String)
     case unexpectedPackageEntry(String)
+    case tooManyPackageEntries
+    case packageFileTooLarge(String)
+    case packageTooLarge
 
     public var description: String {
         switch self {
@@ -98,6 +101,9 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
         case .nativeCodeNotAllowed(let path): return "Native executable payloads are not supported in installable packages: \(path)"
         case .unknownPermission(let id): return "Unknown MOD permission request: \(id)"
         case .unexpectedPackageEntry(let path): return "Unexpected or unlisted package entry: \(path)"
+        case .tooManyPackageEntries: return "Installable MOD package contains too many filesystem entries"
+        case .packageFileTooLarge(let path): return "Installable MOD package file exceeds the size limit: \(path)"
+        case .packageTooLarge: return "Installable MOD package exceeds the total size limit"
         }
     }
     public var errorDescription: String? { description }
@@ -111,6 +117,9 @@ public struct InstallableModPackageInspection: Sendable {
 /// Static validator for v2 .bemod packages. It never executes WASM or native code.
 public enum InstallableModPackageInspector {
     public static let maximumManifestBytes = 256 * 1024
+    public static let maximumPackageEntries = 2_048
+    public static let maximumSinglePayloadBytes: UInt64 = 256 * 1_024 * 1_024
+    public static let maximumTotalPayloadBytes: UInt64 = 512 * 1_024 * 1_024
     private static let idPattern = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
     private static let versionPattern = try! NSRegularExpression(pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
 
@@ -210,11 +219,15 @@ public enum InstallableModPackageInspector {
 
         var files = Set<String>()
         var directories = Set<String>()
+        var entryCount = 0
+        var totalPayloadBytes: UInt64 = 0
         try enumeratePackageTree(
             at: root,
             relativeTo: root,
             files: &files,
-            directories: &directories
+            directories: &directories,
+            entryCount: &entryCount,
+            totalPayloadBytes: &totalPayloadBytes
         )
         guard files.contains("mod.json") else {
             throw InstallableModPackageError.missingManifest
@@ -254,7 +267,9 @@ public enum InstallableModPackageInspector {
         at directory: URL,
         relativeTo root: URL,
         files: inout Set<String>,
-        directories: inout Set<String>
+        directories: inout Set<String>,
+        entryCount: inout Int,
+        totalPayloadBytes: inout UInt64
     ) throws {
         let children = try FileManager.default.contentsOfDirectory(
             at: directory,
@@ -262,6 +277,10 @@ public enum InstallableModPackageInspector {
             options: []
         )
         for child in children {
+            entryCount += 1
+            guard entryCount <= maximumPackageEntries else {
+                throw InstallableModPackageError.tooManyPackageEntries
+            }
             let values = try child.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
             let relative = String(child.path.dropFirst(root.path.count + 1))
             guard values.isSymbolicLink != true else {
@@ -269,8 +288,28 @@ public enum InstallableModPackageInspector {
             }
             if values.isDirectory == true {
                 directories.insert(relative)
-                try enumeratePackageTree(at: child, relativeTo: root, files: &files, directories: &directories)
+                try enumeratePackageTree(
+                    at: child,
+                    relativeTo: root,
+                    files: &files,
+                    directories: &directories,
+                    entryCount: &entryCount,
+                    totalPayloadBytes: &totalPayloadBytes
+                )
             } else if values.isRegularFile == true {
+                let attributes = try FileManager.default.attributesOfItem(atPath: child.path)
+                guard let size = attributes[.size] as? NSNumber else {
+                    throw InstallableModPackageError.payloadNotRegularFile(relative)
+                }
+                let byteCount = size.uint64Value
+                guard byteCount <= maximumSinglePayloadBytes else {
+                    throw InstallableModPackageError.packageFileTooLarge(relative)
+                }
+                let (newTotal, overflow) = totalPayloadBytes.addingReportingOverflow(byteCount)
+                guard !overflow, newTotal <= maximumTotalPayloadBytes else {
+                    throw InstallableModPackageError.packageTooLarge
+                }
+                totalPayloadBytes = newTotal
                 files.insert(relative)
             } else {
                 throw InstallableModPackageError.payloadNotRegularFile(relative)
