@@ -399,7 +399,8 @@
 - [x] Add SDK WASM project template, Mock Host simulator, bundled resources, and `bemod-package init` scaffolding source.
 - [ ] Run CLI init/build/pack/inspect and Mock Host contract checks; add ABI contract tests against the real runtime; finish API negotiation and SDK docs.
 - [x] Add Ed25519 release-key rotation/revocation and per-channel sequence persistence; connect feed client to trust store; close arbitrary URLSession injection for both feed and artifact download.
-- [ ] Anchor production trust roots and anti-rollback state in app-owned secure storage; complete endpoint/channel configuration, update transaction, post-update health checks and automatic rollback.
+- [x] Add a durable post-update health gate with required host checks, relaunch detection and rollback-required state; add source regression tests.
+- [ ] Wire health gate into update journal/installer/startup; run the checks on real host launch and automatically restore the previous package on failure. Anchor production trust roots and anti-rollback state in app-owned secure storage; complete endpoint/channel configuration.
 - [x] Strengthen .bedatapack Bedrock JSON document-envelope checks and add negative test sources.
 - [ ] Implement full resource semantic validation and a reversible Minecraft-build-specific resource adapter; keep DATA ONLY until this is proven.
 - [x] Expose exact IPA main-executable SHA-256 and Mach-O UUID/build metadata; add a fail-closed exact-fingerprint matcher and source tests.
