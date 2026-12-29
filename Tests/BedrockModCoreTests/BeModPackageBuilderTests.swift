@@ -44,6 +44,25 @@ final class BeModPackageBuilderTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: output), original)
     }
 
+
+    func testRejectsSymlinkedOutputParent() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let source = try makeResourcePackage(under: base)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let realParent = base.appendingPathComponent("real-output", isDirectory: true)
+        let linkedParent = base.appendingPathComponent("linked-output", isDirectory: true)
+        try FileManager.default.createDirectory(at: realParent, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(at: linkedParent, withDestinationURL: realParent)
+
+        XCTAssertThrowsError(try BeModPackageBuilder.build(
+            from: source,
+            to: linkedParent.appendingPathComponent("release.bemod")
+        )) { error in
+            XCTAssertEqual(error as? BeModPackageBuilderError, .unsafeOutputParent)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: realParent.appendingPathComponent("release.bemod").path))
+    }
+
     private func makeResourcePackage(under base: URL) throws -> URL {
         let package = base.appendingPathComponent("SourcePackage", isDirectory: true)
         let texts = package.appendingPathComponent("Resources/texts", isDirectory: true)
