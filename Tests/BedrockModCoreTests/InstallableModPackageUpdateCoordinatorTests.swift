@@ -54,7 +54,8 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
     }
 
     func testRollbackRestoresPreviousVersionAndPreservesOtherMods() throws {
-        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent("bemod-rollback-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: base) }
         let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("state/packages.json"))
         let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
