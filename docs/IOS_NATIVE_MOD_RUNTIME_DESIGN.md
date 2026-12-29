@@ -43,9 +43,9 @@ Source: https://developer.apple.com/forums/thread/820251
 - ABI version and structure sizes;
 - MOD descriptor;
 - load/enable/disable/unload callbacks;
-- host logging, game-version placeholder, and mod data-directory callback.
+- host logging, host bundle version metadata, and mod data-directory callback.
 
-The draft ABI is now version 1.0 and exposes a per-instance MOD data-directory callback, but it does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
+The draft ABI is now version 1.0 and exposes a per-instance MOD data-directory callback. `get_game_version` reports the host app's `CFBundleShortVersionString`, falling back to `CFBundleVersion`; this is bundle metadata only, not an executable UUID/hash or compatibility fingerprint. The ABI still does not expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-build fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
 
 ## 5. Required iOS game-adapter layer
 
