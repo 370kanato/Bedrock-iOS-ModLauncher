@@ -78,4 +78,33 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
 
         XCTAssertThrowsError(try InstallableModPackageActivationStore(fileURL: link).load())
     }
+
+    func testReconcileRemovesActivationForPackagesMissingFromFilesStore() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("packages.json"))
+        let retained = InstallableModPackageReference(modID: "org.example.keep", version: "1.0.0")
+        let removed = InstallableModPackageReference(modID: "org.example.removed", version: "2.0.0")
+        _ = try store.replaceEnabledPackages([retained, removed])
+
+        let reconciled = try store.reconcileInstalledPackages([retained])
+
+        XCTAssertEqual(reconciled.enabledPackages, [retained])
+        XCTAssertEqual(try store.load().enabledPackages, [retained])
+    }
+
+    func testReconcileClearsActivationWhenFilesPackageVersionChanges() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("packages.json"))
+        let oldVersion = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        let newVersion = InstallableModPackageReference(modID: "org.example.mod", version: "1.1.0")
+        _ = try store.replaceEnabledPackages([oldVersion])
+
+        let reconciled = try store.reconcileInstalledPackages([newVersion])
+
+        XCTAssertTrue(reconciled.enabledPackages.isEmpty)
+    }
+
+
 }
