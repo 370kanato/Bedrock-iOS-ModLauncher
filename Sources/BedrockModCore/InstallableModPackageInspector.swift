@@ -13,7 +13,8 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
         public enum Kind: String, Codable, Sendable, Equatable {
             case wasm
             case resources
-        }
+            public var errorDescription: String? { description }
+}
         public let kind: Kind
         public let entry: String
     }
@@ -65,7 +66,6 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
 }
 
 public enum InstallableModPackageError: Error, LocalizedError, Equatable, CustomStringConvertible {
-    public var errorDescription: String? { description }
     case missingManifest
     case oversizedManifest
     case malformedManifest
