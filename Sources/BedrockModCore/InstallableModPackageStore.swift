@@ -20,8 +20,8 @@ public enum InstallableModPackageStoreError: Error, Equatable, CustomStringConve
     }
 }
 
-/// App-private storage facade for installable v2 packages.
-/// It manages package files only; runtime execution and activation are deliberately separate.
+/// File-app-visible storage facade for installable v2 packages.
+/// Package files are validated before discovery; runtime execution remains separate.
 public final class InstallableModPackageStore {
     public let rootURL: URL
     let fileManager: FileManager
@@ -31,16 +31,22 @@ public final class InstallableModPackageStore {
         self.fileManager = fileManager
     }
 
+    /// The app's Documents directory is exposed by iOS Files when file sharing is enabled.
+    /// Users can drop .bemod archives into Documents/BedrockIOSMods/Incoming.
     public static func defaultRootURL(fileManager: FileManager = .default) throws -> URL {
-        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return support.appendingPathComponent("BedrockIOSMods/Packages", isDirectory: true)
+        return documents
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("Packages", isDirectory: true)
     }
 
-    /// Returns valid installed packages. Invalid or partially written directories are ignored, not executed.
+    /// Returns valid installed packages. Incoming .bemod files are imported first.
+    /// Invalid archives are left in Incoming for the user to inspect or remove.
     public func installedPackages() throws -> [InstalledModPackage] {
         try prepareRoot()
+        importIncomingArchivesBestEffort()
         let ids = try fileManager.contentsOfDirectory(
             at: rootURL,
             includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
@@ -92,6 +98,50 @@ public final class InstallableModPackageStore {
         if (try? fileManager.contentsOfDirectory(atPath: idDirectory.path).isEmpty) == true {
             try fileManager.removeItem(at: idDirectory)
         }
+    }
+
+    /// Imports regular .bemod/.zip files dropped into the shared Incoming folder.
+    /// Successful and duplicate archives are moved to Imported; invalid archives remain
+    /// in Incoming so a failed package is never silently discarded.
+    private func importIncomingArchivesBestEffort() {
+        let sharedRoot = rootURL.deletingLastPathComponent()
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        guard isSafeDirectory(incoming),
+              let files = try? fileManager.contentsOfDirectory(
+                at: incoming,
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+              ) else { return }
+
+        let imported = sharedRoot.appendingPathComponent("Imported", isDirectory: true)
+        do { try createSafeDirectory(imported) } catch { return }
+
+        for archiveURL in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let ext = archiveURL.pathExtension.lowercased()
+            guard ext == "bemod" || ext == "zip",
+                  let values = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+
+            do {
+                _ = try install(archiveAt: archiveURL)
+                try moveImportedArchive(archiveURL, into: imported)
+            } catch InstallableModPackageStoreError.duplicatePackage {
+                try? moveImportedArchive(archiveURL, into: imported)
+            } catch {
+                // Keep invalid/unsupported archives in Incoming for user inspection.
+                continue
+            }
+        }
+    }
+
+    private func moveImportedArchive(_ source: URL, into directory: URL) throws {
+        var destination = directory.appendingPathComponent(source.lastPathComponent)
+        if fileManager.fileExists(atPath: destination.path) {
+            let stem = source.deletingPathExtension().lastPathComponent
+            let ext = source.pathExtension
+            destination = directory.appendingPathComponent("\(stem)-\(UUID().uuidString).\(ext)")
+        }
+        try fileManager.moveItem(at: source, to: destination)
     }
 
     private func prepareRoot() throws {
