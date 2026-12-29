@@ -9,6 +9,7 @@ public enum ModMenuActivationError: Error, Equatable {
     case unsafeActivationOrderFile
     case activationOrderRollbackFailed
     case requiredDependency(String)
+    case permissionDenied(modID: String, permissions: [String])
 }
 
 /// Persists the user's root selections and a dependency-first plain-text order
@@ -17,17 +18,20 @@ public final class ModMenuActivationController {
     private let store: ModActivationStore
     private let embeddedModIDs: Set<String>
     private let installedManifests: [String: ModManifest]
+    private let permissionStore: ModPermissionStore?
     public let activationOrderURL: URL
 
     public init(
         configurationURL: URL,
         embeddedModIDs: Set<String>,
         installedManifests: [String: ModManifest],
-        activationOrderURL: URL? = nil
+        activationOrderURL: URL? = nil,
+        permissionStore: ModPermissionStore? = nil
     ) {
         self.store = ModActivationStore(fileURL: configurationURL)
         self.embeddedModIDs = embeddedModIDs
         self.installedManifests = installedManifests
+        self.permissionStore = permissionStore
         self.activationOrderURL = activationOrderURL
             ?? configurationURL.deletingLastPathComponent()
                 .appendingPathComponent("activation-order.txt", isDirectory: false)
@@ -113,6 +117,22 @@ public final class ModMenuActivationController {
         }
         for manifest in ordered where !embeddedModIDs.contains(manifest.id) {
             throw ModMenuActivationError.dependencyNotEmbedded(manifest.id)
+        }
+        for manifest in ordered where !manifest.requestedPermissions.isEmpty {
+            guard let permissionStore else {
+                throw ModMenuActivationError.permissionDenied(
+                    modID: manifest.id,
+                    permissions: manifest.requestedPermissions.sorted()
+                )
+            }
+            do {
+                try permissionStore.authorize(manifest.requestedPermissions, for: manifest.id)
+            } catch let error as ModPermissionError {
+                if case .denied(_, let permissions) = error {
+                    throw ModMenuActivationError.permissionDenied(modID: manifest.id, permissions: permissions)
+                }
+                throw error
+            }
         }
 
         _ = try store.load()
