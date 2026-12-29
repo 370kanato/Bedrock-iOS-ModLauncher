@@ -52,7 +52,7 @@ public final class InstallableModPackageStore {
     private static let filesystemLock = NSRecursiveLock()
     // Incoming-folder scans/moves are serialized separately so they never race
     // while filesystemLock is deliberately released before coordinator entry.
-    private static let incomingImportLock = NSLock()
+    static let incomingImportLock = NSLock()
 
     func withExclusiveAccess<T>(_ operation: () throws -> T) rethrows -> T {
         Self.filesystemLock.lock()
