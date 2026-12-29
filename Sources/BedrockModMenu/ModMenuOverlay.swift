@@ -137,10 +137,14 @@ private final class ModMenuOverlayController: NSObject {
         var activationConfigurationError: String?
         do {
             let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
+            let permissionStore = ModPermissionStore(
+                fileURL: try ModPermissionStore.defaultFileURL()
+            )
             let activation = ModMenuActivationController(
                 configurationURL: configurationURL,
                 embeddedModIDs: Set(catalog.manifests.keys),
-                installedManifests: catalog.manifests
+                installedManifests: catalog.manifests,
+                permissionStore: permissionStore
             )
             activationController = activation
             let rootSelection = try activation.loadSelection().enabledModIDs
