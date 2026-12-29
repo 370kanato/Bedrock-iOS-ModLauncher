@@ -48,6 +48,42 @@ public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
     }
 }
 
+public struct InstallableModPermissionPrompt: Equatable, Sendable {
+    public struct RequestedPermission: Identifiable, Equatable, Sendable {
+        public var id: String { permissionID }
+        public let permissionID: String
+        public let reason: String
+
+        public init(permissionID: String, reason: String) {
+            self.permissionID = permissionID
+            self.reason = reason
+        }
+    }
+
+    public let modID: String
+    public let displayName: String
+    public let version: String
+    public let permissions: [RequestedPermission]
+
+    public init(modID: String, displayName: String, version: String, permissions: [RequestedPermission]) {
+        self.modID = modID
+        self.displayName = displayName
+        self.version = version
+        self.permissions = permissions
+    }
+}
+
+public struct InstallableModPermissionGrantMenuEntry: Identifiable, Equatable, Sendable {
+    public var id: String { "\(modID)|\(permissionID)" }
+    public let modID: String
+    public let permissionID: String
+
+    public init(modID: String, permissionID: String) {
+        self.modID = modID
+        self.permissionID = permissionID
+    }
+}
+
 public struct ModMenuSnapshot: Equatable, Sendable {
     public let entries: [ModMenuEntry]
 
@@ -71,7 +107,10 @@ public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
     private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
-    private let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+    private let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
+    private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
+    private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
+    private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
@@ -86,6 +125,9 @@ public struct ModMenuView: View {
     @State private var incomingImportIssues: [IncomingModArchiveIssue] = []
     @State private var searchText = ""
     @State private var isImporterPresented = false
+    @State private var pendingPermissionPrompt: InstallableModPermissionPrompt?
+    @State private var pendingPermissionArchiveURL: URL?
+    @State private var permissionGrants: [InstallableModPermissionGrantMenuEntry] = []
     @State private var isWorking = false
     @State private var isLoadingPackages: Bool
     @State private var hasStartedPackageLoad = false
@@ -113,7 +155,10 @@ public struct ModMenuView: View {
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
         onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
-        onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
+        onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
+        onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
+        onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
+        onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
         packageRecoveryError: String? = nil,
@@ -125,7 +170,10 @@ public struct ModMenuView: View {
         self.onSelectionChange = onSelectionChange
         self.onLoadPackages = onLoadPackages
         _isLoadingPackages = State(initialValue: onLoadPackages != nil)
+        self.onInspectPackage = onInspectPackage
         self.onImportPackage = onImportPackage
+        self.onLoadPermissionGrants = onLoadPermissionGrants
+        self.onRevokePermission = onRevokePermission
         self.onRemovePackage = onRemovePackage
         self.configurationError = configurationError
         self.packageRecoveryError = packageRecoveryError
@@ -192,6 +240,19 @@ public struct ModMenuView: View {
                     primaryButton: .destructive(Text("Reset")) { resetDisplayPreferences() },
                     secondaryButton: .cancel()
                 )
+            }
+            .confirmationDialog(
+                "Allow permissions for \(pendingPermissionPrompt?.displayName ?? "MOD")?",
+                isPresented: Binding(
+                    get: { pendingPermissionPrompt != nil },
+                    set: { if !$0 { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Allow and import") { approvePendingImport() }
+                Button("Cancel", role: .cancel) { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil }
+            } message: {
+                Text((pendingPermissionPrompt?.permissions.map { "\($0.permissionID): \($0.reason)" } ?? []).joined(separator: "\n"))
             }
             .confirmationDialog(
                 "Remove \(packagePendingRemoval?.displayName ?? "package")?",
@@ -428,8 +489,27 @@ public struct ModMenuView: View {
             }
             Section("Permissions") {
                 Label("Deny by default", systemImage: "hand.raised")
-                Text("MOD manifests can declare known permission IDs. Grants are stored separately and activation planning rejects missing grants. A user-facing consent and revocation screen is not connected yet.")
+                Text("Permissions are shown before a package import. Revoking a grant disables that MOD's next-launch package selection first.")
                     .font(.caption).foregroundColor(.secondary)
+                if permissionGrants.isEmpty {
+                    Text("No stored permission grants.").font(.caption).foregroundColor(.secondary)
+                }
+                ForEach(permissionGrants) { grant in
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(grant.modID).font(.subheadline.weight(.semibold)).textSelection(.enabled)
+                        Text(grant.permissionID).font(.caption.monospaced()).foregroundColor(.secondary).textSelection(.enabled)
+                        Button("Revoke permission", role: .destructive) { revokePermission(grant) }
+                            .font(.caption.weight(.semibold))
+                            .disabled(isWorking || onRevokePermission == nil)
+                    }
+                    .padding(.vertical, 3)
+                }
+                if onLoadPermissionGrants != nil {
+                    Button { Task { await loadPermissionGrants() } } label: {
+                        Label("Refresh permission grants", systemImage: "arrow.clockwise")
+                    }
+                    .disabled(isWorking)
+                }
             }
             Section("Runtime and compatibility") {
                 settingsValueRow("WASM runtime", value: "Not available")
@@ -479,6 +559,7 @@ public struct ModMenuView: View {
         .listStyle(.automatic)
         #endif
         .navigationTitle("Settings")
+        .task { await loadPermissionGrants() }
     }
 
     private func resetDisplayPreferences() {
@@ -634,18 +715,49 @@ public struct ModMenuView: View {
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let url = urls.first, let importer = onImportPackage else {
+        guard case .success(let urls) = result, let url = urls.first,
+              let inspector = onInspectPackage, onImportPackage != nil else {
             if case .failure(let error) = result { actionError = error.localizedDescription }
+            else { actionError = "Package preview or import is unavailable." }
             return
         }
         isWorking = true
         actionError = nil
         Task {
             do {
+                let prompt = try await Task.detached(priority: .userInitiated) { try inspector(url) }.value
+                isWorking = false
+                if prompt.permissions.isEmpty {
+                    importPackage(url, consentedPermissions: [])
+                } else {
+                    pendingPermissionArchiveURL = url
+                    pendingPermissionPrompt = prompt
+                }
+            } catch {
+                isWorking = false
+                actionError = error.localizedDescription
+            }
+        }
+    }
+
+    private func approvePendingImport() {
+        guard let url = pendingPermissionArchiveURL,
+              let prompt = pendingPermissionPrompt else { return }
+        pendingPermissionArchiveURL = nil
+        pendingPermissionPrompt = nil
+        importPackage(url, consentedPermissions: Set(prompt.permissions.map(\\.permissionID)))
+    }
+
+    private func importPackage(_ url: URL, consentedPermissions: Set<String>) {
+        guard let importer = onImportPackage else { return }
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
                 let package = try await Task.detached(priority: .userInitiated) {
-                    try importer(url)
+                    try importer(url, consentedPermissions)
                 }.value
-                installedPackages = Self.sortedPackages(installedPackages + [package])
+                installedPackages = Self.sortedPackages(installedPackages.filter { $0.modID != package.modID } + [package])
             } catch {
                 actionError = error.localizedDescription
             }
@@ -653,6 +765,38 @@ public struct ModMenuView: View {
             hasStartedPackageLoad = false
             packageReloadRequested = false
             await loadInstalledPackages()
+            await loadPermissionGrants()
+        }
+    }
+
+    private func loadPermissionGrants() async {
+        guard let loader = onLoadPermissionGrants else { permissionGrants = []; return }
+        do {
+            permissionGrants = try await Task.detached(priority: .utility) { try loader() }.value
+                .sorted { $0.id < $1.id }
+        } catch {
+            actionError = "Could not load permission grants: \(error.localizedDescription)"
+        }
+    }
+
+    private func revokePermission(_ grant: InstallableModPermissionGrantMenuEntry) {
+        guard let revoker = onRevokePermission else { return }
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try revoker(grant.modID, grant.permissionID)
+                }.value
+                permissionGrants.removeAll { $0.id == grant.id }
+                actionError = nil
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
+            hasStartedPackageLoad = false
+            await loadInstalledPackages()
+            await loadPermissionGrants()
         }
     }
 
