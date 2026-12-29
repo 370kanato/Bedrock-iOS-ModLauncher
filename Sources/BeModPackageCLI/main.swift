@@ -35,9 +35,15 @@ private func initializeWasmProject(at destination: URL) throws {
     let parent = target.deletingLastPathComponent()
     guard target.lastPathComponent != ".", target.lastPathComponent != "..",
           let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-          parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
-          (try? fileManager.destinationOfSymbolicLink(atPath: parent.path)) == nil else {
+          parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
         throw BeModPackageCLIError.unsafeProjectDestination
+    }
+    var ancestor = parent
+    while ancestor.path != ancestor.deletingLastPathComponent().path {
+        if (try? fileManager.destinationOfSymbolicLink(atPath: ancestor.path)) != nil {
+            throw BeModPackageCLIError.unsafeProjectDestination
+        }
+        ancestor.deleteLastPathComponent()
     }
     if (try? fileManager.destinationOfSymbolicLink(atPath: target.path)) != nil ||
         fileManager.fileExists(atPath: target.path) {
