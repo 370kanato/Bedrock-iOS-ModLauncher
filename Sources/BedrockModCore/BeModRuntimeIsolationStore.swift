@@ -324,7 +324,9 @@ public final class BeModRuntimeIsolationStore {
                       ($0.callback == nil || $0.callback!.utf8.count <= 96)
                   }),
                   (record.quarantinedAt == nil) == (record.quarantineReason == nil),
-                  record.quarantinedAt == nil || record.observedState == .quarantined else {
+                  (record.quarantinedAt != nil) == (record.observedState == .quarantined),
+                  record.quarantineReason == nil || record.quarantineReason!.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
+                  record.lastFailure == nil || record.lastFailure!.stableCode.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil else {
                 throw BeModRuntimeIsolationError.corruptStore
             }
         }
