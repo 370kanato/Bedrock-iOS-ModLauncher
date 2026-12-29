@@ -507,3 +507,40 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Fixed the required-directory calculation to include all directory prefixes below the package root. Added a regression source case for `Resources/models/entity.json`; the existing valid localization test covers `Resources/texts/en_US.lang`.
 - Source commits: `57a02ca3058305dc74a1b21ff0a06bb534419631` (validator), `1d45d63519c8aab82d04de52409949bd81f13ffa` (test), `9e1554304b222ac5ddf81b5b649590726ea25f15` (checklist).
 - Tests remain unexecuted. No compiler, CLI, CI, Cargo build, IPA, signing, installation, or device validation was run. The fix is source-only and does not close the data-package activation or Minecraft adapter gates.
+
+## Parallel workstream pass (2026-12-30)
+
+The six workstreams are being advanced independently where source evidence permits. This is not a completion claim; build/test/CI/device validation remains gated until all identified blockers are resolved.
+
+### 1. WASM execution engine and host bridge
+- Added BeModWasmHostCallBudget, a thread-safe per-invocation primitive that bounds aggregate callback count, payload bytes, and charged host work units. Charges are overflow-checked and rejected charges do not mutate counters.
+- Added source regression cases for aggregate exhaustion, invalid limits, and overflow. Not executed.
+- Still blocked: pinned Wasmi staticlib/C ABI, Cargo.lock/toolchain and license provenance, typed import validation before instantiation, memory pointer/range validation, real host dispatcher wiring, fuel/stack/recursion/memory enforcement, and iOS linkage evidence. The budget primitive is inert until every dispatcher callback charges it before copying memory or doing host work.
+
+### 2. Minecraft build identity and Game Adapter
+- No verified Minecraft executable fingerprint, target binary evidence, symbol/API map, or game-thread hook evidence is available in the repository evidence reviewed for this pass.
+- Do not add guessed offsets, symbols, or fake adapter callbacks. Adapter implementation remains blocked on a real target build identity and reversible API evidence. The required outcome remains fail-closed compatibility gating.
+
+### 3. Data package activation and resource adapter
+- .bedatapack remains validated and stored as data-only. The path/type allowlist and basic payload checks are not proof of Minecraft resource-pack semantics.
+- Activation remains intentionally unavailable until a verified adapter can prove the target game's supported resource registration/override mechanism and safe rollback. No fake enable toggle was added.
+
+### 4. Updater trust and recovery
+- Removed arbitrary URLSession injection from BeModReleaseFeedClient's public initializer. Every production client now constructs its own ephemeral session with the same-origin HTTPS redirect delegate, preventing a caller-supplied session from silently bypassing the pre-request redirect guard.
+- Still missing: host-owned production key provisioning/rotation/revocation, durable monotonic sequence storage, configured endpoint/channel, end-to-end download/install/activate UI, artifact redirect policy and post-update health validation. Existing signature verification is not a complete updater lifecycle.
+
+### 5. SDK / package authoring
+- Hardened bemod-package inspect|validate input handling: symbolic-link archive inputs (including dangling links) and non-regular inputs are rejected before inspection.
+- Existing pack command remains source-only and uses the validated builder round trip. Still missing: init project templates, sample modules that are actually executable under the eventual ABI, API version negotiation, mock host, contract tests, migration and release tooling.
+- No CLI command was built or run.
+
+### 6. Runtime crash quarantine and recovery
+- Existing startup-pending recovery remains limited to synchronous native MOD startup; it does not identify an individual offender and does not cover later callbacks.
+- No unsafe claim of catching process-fatal native crashes was added. A reliable solution requires a callback boundary with attributable MOD identity, bounded execution/return status, persistent quarantine state, and a policy for crashes outside recoverable host-controlled boundaries. Native in-process code cannot be sandboxed by the current permission store.
+- Source implementation of per-MOD callback quarantine remains open.
+
+### Cross-cutting source hardening in this pass
+- bemod-package now rejects symlink and non-regular archive input paths before reading.
+- Release-feed transport no longer accepts a caller-provided URLSession that could bypass redirect validation.
+- The new host-call budget and tests are source-only.
+- No Swift compiler, tests, Rust build, CLI run, GitHub Actions, Framework/IPA build, signing, installation, or device validation was run.
