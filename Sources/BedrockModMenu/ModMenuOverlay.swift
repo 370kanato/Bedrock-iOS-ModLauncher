@@ -52,7 +52,6 @@ private final class ModMenuOverlayController: NSObject {
 
     private func recoverPackageUpdatesIfNeeded() {
         guard !didAttemptPackageRecovery else { return }
-        didAttemptPackageRecovery = true
         do {
             let packageRoot = try InstallableModPackageStore.defaultRootURL()
             let packageStore = InstallableModPackageStore(rootURL: packageRoot)
@@ -66,7 +65,11 @@ private final class ModMenuOverlayController: NSObject {
                 activationStore: activationStore,
                 packageStore: packageStore
             )
+            didAttemptPackageRecovery = true
+            packageRecoveryError = nil
         } catch {
+            // Keep retrying on the next app/window activation. A transient file
+            // access failure must not permanently disable crash recovery.
             packageRecoveryError = String(describing: error)
         }
     }
