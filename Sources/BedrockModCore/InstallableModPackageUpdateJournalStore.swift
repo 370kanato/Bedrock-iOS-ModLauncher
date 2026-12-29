@@ -176,12 +176,12 @@ public final class InstallableModPackageUpdateJournalStore {
     private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
         guard record.previousEnabledPackages.count <= InstallableModPackageActivationStore.maximumEnabledPackages,
               Set(record.previousEnabledPackages).count == record.previousEnabledPackages.count,
-              record.installedPackage.modID.utf8.count <= 128,
+              Self.isValidModID(record.installedPackage.modID),
               BeModVersion(record.installedPackage.version) != nil else {
             throw InstallableModPackageUpdateJournalError.invalidJournal
         }
         for reference in record.previousEnabledPackages {
-            guard reference.modID.utf8.count <= 128,
+            guard Self.isValidModID(reference.modID),
                   BeModVersion(reference.version) != nil else {
                 throw InstallableModPackageUpdateJournalError.invalidJournal
             }
