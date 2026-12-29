@@ -243,4 +243,23 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertEqual(try InstallableModPackageStore(rootURL: root).installedPackages().count, 1)
     }
 
+    func testDirectInstallRejectsSymlinkedSharedRoot() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = base.appendingPathComponent("outside", isDirectory: true)
+        let sharedRoot = base.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        try fileManager.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+        try fileManager.createSymbolicLink(at: sharedRoot, withDestinationURL: outside)
+
+        let store = InstallableModPackageStore(
+            rootURL: sharedRoot.appendingPathComponent("Packages", isDirectory: true)
+        )
+        let missingArchive = base.appendingPathComponent("not-used.bemod")
+        XCTAssertThrowsError(try store.install(archiveAt: missingArchive)) { error in
+            XCTAssertEqual(error as? InstallableModPackageStoreError, .unsafeStoreDirectory)
+        }
+        XCTAssertTrue(try fileManager.contentsOfDirectory(atPath: outside.path).isEmpty)
+    }
+
 }
