@@ -64,3 +64,33 @@ This policy is not an execution engine and does not enforce limits by itself. No
 ## Decision
 
 Proceed with Wasmi 2.0.6 as the preferred candidate for a bounded integration spike, not as an already integrated or production-approved runtime. Do not silently claim WASM execution support. The integration spike must prove iOS arm64 static linking, no-JIT behavior, all limits, import mediation, and failure isolation before the runtime can be enabled.
+
+## Wasmi 2.0.6 source-level API audit (2026-12-29)
+
+The tagged upstream source was inspected directly at `v2.0.6`; this is source/API inspection only, not a Rust build or iOS compatibility proof.
+
+### Confirmed API and integration constraints
+
+- The `wasmi` crate declares Rust `1.86` and Edition 2024. BeMod's Rust toolchain and CI must pin a compatible toolchain explicitly; Swift tools 5.9 does not establish that Rust toolchain.
+- Its default Cargo features are `stable`, `std`, `wat`, `validate`, `memory64`, and `auto-dispatch`. The default set is too broad to inherit blindly for an untrusted plugin runtime. The integration crate should use `default-features = false` and explicitly select only audited features; prefer `portable-dispatch` rather than relying on target/compiler tail-call behavior. Do not enable WAT parsing for installed .bemod payloads.
+- The default `Config` enables several Wasm proposals, including multi-memory, reference types/GC types, tail calls, extended const, and floating point. The runtime must construct an explicit minimal feature profile and disable proposals not required by the BeMod ABI. Do not treat crate feature flags alone as the complete Wasm language-feature policy.
+- `Config::consume_fuel(true)` enables deterministic instruction fuel; `Store::set_fuel` supplies the budget. Fuel exhaustion traps. Fuel must be reset per lifecycle invocation, and host functions must also be charged/bounded because guest fuel does not bound arbitrary host work.
+- `Config::set_max_stack_height` bounds the value stack in bytes; `Config::set_max_recursion_depth` is a separate call-depth limit. Both must be configured, with cached stack count bounded as well.
+- `Store::limiter` and `StoreLimitsBuilder` constrain growable memories/tables/instances. The documented memory-size limit is applied per linear memory, not as an aggregate process-wide budget. Enforce a single-memory module policy initially, a per-instance limit, a global instance count, and a host-side aggregate budget.
+- `Config::allow_start_fn(false)` can prohibit implicit module start execution. Lifecycle must begin only after import and export validation.
+- `Module::imports()` exposes each import's module name, field name, and external type before instantiation. The bridge must reject non-function imports initially unless explicitly designed, compare the complete (module,name,type) tuple against the immutable registry, and only then construct a Linker containing the approved host functions. Merely leaving an import undefined is not an adequate policy/reporting layer.
+- `EnforcedLimits::strict()` is available for parser/translation hardening (including limits on functions, tables, memories, globals, segments, parameters/results, and average function-body size). It is a conservative implementation preset, not a substitute for BeMod's smaller archive/module byte cap or host-wide memory accounting.
+- The tagged crate's dependency tree includes `wasmi_core`, `wasmi_collections`, `wasmi_ir`, `wasmparser`, and `spin`; optional `wat` is enabled by default. All transitive versions and licenses must be locked and included in dependency provenance.
+
+### Updated integration gate
+
+Before adding any Wasmi source to the shipping Package.swift/manual framework source list:
+1. Add an isolated Rust staticlib crate with exact Wasmi `=2.0.6`, a committed Cargo.lock, pinned Rust toolchain, dependency/license inventory, and no WASI crate.
+2. Implement an opaque-handle C ABI with strict input/output size limits, no Rust panic unwinding across FFI, deterministic destroy semantics, and no borrowed guest pointers escaping a call.
+3. Configure explicit Wasm feature flags, `EnforcedLimits::strict()`, fuel, stack-height, recursion, memory/table/instance caps, and start-function denial.
+4. Parse and validate imports before instantiation; register only typed, approved host functions. Each host callback must validate guest pointer ranges and lengths, re-authorize current grants, enforce host-operation budgets, and avoid blocking/re-entrant UI or game threads.
+5. Resolve execution scheduling: Wasmi's synchronous call cannot be safely terminated by a Swift timer. Fuel is the deterministic guest bound; host calls need bounded work and cancellation points between invocations. The 1-second wall-clock value remains diagnostic/soft, not a hard preemption guarantee.
+6. Add host-side aggregate memory and compilation-work budgets; Wasmi's per-memory limiter alone does not cap all interpreter, module, stack-cache, or host allocations.
+7. Prove iOS device and simulator static-library linking, no JIT/executable-memory use, and failure isolation in an explicitly authorized validation phase. Until then the engine remains disabled and .bemod remains inert.
+
+No Wasmi dependency, Cargo manifest/lockfile, Rust source, Xcode linkage, compiler, test, CI workflow, IPA, signature, or device artifact was added or executed by this audit.
