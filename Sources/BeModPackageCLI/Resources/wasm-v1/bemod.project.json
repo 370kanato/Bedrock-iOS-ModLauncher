@@ -1,0 +1,18 @@
+{
+  "projectSchema": 1,
+  "id": "example.hello",
+  "name": "Hello BeMod",
+  "version": "0.1.0",
+  "runtime": "wasm",
+  "runtimeABI": 1,
+  "target": {
+    "platform": "ios",
+    "game": "minecraft-bedrock"
+  },
+  "entrypoints": {
+    "start": "bemod_on_start",
+    "stop": "bemod_on_stop"
+  },
+  "imports": [],
+  "permissions": []
+}
