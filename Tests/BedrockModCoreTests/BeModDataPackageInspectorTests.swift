@@ -92,8 +92,8 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         let manifestURL = package.appendingPathComponent("bedatapack.json")
         let original = try String(contentsOf: manifestURL, encoding: .utf8)
         let conflicting = original.replacingOccurrences(
-            of: "          ]\\n        }",
-            with: "            , { \\"path\\": \\"Resources/texts\\", \\"sha256\\": \\"\\(String(repeating: \\"0\\", count: 64))\\", \\"size\\": 1 }\\n          ]\\n        }"
+            of: "          ]\n        }",
+            with: "            , { \"path\": \"Resources/texts\", \"sha256\": \"\(String(repeating: "0", count: 64))\", \"size\": 1 }\n          ]\n        }"
         )
         try conflicting.write(to: manifestURL, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
