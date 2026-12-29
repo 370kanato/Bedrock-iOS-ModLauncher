@@ -440,6 +440,16 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertFalse(fileManager.fileExists(
             atPath: root.appendingPathComponent("org.example.permissiondrop/1.0.0").path
         ))
+
+        // Simulate the user's explicit picker import after reviewing permissions.
+        _ = try store.install(archiveAt: archive)
+        let afterManualImport = try store.installedPackagesWithImportReport()
+        XCTAssertEqual(afterManualImport.packages.count, 1)
+        XCTAssertTrue(afterManualImport.incomingIssues.isEmpty)
+        XCTAssertFalse(fileManager.fileExists(atPath: archive.path))
+        XCTAssertTrue(fileManager.fileExists(
+            atPath: sharedRoot.appendingPathComponent("Imported/permission-drop.bemod").path
+        ))
     }
 
 
