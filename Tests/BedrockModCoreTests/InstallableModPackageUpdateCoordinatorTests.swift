@@ -54,6 +54,60 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
     }
 
 
+
+    func testPackageActivationRequiresExplicitPermissionGrant() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.networked",
+          "name": "Networked MOD",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" },
+          "permissions": [{ "id": "permission.network.outbound", "reason": "Check for release metadata" }]
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("networked.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+
+        XCTAssertThrowsError(try InstallableModPackageUpdateCoordinator.installAndActivate(
+            archiveAt: archive,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            journalStore: journalStore
+        )) { error in
+            XCTAssertEqual(
+                error as? InstallableModPackageUpdateError,
+                .permissionDenied(modID: "org.example.networked", permissions: [ModPermissionID.outboundNetwork])
+            )
+        }
+        XCTAssertFalse(try packageStore.containsInstalledPackage(modID: "org.example.networked", version: "1.0.0"))
+
+        let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("permissions.json"))
+        try permissionStore.grant(ModPermissionID.outboundNetwork, to: "org.example.networked")
+        _ = try InstallableModPackageUpdateCoordinator.installAndActivate(
+            archiveAt: archive,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            journalStore: journalStore,
+            permissionStore: permissionStore
+        )
+        XCTAssertTrue(try packageStore.containsInstalledPackage(modID: "org.example.networked", version: "1.0.0"))
+    }
+
     func testRemoveAndDeactivateSerializesRemovalAndClearsDesiredActivation() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
