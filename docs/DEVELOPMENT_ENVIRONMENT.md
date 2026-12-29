@@ -7,9 +7,10 @@ Status: baseline hardening plan, 2026-12-28. This document distinguishes automat
 ### iPhone-only packaging lane
 - Device: iPhone 16e, iOS 27.2.1 (current validated device).
 - Apps/tools: a-Shell and SideStore.
-- Inputs: original Minecraft IPA plus the exact framework ZIP artifacts produced by one successful GitHub Actions run.
-- Run the IPA preparation script from a working copy; preserve the original IPA and output to a new filename.
-- Install only the separately generated IPA through the user's normal SideStore workflow.
+- Inputs: original Minecraft IPA plus the single `BeMod-IPA-Packaging-Inputs` artifact from one successful GitHub Actions run. It contains the matching Bootstrap, ModMenu and HelloMod framework ZIPs, provenance, checksums, and a short instruction file.
+- Extract the artifact and verify `SHA256SUMS.txt` before use. Keep `prepare_minecraft_ipa_dual.py` beside the extracted framework ZIPs.
+- Run the IPA preparation script in a-Shell, preserve the original IPA, and write to a new output filename.
+- The resulting IPA is structurally packaged but unsigned; install only after signing it through the user's authorized SideStore workflow.
 - This lane is for packaging and device validation; it does not compile the iOS frameworks locally.
 
 ### CI / framework build lane
@@ -38,13 +39,13 @@ The framework build and packaging checks should be run through the repository wo
 
 Treat framework ZIPs as a matched set from the same successful workflow run and commit. Before using them:
 1. Confirm the run conclusion is success and record its commit SHA.
-2. Download Bootstrap, ModMenu and HelloMod artifacts from that run only.
-3. Download the `BeMod-build-provenance` artifact from the same run; verify `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt`. Confirm `git_commit` matches the exact checked-out SHA for the run, the run ID matches, and for PR runs `pull_request_head_sha` / `pull_request_base_sha` match the PR revision that was validated.
+2. Download the `BeMod-IPA-Packaging-Inputs` artifact from that successful run only; it bundles the three framework archives and the matching provenance/checksum files.
+3. Verify `SHA256SUMS.txt` with `shasum -a 256 -c SHA256SUMS.txt`. Confirm `git_commit` matches the exact checked-out SHA for the run, the run ID matches, and for PR runs `pull_request_head_sha` / `pull_request_base_sha` match the PR revision that was validated.
 4. Inspect archive contents and ZIP integrity; reject mixed-run artifacts.
-5. Build a new output IPA; never overwrite the source IPA.
-6. Verify the generated IPA archive structure and embedded framework metadata before installation.
-7. Install with SideStore and verify Minecraft launch, built-in Mod Menu, and diagnostic MOD state.
-8. Record the exact source commit, workflow run, artifact names, checksums, IPA output name, device/OS, and observed behavior in the validation log.
+5. Run `python3 prepare_minecraft_ipa_dual.py --ipa Minecraft.ipa --bootstrap-framework-zip BedrockBootstrap-framework.zip --modmenu-framework-zip BedrockModMenu-framework.zip --mod-framework-zip HelloMod-framework.zip --output Minecraft_BeMod.ipa`. Use the actual filenames in Files; never overwrite the source IPA.
+6. Verify the generated IPA archive structure and embedded framework metadata before signing.
+7. Sign the generated IPA with the user's authorized SideStore workflow, then install and verify Minecraft launch, built-in Mod Menu, and diagnostic MOD state.
+8. Record the exact source commit, workflow run, artifact name, checksums, IPA output name, device/OS, and observed behavior in the validation log.
 
 A green CI run proves only the checks encoded in that workflow. It does not prove runtime hooks, player/world APIs, WASM execution, or gameplay MOD behavior on device.
 
@@ -62,6 +63,6 @@ A green CI run proves only the checks encoded in that workflow. It does not prov
 
 - `Package.resolved` is now committed for ZIPFoundation 0.9.21 at revision `e7048f0569f0ba37df26f8357f560b9d25e9a284`; CI runs `swift package resolve` and fails if it modifies the lockfile. The first successful CI run must confirm SwiftPM accepts this lockfile as committed.
 - `actions/checkout` and `actions/upload-artifact` are pinned to reviewed full commit SHAs in the workflow; their v4 tag targets were checked against GitHub's API on 2026-12-28.
-- CI currently builds and validates frameworks but does not produce a final Minecraft IPA, by design.
+- CI builds and validates the iOS frameworks and now uploads a single 14-day `BeMod-IPA-Packaging-Inputs` bundle. It deliberately does not produce a final Minecraft IPA because the user's original Minecraft IPA must remain local; the a-Shell packager creates an unsigned output that must be signed with SideStore.
 - No automated end-to-end iPhone install/test lane exists.
 - The package import UI and store need successful CI and a fresh device test before being treated as stable.
