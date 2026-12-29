@@ -9,9 +9,10 @@ package or IPA.
 - No WASI and no ambient filesystem/network APIs.
 - All module imports are rejected until the typed, versioned host import
   registry and per-call permission/budget dispatcher are connected.
-- Module bytes are copied at the FFI boundary and capped at 16 MiB.
-- One memory per instance, capped at the caller-supplied value (maximum 256 MiB).
-- Fuel is reset for every exported lifecycle call.
+- Module bytes are copied at the FFI boundary and capped at 16 MiB; aggregate admitted module bytes are capped at 64 MiB.
+- One memory per instance, capped at the caller-supplied value (maximum 256 MiB); aggregate reserved memory is capped at 512 MiB.
+- Wasmi strict parser/compiler limits and eager deterministic translation are enabled; memory64, SIMD, bulk-memory, reference-types, multi-memory, tail-call, WASI and all imports are disabled.
+- Fuel is reset for every exported lifecycle call; eager translation keeps compilation cost out of the first guest call.
 - Start functions are disabled; host must explicitly call an exported lifecycle
   function after admission.
 - Stack height, recursion, table, instance and memory limits are configured.
