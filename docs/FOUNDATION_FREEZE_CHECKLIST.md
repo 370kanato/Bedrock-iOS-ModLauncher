@@ -173,3 +173,12 @@
 - Added a regression test source for external package removal/stale activation and preservation of a pending Incoming file. Not executed.
 - Abandoned private staging cleanup is restricted to directories older than 24 hours; fresh staging and unrelated hidden directories are preserved.
 - No compiler/test/build/CI/IPA/device validation. Freeze gates remain open.
+
+
+## Pre-build handoff blockers (2026-12-29)
+
+- Latest implementation source head: `6545c550a073ab8a95665cae8a918d9244a7c629`.
+- Static text-level re-fetch checks found balanced brace counts and no literal escaped-newline sequences in the reviewed source/test files. This is not a parser/compiler result.
+- Current branch remains uncompiled and untested. Actual iPhone Files visibility/import/removal, latest embedded framework behavior, and device runtime remain unverified.
+- WASM execution, stable Minecraft game APIs, trusted update-feed integration, startup health checks, and full SDK/CLI contract remain incomplete. Gates 0–7 remain open.
+- Do not start build until the user explicitly authorizes the validation/build stage.
