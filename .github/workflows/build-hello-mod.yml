@@ -120,6 +120,7 @@ jobs:
             Sources/BedrockModCore/InstallableModPackageStore.swift \
             Sources/BedrockModCore/InstallableModPackageActivationStore.swift \
             Sources/BedrockModCore/InstallableModPackageUpdateJournalStore.swift \
+            Sources/BedrockModCore/InstallableModPackageUpdateCoordinator.swift \
             Sources/BedrockModCore/ModArchivePreflight.swift \
             Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift \
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
