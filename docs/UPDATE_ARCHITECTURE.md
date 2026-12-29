@@ -1,6 +1,6 @@
 # BeMod Update Architecture
 
-Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement state, an install-then-switch coordinator, manual rollback, and a persistent single-transaction recovery journal are present as source components. Journal recovery is called during ModMenu startup. Both the ModMenu file-picker import and Files Incoming-folder import now route through the coordinator and journal; successful imports persist desired enablement for the imported version. Package removal clears desired enablement before deleting package files. This is source-level integration and has not yet been built or device-tested. Package enablement is not yet exposed as a user-facing toggle and does not activate a runtime. Network feed retrieval, downloader-to-store integration, runtime execution, startup health checks, crash-safe data migration, and end-to-end update UI remain unimplemented.
+Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement state, an install-then-switch coordinator, manual rollback, and a persistent single-transaction recovery journal are present as source components. Journal recovery is called during ModMenu startup. Both the ModMenu file-picker import and Files Incoming-folder import now route through the coordinator and journal; successful imports persist desired enablement for the imported version. Package removal clears desired enablement before deleting package files. This is source-level integration and has not yet been built or device-tested. Package enablement is persisted as desired state only; it is not exposed as a user-facing toggle and does not activate a runtime. Network feed retrieval, downloader-to-store integration, runtime execution, startup health checks, crash-safe data migration, and end-to-end update UI remain unimplemented.
 
 ## Goals
 
@@ -76,10 +76,10 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Stream signed artifacts into unique staging files with a hard byte cap, HTTPS final-response enforcement, exact size checks, and SHA-256 verification.
 - [ ] Connect the downloader to the package store's inspect/install pipeline.
 - [ ] Reuse existing archive preflight, checksum, and package inspectors for downloaded artifacts.
-- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version (source component only; not yet called by the ModMenu import callback).
+- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version. ModMenu file-picker imports and Files Incoming-folder imports call the coordinator (source integration only; not yet built or device-tested).
 - [x] Add a persistent update journal with pending-transaction rollback and committed-transaction cleanup recovery.
 - [ ] Implement runtime activation, startup health checks, and crash-safe data migration.
-- [x] Wire journal recovery into the built-in ModMenu overlay startup path before package enablement is consumed. This only recovers journal records created by callers that use the coordinator; the current UI import path does not yet create them.
+- [x] Wire journal recovery into the built-in ModMenu overlay startup path before package enablement is consumed. Recovery is exercised for transactions written by the two integrated import paths; end-to-end behavior remains unverified until build/device testing.
 - [ ] Connect package enablement to ModMenu UI and the future runtime.
 - [ ] Add host IPA release notification separately from in-app MOD updates.
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
