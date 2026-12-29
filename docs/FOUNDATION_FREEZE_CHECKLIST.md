@@ -182,3 +182,13 @@
 - Current branch remains uncompiled and untested. Actual iPhone Files visibility/import/removal, latest embedded framework behavior, and device runtime remain unverified.
 - WASM execution, stable Minecraft game APIs, trusted update-feed integration, startup health checks, and full SDK/CLI contract remain incomplete. Gates 0–7 remain open.
 - Do not start build until the user explicitly authorizes the validation/build stage.
+
+
+## Continued pre-build handoff audit (2026-12-29, 20:02 JST)
+
+- Re-reviewed current ModMenu scan/import/remove state sequencing, overlay recovery entry, transaction coordinator, journal read/write/recovery paths, and the update/API/foundation documents.
+- Source review only: foreground rescan resets the one-shot load guard; in-flight scan requests are queued; import/remove completion performs a post-operation refresh. This is not proof of concurrency correctness.
+- Source review only: coordinator call paths serialize install/activate, remove/deactivate, fresh activation reconciliation, and journal recovery with the package-store lock. Incoming import lock ordering was checked in the reviewed paths.
+- API capability registry and platform foundation remain candidate/design documents. Game API, WASM execution, trusted feed integration, startup health checks, SDK/CLI, and target-device Files workflow remain incomplete or unverified.
+- No additional source change was justified by this pass. Do not mark any freeze gate complete based on static review.
+- No compiler, tests, CI, build, IPA, signing, install, or device validation was run. Build/test authorization remains withheld.
