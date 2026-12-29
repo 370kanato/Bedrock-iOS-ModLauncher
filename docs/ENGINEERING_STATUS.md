@@ -463,3 +463,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added the new Core source file to the manually enumerated iOS Framework build workflow. Workflow was not triggered.
 - Commits: builder `378d44221df9d8faba9413350ec6d621dd51ee16`; safe final move `1e2a7005f4d7bc396e17fbaedc2f8254b98d0a57`; builder tests `a4491579094bbd2640f4f628b1a734821390572c`; CLI `01f2842661305a21a8b220c7c97b72dce863f7cb`; manual build source list `3a3caa6a6fe320e6d5bb9ed071dd5e56ddb03ffa`; staging permission before final move `6d5583b1f0f059fdb29350a1ec1d9d7436514cad`; developer guide `9adc9311fe86de8da9d55864051a84ea52e1e588`; architecture docs `3a7d69a540753c45504c318193979a4dca05d5f3`.
 - No compiler, Swift test, CLI execution, workflow, build, IPA, signing, install, or device validation has been performed.
+
+
+## Extracted package reinspection resource bounds (2026-12-29)
+
+- Static audit found that ZIP installation had entry-count/per-file/total-uncompressed limits, but later reinspection of an installed directory did not independently bound filesystem entry count or resource payload size. A package modified through Files could therefore cause unbounded directory traversal and resource enumeration.
+- `InstallableModPackageInspector` now reapplies 2,048 filesystem-entry, 256 MiB per-file, and 512 MiB total payload limits while enumerating the extracted package tree. Added a source regression case with an over-limit number of empty files.
+- Commit: inspector bounds `a1fac60ea677996992ae5406c219a375bb5350ca`; test source `815ef70fc1f82b6d5e4f340c3449551fb9b42da9`; architecture doc `212e0d209ceb024c79c3e75af7670f27c609e569` (CLI documentation commit; bounds detail appended separately).
+- Tests remain unexecuted. No compiler/build/CI/IPA/device validation.
