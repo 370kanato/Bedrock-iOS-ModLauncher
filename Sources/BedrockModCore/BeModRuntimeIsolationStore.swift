@@ -211,7 +211,6 @@ public final class BeModRuntimeIsolationStore {
                 .suffix(32))
 
             let immediate = attributable && (failure.failureClass == .resourceLimit ||
-                failure.failureClass == .wasmTrap ||
                 failure.failureClass == .hostIntegrityFailure)
             let repeated = attributable && record.recentFailures.count >= Self.repeatedFailureThreshold
             if immediate || repeated {
