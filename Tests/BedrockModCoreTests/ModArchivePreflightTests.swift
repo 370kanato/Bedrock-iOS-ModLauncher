@@ -62,6 +62,16 @@ final class ModArchivePreflightTests: XCTestCase {
         }
     }
 
+    func testRejectsCanonicallyEquivalentUnicodePaths() {
+        let entries = [
+            ModArchiveEntryMetadata(path: "caf\u{00E9}.txt", kind: .file, compressedSize: 1, uncompressedSize: 1),
+            ModArchiveEntryMetadata(path: "cafe\u{0301}.txt", kind: .file, compressedSize: 1, uncompressedSize: 1)
+        ]
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries)) { error in
+            XCTAssertEqual(error as? ModArchivePreflightError, .caseInsensitivePathCollision("cafe\u{0301}.txt"))
+        }
+    }
+
     func testRejectsCompressionBombMetadata() {
         let bomb = [ModArchiveEntryMetadata(path: "huge.bin", kind: .file, compressedSize: 1, uncompressedSize: 10_000_000)]
         XCTAssertThrowsError(try ModArchivePreflight.validate(bomb))
