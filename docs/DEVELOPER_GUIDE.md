@@ -74,9 +74,10 @@ The v2 .bemod format is a ZIP container with a root mod.json. The current inspec
 
 The current app storage model is Documents/BedrockIOSMods:
 - Packages: validated installed package files under <id>/<version>.
-- Incoming: place .bemod or supported .zip files here for automatic import on the next package scan. Packages that declare permissions are deliberately left in Incoming with a review-required issue; import those through the Mod Menu file picker so the current permission request is shown.
+- Incoming: place .bemod, supported .zip, or .bedatapack archives here for automatic import on the next package scan. Permission-bearing .bemod packages are deliberately left in Incoming with a review-required issue; import those through the Mod Menu file picker so the current permission request is shown. Data-only .bedatapack archives do not request executable MOD permissions.
 - Imported: successful and duplicate source archives are moved here.
 - State: desired package activation and update journal data.
+- DataPackages: validated .bedatapack files under <id>/<version>; these are stored data only and are not applied to Minecraft.
 
 The Mod Menu source includes file-picker import and removal. Import installs and records desired next-launch selection; removal clears desired activation and removes the validated package. Files-folder changes are reconciled on menu load, manual refresh, and app foreground. This is not a continuous watcher. Direct Files app operations have not yet been verified on the installed device.
 
@@ -120,4 +121,4 @@ The command performs bounded ZIP preflight, extracts to a temporary staging dire
  
 ## Data package store API
 
-`BeModDataPackageStore` exposes validated `install(archiveAt:)`, `installedPackages()`, and exact-version `remove(id:version:)` operations under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`. It rejects duplicate versions and preserves the already-installed package. The Mod Menu now accepts `.bedatapack` through its Files document picker, lists stored data packages separately from executable MOD packages, and supports removal. Settings displays the `DataPackages` location. Incoming-folder auto-import is not implemented; stored data packages are not activated or applied to Minecraft.
+`BeModDataPackageStore` exposes validated `install(archiveAt:)`, `installedPackages()`, and exact-version `remove(id:version:)` operations under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`. It rejects duplicate versions and preserves the already-installed package. The Mod Menu now accepts `.bedatapack` through its Files document picker, lists stored data packages separately from executable MOD packages, and supports removal. Settings displays the `DataPackages` location. Incoming-folder auto-import is implemented and shares the package scanner's import lock; successful and duplicate archives move to Imported, while invalid archives remain in Incoming and surface a scan issue. Stored data packages are not activated or applied to Minecraft.
