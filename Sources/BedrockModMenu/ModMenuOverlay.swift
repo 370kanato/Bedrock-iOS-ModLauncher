@@ -104,7 +104,9 @@ private final class ModMenuOverlayController: NSObject {
         guard presenter.presentedViewController == nil else { return }
 
         let runtimeSnapshot = BootstrapSnapshotBridge.readSnapshot()
-        let catalog = EmbeddedModCatalog.load(frameworksDirectory: Bundle.main.privateFrameworksURL)
+        // Match Bootstrap's primary resolver exactly: <App>.app/Frameworks.
+        let frameworksDirectory = Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+        let catalog = EmbeddedModCatalog.load(frameworksDirectory: frameworksDirectory)
         let runtimeByID = Dictionary(
             runtimeSnapshot.entries.map { ($0.modID, $0) },
             uniquingKeysWith: { first, _ in first }
