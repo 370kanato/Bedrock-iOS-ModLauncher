@@ -320,4 +320,38 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         }
     }
 
+
+    func testRejectsBedrockModelJSONWithoutFormatVersion() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(
+            under: base,
+            payload: Data("{\"minecraft:geometry\":[]}".utf8),
+            contentKind: "resource",
+            resourcePath: "Resources/models/entity.json"
+        )
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .invalidResourcePayload("Resources/models/entity.json"))
+        }
+    }
+
+    func testRejectsBedrockModelJSONWithWrongRootType() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(
+            under: base,
+            payload: Data("{\"format_version\":\"1.12.0\",\"minecraft:geometry\":{}}".utf8),
+            contentKind: "resource",
+            resourcePath: "Resources/models/entity.json"
+        )
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .invalidResourcePayload("Resources/models/entity.json"))
+        }
+    }
+
+
 }
