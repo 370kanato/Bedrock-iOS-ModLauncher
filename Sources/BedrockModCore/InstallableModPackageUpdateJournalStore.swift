@@ -11,7 +11,7 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
     public let previousEnabledPackages: [InstallableModPackageReference]
     /// True when the exact package version existed before the transaction began.
     /// Recovery must never delete a package it did not create.
-    public let packageExistedBeforeTransaction: Bool
+    public var packageExistedBeforeTransaction: Bool
     /// False only for journals written by older versions that did not record ownership.
     /// Unknown ownership must fail safe: recovery may restore activation, but never delete.
     public let packageOwnershipWasRecorded: Bool
@@ -103,6 +103,25 @@ public final class InstallableModPackageUpdateJournalStore {
             throw InstallableModPackageUpdateJournalError.transactionMismatch
         }
         record.phase = .committed
+        try writeUnlocked(record)
+    }
+
+    /// Records package ownership only after install returns successfully. A crash
+    /// before this write conservatively preserves the package during recovery.
+    public func recordPackageOwnership(
+        transactionID: UUID,
+        packageExistedBeforeTransaction: Bool
+    ) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var record = try loadUnlocked() else {
+            throw InstallableModPackageUpdateJournalError.missingJournal
+        }
+        guard record.transactionID == transactionID,
+              record.phase == .activationPending else {
+            throw InstallableModPackageUpdateJournalError.transactionMismatch
+        }
+        record.packageExistedBeforeTransaction = packageExistedBeforeTransaction
         try writeUnlocked(record)
     }
 
