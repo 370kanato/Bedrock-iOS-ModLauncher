@@ -278,6 +278,10 @@ public enum BeModDataPackageInspector {
             let relative = String(child.path.dropFirst(root.path.count + 1))
             guard values.isSymbolicLink != true else { throw BeModDataPackageError.symbolicLink(relative) }
             if values.isDirectory == true {
+                let blockedBundleExtensions: Set<String> = ["framework", "app", "appex", "plugin"]
+                guard !blockedBundleExtensions.contains(child.pathExtension.lowercased()) else {
+                    throw BeModDataPackageError.unsupportedExecutable(relative)
+                }
                 directories.insert(relative)
                 guard files.count + directories.count <= maximumFileCount * 2 else {
                     throw BeModDataPackageError.tooManyEntries
@@ -296,7 +300,11 @@ public enum BeModDataPackageInspector {
 
     private static func rejectExecutablePayload(at url: URL, relativePath: String) throws {
         let lower = url.lastPathComponent.lowercased()
-        let blockedExtensions: Set<String> = ["wasm", "dylib", "so", "dll", "exe", "sh", "command", "js", "py", "rb", "pl", "php", "jar", "class"]
+        let blockedExtensions: Set<String> = [
+            "wasm", "dylib", "so", "dll", "exe", "com", "scr", "sh", "bash", "zsh", "command",
+            "js", "mjs", "cjs", "ts", "py", "pyc", "rb", "pl", "php", "lua", "jar", "class",
+            "bat", "cmd", "ps1", "psm1", "vbs", "hta", "html", "svg", "o", "a", "apk", "ipa"
+        ]
         guard !blockedExtensions.contains(url.pathExtension.lowercased()),
               !lower.hasSuffix(".framework") else {
             throw BeModDataPackageError.unsupportedExecutable(relativePath)
