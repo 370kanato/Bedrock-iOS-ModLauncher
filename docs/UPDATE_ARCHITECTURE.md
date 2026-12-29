@@ -101,3 +101,10 @@ No update component is considered complete until its tests and device behavior a
 
 
 - Signed-envelope decoding now bounds both the payload Base64 input (1 MiB decoded payload ceiling) and signature Base64 input (maximum encoding length for a 64-byte Ed25519 signature) before decoding. Oversized signature regression test source added; no test execution or compiler validation has occurred.
+
+
+## Release verifier negative-test precision (2026-12-29)
+
+- Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
+- Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
+- Test source only; no test or compiler execution. Foundation freeze gates remain open.
