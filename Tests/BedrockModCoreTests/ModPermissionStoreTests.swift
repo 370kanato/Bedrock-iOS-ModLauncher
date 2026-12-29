@@ -29,7 +29,7 @@ final class ModPermissionStoreTests: XCTestCase {
         try store.grant(ModPermissionID.worldModify, to: "org.example.mod")
 
         let reloaded = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
-        XCTAssertEqual(try reloaded.grantedPermissions(for: "org.example.mod"), [ModPermissionID.worldModify])
+        XCTAssertEqual(try reloaded.grantedPermissions(for: "org.example.mod"), Set([ModPermissionID.worldModify]))
         try reloaded.revoke(ModPermissionID.worldModify, from: "org.example.mod")
         XCTAssertTrue(try reloaded.grantedPermissions(for: "org.example.mod").isEmpty)
     }
