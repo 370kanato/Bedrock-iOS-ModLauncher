@@ -99,12 +99,18 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
             envelope: envelope,
             trustedPublicKeys: ["release-2026": privateKey.publicKey.rawRepresentation],
             minimumSequence: 0
-        ))
+        )) { error in
+            XCTAssertEqual(error as? BeModReleaseVerificationError, .invalidSignature)
+        }
     }
     #endif
 
     func testRejectsUnknownSigningKeyBeforeParsing() {
-        let envelope = BeModSignedReleaseEnvelope(keyID: "unknown", payloadBase64: "e30=", signatureBase64: "AA==")
+        let envelope = BeModSignedReleaseEnvelope(
+            keyID: "unknown",
+            payloadBase64: "e30=",
+            signatureBase64: Data(repeating: 0, count: BeModReleaseManifestVerifier.ed25519SignatureBytes).base64EncodedString()
+        )
         XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
             envelope: envelope, trustedPublicKeys: [:], minimumSequence: 0
         ))
