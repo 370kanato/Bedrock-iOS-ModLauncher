@@ -199,7 +199,7 @@ public final class InstallableModPackageStore {
         try fileManager.moveItem(at: source, to: destination)
     }
 
-    private func prepareRoot() throws {
+    func prepareRoot() throws {
         // Create and validate each managed directory one level at a time. Using
         // intermediateDirectories here could silently traverse a pre-existing
         // symlink at BedrockIOSMods and redirect package writes outside Documents.
