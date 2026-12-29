@@ -83,4 +83,22 @@ final class BeModDataPackageInspectorTests: XCTestCase {
             .write(to: manifestURL, atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package))
     }
+    func testRejectsFileUsedAsDirectoryPrefix() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let manifestURL = package.appendingPathComponent("bedatapack.json")
+        let original = try String(contentsOf: manifestURL, encoding: .utf8)
+        let conflicting = original.replacingOccurrences(
+            of: `          ]\n        }`,
+            with: `            , { "path": "Resources/texts", "sha256": "\(String(repeating: "0", count: 64))", "size": 1 }\n          ]\n        }`
+        )
+        try conflicting.write(to: manifestURL, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .pathCollision("Resources/texts"))
+        }
+    }
+
 }
