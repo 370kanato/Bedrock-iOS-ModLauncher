@@ -496,3 +496,6 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - No compiler, tests, CI, build, IPA, signing, installation, or device validation was performed.
 
 - Permission-bearing Incoming archiveのPicker import後に同じファイルがIncomingへ残り続ける重複issueも修正。次回scanで同一MOD ID/versionが既にstoreに存在する場合は重複としてImportedへ移動し、review-required issueを再表示しない。回帰テストは初回保留→手動install→次回scanでImported移動まで確認するsourceを追加。commits `9fb34d6e874ee99ff38b5bc7db5943ae9324cba6`, test `f8f900f33240bbd17cf2fff3fece7e9ac70e1187`。未実行。
+
+- Permission storeの追加レビューで、親ディレクトリのさらに上位ancestorがsymlinkの場合に`loadUnlocked`が外部パスを読める可能性を確認。load時にもancestorを検証するよう修正し、既存データを持つancestor symlinkの回帰テストを追加。commits `0258b92c4f2e034bb46008d3d0b73cd6ed615e52`, test `c9572589783dd5a7e10deb8a0b848bfadb56e5bd`。
+- `.bedatapack` localization/configurationのパスallowlistがネスト階層を許していたため、仕様どおり直下ファイルに限定。nested localization pathの拒否テスト追加。commits `2b002807a7d908f6005fa3525d14b24f6d6f1895`, test `bb4447437be77e435269cb0a17d043faf4576d06`。
