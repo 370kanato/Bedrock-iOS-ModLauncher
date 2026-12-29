@@ -33,7 +33,7 @@ Sources:
 
 Apple DTS guidance says bundled C functions/data should use bundle APIs such as CFBundle; iOS frameworks are loaded by resolving the framework bundle's executable, not by treating a loose standalone dylib as the supported package form. Apple generally prefers load-time imports, but supports runtime loading when the bundle path is discovered at runtime.
 
-This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap uses CFBundle symbol lookup. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
+This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap explicitly calls `CFBundleLoadExecutableAndReturnError` before resolving `BIModGetRegistration`, then retains the loaded bundle for the process lifetime after successful activation. Executable-load failures currently map to the generic initialization result. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
 
 Source: https://developer.apple.com/forums/thread/820251
 
