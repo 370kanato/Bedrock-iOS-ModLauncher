@@ -1,0 +1,328 @@
+import Foundation
+
+/// A MOD identity includes its exact package bytes and runtime ABI. A replacement
+/// package therefore never inherits quarantine from an older digest.
+public struct BeModRuntimeIdentity: Codable, Hashable, Sendable {
+    public let id: String
+    public let packageVersion: String
+    public let packageDigest: String
+    public let runtimeABI: UInt32
+
+    public init(id: String, packageVersion: String, packageDigest: String, runtimeABI: UInt32) throws {
+        guard id.range(of: "^[a-z0-9][a-z0-9._-]{0,127}$", options: .regularExpression) != nil,
+              !packageVersion.isEmpty, packageVersion.utf8.count <= 64,
+              packageVersion.range(of: "^[0-9A-Za-z.+-]+$", options: .regularExpression) != nil,
+              packageDigest.count == 64,
+              packageDigest == packageDigest.lowercased(),
+              packageDigest.allSatisfy({ $0.isHexDigit }),
+              runtimeABI > 0 else {
+            throw BeModRuntimeIsolationError.invalidIdentity
+        }
+        self.id = id
+        self.packageVersion = packageVersion
+        self.packageDigest = packageDigest
+        self.runtimeABI = runtimeABI
+    }
+
+    fileprivate var storageKey: String {
+        "\(id)|\(packageVersion)|\(packageDigest)|\(runtimeABI)"
+    }
+}
+
+public enum BeModRuntimeFailureClass: String, Codable, Sendable {
+    case packageRejected
+    case incompatibleTarget
+    case permissionDenied
+    case permissionRevoked
+    case resourceLimit
+    case wasmTrap
+    case hostAPIError
+    case lifecycleTimeout
+    case hostIntegrityFailure
+    case processInterrupted
+}
+
+public enum BeModRuntimeObservedState: String, Codable, Sendable {
+    case discovered, validated, awaitingConsent, ready, starting, running
+    case stopping, failed, quarantined, incompatible
+}
+
+public enum BeModRuntimeIsolationError: Error, Equatable {
+    case invalidIdentity
+    case unsafeStorePath
+    case corruptStore
+    case quarantined
+    case identityNotFound
+    case recordLimitReached
+}
+
+public struct BeModRuntimeFailure: Codable, Equatable, Sendable {
+    public let failureClass: BeModRuntimeFailureClass
+    public let stableCode: String
+    public let callback: String?
+    public let occurredAt: Date
+    public let transient: Bool
+
+    public init(
+        failureClass: BeModRuntimeFailureClass,
+        stableCode: String,
+        callback: String? = nil,
+        occurredAt: Date = Date(),
+        transient: Bool = false
+    ) throws {
+        guard stableCode.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
+              callback == nil || callback!.utf8.count <= 96 else {
+            throw BeModRuntimeIsolationError.corruptStore
+        }
+        self.failureClass = failureClass
+        self.stableCode = stableCode
+        self.callback = callback
+        self.occurredAt = occurredAt
+        self.transient = transient
+    }
+}
+
+public struct BeModRuntimeRecord: Codable, Equatable, Sendable {
+    public let identity: BeModRuntimeIdentity
+    public var desiredEnabled: Bool
+    public var observedState: BeModRuntimeObservedState
+    public var transitionSequence: UInt64
+    public var lastFailure: BeModRuntimeFailure?
+    public var recentFailures: [BeModRuntimeFailure]
+    public var quarantineReason: String?
+    public var quarantinedAt: Date?
+    public var userClearedAt: Date?
+
+    fileprivate init(identity: BeModRuntimeIdentity) {
+        self.identity = identity
+        self.desiredEnabled = false
+        self.observedState = .discovered
+        self.transitionSequence = 0
+        self.lastFailure = nil
+        self.recentFailures = []
+        self.quarantineReason = nil
+        self.quarantinedAt = nil
+        self.userClearedAt = nil
+    }
+
+    public var mayScheduleCallbacks: Bool {
+        desiredEnabled && observedState == .running && quarantinedAt == nil
+    }
+}
+
+/// Durable per-package failure isolation. The runtime dispatcher must call
+/// recordFailure at the host-controlled Wasm call boundary and check
+/// mayScheduleCallbacks before every invocation. This store cannot attribute
+/// process-fatal native crashes and is not a substitute for a Wasm sandbox.
+public final class BeModRuntimeIsolationStore {
+    private struct FileFormat: Codable {
+        let schemaVersion: Int
+        var records: [String: BeModRuntimeRecord]
+    }
+
+    public static let failureWindow: TimeInterval = 10 * 60
+    public static let repeatedFailureThreshold = 3
+    public static let maximumRecords = 256
+    public static let maximumFileBytes = 1024 * 1024
+
+    private static let processLock = NSLock()
+    private let fileURL: URL
+
+    public init(fileURL: URL) {
+        self.fileURL = fileURL.standardizedFileURL
+    }
+
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return support
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("runtime-isolation.json", isDirectory: false)
+    }
+
+    public func record(for identity: BeModRuntimeIdentity) throws -> BeModRuntimeRecord? {
+        try withLock { try loadUnlocked().records[identity.storageKey] }
+    }
+
+    public func allRecords() throws -> [BeModRuntimeRecord] {
+        try withLock {
+            try loadUnlocked().records.values.sorted {
+                $0.identity.storageKey < $1.identity.storageKey
+            }
+        }
+    }
+
+    public func setDesiredEnabled(_ enabled: Bool, for identity: BeModRuntimeIdentity) throws {
+        try withLock {
+            var file = try loadUnlocked()
+            var record = file.records[identity.storageKey] ?? BeModRuntimeRecord(identity: identity)
+            record.desiredEnabled = enabled
+            if !enabled, record.observedState == .running || !enabled && record.observedState == .starting {
+                record.observedState = .stopping
+            } else if enabled, record.quarantinedAt == nil, record.observedState == .discovered {
+                record.observedState = .ready
+            }
+            try advance(&record)
+            file.records[identity.storageKey] = record
+            try saveUnlocked(file)
+        }
+    }
+
+    /// Marks a host-controlled instance as running only if it is enabled and not quarantined.
+    public func markRunning(_ identity: BeModRuntimeIdentity) throws {
+        try withLock {
+            var file = try loadUnlocked()
+            guard var record = file.records[identity.storageKey] else {
+                throw BeModRuntimeIsolationError.identityNotFound
+            }
+            guard record.desiredEnabled, record.quarantinedAt == nil else {
+                throw BeModRuntimeIsolationError.quarantined
+            }
+            record.observedState = .running
+            try advance(&record)
+            file.records[identity.storageKey] = record
+            try saveUnlocked(file)
+        }
+    }
+
+    /// Resource exhaustion and Wasm traps quarantine immediately. Other attributable,
+    /// non-transient failures quarantine after three events in the rolling ten-minute window.
+    /// Transient host service failures are recorded but do not count toward quarantine.
+    @discardableResult
+    public func recordFailure(
+        _ failure: BeModRuntimeFailure,
+        for identity: BeModRuntimeIdentity
+    ) throws -> BeModRuntimeRecord {
+        try withLock {
+            var file = try loadUnlocked()
+            var record = file.records[identity.storageKey] ?? BeModRuntimeRecord(identity: identity)
+            record.lastFailure = failure
+            record.observedState = .failed
+            if !failure.transient {
+                record.recentFailures.append(failure)
+            }
+            let cutoff = failure.occurredAt.addingTimeInterval(-Self.failureWindow)
+            record.recentFailures = Array(record.recentFailures
+                .filter { $0.occurredAt >= cutoff }
+                .sorted { $0.occurredAt < $1.occurredAt }
+                .suffix(32))
+
+            let immediate = failure.failureClass == .resourceLimit ||
+                failure.failureClass == .wasmTrap ||
+                failure.failureClass == .hostIntegrityFailure
+            let repeated = record.recentFailures.count >= Self.repeatedFailureThreshold
+            if immediate || repeated {
+                record.observedState = .quarantined
+                record.quarantinedAt = failure.occurredAt
+                record.quarantineReason = failure.stableCode
+            }
+            try advance(&record)
+            file.records[identity.storageKey] = record
+            try trim(&file)
+            try saveUnlocked(file)
+            return record
+        }
+    }
+
+    /// Clearing quarantine is an explicit user action. It never enables the MOD.
+    public func clearQuarantine(for identity: BeModRuntimeIdentity, at date: Date = Date()) throws {
+        try withLock {
+            var file = try loadUnlocked()
+            guard var record = file.records[identity.storageKey] else {
+                throw BeModRuntimeIsolationError.identityNotFound
+            }
+            record.quarantinedAt = nil
+            record.quarantineReason = nil
+            record.userClearedAt = date
+            record.recentFailures = []
+            record.observedState = record.desiredEnabled ? .ready : .discovered
+            try advance(&record)
+            file.records[identity.storageKey] = record
+            try saveUnlocked(file)
+        }
+    }
+
+    private func advance(_ record: inout BeModRuntimeRecord) throws {
+        let (next, overflow) = record.transitionSequence.addingReportingOverflow(1)
+        guard !overflow else { throw BeModRuntimeIsolationError.corruptStore }
+        record.transitionSequence = next
+    }
+
+    private func trim(_ file: inout FileFormat) throws {
+        guard file.records.count <= Self.maximumRecords else {
+            let removable = file.records
+                .filter { $0.value.quarantinedAt == nil && !$0.value.desiredEnabled }
+                .sorted { ($0.value.lastFailure?.occurredAt ?? .distantPast) <
+                          ($1.value.lastFailure?.occurredAt ?? .distantPast) }
+            let excess = file.records.count - Self.maximumRecords
+            guard removable.count >= excess else { throw BeModRuntimeIsolationError.recordLimitReached }
+            for item in removable.prefix(excess) { file.records.removeValue(forKey: item.key) }
+        }
+    }
+
+    private func withLock<T>(_ body: () throws -> T) rethrows -> T {
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
+        return try body()
+    }
+
+    private func loadUnlocked() throws -> FileFormat {
+        let manager = FileManager.default
+        let parent = fileURL.deletingLastPathComponent()
+        let ancestor = parent.deletingLastPathComponent()
+        for url in [ancestor, parent, fileURL] {
+            if (try? manager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+                throw BeModRuntimeIsolationError.unsafeStorePath
+            }
+        }
+        if !manager.fileExists(atPath: parent.path) {
+            try manager.createDirectory(at: parent, withIntermediateDirectories: false,
+                                        attributes: [.posixPermissions: 0o700])
+        }
+        guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
+            throw BeModRuntimeIsolationError.unsafeStorePath
+        }
+        guard manager.fileExists(atPath: fileURL.path) else {
+            return FileFormat(schemaVersion: 1, records: [:])
+        }
+        guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw BeModRuntimeIsolationError.unsafeStorePath
+        }
+        let data = try Data(contentsOf: fileURL, options: [.mappedIfSafe])
+        guard data.count <= Self.maximumFileBytes,
+              let decoded = try? JSONDecoder().decode(FileFormat.self, from: data),
+              decoded.schemaVersion == 1,
+              decoded.records.count <= Self.maximumRecords else {
+            throw BeModRuntimeIsolationError.corruptStore
+        }
+        for (key, record) in decoded.records {
+            guard key == record.identity.storageKey else { throw BeModRuntimeIsolationError.corruptStore }
+        }
+        return decoded
+    }
+
+    private func saveUnlocked(_ file: FileFormat) throws {
+        let data = try JSONEncoder.sorted.encode(file)
+        guard data.count <= Self.maximumFileBytes else { throw BeModRuntimeIsolationError.recordLimitReached }
+        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
+    }
+}
+
+private extension JSONEncoder {
+    static var sorted: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+}
+
+private extension JSONDecoder {
+    convenience init() {
+        self.init()
+        self.dateDecodingStrategy = .iso8601
+    }
+}
