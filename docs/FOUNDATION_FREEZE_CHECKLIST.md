@@ -206,3 +206,10 @@
 - Added tests for rejecting symlinked immediate parent and symlinked final staging directories in the artifact downloader.
 - The test file is under the Swift Package Manager test target's declared path. This is a manifest/source-layout inspection only; test discovery and execution remain unverified.
 - No test, compiler, build, CI, IPA, signing, or device validation was performed.
+
+
+## Framework source-list consistency (2026-12-29)
+
+- Added the release manifest verifier and artifact downloader source files to the explicit BedrockModCore source list in the manual iOS Framework workflow. They were already in the Swift Package target but previously absent from the manually assembled Framework source list.
+- Workflow trigger configuration was inspected; the current feature branch does not match the workflow's `audit/**` push/PR filter. No workflow was dispatched or run.
+- Framework compile/link correctness remains unverified until authorized build validation.
