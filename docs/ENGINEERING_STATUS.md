@@ -445,3 +445,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added a source regression test that supplies a symlinked activation-order parent and asserts the write is rejected and no file appears at the symlink target. Test not executed.
 - Source commits: `d1de85e1a31142aa281324216e6ab83d10f94484`, cleanup `3af0be02ea68b4c6cd697df0064734a87aaceda2`, regression test `37fbaec8298b25a80d5f023613a366bba7e1be09`.
 - No compiler, test, CI, build, IPA, signing, installation, or device validation was performed.
+
+
+## Permission-consent and uninstall lifecycle audit (2026-12-29)
+
+- Static review found that the non-interactive Incoming scanner could auto-install/activate a package with declared permissions whenever a previous grant for the same MOD ID existed. Because Incoming has no consent UI and package signatures/publisher identity are not yet implemented, this could silently reuse an old grant for a new archive.
+- Incoming `.bemod` scanning now performs a preview and leaves every permission-bearing archive in Incoming with an explicit message to import it through the Mod Menu picker for review. Permission-free packages retain the existing auto-import path. Added a source regression test for the pending/review-required behavior.
+- Package removal now optionally clears persisted grants after the final installed version of that MOD ID is removed; grants remain while another version of the same MOD ID is still installed. The Mod Menu passes its permission store into the removal coordinator. Updated the removal regression test to verify grant cleanup.
+- Source commits: Incoming consent gate `ef4602392eab34dd766f1cce8120d30b640d6b26`; test `7342684e80528419aefe16c3c50c41c4f7bc8222`; removal grant cleanup `0de1721d7fb55bf52f03eccb73f0867d6161b14e`; Mod Menu wiring `f79c8693033dc604a131a9c45ca4592e5aad5b7f`; removal test `c5f062dfecf9137d047ef27caf6c7276ca8be606`.
+- Tests not run. No compiler, CI, build, IPA, signing, install, or device validation was performed.
