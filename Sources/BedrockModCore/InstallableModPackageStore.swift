@@ -216,6 +216,19 @@ public final class InstallableModPackageStore {
             }
 
             do {
+                // Incoming is a non-interactive Files drop. Never let an old
+                // per-MOD grant silently authorize a new archive: permission-
+                // bearing packages must be imported through the picker so the
+                // user explicitly reviews the current package's requests.
+                let preview = try inspectArchive(at: archiveURL)
+                if !preview.permissions.isEmpty {
+                    issues.append(IncomingModArchiveIssue(
+                        fileName: archiveURL.lastPathComponent,
+                        reason: "This package requests permissions. Import it through the Mod Menu picker to review and approve them."
+                    ))
+                    continue
+                }
+
                 let stateRoot = sharedRoot.appendingPathComponent("State", isDirectory: true)
                 let activationStore = InstallableModPackageActivationStore(
                     fileURL: stateRoot.appendingPathComponent("package-activation.json")
