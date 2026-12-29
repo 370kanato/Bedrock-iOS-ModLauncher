@@ -129,3 +129,15 @@ Capability namespaceをstableにする前に、少なくとも以下を満たす
 6. Minecraft buildごとのadapter compatibilityを明記。
 
 本表は開発の抜け漏れを防ぐための設計候補であり、すべての機能がiOS版Minecraftで実現可能だという主張ではない。
+
+
+## Permission foundation implementation checkpoint (2026-12-29)
+
+The first deny-by-default permission foundation is now source-integrated:
+
+- Native v1 manifests accept an optional `requestedPermissions` array. Existing manifests decode with an empty list.
+- Known permission IDs are validated; unknown and duplicate declarations are rejected.
+- `ModPermissionStore` persists per-MOD grants separately from declarations, uses atomic writes, caps the state file at 256 KiB, rejects symlinked store files/directories, and defaults to no grants.
+- Native MOD activation persistence and `ModRuntimeLoadPlanBuilder` reject missing grants. This is a coarse activation gate, not per-call sandbox enforcement.
+- Regression test source covers deny-by-default, grant/revoke persistence, unknown permission rejection, symlinked store rejection, manifest declaration validation, and load-plan gating. Tests are unexecuted.
+- Not complete: user-facing consent/revocation UI, runtime API call interception, WASM host imports enforcement, installable-package permission flow, and real-device validation. No game API is exposed merely because a permission ID exists.
