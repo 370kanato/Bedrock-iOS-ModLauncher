@@ -31,6 +31,14 @@ Use a versioned machine-readable release manifest served over HTTPS. It should c
 
 Reject unknown schema versions, invalid signatures, downgrade sequence numbers, hash/size mismatches, unsupported channels, and incompatible host/API/Minecraft versions. Never install an artifact just because its URL is listed in a feed.
 
+## Signed manifest wire format
+
+The current verifier uses an envelope with three fields: keyID, payloadBase64, and signatureBase64. The decoded payload bytes are the exact Ed25519 signing input; consumers must not parse and re-encode JSON before verification. The payload is UTF-8 JSON for schemaVersion 1 and contains channel, monotonic sequence, component identity/version, compatibility constraints, supported Minecraft build fingerprints, and artifact URL/size/SHA-256/format.
+
+The trusted key ring is supplied by the host application, not by the feed. Each key is identified by a stable keyID and contains a raw 32-byte Ed25519 public key. Key rotation is a host-trust update: ship the next key in a trusted host release, overlap old and new keys during the migration window, then revoke the old key in a later trusted host release. A feed cannot authorize its own signing key.
+
+The verifier rejects unknown keys, invalid signatures, unsupported schema/channel, malformed identifiers or versions, non-HTTPS artifact URLs, invalid digest/size/format metadata, and sequence rollback. The verifier does not download or activate artifacts. A successful result only authenticates metadata; the downloader must still enforce byte limits and compare the downloaded artifact SHA-256 with the signed digest before package inspection or activation.
+
 ## Safe update transaction
 
 1. Check a configured HTTPS release endpoint; show current/offered versions and changelog.
@@ -67,7 +75,8 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Add a shared SemVer 2.0.0 parser/comparator, including prerelease precedence and build-metadata-insensitive equality.
 - [x] Add pure compatibility checks for host minimum/maximum, required API version, and Minecraft build fingerprint.
 - [x] Reuse the shared version engine in MOD dependency resolution.
-- [ ] Define and test canonical signed release-manifest format and trusted-key rotation.
+- [x] Define a raw-payload Ed25519 signed release-manifest envelope and fail-closed verifier; add signature, tamper, unknown-key, and sequence rollback tests.
+- [ ] Integrate production trust-root provisioning and key rotation into signed host releases.
 - [ ] Implement HTTPS feed and bounded artifact download into staging.
 4. Reuse existing archive preflight, checksum, and package inspectors.
 5. Implement atomic activation, rollback journal, and crash-safe data migration.
