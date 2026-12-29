@@ -49,8 +49,8 @@ final class ModPermissionStoreTests: XCTestCase {
         try store.setGrantedPermissions([ModPermissionID.chatWrite], for: "org.example.other")
 
         let grants = try store.allGrantedPermissions()
-        XCTAssertEqual(grants["org.example.mod"], [ModPermissionID.modDataRead, ModPermissionID.outboundNetwork])
-        XCTAssertEqual(grants["org.example.other"], [ModPermissionID.chatWrite])
+        XCTAssertEqual(grants["org.example.mod"] ?? [], Set([ModPermissionID.modDataRead, ModPermissionID.outboundNetwork]))
+        XCTAssertEqual(grants["org.example.other"] ?? [], Set([ModPermissionID.chatWrite]))
     }
 
     func testConsentGrantIsAtomicAndReturnsPreviousSet() throws {
