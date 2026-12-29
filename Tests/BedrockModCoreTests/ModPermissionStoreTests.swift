@@ -42,6 +42,39 @@ final class ModPermissionStoreTests: XCTestCase {
         }
     }
 
+    func testGrantSetCanBeReplacedAndClearedAtomically() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let initial: Set<String> = [ModPermissionID.worldModify, ModPermissionID.outboundNetwork]
+        try store.setGrantedPermissions(initial, for: "org.example.mod")
+        XCTAssertEqual(try store.grantedPermissions(for: "org.example.mod"), initial)
+
+        try store.setGrantedPermissions([ModPermissionID.modDataRead], for: "org.example.mod")
+        XCTAssertEqual(
+            try store.grantedPermissions(for: "org.example.mod"),
+            Set([ModPermissionID.modDataRead])
+        )
+
+        try store.setGrantedPermissions([], for: "org.example.mod")
+        XCTAssertTrue(try store.grantedPermissions(for: "org.example.mod").isEmpty)
+    }
+
+    func testInvalidGrantSetDoesNotChangeExistingPermissions() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try store.grant(ModPermissionID.worldModify, to: "org.example.mod")
+
+        XCTAssertThrowsError(try store.setGrantedPermissions(
+            [ModPermissionID.modDataRead, "permission.root.access"],
+            for: "org.example.mod"
+        ))
+        XCTAssertEqual(
+            try store.grantedPermissions(for: "org.example.mod"),
+            Set([ModPermissionID.worldModify])
+        )
+    }
+
     func testSymlinkedStoreFileIsRejected() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
