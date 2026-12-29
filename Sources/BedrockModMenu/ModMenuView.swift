@@ -331,7 +331,7 @@ public struct ModMenuView: View {
                     Text(packageDirectoryDescription)
                         .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                 }
-                Label("Files app visibility must be verified in the host IPA.", systemImage: "info.circle")
+                Label("The IPA packager enables Files document sharing. Actual visibility must be confirmed on the installed iPhone app.", systemImage: "info.circle")
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Updates") {
