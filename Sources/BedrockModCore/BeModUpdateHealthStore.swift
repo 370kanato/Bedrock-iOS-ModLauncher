@@ -1,6 +1,6 @@
 import Foundation
 
-public enum BeModUpdateHealthCheck: String, Codable, CaseIterable, Sendable {
+public enum BeModUpdateHealthCheck: String, Codable, CaseIterable, Hashable, Sendable {
     case hostStarted
     case settingsStoreReadable
     case packageStoreReadable
