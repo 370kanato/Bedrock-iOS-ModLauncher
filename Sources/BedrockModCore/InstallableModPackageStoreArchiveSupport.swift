@@ -71,4 +71,5 @@ public extension InstallableModPackageStore {
             payloadURL: destination.appendingPathComponent(relativePayload, isDirectory: inspection.manifest.runtime.kind == .resources)
         )
     }
+    }
 }
