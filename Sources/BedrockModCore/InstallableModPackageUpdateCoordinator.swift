@@ -50,7 +50,8 @@ public enum InstallableModPackageUpdateCoordinator {
         try journalStore.begin(.init(
             transactionID: transactionID,
             installedPackage: installed,
-            previousEnabledPackages: previous
+            previousEnabledPackages: previous,
+            packageExistedBeforeTransaction: packageExistedBeforeTransaction
         ))
 
         let installedPackage: InstalledModPackage
