@@ -9,12 +9,14 @@ public struct BeModRuntimeIdentity: Codable, Hashable, Sendable {
     public let runtimeABI: UInt32
 
     public init(id: String, packageVersion: String, packageDigest: String, runtimeABI: UInt32) throws {
-        guard id.range(of: "^[a-z0-9][a-z0-9._-]{0,127}$", options: .regularExpression) != nil,
+        guard id.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil,
+              id.utf8.count <= 128,
               !packageVersion.isEmpty, packageVersion.utf8.count <= 64,
               packageVersion.range(of: "^[0-9A-Za-z.+-]+$", options: .regularExpression) != nil,
-              packageDigest.count == 64,
-              packageDigest == packageDigest.lowercased(),
-              packageDigest.allSatisfy({ $0.isHexDigit }),
+              packageDigest.utf8.count == 64,
+              packageDigest.utf8.allSatisfy({
+                  (48...57).contains($0) || (97...102).contains($0)
+              }),
               runtimeABI > 0 else {
             throw BeModRuntimeIsolationError.invalidIdentity
         }
@@ -302,7 +304,23 @@ public final class BeModRuntimeIsolationStore {
             throw BeModRuntimeIsolationError.corruptStore
         }
         for (key, record) in decoded.records {
-            guard key == record.identity.storageKey else { throw BeModRuntimeIsolationError.corruptStore }
+            guard key == record.identity.storageKey,
+                  (try? BeModRuntimeIdentity(
+                    id: record.identity.id,
+                    packageVersion: record.identity.packageVersion,
+                    packageDigest: record.identity.packageDigest,
+                    runtimeABI: record.identity.runtimeABI
+                  )) == record.identity,
+                  record.transitionSequence > 0,
+                  record.recentFailures.count <= 32,
+                  record.recentFailures.allSatisfy({
+                      $0.stableCode.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil &&
+                      ($0.callback == nil || $0.callback!.utf8.count <= 96)
+                  }),
+                  (record.quarantinedAt == nil) == (record.quarantineReason == nil),
+                  record.quarantinedAt == nil || record.observedState == .quarantined else {
+                throw BeModRuntimeIsolationError.corruptStore
+            }
         }
         return decoded
     }
