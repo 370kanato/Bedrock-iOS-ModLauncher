@@ -42,7 +42,8 @@ let package = Package(
         .executableTarget(
             name: "BeModPackageCLI",
             dependencies: ["BedrockModCore"],
-            path: "Sources/BeModPackageCLI"
+            path: "Sources/BeModPackageCLI",
+            resources: [.copy("Resources/wasm-v1")]
         ),
         .testTarget(
             name: "BedrockModCoreTests",
