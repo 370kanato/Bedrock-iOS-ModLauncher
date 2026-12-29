@@ -99,18 +99,20 @@ public final class InstallableModPackageUpdateJournalStore {
         packageStore: InstallableModPackageStore
     ) throws -> Bool {
         guard let record = try load() else { return false }
-        if record.phase == .activationPending {
+        let isInstalled = try packageStore.containsInstalledPackage(
+            modID: record.installedPackage.modID,
+            version: record.installedPackage.version
+        )
+        if record.phase == .activationPending || !isInstalled {
+            // A committed activation whose package has disappeared is not usable.
+            // Restore the previous known state instead of retaining a dangling reference.
             _ = try activationStore.replaceEnabledPackages(record.previousEnabledPackages)
-            let isInstalled = try packageStore.containsInstalledPackage(
+        }
+        if record.phase == .activationPending, isInstalled {
+            try packageStore.remove(
                 modID: record.installedPackage.modID,
                 version: record.installedPackage.version
             )
-            if isInstalled {
-                try packageStore.remove(
-                    modID: record.installedPackage.modID,
-                    version: record.installedPackage.version
-                )
-            }
         }
         try clear()
         return true
@@ -180,9 +182,11 @@ public final class InstallableModPackageUpdateJournalStore {
               BeModVersion(record.installedPackage.version) != nil else {
             throw InstallableModPackageUpdateJournalError.invalidJournal
         }
+        var previousModIDs = Set<String>()
         for reference in record.previousEnabledPackages {
             guard Self.isValidModID(reference.modID),
-                  BeModVersion(reference.version) != nil else {
+                  BeModVersion(reference.version) != nil,
+                  previousModIDs.insert(reference.modID).inserted else {
                 throw InstallableModPackageUpdateJournalError.invalidJournal
             }
         }
