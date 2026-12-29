@@ -49,6 +49,8 @@ public enum BootstrapSnapshotBridge {
                 case 1: stageName = "activation configuration"
                 case 2: stageName = "Framework resolution"
                 case 3: stageName = "native MOD load"
+                case 4: stageName = "Framework executable load"
+                case 5: stageName = "MOD registration validation"
                 default: stageName = "unknown stage"
                 }
                 let detail = "\(stageName) failed (error code \(failure.result))"
