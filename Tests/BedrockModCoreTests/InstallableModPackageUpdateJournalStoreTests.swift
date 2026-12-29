@@ -73,6 +73,31 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         XCTAssertNil(try journal.load())
     }
 
+    func testRejectsSymlinkedJournalParentBeforeWriting() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: base)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let stateLink = base.appendingPathComponent("State", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: stateLink, withDestinationURL: outside)
+        let store = InstallableModPackageUpdateJournalStore(
+            fileURL: stateLink.appendingPathComponent("package-update-journal.json")
+        )
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: .init(modID: "org.example.mod", version: "1.0.0"),
+            previousEnabledPackages: []
+        )
+
+        XCTAssertThrowsError(try store.begin(record))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: outside.appendingPathComponent("package-update-journal.json").path
+        ))
+    }
+
     func testRejectsTwoVersionsOfSameMODInPreviousState() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
