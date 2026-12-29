@@ -265,3 +265,12 @@
 - [ ] Validate Swift compilation and run the complete test suite after the user authorizes build/test work.
 - [ ] Add consent handling for Incoming-folder imports and implement actual per-host-call enforcement in a sandboxed WASM runtime.
 - These source checks do not establish buildability. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
+
+## Native MOD startup recovery source integration (2026-12-29)
+
+- [x] Add a bounded startup-pending marker before the synchronous native MOD load transaction and clear it after a normal return.
+- [x] Detect a leftover marker on the next launch, persist a recovery state, and skip all native MODs in safe mode until resolved.
+- [x] Show recovery state in ModMenu and provide an explicit action that clears all selected native MODs before clearing the recovery marker.
+- [ ] Validate marker durability, symlink handling, safe-mode startup, and recovery UI on the installed iPhone.
+- [ ] Add runtime crash monitoring for failures after startup returns; the current guard does not cover later runtime crashes and cannot identify one failing MOD.
+- Source inspection is not C/Swift compilation or runtime proof. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
