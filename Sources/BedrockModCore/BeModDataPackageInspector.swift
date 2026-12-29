@@ -341,9 +341,9 @@ public enum BeModDataPackageInspector {
 
         switch kind {
         case "localization":
-            return directory == "texts" && fileExtension == "lang"
+            return components.count == 3 && directory == "texts" && fileExtension == "lang"
         case "configuration":
-            return directory == "config" && fileExtension == "json"
+            return components.count == 3 && directory == "config" && fileExtension == "json"
         case "resource", "mixed":
             let allowedExtensions: [String: Set<String>] = [
                 "textures": ["png", "tga"],
