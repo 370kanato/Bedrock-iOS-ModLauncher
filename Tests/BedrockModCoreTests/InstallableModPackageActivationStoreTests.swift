@@ -152,4 +152,18 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
     }
 
 
+
+    func testRejectsDanglingActivationConfigurationSymlink() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let missingTarget = base.appendingPathComponent("missing.json")
+        let link = base.appendingPathComponent("package-activation.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: missingTarget)
+
+        XCTAssertThrowsError(try InstallableModPackageActivationStore(fileURL: link).load()) { error in
+            XCTAssertEqual(error as? InstallableModPackageActivationStoreError, .unsafeConfigurationPath)
+        }
+    }
+
 }
