@@ -114,6 +114,12 @@ public enum BeModReleaseManifestVerifier {
         guard envelope.payloadBase64.utf8.count <= ((Self.maximumPayloadBytes + 2) / 3) * 4 + 4 else {
             throw BeModReleaseVerificationError.oversizedPayload
         }
+        // A 64-byte Ed25519 signature has at most 88 Base64 characters.
+        // Bound this independently before decoding so an untrusted envelope cannot
+        // allocate an arbitrarily large signature buffer.
+        guard envelope.signatureBase64.utf8.count <= ((Self.ed25519SignatureBytes + 2) / 3) * 4 else {
+            throw BeModReleaseVerificationError.invalidSignature
+        }
         guard let payload = Data(base64Encoded: envelope.payloadBase64),
               let signature = Data(base64Encoded: envelope.signatureBase64) else {
             throw BeModReleaseVerificationError.invalidBase64
