@@ -57,12 +57,15 @@ static BIModResult hello_load(BIModInstance *instance,
     hello_log(state, 1, "[HelloMod] load callback reached");
     hello_log(state, 1, "[HelloMod] host ABI accepted");
 
-    if (host->get_game_version != NULL) {
-        const char *version = host->get_game_version(host->user_data);
+    if (host->struct_size >= offsetof(BIModHostAPI, get_host_app_version) +
+                             sizeof(host->get_host_app_version) &&
+        host->get_host_app_version != NULL) {
+        const char *version = host->get_host_app_version(host->user_data);
         hello_log(state, 1, version != NULL
-            ? "[HelloMod] game version is available"
-            : "[HelloMod] game version API returned unavailable");
+            ? "[HelloMod] host app version metadata is available"
+            : "[HelloMod] host app version metadata is unavailable");
     }
+    hello_log(state, 1, "[HelloMod] Minecraft game version API is not available");
 
     if (host->get_mod_data_directory != NULL) {
         const char *directory =
