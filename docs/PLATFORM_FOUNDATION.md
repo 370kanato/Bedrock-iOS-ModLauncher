@@ -168,6 +168,12 @@ Developer SDK / CLI / Templates / Documentation
 
 ネイティブ実行コードは署名済みホストアプリに含める必要がある現行方式を前提にし、一般ファイルを置くだけで任意Frameworkを実行できるとは説明しない。リソース専用MODは可能な限りIPA再構築なしで追加・削除できる独立経路を設計する。
 
+## 7A. Update / Distribution contract
+
+更新設計は [Update Architecture](UPDATE_ARCHITECTURE.md) を正とする。Host IPA、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODは別々のversionと互換性条件を持ち、可能なものは独立して更新する。resource/data packageはホスト側runtimeが対応した後はIPA再構築なしで更新できる構造を目指す。一方、iOSの署名制約によりhost executable・embedded Framework・新しいnative Frameworkの更新は新しい署名済みIPAが必要であり、Documentsへのコピーだけで任意native codeを実行できるとはしない。
+
+更新は署名付きrelease metadata、SHA-256、互換性検査、staging、原子的な切替、起動health check、rollbackを必須要件とする。オフライン利用を妨げず、iOSのバックグラウンド実行に依存した自動更新を約束しない。実装・検証が完了するまでは更新機能を「設計済み」とのみ表記する。
+
 ## 8. 開発者体験（SDK / CLI / Test Harness）
 
 最低限の開発体験として以下を用意する。

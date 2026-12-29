@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 #define BI_MOD_ABI_MAJOR 1u
-#define BI_MOD_ABI_MINOR 0u
+#define BI_MOD_ABI_MINOR 1u
 
 typedef struct BIModHostContext BIModHostContext;
 typedef struct BIModInstance BIModInstance;
@@ -36,6 +36,12 @@ typedef enum BIModResult {
     BI_MOD_ERROR_PERMISSION = 6
 } BIModResult;
 
+/*
+ * struct_size is the byte length of the host-provided prefix. MODs must
+ * validate only through the last field they require, then gate every optional
+ * trailing field with an offsetof + sizeof(member) check. This permits newer
+ * hosts to append fields without forcing older compatible hosts to grow.
+ */
 typedef struct BIModHostAPI {
     uint32_t struct_size;
     uint32_t abi_major;
@@ -43,9 +49,12 @@ typedef struct BIModHostAPI {
     void *user_data;
 
     void (*log)(void *user_data, int level, const char *message);
+    /* Reserved for a verified Minecraft game version; currently NULL. */
     const char *(*get_game_version)(void *user_data);
     /* Returns a host-owned per-MOD directory path; NULL means unavailable. Do not free it. */
     const char *(*get_mod_data_directory)(const BIModInstance *instance, void *user_data);
+    /* Host app bundle version metadata; not a Minecraft version/fingerprint. */
+    const char *(*get_host_app_version)(void *user_data);
 } BIModHostAPI;
 
 typedef struct BIModDescriptor {

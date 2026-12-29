@@ -13,8 +13,11 @@ private final class ModMenuOverlayController: NSObject {
     private weak var attachedWindow: UIWindow?
     private var button: UIButton?
     private var didRegisterObservers = false
+    private var didAttemptPackageRecovery = false
+    private var packageRecoveryError: String?
 
     func installWhenReady() {
+        recoverPackageUpdatesIfNeeded()
         guard let window = activeWindow() else {
             registerForWindowAvailability()
             return
@@ -44,6 +47,31 @@ private final class ModMenuOverlayController: NSObject {
         ])
         attachedWindow = window
         button = control
+    }
+
+
+    private func recoverPackageUpdatesIfNeeded() {
+        guard !didAttemptPackageRecovery else { return }
+        do {
+            let packageRoot = try InstallableModPackageStore.defaultRootURL()
+            let packageStore = InstallableModPackageStore(rootURL: packageRoot)
+            let activationStore = InstallableModPackageActivationStore(
+                fileURL: try InstallableModPackageActivationStore.defaultFileURL()
+            )
+            let journalStore = InstallableModPackageUpdateJournalStore(
+                fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+            )
+            _ = try journalStore.recover(
+                activationStore: activationStore,
+                packageStore: packageStore
+            )
+            didAttemptPackageRecovery = true
+            packageRecoveryError = nil
+        } catch {
+            // Keep retrying on the next app/window activation. A transient file
+            // access failure must not permanently disable crash recovery.
+            packageRecoveryError = String(describing: error)
+        }
     }
 
     private func activeWindow() -> UIWindow? {
@@ -79,7 +107,9 @@ private final class ModMenuOverlayController: NSObject {
         guard presenter.presentedViewController == nil else { return }
 
         let runtimeSnapshot = BootstrapSnapshotBridge.readSnapshot()
-        let catalog = EmbeddedModCatalog.load(frameworksDirectory: Bundle.main.privateFrameworksURL)
+        // Match Bootstrap's primary resolver exactly: <App>.app/Frameworks.
+        let frameworksDirectory = Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
+        let catalog = EmbeddedModCatalog.load(frameworksDirectory: frameworksDirectory)
         let runtimeByID = Dictionary(
             runtimeSnapshot.entries.map { ($0.modID, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -134,27 +164,108 @@ private final class ModMenuOverlayController: NSObject {
         } else {
             onSelectionChange = nil
         }
-        let installablePackages: [InstallableModMenuEntry]
+        let packageRootURL: URL?
         do {
-            let packageStore = InstallableModPackageStore(rootURL: try InstallableModPackageStore.defaultRootURL())
-            installablePackages = try packageStore.installedPackages().map { package in
-                InstallableModMenuEntry(
+            packageRootURL = try InstallableModPackageStore.defaultRootURL()
+        } catch {
+            packageRootURL = nil
+        }
+        let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
+        if let packageRootURL {
+            onLoadPackages = {
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                // Discovery may import Incoming archives and update activation state,
+                // so read enablement only after discovery has completed.
+                let packages = try store.installedPackages()
+                let enabled = Set(try activationStore.load().enabledPackages)
+                return packages.map { package in
+                    let reference = InstallableModPackageReference(
+                        modID: package.manifest.id,
+                        version: package.manifest.version
+                    )
+                    return InstallableModMenuEntry(
+                        modID: package.manifest.id,
+                        displayName: package.manifest.name,
+                        version: package.manifest.version,
+                        runtimeKind: package.manifest.runtime.kind.rawValue,
+                        enabledForNextLaunch: enabled.contains(reference)
+                    )
+                }
+            }
+        } else {
+            onLoadPackages = nil
+        }
+
+        let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+        let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
+        if let packageRootURL {
+            onImportPackage = { archiveURL in
+                let didAccess = archiveURL.startAccessingSecurityScopedResource()
+                defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                )
+                let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
+                    archiveAt: archiveURL,
+                    packageStore: store,
+                    activationStore: activationStore,
+                    journalStore: journalStore
+                )
+                let package = try store.installedPackages().first {
+                    $0.manifest.id == update.installed.modID &&
+                    $0.manifest.version == update.installed.version
+                }
+                guard let package else {
+                    throw InstallableModPackageStoreError.invalidPackageDirectory
+                }
+                return InstallableModMenuEntry(
                     modID: package.manifest.id,
                     displayName: package.manifest.name,
                     version: package.manifest.version,
-                    runtimeKind: package.manifest.runtime.kind.rawValue
+                    runtimeKind: package.manifest.runtime.kind.rawValue,
+                    enabledForNextLaunch: true
                 )
             }
-        } catch {
-            installablePackages = []
+            onRemovePackage = { package in
+                let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                // Clear desired enablement before deleting files. If deletion fails,
+                // the package remains installed but safely disabled.
+                _ = try activationStore.setEnabled(
+                    false, modID: package.modID, version: package.version
+                )
+                try store.remove(modID: package.modID, version: package.version)
+            }
+        } else {
+            onImportPackage = nil
+            onRemovePackage = nil
         }
 
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
-            installablePackages: installablePackages,
+            installablePackages: [],
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
+            onLoadPackages: onLoadPackages,
+            onImportPackage: onImportPackage,
+            onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
+            packageRecoveryError: packageRecoveryError,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )

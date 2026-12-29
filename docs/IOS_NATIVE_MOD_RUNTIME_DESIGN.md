@@ -15,7 +15,7 @@ Current LeviLauncher documentation states that Android native mods are loaded as
 Reusable design concepts:
 - stable MOD identifier and manifest metadata;
 - explicit lifecycle phases;
-- dependency-first activation and reverse-order cleanup;
+- dependency-first activation and reverse-order cleanup (a pure resolver exists, but the startup caller must currently supply its result; Bootstrap does not resolve dependency graphs itself);
 - mod-owned configuration/data directories;
 - logging and structured error results;
 - hooks/events owned by a MOD and removed on disable/unload.
@@ -33,9 +33,15 @@ Sources:
 
 Apple DTS guidance says bundled C functions/data should use bundle APIs such as CFBundle; iOS frameworks are loaded by resolving the framework bundle's executable, not by treating a loose standalone dylib as the supported package form. Apple generally prefers load-time imports, but supports runtime loading when the bundle path is discovered at runtime.
 
-This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap uses CFBundle symbol lookup. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
+This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap explicitly calls `CFBundleLoadExecutableAndReturnError` before resolving `BIModGetRegistration`, then retains the loaded bundle for the process lifetime after successful activation. Executable-load failures currently return the generic initialization result but are recorded with the dedicated `BI_MOD_FAILURE_STAGE_EXECUTABLE_LOAD` stage; missing/invalid `BIModGetRegistration` and invalid registration metadata are recorded as `BI_MOD_FAILURE_STAGE_REGISTRATION`. Other path, capacity, and callback activation failures remain in the general load stage. The failure snapshot still exposes a result code rather than the underlying `CFError` text. The built-in ModMenu is loaded by Bootstrap and uses the embedded Framework catalog and activation controller described in the next section. The menu's activation path is wired in source; it remains a packaging/loading hypothesis until an Apple SDK build and harmless test-host runtime proof are completed. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
 
 Source: https://developer.apple.com/forums/thread/820251
+
+### Bootstrap load-order and failure-stage boundary
+
+`BIModBootstrapLoadFrameworks` is transactional for the registry records it creates: on a failure it disables and releases newly created records and restores previously disabled records to their prior inactive state. It does not parse MOD dependency declarations or sort a graph. Its input must already be dependency-first. The startup `activation-order.txt` / embedded `load-order.txt` is therefore an explicit ordered list, not proof that dependency constraints were resolved or validated. The parser rejects duplicate IDs and now records the offending MOD ID in the configuration failure snapshot. A pure `ModDependencyResolver` already exists in `BedrockModCore`: it includes required dependencies, includes optional dependencies when present, checks SemVer requirements, rejects missing required dependencies, conflicts, and cycles, and returns dependency-first deterministic order. It now validates the complete supplied catalog before traversal, including unselected entries. The host composition is already wired in `ModMenuOverlay`: it discovers the embedded Framework catalog through `EmbeddedModCatalog` using the same primary `<App>.app/Frameworks` directory as Bootstrap, constructs `ModMenuActivationController` with the complete discovered manifest map, loads the user's explicit root selections and derived dependency set, and passes `selectionChangeHandler()` into `ModMenuView`. On each toggle, the controller validates the complete catalog, resolves dependencies with `ModDependencyResolver`, checks that every resolved Framework is embedded, then persists the dependency-first `activation-order.txt` and root-selection JSON with rollback if the second write fails. Bootstrap reads `~/Library/Application Support/BedrockIOSMods/activation-order.txt`, which is the same directory used by `ModMenuActivationController.defaultConfigurationURL()`. The separate `NativeModActivationOrderStore` prototype was removed to avoid two competing writers. The embedded default `load-order.txt` remains a build-time fallback, not a dynamically resolved list. The Swift host-composition path now has focused tests, but still requires an Apple SDK build and device verification.
+
+Failure snapshots distinguish configuration (`1`), framework resolution (`2`), general load/activation (`3`), executable loading (`4`), and registration lookup/validation (`5`). The stage is diagnostic classification; the `BIModResult` remains the machine-readable result, and dyld's detailed `CFError` is currently released rather than persisted.
 
 ## 4. Current draft ABI status
 
@@ -43,14 +49,14 @@ Source: https://developer.apple.com/forums/thread/820251
 - ABI version and structure sizes;
 - MOD descriptor;
 - load/enable/disable/unload callbacks;
-- host logging, game-version placeholder, and mod data-directory callback.
+- host logging, a reserved (currently NULL) Minecraft game-version callback, host app bundle version metadata, and mod data-directory callback.
 
-The draft ABI is now version 1.0 and exposes a per-instance MOD data-directory callback, but it does not yet expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-version fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
+The draft ABI is now version 1.1 and exposes a per-instance MOD data-directory callback. `get_game_version` remains NULL until a verified Minecraft-specific source exists. `get_host_app_version` reports the host app's `CFBundleShortVersionString`, falling back to `CFBundleVersion`; this is bundle metadata only, not a Minecraft version, executable UUID/hash, or compatibility fingerprint. ABI minor is 1; the new callback is appended and consumers must check `struct_size` before reading it. The ABI still does not expose Minecraft objects, game events, function hooks, render/input integration, or a stable game-build fingerprint. Consequently it can load a module lifecycle but cannot yet implement meaningful gameplay modifications.
 
 ## 5. Required iOS game-adapter layer
 
 Do not add guessed offsets or copied Android addresses. Before any game hook is enabled, the adapter must be built for an exact Minecraft iOS build and must record:
-- app version/build number and executable UUID (per Mach-O slice); the read-only Mach-O inspector now exposes raw CPU subtype plus `LC_UUID` for each arm64 executable and Framework slice, preserving missing UUIDs as `nil`;
+- app version/build number and executable UUID (per Mach-O slice); the read-only Mach-O inspector exposes raw CPU subtype plus `LC_UUID` for each arm64 executable and Framework slice, preserving missing UUIDs as `nil`. The `bedrock-ipa-inspect` JSON report now includes the arm64 slice identities so the values are available to the iPhone-side inspection workflow;
 - `LC_UUID` is a build-identity input only: it does not prove signature validity, hook safety, or compatibility on its own;
 - executable cryptographic hash where obtainable;
 - arm64 architecture and Mach-O load-command layout;

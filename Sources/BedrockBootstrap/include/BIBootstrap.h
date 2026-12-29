@@ -41,7 +41,7 @@ uint32_t BIModBootstrapLoadedCount(void);
  *
  * String pointers are borrowed from the loaded Framework and remain valid
  * while that Framework remains registered. The caller must copy strings it
- * needs to retain. struct_size must be set to sizeof(BIModRuntimeModInfo).
+ * needs to retain. struct_size must cover the required prefix through is_active; larger future structs are accepted.
  */
 typedef struct BIModRuntimeModInfo {
     uint32_t struct_size;
@@ -54,14 +54,16 @@ typedef struct BIModRuntimeModInfo {
 enum {
     BI_MOD_FAILURE_STAGE_CONFIGURATION = 1,
     BI_MOD_FAILURE_STAGE_FRAMEWORK_RESOLUTION = 2,
-    BI_MOD_FAILURE_STAGE_LOAD = 3
+    BI_MOD_FAILURE_STAGE_LOAD = 3,
+    BI_MOD_FAILURE_STAGE_EXECUTABLE_LOAD = 4,
+    BI_MOD_FAILURE_STAGE_REGISTRATION = 5
 };
 
 /*
  * Failure snapshot strings are borrowed from Bootstrap-owned static storage.
  * They remain valid until the next startup scan resets the failure snapshot.
  * Accessors must be called on the process main thread; copy mod_id if retained.
- * struct_size must be set to sizeof(BIModRuntimeFailureInfo).
+ * struct_size must cover the required prefix through result; larger future structs are accepted.
  */
 typedef struct BIModRuntimeFailureInfo {
     uint32_t struct_size;

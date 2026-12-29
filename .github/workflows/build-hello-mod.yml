@@ -1,6 +1,6 @@
 name: Build and validate iOS MOD components
 
-# Run manually after a batch of source changes to conserve Actions minutes.
+# PR updates and audit-branch pushes validate source changes; manual dispatch is available for an explicit batch run.
 on:
   workflow_dispatch:
   push:
@@ -14,8 +14,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ios-mod-components-build
-  cancel-in-progress: false
+  # Isolate each PR/branch and cancel only superseded runs for that same ref.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -75,7 +76,8 @@ jobs:
       - name: Build IPA-embeddable BedrockModMenu framework
         shell: bash
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'status=$?; echo "::error::ModMenu framework build failed at line ${LINENO} (exit ${status})" >&2; exit "$status"' ERR
           SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
           PRODUCTS="$RUNNER_TEMP/BedrockDerivedData/Build/Products/Release-iphoneos"
           ZIP_ROOT="$GITHUB_WORKSPACE/.build/checkouts/ZIPFoundation/Sources/ZIPFoundation"
@@ -90,8 +92,7 @@ jobs:
             -module-name ZIPFoundation \
             -emit-module-path "$RUNNER_TEMP/ZIPFoundation.swiftmodule" \
             -o "$RUNNER_TEMP/libZIPFoundation.a" \
-            "$ZIP_ROOT"/*.swift \
-            -framework Compression
+            "$ZIP_ROOT"/*.swift
           test -s "$RUNNER_TEMP/libZIPFoundation.a"
           ROOT="$RUNNER_TEMP/BedrockModMenu.framework"
           MODULES="$ROOT/Modules"
@@ -110,23 +111,35 @@ jobs:
             -o "$RUNNER_TEMP/libBedrockModCore.a" \
             Sources/BedrockModCore/ModManifest.swift \
             Sources/BedrockModCore/ModManifestValidator.swift \
+            Sources/BedrockModCore/BeModUpdateCompatibility.swift \
             Sources/BedrockModCore/DependencyResolver.swift \
             Sources/BedrockModCore/ModActivationStore.swift \
             Sources/BedrockModCore/ModActivationOrderCodec.swift \
             Sources/BedrockModCore/ModPackagePath.swift \
             Sources/BedrockModCore/InstallableModPackageInspector.swift \
             Sources/BedrockModCore/InstallableModPackageStore.swift \
+            Sources/BedrockModCore/InstallableModPackageActivationStore.swift \
+            Sources/BedrockModCore/InstallableModPackageUpdateJournalStore.swift \
+            Sources/BedrockModCore/InstallableModPackageUpdateCoordinator.swift \
             Sources/BedrockModCore/ModArchivePreflight.swift \
             Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift \
             Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
             Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
 
-          xcrun --sdk iphoneos swiftc \
+          echo "::group::Verify iOS SDK link inputs"
+          printf "SDK=%s\\nPRODUCTS=%s\\n" "$SDK" "$PRODUCTS"
+          test -d "$PRODUCTS/BedrockBootstrap.framework"
+          test -f "$PRODUCTS/BedrockBootstrap.framework/BedrockBootstrap"
+          test -f "$SDK/usr/lib/libcompression.tbd"
+          echo "Required framework and libcompression SDK inputs verified"
+          echo "::endgroup::"
+          echo "::group::Compile and link BedrockModMenu"
+          xcrun --sdk iphoneos swiftc -v \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
-            -F "$SDK/System/Library/Frameworks" \
             -parse-as-library \
             -F "$PRODUCTS" \
+            -Xlinker -syslibroot -Xlinker "$SDK" \
             -I "$RUNNER_TEMP" \
             -framework BedrockBootstrap \
             -emit-library \
@@ -138,13 +151,15 @@ jobs:
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
             "$RUNNER_TEMP/libZIPFoundation.a" \
-            -framework Compression \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
             Sources/BedrockModMenu/ModMenuActivationController.swift \
             Sources/BedrockModMenu/EmbeddedModCatalog.swift \
-            Sources/BedrockModMenu/ModMenuOverlay.swift
+            Sources/BedrockModMenu/ModMenuOverlay.swift \
+            -lcompression
+          echo "BedrockModMenu swiftc completed"
+          echo "::endgroup::"
 
           cp "$RUNNER_TEMP/BedrockModMenu.swiftmodule" "$MODULES/BedrockModMenu.swiftmodule/arm64-apple-ios.swiftmodule"
           cp "$RUNNER_TEMP/BedrockModCore.swiftmodule" "$MODULES/BedrockModCore.swiftmodule/arm64-apple-ios.swiftmodule"
@@ -253,6 +268,9 @@ jobs:
 
       - name: Verify framework archives and record provenance
         shell: bash
+        env:
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || '' }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || '' }}
         run: |
           set -euo pipefail
           for archive in BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip; do
@@ -263,7 +281,12 @@ jobs:
           python3 - <<'PY'
           import json, os, pathlib
           metadata = {
+              # GITHUB_SHA is the exact merge ref commit checked out for PR runs.
               "git_commit": os.environ["GITHUB_SHA"],
+              "pull_request_head_sha": os.environ.get("PR_HEAD_SHA") or None,
+              "pull_request_base_sha": os.environ.get("PR_BASE_SHA") or None,
+              "git_ref": os.environ["GITHUB_REF"],
+              "event_name": os.environ["GITHUB_EVENT_NAME"],
               "workflow_run_id": os.environ["GITHUB_RUN_ID"],
               "workflow_run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
               "workflow": os.environ["GITHUB_WORKFLOW"],
@@ -311,3 +334,31 @@ jobs:
           path: HelloMod-framework.zip
           if-no-files-found: error
           retention-days: 3
+
+      - name: Assemble one IPA packaging input bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bemod-ipa-inputs"
+          cp BedrockBootstrap-framework.zip BedrockModMenu-framework.zip HelloMod-framework.zip SHA256SUMS.txt BUILD-PROVENANCE.json "$RUNNER_TEMP/bemod-ipa-inputs/"
+          cp tools/prepare_minecraft_ipa_dual.py "$RUNNER_TEMP/bemod-ipa-inputs/"
+          cat > "$RUNNER_TEMP/bemod-ipa-inputs/README.txt" <<'EOF'
+          BeMod IPA packaging inputs
+          --------------------------
+          These framework archives and provenance files were produced by the same
+          GitHub Actions run. Verify SHA256SUMS.txt before packaging.
+          On iPhone, extract the three framework ZIPs and run:
+          python3 prepare_minecraft_ipa_dual.py --ipa Minecraft.ipa --bootstrap-framework-zip BedrockBootstrap-framework.zip --modmenu-framework-zip BedrockModMenu-framework.zip --mod-framework-zip HelloMod-framework.zip --output Minecraft_BeMod.ipa
+          The original IPA is not modified. The output is unsigned and must be
+          signed through the user's authorized SideStore workflow.
+          EOF
+          ditto -c -k --sequesterRsrc "$RUNNER_TEMP/bemod-ipa-inputs" "$GITHUB_WORKSPACE/BeMod-IPA-Packaging-Inputs.zip"
+          unzip -t "$GITHUB_WORKSPACE/BeMod-IPA-Packaging-Inputs.zip"
+
+      - name: Upload one-click IPA packaging inputs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BeMod-IPA-Packaging-Inputs
+          path: BeMod-IPA-Packaging-Inputs.zip
+          if-no-files-found: error
+          retention-days: 14

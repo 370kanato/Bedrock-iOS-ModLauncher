@@ -1,12 +1,32 @@
 import Foundation
 
 /// ZIP-backed installation is kept out of the IPA-embedded Mod Menu build.
-/// The menu only needs validated package discovery and removal; SwiftPM clients
-/// can link ZIPFoundation and use this installation API.
+/// The package store may live in the app's Files-visible Documents directory;
+/// SwiftPM clients can link ZIPFoundation and use this installation API.
 public extension InstallableModPackageStore {
+    /// Reads and validates an archive's manifest without adding it to the package store.
+    /// A temporary extraction is used so the exact same ZIP and package inspection
+    /// pipeline protects both transaction planning and installation.
+    func inspectArchive(at archiveURL: URL) throws -> InstallableModManifest {
+        try withExclusiveAccess {
+        let parent = fileManager.temporaryDirectory.appendingPathComponent(
+            ".bemod-preview-\(UUID().uuidString)", isDirectory: true
+        )
+        try fileManager.createDirectory(at: parent, withIntermediateDirectories: false)
+        defer { try? fileManager.removeItem(at: parent) }
+        let destination = parent.appendingPathComponent("package", isDirectory: true)
+        return try InstallableModArchiveInstaller.install(
+            archiveAt: archiveURL,
+            to: destination,
+            fileManager: fileManager
+        ).manifest
+        }
+    }
+
     @discardableResult
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
-        let fm = FileManager.default
+        try withExclusiveAccess {
+        let fm = fileManager
         if !fm.fileExists(atPath: rootURL.path) {
             try fm.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
@@ -16,7 +36,14 @@ public extension InstallableModPackageStore {
         }
 
         let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
-        let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress)
+        defer {
+            // A failure after extraction but before the final versioned move must
+            // not leave an orphaned hidden package in the store.
+            if fm.fileExists(atPath: incoming.path) {
+                try? fm.removeItem(at: incoming)
+            }
+        }
+        let inspection = try InstallableModArchiveInstaller.install(archiveAt: archiveURL, to: incoming, progress: progress, fileManager: fm)
         let idDirectory = rootURL.appendingPathComponent(inspection.manifest.id, isDirectory: true)
         if !fm.fileExists(atPath: idDirectory.path) {
             try fm.createDirectory(at: idDirectory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
@@ -43,5 +70,6 @@ public extension InstallableModPackageStore {
             packageURL: destination,
             payloadURL: destination.appendingPathComponent(relativePayload, isDirectory: inspection.manifest.runtime.kind == .resources)
         )
+    }
     }
 }

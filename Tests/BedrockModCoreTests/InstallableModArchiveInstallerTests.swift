@@ -3,14 +3,15 @@ import ZIPFoundation
 @testable import BedrockModCore
 
 final class InstallableModArchiveInstallerTests: XCTestCase {
-    func testInstallsWasmBemodArchiveIntoSelectedDirectory() throws {
-        let parent = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-        try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: parent) }
+    func testInstallsWasmBemodArchiveIntoSelectedDirectoryUsingInjectedFileManager() throws {
+        let fileManager = FileManager()
+        let parent = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: parent) }
 
         let source = parent.appendingPathComponent("source", isDirectory: true)
         let modules = source.appendingPathComponent("Modules", isDirectory: true)
-        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: modules, withIntermediateDirectories: true)
         let manifest = """
         {
           "schemaVersion": 2,
@@ -25,14 +26,14 @@ final class InstallableModArchiveInstallerTests: XCTestCase {
         try Data([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00]).write(to: modules.appendingPathComponent("main.wasm"))
 
         let archive = parent.appendingPathComponent("archive.bemod")
-        try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
         let destination = parent.appendingPathComponent("Installed/org.example.archivecheck", isDirectory: true)
-        try FileManager.default.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: destination.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-        let result = try InstallableModArchiveInstaller.install(archiveAt: archive, to: destination)
+        let result = try InstallableModArchiveInstaller.install(archiveAt: archive, to: destination, fileManager: fileManager)
         XCTAssertEqual(result.manifest.id, "org.example.archivecheck")
-        XCTAssertTrue(FileManager.default.fileExists(atPath: result.payloadURL.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: destination.appendingPathComponent("mod.json").path))
+        XCTAssertTrue(fileManager.fileExists(atPath: result.payloadURL.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: destination.appendingPathComponent("mod.json").path))
     }
 
     func testRejectsExistingDestinationWithoutOverwriting() throws {

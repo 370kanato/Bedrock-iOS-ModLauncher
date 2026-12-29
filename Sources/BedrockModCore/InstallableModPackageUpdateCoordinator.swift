@@ -1,0 +1,143 @@
+import Foundation
+
+public struct InstallableModPackageUpdateResult: Equatable, Sendable {
+    public let installed: InstallableModPackageReference
+    public let previousEnabledPackages: [InstallableModPackageReference]
+    public let activated: Bool
+
+    public init(
+        installed: InstallableModPackageReference,
+        previousEnabledPackages: [InstallableModPackageReference],
+        activated: Bool
+    ) {
+        self.installed = installed
+        self.previousEnabledPackages = previousEnabledPackages
+        self.activated = activated
+    }
+}
+
+/// Coordinates package installation with persisted enablement and crash recovery.
+public enum InstallableModPackageUpdateCoordinator {
+    private static let transactionLock = NSLock()
+
+    @discardableResult
+    public static func installAndActivate(
+        archiveAt archiveURL: URL,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore
+    ) throws -> InstallableModPackageUpdateResult {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        return try packageStore.withExclusiveAccess {
+            try installAndActivateExclusively(
+                archiveAt: archiveURL,
+                packageStore: packageStore,
+                activationStore: activationStore,
+                journalStore: journalStore
+            )
+        }
+    }
+
+    private static func installAndActivateExclusively(
+        archiveAt archiveURL: URL,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore
+    ) throws -> InstallableModPackageUpdateResult {
+        let previous = try activationStore.load().enabledPackages
+        // Persist the recovery intent before touching the package store. This closes
+        // the crash window where extraction succeeded but no journal existed yet.
+        let preview = try packageStore.inspectArchive(at: archiveURL)
+        let installed = InstallableModPackageReference(
+            modID: preview.id,
+            version: preview.version
+        )
+        let previousForMod = previous.filter { $0.modID == installed.modID }
+        // A failed duplicate install must never delete a package that was already
+        // present before this transaction. Recovery cleanup owns only new installs.
+        let packageExistedBeforeTransaction = try packageStore.containsInstalledPackage(
+            modID: installed.modID,
+            version: installed.version
+        )
+        let next = previous.filter { $0.modID != installed.modID } + [installed]
+        let transactionID = UUID()
+        try journalStore.begin(.init(
+            transactionID: transactionID,
+            installedPackage: installed,
+            previousEnabledPackages: previous,
+            // Start conservatively: until install succeeds, recovery must not
+            // assume that a package appearing at this path belongs to this transaction.
+            packageExistedBeforeTransaction: true
+        ))
+
+        let installedPackage: InstalledModPackage
+        do {
+            installedPackage = try packageStore.install(archiveAt: archiveURL)
+        } catch {
+            // The store's installer owns and cleans its private staging directory.
+            // Never infer ownership from "package now exists": another installer may
+            // have created that exact version after the preflight check.
+            try journalStore.clear()
+            throw error
+        }
+
+        try journalStore.recordPackageOwnership(
+            transactionID: transactionID,
+            packageExistedBeforeTransaction: packageExistedBeforeTransaction
+        )
+
+        guard installedPackage.manifest.id == installed.modID,
+              installedPackage.manifest.version == installed.version else {
+            // Installation returned successfully, so this exact returned package is
+            // owned by this transaction even if the source archive changed after preview.
+            do {
+                try packageStore.remove(
+                    modID: installedPackage.manifest.id,
+                    version: installedPackage.manifest.version
+                )
+                try journalStore.clear()
+            } catch {
+                // Keep the pending journal if cleanup cannot complete.
+                throw error
+            }
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+
+        do {
+            _ = try activationStore.replaceEnabledPackages(next)
+            try journalStore.markCommitted(transactionID: transactionID)
+        } catch {
+            let activationError = error
+            do {
+                _ = try activationStore.replaceEnabledPackages(previous)
+                try packageStore.remove(modID: installed.modID, version: installed.version)
+                try journalStore.clear()
+            } catch {
+                // Keep a pending journal and the package if rollback itself cannot finish.
+                throw error
+            }
+            throw activationError
+        }
+
+        // A committed journal left behind by a failed unlink is safe: startup recovery
+        // recognizes the committed phase and only clears the journal.
+        try? journalStore.clear()
+        return InstallableModPackageUpdateResult(
+            installed: installed,
+            previousEnabledPackages: previousForMod,
+            activated: true
+        )
+    }
+
+    @discardableResult
+    public static func rollback(
+        _ update: InstallableModPackageUpdateResult,
+        activationStore: InstallableModPackageActivationStore
+    ) throws -> InstallableModActivationConfiguration {
+        let current = try activationStore.load().enabledPackages
+        let retained = current.filter { $0.modID != update.installed.modID }
+        return try activationStore.replaceEnabledPackages(retained + update.previousEnabledPackages)
+    }
+}

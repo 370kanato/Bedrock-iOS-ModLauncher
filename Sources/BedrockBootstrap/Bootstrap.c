@@ -96,10 +96,37 @@ static void bi_host_log(void *user_data, int level, const char *message) {
     os_log_with_type(OS_LOG_DEFAULT, type, "%{public}s", message);
 }
 
-static const char *bi_host_game_version(void *user_data) {
+static char g_host_app_version[64];
+static pthread_once_t g_host_app_version_once = PTHREAD_ONCE_INIT;
+
+static void bi_initialize_host_app_version(void) {
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) return;
+
+    /* This is bundle metadata only, not an executable fingerprint. */
+    CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(
+        main_bundle, CFSTR("CFBundleShortVersionString")
+    );
+    if (value == NULL || CFGetTypeID(value) != CFStringGetTypeID()) {
+        value = CFBundleGetValueForInfoDictionaryKey(
+            main_bundle, CFSTR("CFBundleVersion")
+        );
+    }
+    if (value != NULL && CFGetTypeID(value) == CFStringGetTypeID()) {
+        (void)CFStringGetCString(
+            (CFStringRef)value, g_host_app_version,
+            sizeof(g_host_app_version), kCFStringEncodingUTF8
+        );
+    }
+}
+
+static const char *bi_host_app_version(void *user_data) {
     (void)user_data;
-    /* No stable public Minecraft iOS version API has been established yet. */
-    return NULL;
+    if (pthread_once(&g_host_app_version_once, bi_initialize_host_app_version) != 0 ||
+        g_host_app_version[0] == '\0') {
+        return NULL;
+    }
+    return g_host_app_version;
 }
 
 static char g_mod_data_root_path[PATH_MAX];
@@ -179,7 +206,8 @@ static const BIModHostAPI g_host_api = {
     .abi_minor = BI_MOD_ABI_MINOR,
     .user_data = &g_host_context,
     .log = bi_host_log,
-    .get_game_version = bi_host_game_version,
+    .get_game_version = NULL,
+    .get_host_app_version = bi_host_app_version,
     .get_mod_data_directory = bi_host_mod_data_directory
 };
 
@@ -304,7 +332,8 @@ static void bi_disable_record(BIModLoadedRecord *record) {
     record->active = false;
 }
 
-static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
+static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL, uint32_t *failure_stage) {
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
     if (frameworkURL == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
 
     CFBundleRef main_bundle = CFBundleGetMainBundle();
@@ -341,7 +370,22 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
 
     CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, frameworkURL);
     if (bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
-    /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
+
+    /*
+     * Load explicitly so a dyld/signature failure is reported at a distinct
+     * stage instead of being collapsed into a missing registration symbol.
+     * The bundle is retained for every successful record and released on failure.
+     */
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_EXECUTABLE_LOAD;
+    CFErrorRef load_error = NULL;
+    if (!CFBundleLoadExecutableAndReturnError(bundle, &load_error)) {
+        if (load_error != NULL) CFRelease(load_error);
+        CFRelease(bundle);
+        return BI_MOD_ERROR_INITIALIZATION;
+    }
+    if (load_error != NULL) CFRelease(load_error);
+
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_REGISTRATION;
     void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
     if (symbol == NULL) {
         CFRelease(bundle);
@@ -351,15 +395,19 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     typedef const BIModRegistration *(*BIModGetRegistrationFunction)(void);
     BIModGetRegistrationFunction get_registration = (BIModGetRegistrationFunction)symbol;
     const BIModRegistration *registration = get_registration();
-    if (registration == NULL || registration->struct_size < sizeof(BIModRegistration)) {
+    if (registration == NULL ||
+        registration->struct_size < offsetof(BIModRegistration, callbacks) +
+                                    sizeof(registration->callbacks)) {
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
     const BIModDescriptor *descriptor = &registration->descriptor;
     const BIModCallbacks *callbacks = &registration->callbacks;
-    if (descriptor->struct_size < sizeof(BIModDescriptor) ||
-        callbacks->struct_size < sizeof(BIModCallbacks) ||
+    if (descriptor->struct_size < offsetof(BIModDescriptor, display_name) +
+                                  sizeof(descriptor->display_name) ||
+        callbacks->struct_size < offsetof(BIModCallbacks, unload) +
+                                 sizeof(callbacks->unload) ||
         !bi_valid_string(descriptor->mod_id) ||
         !bi_valid_string(descriptor->version) ||
         !bi_valid_string(descriptor->display_name) ||
@@ -414,8 +462,9 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
     /* Reject callback-driven reentrancy while a registry mutation is in progress. */
     if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
     g_registry_mutating = true;
-    BIModResult result = bi_load_framework(frameworkURL);
-    if (result != BI_MOD_OK) bi_record_framework_failure(frameworkURL, BI_MOD_FAILURE_STAGE_LOAD, result);
+    uint32_t failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
+    BIModResult result = bi_load_framework(frameworkURL, &failure_stage);
+    if (result != BI_MOD_OK) bi_record_framework_failure(frameworkURL, failure_stage, result);
     g_registry_mutating = false;
     return result;
 }
@@ -445,10 +494,11 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        BIModResult result = bi_load_framework(frameworkURLs[index]);
+        uint32_t failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
+        BIModResult result = bi_load_framework(frameworkURLs[index], &failure_stage);
         if (result == BI_MOD_OK) continue;
 
-        bi_record_framework_failure(frameworkURLs[index], BI_MOD_FAILURE_STAGE_LOAD, result);
+        bi_record_framework_failure(frameworkURLs[index], failure_stage, result);
 
         /* Restore pre-transaction records to their original active state. */
         for (uint32_t rollback = initial_count; rollback > 0; rollback--) {
@@ -763,10 +813,19 @@ static void bi_load_startup_mods(void) {
                 valid = false;
                 break;
             }
+            bool duplicate_id = false;
             for (uint32_t index = 0; index < mod_count; index++) {
-                if (strcmp(mod_ids[index], line) == 0) valid = false;
+                if (strcmp(mod_ids[index], line) == 0) {
+                    duplicate_id = true;
+                    break;
+                }
             }
-            if (!valid) break;
+            if (duplicate_id) {
+                bi_record_failure(line, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INVALID_ARGUMENT);
+                bi_host_log(&g_host_context, 0, "Duplicate MOD identifier in activation order");
+                valid = false;
+                break;
+            }
 
             CFURLRef framework_url = NULL;
             if (!bi_find_framework_for_mod_id(frameworks_url, line, &framework_url)) {
@@ -811,7 +870,8 @@ uint32_t BIModBootstrapRegisteredCount(void) {
 
 BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info) {
     if (pthread_main_np() != 1 || out_info == NULL ||
-        out_info->struct_size < sizeof(BIModRuntimeModInfo) ||
+        out_info->struct_size < offsetof(BIModRuntimeModInfo, is_active) +
+                                  sizeof(out_info->is_active) ||
         index >= g_record_count) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -841,7 +901,8 @@ uint32_t BIModBootstrapFailureCount(void) {
 
 BIModResult BIModBootstrapGetFailureInfo(uint32_t index, BIModRuntimeFailureInfo *out_info) {
     if (pthread_main_np() != 1 || out_info == NULL ||
-        out_info->struct_size < sizeof(BIModRuntimeFailureInfo) ||
+        out_info->struct_size < offsetof(BIModRuntimeFailureInfo, result) +
+                                  sizeof(out_info->result) ||
         index >= g_failure_count) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -860,15 +921,50 @@ static void bi_write_bootstrap_status(const char *message) {
     int n = snprintf(directory, sizeof(directory), "%s/Documents/BedrockIOSMods", home);
     if (n <= 0 || (size_t)n >= sizeof(directory)) return;
     if (mkdir(directory, 0700) != 0 && errno != EEXIST) return;
-    struct stat st;
-    if (lstat(directory, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) return;
+
+    struct stat directory_stat;
+    if (lstat(directory, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode) ||
+        (directory_stat.st_mode & 077) != 0) {
+        return;
+    }
+
     n = snprintf(path, sizeof(path), "%s/bootstrap-status.txt", directory);
     if (n <= 0 || (size_t)n >= sizeof(path)) return;
-    FILE *file = fopen(path, "a");
-    if (file == NULL) return;
-    fprintf(file, "%s\n", message);
-    fclose(file);
-    chmod(path, 0600);
+
+    /* Never follow a pre-existing status-file symlink outside this directory. */
+    int descriptor = open(path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0600);
+    if (descriptor < 0) return;
+
+    struct stat file_stat;
+    if (fstat(descriptor, &file_stat) != 0 || !S_ISREG(file_stat.st_mode)) {
+        close(descriptor);
+        return;
+    }
+    /* Keep repeated launch diagnostics bounded instead of growing forever. */
+    if (file_stat.st_size > 64 * 1024 && ftruncate(descriptor, 0) != 0) {
+        close(descriptor);
+        return;
+    }
+
+    size_t length = strnlen(message, 1024);
+    if (length == 1024) {
+        close(descriptor);
+        return;
+    }
+    char line[1026];
+    memcpy(line, message, length);
+    line[length] = '\n';
+    size_t total = length + 1;
+    size_t offset = 0;
+    while (offset < total) {
+        ssize_t written = write(descriptor, line + offset, total - offset);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) break;
+        offset += (size_t)written;
+    }
+    (void)fchmod(descriptor, 0600);
+    close(descriptor);
 }
 
 static CFBundleRef g_modmenu_bundle = NULL;
@@ -883,7 +979,13 @@ static void bi_install_modmenu_overlay(void) {
         bi_write_bootstrap_status("MODMENU_MAIN_BUNDLE_UNAVAILABLE");
         return;
     }
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    /*
+     * Use the same concrete App.app/Frameworks resolution as native MODs.
+     * CFBundleCopyPrivateFrameworksURL can resolve a different location on
+     * some bundle layouts and would make the built-in menu disagree with the
+     * loader's framework search root.
+     */
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) {
         bi_write_bootstrap_status("MODMENU_FRAMEWORKS_DIRECTORY_UNAVAILABLE");
         return;

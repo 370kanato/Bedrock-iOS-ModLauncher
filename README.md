@@ -4,12 +4,26 @@
 
 このプロジェクトは、技術的にネイティブMODを動かすことだけが目的ではありません。拡張性や遊び方の選択肢が限られがちなMinecraft統合版プレイヤーの不自由を減らし、統合版でもより自由に遊べる環境を作ることを目指します。プレイヤーを置き去りにせず、安全性・互換性・導入のしやすさも含めて「統合版勢を救う」ための基盤を作ります。
 
-## 現状（2026-12-28）
+## 現状（2026-12-29）
 
 - BootstrapとModMenuを組み込んだ別テストIPAをiPhone 16e / iOS 27.2.1で起動し、Minecraft内のModsボタンとModMenu表示を確認済み。
-- HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。ただしHelloModのregistration・load・enable・disable・unloadがMinecraft実機で実行されたことは、まだ確認できていない。
+- HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。実機ではHelloModのregistration取得とload/enable callbackログを確認済み（ログ上で各callbackが複数回記録された理由は未確定）。disable/unloadや一般的なゲームAPIは未検証。
 - 現在の実機確認はModMenu統合までであり、Fly・F3・HUD・Entity・Render等のMinecraftゲームAPIが利用可能になったことを意味しない。
 - **通常の非脱獄iOSで、任意のネイティブMODを自由に追加・実行できる汎用環境はまだ完成していない。** 現行ネイティブMODは署名済みホストアプリ内のFramework同梱を前提としている。
+
+### 更新・保守方針
+
+BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独立してversioningし、署名付き更新情報・互換性検査・SHA-256・rollbackを使う設計を追加した。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) を参照。これは現時点では設計であり、更新クライアントは未実装。resource/data MODはruntime対応後にIPA再構築なしで更新することを目指すが、ネイティブFrameworkやホスト本体の更新はiOS署名制約により新しい署名済みIPAが必要。
+
+### Filesアプリからの .bemod 取り込み（実装済みソース・未実機検証）
+
+- IPAパッケージャーはMinecraft本体のInfo.plistに `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を設定し、アプリのDocumentsをFilesアプリに公開する。
+- FilesアプリでMinecraftのDocuments内にある `BedrockIOSMods/Incoming/` へ `.bemod` または `.zip` をコピーする。
+- ゲーム内ModMenuを開くとパッケージストアがIncomingを走査し、manifestとアーカイブを検証して `BedrockIOSMods/Packages/<MOD-ID>/<VERSION>/` に保存する。
+- 取り込み成功または同一ID・versionの重複ファイルは `BedrockIOSMods/Imported/` へ移動する。不正なファイルはIncomingに残す。
+- ModMenuからの直接Importと、保存済みパッケージの削除にも対応する。
+- **この経路はv2 resource/WASM packageの検証・保存まで。WASM実行やゲームプレイへの反映は未実装。** ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
+- PR最新head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）もGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程で成功。Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これはCI上の検証であり、最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功を意味しない。
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
@@ -27,10 +41,11 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 - SideStoreで署名しても他アプリへのプロセスアクセス権は得られない
 - 脱獄や非公開APIを前提にしない。方式変更には別途判断が必要
 - UIやファイル管理だけで完成扱いにしない
-- GitHub Actionsはソース変更ごとに自動実行しない。コード変更をまとめた後、手動で一括検証する。IPA作成・実機テスト用の実行前には事前に伝える
+- GitHub Actionsは `workflow_dispatch`、`audit/**` へのpush、`audit/**` をbaseとするPR更新で起動する。PRブランチへのpushはPRイベントとして自動検証されるため、Actionsの実行回数を抑える場合は変更をまとめてからpushする。IPA作成・実機テスト用の実行前には事前に伝える
 - Privateリポジトリを維持する
 
 ## ドキュメント
+- [開発環境・再現可能なビルド手順](docs/DEVELOPMENT_ENVIRONMENT.md)
 - [MOD開発者ガイド（ドラフト）](docs/DEVELOPER_GUIDE.md)
 - [プラットフォーム全体設計](docs/PLATFORM_FOUNDATION.md)
 - [API Capability Registry](docs/API_CAPABILITY_REGISTRY.md)

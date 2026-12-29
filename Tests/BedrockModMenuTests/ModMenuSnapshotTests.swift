@@ -91,7 +91,8 @@ final class ModMenuSnapshotTests: XCTestCase {
         XCTAssertEqual(try controller.loadEffectiveSelection(), [core.id, addon.id])
         XCTAssertEqual(try controller.loadRequiredDependencyIDs(), [core.id])
         try controller.setEnabled(true, for: core.id)
-        XCTAssertEqual(try controller.loadRequiredDependencyIDs(), [core.id])
+        // Once explicitly selected, the dependency is no longer dependency-only.
+        XCTAssertEqual(try controller.loadRequiredDependencyIDs(), Set<String>())
         XCTAssertThrowsError(try controller.setEnabled(false, for: core.id)) { error in
             XCTAssertEqual(error as? ModMenuActivationError, .requiredDependency(core.id))
         }
@@ -119,7 +120,7 @@ final class ModMenuSnapshotTests: XCTestCase {
         let handler = controller.selectionChangeHandler()
 
         XCTAssertEqual(try handler(addon.id, true), Set([core.id]))
-        XCTAssertEqual(try handler(core.id, true), Set([core.id]))
+        XCTAssertEqual(try handler(core.id, true), Set<String>())
         XCTAssertEqual(try handler(addon.id, false), Set<String>())
         XCTAssertEqual(try handler(core.id, false), Set<String>())
         XCTAssertTrue(try controller.loadSelection().enabledModIDs.isEmpty)

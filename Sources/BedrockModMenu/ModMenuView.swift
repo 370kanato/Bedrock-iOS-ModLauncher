@@ -1,13 +1,11 @@
 import Foundation
 #if canImport(SwiftUI)
 import SwiftUI
+import UniformTypeIdentifiers
 #endif
 
 public enum ModMenuRuntimeState: String, Codable, Equatable, Sendable {
-    case active
-    case inactive
-    case failed
-    case unavailable
+    case active, inactive, failed, unavailable
 }
 
 public struct ModMenuEntry: Identifiable, Equatable, Sendable {
@@ -18,13 +16,7 @@ public struct ModMenuEntry: Identifiable, Equatable, Sendable {
     public let state: ModMenuRuntimeState
     public let detail: String?
 
-    public init(
-        modID: String,
-        displayName: String,
-        version: String,
-        state: ModMenuRuntimeState,
-        detail: String? = nil
-    ) {
+    public init(modID: String, displayName: String, version: String, state: ModMenuRuntimeState, detail: String? = nil) {
         self.modID = modID
         self.displayName = displayName
         self.version = version
@@ -39,12 +31,20 @@ public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
     public let displayName: String
     public let version: String
     public let runtimeKind: String
+    public let enabledForNextLaunch: Bool
 
-    public init(modID: String, displayName: String, version: String, runtimeKind: String) {
+    public init(
+        modID: String,
+        displayName: String,
+        version: String,
+        runtimeKind: String,
+        enabledForNextLaunch: Bool = false
+    ) {
         self.modID = modID
         self.displayName = displayName
         self.version = version
         self.runtimeKind = runtimeKind
+        self.enabledForNextLaunch = enabledForNextLaunch
     }
 }
 
@@ -53,124 +53,147 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 
     public init(entries: [ModMenuEntry]) {
         self.entries = entries.sorted {
-            if $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedSame {
-                return $0.modID < $1.modID
-            }
-            return $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
+            let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
+            return order == .orderedSame ? $0.modID < $1.modID : order == .orderedAscending
         }
     }
 
-    public var activeCount: Int { entries.filter { $0.state == .active }.count }
-    public var inactiveCount: Int { entries.filter { $0.state == .inactive }.count }
-    public var failedCount: Int { entries.filter { $0.state == .failed }.count }
+    public var activeCount: Int { entries.lazy.filter { $0.state == .active }.count }
+    public var inactiveCount: Int { entries.lazy.filter { $0.state == .inactive }.count }
+    public var failedCount: Int { entries.lazy.filter { $0.state == .failed }.count }
 }
 
 #if canImport(SwiftUI)
-/// Runtime state is read-only. The switches only save a next-launch selection;
-/// they never claim to hot-toggle a MOD in the running game.
-/// The package's macOS test build supports the SwiftUI APIs used below from macOS 12.
+/// Runtime state is read-only. Native MOD switches save only a next-launch selection.
+/// Installable packages are stored and validated; they are not executed by this UI.
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
-    public let installablePackages: [InstallableModMenuEntry]
     private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
+    private let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
+    private let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+    private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
+    private let packageRecoveryError: String?
+
+    @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
+    @State private var actionError: String?
+    @State private var searchText = ""
+    @State private var isImporterPresented = false
+    @State private var isWorking = false
+    @State private var isLoadingPackages: Bool
+    @State private var hasStartedPackageLoad = false
+    @State private var packagePendingRemoval: InstallableModMenuEntry?
 
     public init(
         snapshot: ModMenuSnapshot,
         installablePackages: [InstallableModMenuEntry] = [],
         enabledForNextLaunch: Set<String> = [],
         onSelectionChange: ((String, Bool) throws -> Set<String>)? = nil,
+        onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])? = nil,
+        onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
+        onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
+        packageRecoveryError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
         self.snapshot = snapshot
-        self.installablePackages = installablePackages.sorted {
-            if $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedSame {
-                return $0.id < $1.id
-            }
-            return $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending
-        }
+        _installedPackages = State(initialValue: Self.sortedPackages(installablePackages))
         self.onSelectionChange = onSelectionChange
+        self.onLoadPackages = onLoadPackages
+        _isLoadingPackages = State(initialValue: onLoadPackages != nil)
+        self.onImportPackage = onImportPackage
+        self.onRemovePackage = onRemovePackage
         self.configurationError = configurationError
+        self.packageRecoveryError = packageRecoveryError
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
+    }
+
+    private static func sortedPackages(_ packages: [InstallableModMenuEntry]) -> [InstallableModMenuEntry] {
+        packages.sorted {
+            let order = $0.displayName.localizedCaseInsensitiveCompare($1.displayName)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+    }
+
+    private var filteredNativeMods: [ModMenuEntry] {
+        guard !searchText.isEmpty else { return snapshot.entries }
+        return snapshot.entries.filter {
+            $0.displayName.localizedCaseInsensitiveContains(searchText) ||
+            $0.modID.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var filteredPackages: [InstallableModMenuEntry] {
+        guard !searchText.isEmpty else { return installedPackages }
+        return installedPackages.filter {
+            $0.displayName.localizedCaseInsensitiveContains(searchText) ||
+            $0.modID.localizedCaseInsensitiveContains(searchText)
+        }
     }
 
     public var body: some View {
         NavigationView {
             List {
                 Section {
-                    HStack {
-                        summary("Active now", value: snapshot.activeCount)
-                        Spacer()
+                    HStack(spacing: 0) {
+                        summary("Active", value: snapshot.activeCount)
+                        Spacer(minLength: 8)
                         summary("Inactive", value: snapshot.inactiveCount)
-                        Spacer()
+                        Spacer(minLength: 8)
                         summary("Failed", value: snapshot.failedCount)
                     }
+                    .accessibilityElement(children: .combine)
                 }
-                Section("Native MODs") {
-                    if snapshot.entries.isEmpty {
-                        Text("No registered native MODs")
+
+                Section("Native MODs · \(filteredNativeMods.count)") {
+                    if filteredNativeMods.isEmpty {
+                        Text(searchText.isEmpty ? "No registered native MODs" : "No matching native MODs")
                             .foregroundColor(.secondary)
                     }
-                    ForEach(snapshot.entries) { entry in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Text(entry.displayName).font(.headline)
-                                Spacer()
-                                Text(entry.state.rawValue.uppercased())
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(color(for: entry.state))
+                    ForEach(filteredNativeMods) { entry in nativeRow(entry) }
+                }
+
+                Section {
+                    HStack {
+                        Text("Installed packages · \(filteredPackages.count)")
+                        Spacer()
+                        if onImportPackage != nil {
+                            Button {
+                                isImporterPresented = true
+                            } label: {
+                                Label("Import", systemImage: "plus.circle")
                             }
-                            Text(entry.modID).font(.caption).foregroundColor(.secondary)
-                            Text("Version " + entry.version).font(.caption).foregroundColor(.secondary)
-                            if requiredDependencyIDs.contains(entry.modID) {
-                                Text("Required automatically by another selected MOD")
-                                    .font(.caption).foregroundColor(.secondary)
-                            }
-                            Toggle(
-                                "Enable next launch",
-                                isOn: Binding(
-                                    get: { enabledForNextLaunch.contains(entry.modID) },
-                                    set: { newValue in saveSelection(newValue, for: entry.modID) }
-                                )
-                            )
-                            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
-                            if let detail = entry.detail, !detail.isEmpty {
-                                Text(detail).font(.caption).foregroundColor(.secondary)
-                            }
+                            .disabled(isWorking)
                         }
-                        .padding(.vertical, 3)
                     }
-                }
-                Section("Installed packages") {
-                    if installablePackages.isEmpty {
-                        Text("No installable packages")
-                            .foregroundColor(.secondary)
-                    }
-                    ForEach(installablePackages) { package in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(package.displayName).font(.headline)
-                                Spacer()
-                                Text("INSTALLED")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundColor(.secondary)
-                            }
-                            Text(package.modID).font(.caption).foregroundColor(.secondary)
-                            Text("Version \(package.version) · \(package.runtimeKind)")
+                    if isLoadingPackages {
+                        HStack(spacing: 8) {
+                            ProgressView()
+                            Text("Loading installed packages…")
                                 .font(.caption).foregroundColor(.secondary)
-                            Text("Package is stored and validated. Runtime is not available yet.")
-                                .font(.caption).foregroundColor(.orange)
                         }
-                        .padding(.vertical, 3)
+                    } else if filteredPackages.isEmpty {
+                        Text(searchText.isEmpty ? "No installable packages" : "No matching packages")
+                            .foregroundColor(.secondary)
+                    }
+                    ForEach(filteredPackages) { package in packageRow(package) }
+                }
+
+                if isWorking {
+                    Section {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            Text("Validating and installing package…")
+                                .font(.caption).foregroundColor(.secondary)
+                        }
                     }
                 }
                 if let configurationError {
@@ -180,26 +203,163 @@ public struct ModMenuView: View {
                             .font(.caption).foregroundColor(.secondary)
                     }
                 }
-                if let saveError {
-                    Section("Save error") {
-                        Text(saveError).foregroundColor(.red)
+                if let packageRecoveryError {
+                    Section("Package update recovery error") {
+                        Text(packageRecoveryError).foregroundColor(.red)
+                        Text("The pending package update could not be recovered. Package activation was not assumed successful.")
+                            .font(.caption).foregroundColor(.secondary)
                     }
+                }
+                if let saveError {
+                    Section("Save error") { Text(saveError).foregroundColor(.red) }
+                }
+                if let actionError {
+                    Section("Package operation error") { Text(actionError).foregroundColor(.red) }
                 }
                 Section {
                     Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
-                        .font(.footnote)
-                        .foregroundColor(.secondary)
+                        .font(.footnote).foregroundColor(.secondary)
+                    Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
+                        .font(.footnote).foregroundColor(.secondary)
                 }
             }
+            #if os(iOS)
+            .listStyle(.insetGrouped)
+            #else
+            .listStyle(.automatic)
+            #endif
+            .task { await loadInstalledPackages() }
+            .searchable(text: $searchText, prompt: "Search MOD name or ID")
             .navigationTitle("Bedrock ModMenu")
             .toolbar {
                 ToolbarItem(placement: .automatic) {
-                    Button("Done") {
-                        onClose?()
-                    }
-                    .disabled(onClose == nil)
+                    Button("Done") { onClose?() }.disabled(onClose == nil || isWorking)
                 }
             }
+            .fileImporter(
+                isPresented: $isImporterPresented,
+                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, .zip],
+                allowsMultipleSelection: false,
+                onCompletion: handleImport
+            )
+            .confirmationDialog(
+                "Remove \(packagePendingRemoval?.displayName ?? "package")?",
+                isPresented: Binding(
+                    get: { packagePendingRemoval != nil },
+                    set: { if !$0 { packagePendingRemoval = nil } }
+                ),
+                titleVisibility: .visible
+            ) {
+                Button("Remove package", role: .destructive) { confirmRemoval() }
+                Button("Cancel", role: .cancel) { packagePendingRemoval = nil }
+            } message: {
+                Text("This removes the stored package files. It does not affect embedded native MODs.")
+            }
+        }
+    }
+
+    private func nativeRow(_ entry: ModMenuEntry) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(entry.displayName).font(.headline).lineLimit(1)
+                Spacer(minLength: 8)
+                Text(entry.state.rawValue.uppercased())
+                    .font(.caption2.weight(.bold)).foregroundColor(color(for: entry.state))
+            }
+            Text(entry.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
+            HStack(spacing: 8) {
+                Text("v\(entry.version)")
+                if requiredDependencyIDs.contains(entry.modID) { Text("Required dependency") }
+            }.font(.caption).foregroundColor(.secondary)
+            Toggle("Enable next launch", isOn: Binding(
+                get: { enabledForNextLaunch.contains(entry.modID) },
+                set: { saveSelection($0, for: entry.modID) }
+            )).disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
+            if let detail = entry.detail, !detail.isEmpty {
+                Text(detail).font(.caption).foregroundColor(.secondary).lineLimit(3)
+            }
+        }.padding(.vertical, 2)
+    }
+
+    private func packageRow(_ package: InstallableModMenuEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(package.displayName).font(.headline).lineLimit(1)
+                Spacer(minLength: 8)
+                Text("STORED").font(.caption2.weight(.bold)).foregroundColor(.secondary)
+            }
+            Text(package.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
+            Text("v\(package.version) · \(package.runtimeKind)")
+                .font(.caption).foregroundColor(.secondary)
+            HStack {
+                Text(package.enabledForNextLaunch ? "Enabled next launch · Runtime unavailable" : "Stored · Not enabled · Runtime unavailable")
+                    .font(.caption)
+                    .foregroundColor(package.enabledForNextLaunch ? .secondary : .orange)
+                Spacer()
+                if onRemovePackage != nil {
+                    Button("Remove", role: .destructive) {
+                        packagePendingRemoval = package
+                    }
+                    .font(.caption)
+                    .disabled(isWorking)
+                }
+            }
+        }.padding(.vertical, 2)
+    }
+
+    private func loadInstalledPackages() async {
+        guard !hasStartedPackageLoad else { return }
+        hasStartedPackageLoad = true
+        guard let loader = onLoadPackages else {
+            isLoadingPackages = false
+            return
+        }
+        do {
+            let packages = try await Task.detached(priority: .utility) {
+                try loader()
+            }.value
+            installedPackages = Self.sortedPackages(packages)
+        } catch {
+            actionError = error.localizedDescription
+        }
+        isLoadingPackages = false
+    }
+
+    private func handleImport(_ result: Result<[URL], Error>) {
+        guard case .success(let urls) = result, let url = urls.first, let importer = onImportPackage else {
+            if case .failure(let error) = result { actionError = error.localizedDescription }
+            return
+        }
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                let package = try await Task.detached(priority: .userInitiated) {
+                    try importer(url)
+                }.value
+                installedPackages = Self.sortedPackages(installedPackages + [package])
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
+        }
+    }
+
+    private func confirmRemoval() {
+        guard let package = packagePendingRemoval, let remover = onRemovePackage else { return }
+        packagePendingRemoval = nil
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try remover(package)
+                }.value
+                installedPackages.removeAll { $0.id == package.id }
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
         }
     }
 
@@ -207,21 +367,16 @@ public struct ModMenuView: View {
         guard let onSelectionChange else { return }
         do {
             requiredDependencyIDs = try onSelectionChange(modID, enabled)
-            if enabled {
-                enabledForNextLaunch.insert(modID)
-            } else {
-                enabledForNextLaunch.remove(modID)
-            }
+            if enabled { enabledForNextLaunch.insert(modID) }
+            else { enabledForNextLaunch.remove(modID) }
             saveError = nil
-        } catch {
-            saveError = String(describing: error)
-        }
+        } catch { saveError = String(describing: error) }
     }
 
     private func summary(_ title: String, value: Int) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.caption).foregroundColor(.secondary)
-            Text(String(value)).font(.title3.weight(.semibold))
+            Text(String(value)).font(.title3.weight(.semibold).monospacedDigit())
         }
     }
 

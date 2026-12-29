@@ -12,6 +12,11 @@ struct FrameworkReport: Encodable {
     let inspectionError: String?
 }
 
+struct Arm64SliceIdentityReport: Encodable {
+    let cpuSubtype: UInt32
+    let buildUUID: String?
+}
+
 struct SliceReadinessReport: Encodable {
     let architecture: String
     let encrypted: Bool
@@ -29,6 +34,7 @@ struct IPAInspectionReport: Encodable {
     let buildVersion: String?
     let minimumOSVersion: String?
     let architectures: [String]
+    let arm64SliceIdentities: [Arm64SliceIdentityReport]
     let arm64Dependencies: [String]
     let arm64RunPaths: [String]
     let hasCodeSignatureBlob: Bool
@@ -72,6 +78,9 @@ enum BedrockIPAInspect {
                 buildVersion: result.buildVersion,
                 minimumOSVersion: result.minimumOSVersion,
                 architectures: result.mainExecutable.architectures,
+                arm64SliceIdentities: result.mainExecutable.arm64Slices.map {
+                    Arm64SliceIdentityReport(cpuSubtype: $0.cpuSubtype, buildUUID: $0.buildUUID)
+                },
                 arm64Dependencies: result.mainExecutable.arm64Dependencies,
                 arm64RunPaths: result.mainExecutable.arm64RunPaths,
                 hasCodeSignatureBlob: result.mainExecutable.hasCodeSignature,

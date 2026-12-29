@@ -1,0 +1,141 @@
+# BeMod 基板完成ゲート / Foundation Freeze Checklist
+
+状態: **IPA化を保留し、基板完成を先行するための作業ゲート**
+対象ブランチ: `feature/bemod-package-import-20261228`
+
+このチェックリストは、IPAを作成する前にプラットフォーム基板の契約・実装・検証を揃えるためのもの。項目を設計書に書いただけでは完了にしない。各項目はソース実装、テスト、ビルド、実機確認の証拠を分けて管理する。
+
+## 方針
+
+- 基板の完成ゲートを通過するまで、IPAの最終組み立て・配布を進めない。
+- 既存のMinecraft起動・ModMenu表示・HelloMod診断の動作を回帰基準として保持する。
+- 新しいゲームAPIを未検証のまま「利用可能」と公開しない。
+- ネイティブFrameworkの追加・更新はiOS署名済みIPAが必要。リソース/データ系はruntimeが対応した後に独立更新できるようにする。
+- API追加で既存MODを壊さない後方互換ルールを先に定義する。
+- 自動更新は署名、ハッシュ、互換性検査、staging、rollbackを通す。失敗時に現行版を失わない。
+- ビルド/テスト/Actions実行は明示的な承認を得てから行う。
+
+## 直近の自動検証記録（2026-12-29）
+
+- 対象commit: `56258ddf0eaa972ddf649144c9a9c39045934e56`
+- GitHub Actions run: [52479960806](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52479960806) — **success**
+- 17工程すべて成功。Swift package tests、IPA packager syntax、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive/provenance/SHA-256検査、5成果物のuploadを含む。
+- これはCI上のビルド・テスト証拠であり、最新IPAの署名・インストール、HelloModの最新Frameworkでの実機lifecycle、.bemodのFiles import/update/rollback実機動作を証明しない。
+- CI artifactは期限付き（Framework等は2027-01-01、統合梱包artifactは2027-01-12まで）。再利用時は同じrunの統合artifactを取得し、同梱checksumとprovenanceを照合する。
+- Gate 0〜7のチェックボックスは、CI成功だけを理由に完了へ変更しない。実装・自動テスト・実機検証の証拠を各項目ごとに確認する。
+
+## 最新検証追記（2026-12-29）
+
+- 現在の基準点はPR #9のhead `6542c625ea74c7340e0728a9466b0924ee0911bd`。GitHub Actions run [52487093158](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52487093158) の17工程がすべて成功。
+- ただし、その後に公開ABIヘッダーの重複コピーを正本 `Sources/BedrockBootstrap/include/BIModAPI.h` と同期する修正を追加した（commit `7e5501872a5a7d8bc82a12859212950cce620274`）。この最新コミットのCIは別途必要であり、完了するまで最新headをCI greenとは扱わない。
+- 同期した理由: ルート `include/BIModAPI.h` がABI 0.1の古い内容で、Bootstrap実装のABI 1.1と不一致だった。二重管理のズレを解消し、ルート側を正本の互換コピーとして明記した。
+- この修正はヘッダー内容の同期であり、ABI v1のfreeze承認やMinecraft gameplay APIの実装を意味しない。
+
+## Gate 0 — 基板仕様の一元化
+
+- [ ] ABI、manifest、package schema、API namespace、permission、Minecraft Adapter、host versionの責務を分離して定義
+- [ ] 各仕様にversion、互換範囲、deprecated/removal方針を定義
+- [ ] activation order上限・依存順序・重複ID・循環依存の規約を一元化
+- [ ] lifecycle状態遷移と各callbackの呼び出し条件・所有権・threading・error semanticsを定義
+- [ ] すべての機能に証拠段階（設計/実装/テスト/CI/実機/ゲーム内）を表示
+- [ ] 既存実装と文書の不一致を解消
+
+## Gate 1 — Native Loader / ABI
+
+- [ ] versioned C ABIとstruct sizeによる拡張規約
+- [ ] registration → load → enable → disable → unloadの状態機械
+- [ ] callback失敗・依存欠落・部分初期化時のrollback
+- [ ] MODごとの独立ログ、エラーコード、failure stage、診断snapshot
+- [ ] main/game/render threadの境界とscheduler契約
+- [ ] re-entrancy、callback順序、重複登録、unload後参照の安全性
+- [ ] BootstrapとSwift bridgeのactivation contract一致
+- [ ] HelloModで全lifecycleを実機検証
+
+## Gate 2 — Core API / SDK
+
+- [ ] API discoveryとversion negotiation
+- [ ] API namespace単位の独立versionとcapability ID
+- [ ] required / optional API要求と非対応時の動作
+- [ ] permission declaration、user decision、runtime enforcement
+- [ ] logging、MOD storage、settings、localization
+- [ ] event subscribe/unsubscribeと安全なcallback lifetime
+- [ ] scheduler（main/game/render thread）とcancel semantics
+- [ ] public C headers、SDK version、sample MOD、migration guide
+- [ ] mock hostとAPI contract tests
+- [ ] 新APIを追加しても既存MOD ABIを壊さない互換性テスト
+
+## Gate 3 — Package / Dependency / Activation
+
+- [ ] manifest schemaのversioningと厳格なvalidation
+- [ ] dependency、optional dependency、conflict、load orderの一貫した解決
+- [ ] native / resource-only / data / WASM payloadの種類と実行境界を明示
+- [ ] import、inspect、install、enable、disable、removeのUIと状態遷移
+- [ ] package単位の権限・API要求・Minecraft互換性表示
+- [ ] atomic install/switch、既知正常版保持、manual rollback
+- [ ] crash recovery、disk-full、途中終了、同時操作のテスト
+- [ ] package storeのdesired stateと実際のruntime stateをUIで区別
+
+## Gate 4 — Update / Distribution
+
+- [ ] HTTPS release feedと署名付きmetadataの取得
+- [ ] trust rootのhost provision、key rotation、revocation設計
+- [ ] sequence downgrade、署名、SHA-256、size、format検証
+- [ ] downloaderとpackage inspector/storeの接続
+- [ ] 更新前互換性・権限差分・changelogの表示
+- [ ] staging → validate → atomic switch → startup health check
+- [ ] health check失敗時の自動rollback
+- [ ] update journalのcrash recovery
+- [ ] offline利用、manual update、foreground update check
+- [ ] Host IPA更新とMOD package更新を別の導線・説明にする
+
+## Gate 5 — Minecraft Game Adapter
+
+- [ ] Minecraft build fingerprint/version detection
+- [ ] buildごとのAdapter compatibility manifest
+- [ ] unsupported buildではgame-dependent capabilityをadvertiseしない
+- [ ] まずread-only APIを一つずつ実証
+- [ ] game-thread event/schedulerと安全なsnapshot/handle
+- [ ] F3 Debugを最初の統合サンプルとして実機検証
+- [ ] Entity observer、HUD、performance metricsの順に検証
+- [ ] render/culling/modify APIは個別の実機証拠が揃うまで未対応扱い
+
+## Gate 6 — Security / Reliability / Developer Experience
+
+- [ ] manifest/package署名とchecksum policy
+- [ ] permission fail-closedとユーザー向け説明
+- [ ] path traversal、symlink、zip bomb、重複パス、サイズ上限
+- [ ] native codeのiOS署名境界を明確化
+- [ ] MOD隔離・障害時に他MODとMinecraftを巻き込まない設計
+- [ ] SDK templates、CLI validate/package/inspect/test
+- [ ] API reference、compatibility matrix、release notes
+- [ ] 既存ユーザーデータのbackup/migration/restore
+- [ ] 失敗診断をユーザーがエクスポートできる仕組み
+
+## Gate 7 — 基板凍結判定（IPA化の開始条件）
+
+- [ ] Gate 0〜6の必須項目を実装または明示的に対象外とし、理由を記録
+- [ ] 公開ABI/APIのfreeze reviewとbreaking-change policy承認
+- [ ] 全unit / contract / integration tests成功
+- [ ] Framework/IPA静的検査と依存・署名検査成功
+- [ ] HelloMod lifecycleを実機確認
+- [ ] package import / update / rollbackを実機確認
+- [ ] ModMenuで状態・互換性・権限・失敗理由を確認
+- [ ] 対応Minecraft buildと未対応buildの挙動を確認
+- [ ] 既存機能の回帰確認
+- [ ] 最終リリース構成・provenance・checksumを固定
+
+**Gate 7のレビューが完了するまでは、IPAを最終成果物として作成・配布しない。**
+
+## 実装優先順位
+
+1. Gate 0: 既存仕様とコードの監査・一元化
+2. Gate 1: ABI / lifecycle / diagnostics
+3. Gate 2: Core API / discovery / permissions / SDK
+4. Gate 3〜4: package runtime接続と更新フロー
+5. Gate 5: Minecraft Adapterと実証済みGame API
+6. Gate 6: セキュリティ・開発者体験・回帰テスト
+7. Gate 7: freeze review後に初めてIPA工程へ進む
+
+## 現在の注意
+
+このチェックリスト自体は作業基準であり、機能実装や検証の完了を意味しない。既存のFoundation / API Capability / Update Architecture文書に書かれたplanned項目を、実装済みと誤認しないこと。

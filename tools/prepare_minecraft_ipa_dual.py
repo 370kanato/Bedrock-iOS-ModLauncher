@@ -318,6 +318,11 @@ def main():
             plist = plistlib.loads(read_member(zin, app_root + "Info.plist", 4 * 1024 * 1024))
             if plist.get("CFBundleIdentifier") != "com.mojang.minecraftpe":
                 raise PrepareError("IPA is not Minecraft Bedrock (bundle ID mismatch)")
+            # Expose the app-owned package inbox through the iOS Files app.
+            # These keys belong on the main Minecraft app Info.plist, not a framework plist.
+            plist["UIFileSharingEnabled"] = True
+            plist["LSSupportsOpeningDocumentsInPlace"] = True
+            patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
                 raise PrepareError("unsafe CFBundleExecutable")
@@ -341,7 +346,9 @@ def main():
             with zipfile.ZipFile(output, "w", allowZip64=True) as zout:
                 for entry in entries:
                     name = entry.filename
-                    data = patched_executable if name == executable_path else (
+                    data = (
+                        patched_executable if name == executable_path else
+                        patched_info_plist if name == app_root + "Info.plist" else
                         read_member(zin, name) if not name.endswith("/") else b""
                     )
                     zout.writestr(entry, data)
@@ -361,6 +368,9 @@ def main():
             if corrupt:
                 raise PrepareError(f"output ZIP CRC check failed: {corrupt}")
             patched = read_member(check, executable_path)
+            output_plist = plistlib.loads(read_member(check, app_root + "Info.plist", 4 * 1024 * 1024))
+            if output_plist.get("UIFileSharingEnabled") is not True or output_plist.get("LSSupportsOpeningDocumentsInPlace") is not True:
+                raise PrepareError("output app Info.plist does not expose Documents to the iOS Files app")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
             required = [BOOTSTRAP[0], MODMENU[0], *[x.name for x in mod_frameworks]]

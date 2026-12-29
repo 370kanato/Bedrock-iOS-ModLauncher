@@ -20,64 +20,93 @@ public enum InstallableModPackageStoreError: Error, Equatable, CustomStringConve
     }
 }
 
-/// App-private storage facade for installable v2 packages.
-/// It manages package files only; runtime execution and activation are deliberately separate.
+/// File-app-visible storage facade for installable v2 packages.
+/// Package files are validated before discovery; runtime execution remains separate.
 public final class InstallableModPackageStore {
     public let rootURL: URL
-    private let fileManager: FileManager
+    let fileManager: FileManager
+
+    // Shared by every store instance in this process. Recursive because the
+    // coordinator holds this lock across a transaction and calls store methods.
+    private static let filesystemLock = NSRecursiveLock()
+    // Incoming-folder scans/moves are serialized separately so they never race
+    // while filesystemLock is deliberately released before coordinator entry.
+    private static let incomingImportLock = NSLock()
+
+    func withExclusiveAccess<T>(_ operation: () throws -> T) rethrows -> T {
+        Self.filesystemLock.lock()
+        defer { Self.filesystemLock.unlock() }
+        return try operation()
+    }
 
     public init(rootURL: URL, fileManager: FileManager = .default) {
         self.rootURL = rootURL.standardizedFileURL
         self.fileManager = fileManager
     }
 
+    /// The app's Documents directory is exposed by iOS Files when file sharing is enabled.
+    /// Users can drop .bemod archives into Documents/BedrockIOSMods/Incoming.
     public static func defaultRootURL(fileManager: FileManager = .default) throws -> URL {
-        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        guard let documents = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first else {
             throw CocoaError(.fileNoSuchFile)
         }
-        return support.appendingPathComponent("BedrockIOSMods/Packages", isDirectory: true)
+        return documents
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("Packages", isDirectory: true)
     }
 
-    /// Returns valid installed packages. Invalid or partially written directories are ignored, not executed.
+    /// Returns valid installed packages. Incoming .bemod files are imported first.
+    /// Invalid archives are left in Incoming for the user to inspect or remove.
     public func installedPackages() throws -> [InstalledModPackage] {
-        try prepareRoot()
-        let ids = try fileManager.contentsOfDirectory(
-            at: rootURL,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
-        )
-        var result: [InstalledModPackage] = []
-        for idDirectory in ids {
-            guard isSafeDirectory(idDirectory),
-                  let versions = try? fileManager.contentsOfDirectory(
-                    at: idDirectory,
-                    includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                    options: [.skipsHiddenFiles]
-                  ) else { continue }
-            for packageURL in versions where isSafeDirectory(packageURL) {
-                guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
-                      idDirectory.lastPathComponent == inspected.manifest.id,
-                      packageURL.lastPathComponent == inspected.manifest.version else { continue }
-                result.append(InstalledModPackage(
-                    manifest: inspected.manifest,
-                    packageURL: packageURL,
-                    payloadURL: inspected.payloadURL
-                ))
+        try withExclusiveAccess { try prepareRoot() }
+        // Do not hold filesystemLock while importing: the coordinator acquires
+        // its transaction lock before entering withExclusiveAccess.
+        importIncomingArchivesBestEffort()
+        return try withExclusiveAccess {
+            let ids = try fileManager.contentsOfDirectory(
+                at: rootURL,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+            )
+            var result: [InstalledModPackage] = []
+            for idDirectory in ids {
+                guard isSafeDirectory(idDirectory),
+                      let versions = try? fileManager.contentsOfDirectory(
+                        at: idDirectory,
+                        includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                        options: [.skipsHiddenFiles]
+                      ) else { continue }
+                for packageURL in versions where isSafeDirectory(packageURL) {
+                    guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
+                          idDirectory.lastPathComponent == inspected.manifest.id,
+                          packageURL.lastPathComponent == inspected.manifest.version else { continue }
+                    result.append(InstalledModPackage(
+                        manifest: inspected.manifest,
+                        packageURL: packageURL,
+                        payloadURL: inspected.payloadURL
+                    ))
+                }
             }
-        }
-        return result.sorted {
-            if $0.manifest.id == $1.manifest.id {
-                return $0.manifest.version < $1.manifest.version
+            return result.sorted {
+                if $0.manifest.id == $1.manifest.id {
+                    return $0.manifest.version < $1.manifest.version
+                }
+                return $0.manifest.id < $1.manifest.id
             }
-            return $0.manifest.id < $1.manifest.id
         }
     }
 
     /// Removes one exact package version after re-validating its manifest and path.
     public func remove(modID: String, version: String) throws {
+        try withExclusiveAccess {
         try prepareRoot()
-        let idDirectory = rootURL.appendingPathComponent(modID, isDirectory: true)
-        let packageURL = idDirectory.appendingPathComponent(version, isDirectory: true)
+        let idComponents = try ModPackagePath.components(of: modID)
+        let versionComponents = try ModPackagePath.components(of: version)
+        guard idComponents.count == 1, versionComponents.count == 1 else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        let idDirectory = rootURL.appendingPathComponent(idComponents[0], isDirectory: true)
+        let packageURL = idDirectory.appendingPathComponent(versionComponents[0], isDirectory: true)
         guard isSafeDirectory(idDirectory), isSafeDirectory(packageURL),
               let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
               inspected.manifest.id == modID, inspected.manifest.version == version else {
@@ -87,6 +116,87 @@ public final class InstallableModPackageStore {
         if (try? fileManager.contentsOfDirectory(atPath: idDirectory.path).isEmpty) == true {
             try fileManager.removeItem(at: idDirectory)
         }
+        }
+    }
+    /// Checks one exact installed package without importing or moving Incoming archives.
+    public func containsInstalledPackage(modID: String, version: String) throws -> Bool {
+        try withExclusiveAccess {
+        try prepareRoot()
+        let idComponents = try ModPackagePath.components(of: modID)
+        let versionComponents = try ModPackagePath.components(of: version)
+        guard idComponents.count == 1, versionComponents.count == 1 else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        let idDirectory = rootURL.appendingPathComponent(idComponents[0], isDirectory: true)
+        let packageURL = idDirectory.appendingPathComponent(versionComponents[0], isDirectory: true)
+        guard fileManager.fileExists(atPath: idDirectory.path),
+              fileManager.fileExists(atPath: packageURL.path) else { return false }
+        guard isSafeDirectory(idDirectory), isSafeDirectory(packageURL),
+              let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
+              inspected.manifest.id == modID,
+              inspected.manifest.version == version else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        return true
+        }
+    }
+    /// Imports regular .bemod/.zip files dropped into the shared Incoming folder.
+    /// Successful and duplicate archives are moved to Imported; invalid archives remain
+    /// in Incoming so a failed package is never silently discarded.
+    private func importIncomingArchivesBestEffort() {
+        Self.incomingImportLock.lock()
+        defer { Self.incomingImportLock.unlock() }
+
+        let sharedRoot = rootURL.deletingLastPathComponent()
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        guard isSafeDirectory(incoming),
+              let files = try? fileManager.contentsOfDirectory(
+                at: incoming,
+                includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+              ) else { return }
+
+        let imported = sharedRoot.appendingPathComponent("Imported", isDirectory: true)
+        do { try createSafeDirectory(imported) } catch { return }
+
+        for archiveURL in files.sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) {
+            let ext = archiveURL.pathExtension.lowercased()
+            guard ext == "bemod" || ext == "zip",
+                  let values = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { continue }
+
+            do {
+                let stateRoot = sharedRoot.appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                )
+                _ = try InstallableModPackageUpdateCoordinator.installAndActivate(
+                    archiveAt: archiveURL,
+                    packageStore: self,
+                    activationStore: activationStore,
+                    journalStore: journalStore
+                )
+                try moveImportedArchive(archiveURL, into: imported)
+            } catch InstallableModPackageStoreError.duplicatePackage(_, _) {
+                try? moveImportedArchive(archiveURL, into: imported)
+            } catch {
+                // Keep invalid/unsupported archives in Incoming for user inspection.
+                continue
+            }
+        }
+    }
+
+    private func moveImportedArchive(_ source: URL, into directory: URL) throws {
+        var destination = directory.appendingPathComponent(source.lastPathComponent)
+        if fileManager.fileExists(atPath: destination.path) {
+            let stem = source.deletingPathExtension().lastPathComponent
+            let ext = source.pathExtension
+            destination = directory.appendingPathComponent("\(stem)-\(UUID().uuidString).\(ext)")
+        }
+        try fileManager.moveItem(at: source, to: destination)
     }
 
     private func prepareRoot() throws {
@@ -94,6 +204,7 @@ public final class InstallableModPackageStore {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
         guard isSafeDirectory(rootURL) else { throw InstallableModPackageStoreError.unsafeStoreDirectory }
+        try createSafeDirectory(rootURL.deletingLastPathComponent().appendingPathComponent("Incoming", isDirectory: true))
     }
 
     private func createSafeDirectory(_ url: URL) throws {

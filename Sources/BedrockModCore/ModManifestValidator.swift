@@ -28,7 +28,6 @@ public enum ModManifestValidationError: Error, Equatable, CustomStringConvertibl
 
 public enum ModManifestValidator {
     private static let idExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
-    private static let versionExpression = try! NSRegularExpression(pattern: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$")
 
     public static func decode(_ data: Data) throws -> ModManifest {
         let manifest = try JSONDecoder().decode(ModManifest.self, from: data)
@@ -46,13 +45,13 @@ public enum ModManifestValidator {
         guard !manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, manifest.name.utf8.count <= 128 else {
             throw ModManifestValidationError.emptyName
         }
-        guard manifest.version.utf8.count <= 64, matches(manifest.version, expression: versionExpression) else {
+        guard manifest.version.utf8.count <= 64, BeModVersion(manifest.version) != nil else {
             throw ModManifestValidationError.invalidVersion(manifest.version)
         }
 
         var dependencyIDs = Set<String>()
         for dependency in manifest.dependencies {
-            guard dependency.id.utf8.count <= 128, matches(dependency.id, expression: idExpression), !dependency.version.isEmpty, dependency.version.utf8.count <= 64 else {
+            guard dependency.id.utf8.count <= 128, matches(dependency.id, expression: idExpression), dependency.version.utf8.count <= 64, (try? BeModVersionRequirement(dependency.version)) != nil else {
                 throw ModManifestValidationError.invalidDependency(dependency.id)
             }
             guard dependency.id != manifest.id else {

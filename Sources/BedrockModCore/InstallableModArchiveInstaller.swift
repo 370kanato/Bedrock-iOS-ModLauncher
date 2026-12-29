@@ -17,15 +17,15 @@ public enum InstallableModArchiveInstallError: Error, Equatable, CustomStringCon
     }
 }
 
-/// Installs v2 WASM/resource packages into a caller-selected app-private directory.
+/// Installs v2 WASM/resource packages into a caller-selected app-owned directory.
 /// Native Framework packages must continue through ModArchiveInstaller and IPA packaging.
 public enum InstallableModArchiveInstaller {
     public static func install(
         archiveAt archiveURL: URL,
         to destinationURL: URL,
-        progress: Progress? = nil
+        progress: Progress? = nil,
+        fileManager: FileManager = .default
     ) throws -> InstallableModPackageInspection {
-        let fileManager = FileManager.default
         let destination = destinationURL.standardizedFileURL
         let parent = destination.deletingLastPathComponent()
         var parentIsDirectory: ObjCBool = false
