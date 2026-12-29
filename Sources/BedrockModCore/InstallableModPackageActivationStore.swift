@@ -60,6 +60,13 @@ public final class InstallableModPackageActivationStore {
         self.fileManager = fileManager
     }
 
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        let packageRoot = try InstallableModPackageStore.defaultRootURL(fileManager: fileManager)
+        return packageRoot.deletingLastPathComponent()
+            .appendingPathComponent("State", isDirectory: true)
+            .appendingPathComponent("package-activation.json", isDirectory: false)
+    }
+
     public func load() throws -> InstallableModActivationConfiguration {
         lock.lock()
         defer { lock.unlock() }
