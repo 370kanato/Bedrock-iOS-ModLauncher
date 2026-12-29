@@ -481,3 +481,5 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Rechecked `.github/workflows/build-hello-mod.yml` direct action references: all six explicit `uses:` dependencies are full commit SHA pins. This classification does not verify the referenced commits or transitive dependencies and is not a build/test result.
 - Latest implementation branch head for this pass: `29404e771060729ca0cf29a315c995383fea319f`; compare against base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`: 341 commits ahead, 0 behind, 56 changed paths. These are Git history metrics only.
 - No compiler, Swift tests, Cargo build, CLI run, GitHub Actions workflow, Framework/IPA build, signing, installation, or device validation has been run.
+
+- 追加監査でactivation-orderファイル自体のdangling symlinkも発見。`fileExists`はリンク先が無い場合falseとなるため、通常の存在確認より前に`destinationOfSymbolicLink`でsymlink自体を検出して拒否するよう修正。dangling linkの回帰テストソースを追加。関連commit: `5a6311a58497593dae2ca14c6c742188b7a904cd`, test `690bbd431efd9aa534ac71a6d59801f65d1468c9`, robust detection `de17bbee74b8f77cfac5b8f477d5d14864e6bcd2`, test assertion `dca14f98293ab80b40a324876ee00e4475931056`。未実行。
