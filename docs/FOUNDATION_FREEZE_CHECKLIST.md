@@ -274,3 +274,10 @@
 - [ ] Validate marker durability, symlink handling, safe-mode startup, and recovery UI on the installed iPhone.
 - [ ] Add runtime crash monitoring for failures after startup returns; the current guard does not cover later runtime crashes and cannot identify one failing MOD.
 - Source inspection is not C/Swift compilation or runtime proof. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
+
+## Final source-only permission and recovery corrections (2026-12-29)
+
+- [x] Make permission-store write failure attempt to restore the previous grant file contents and permissions.
+- [x] Add a source regression test for clearing all native MOD selections as part of startup recovery.
+- [ ] Verify the permission-store rollback path and startup marker behavior through authorized test/build/device validation.
+- No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All foundation freeze gates remain open.
