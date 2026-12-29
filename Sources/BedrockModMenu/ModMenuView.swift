@@ -110,6 +110,7 @@ public struct ModMenuView: View {
     private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
     private let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
     private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
+    private let onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
     private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
     private let onResolveStartupRecovery: (() throws -> Void)?
@@ -160,6 +161,7 @@ public struct ModMenuView: View {
         onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
+        onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
         onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
         startupRecoveryMessage: String? = nil,
@@ -177,6 +179,7 @@ public struct ModMenuView: View {
         _isLoadingPackages = State(initialValue: onLoadPackages != nil)
         self.onInspectPackage = onInspectPackage
         self.onImportPackage = onImportPackage
+        self.onImportDataPackage = onImportDataPackage
         self.onLoadPermissionGrants = onLoadPermissionGrants
         self.onRevokePermission = onRevokePermission
         self.onResolveStartupRecovery = onResolveStartupRecovery
@@ -236,7 +239,7 @@ public struct ModMenuView: View {
             .navigationBarHidden(true)
             .fileImporter(
                 isPresented: $isImporterPresented,
-                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, .zip],
+                allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, UTType(filenameExtension: "bedatapack") ?? .data, .zip],
                 allowsMultipleSelection: false,
                 onCompletion: handleImport
             )
@@ -362,7 +365,7 @@ public struct ModMenuView: View {
                     }
                     .disabled(isLoadingPackages || isWorking)
                     .accessibilityLabel("Refresh installed packages")
-                    if onImportPackage != nil {
+                    if onImportPackage != nil || onImportDataPackage != nil {
                         Button { isImporterPresented = true } label: {
                             Label("Import", systemImage: "plus.circle")
                         }
@@ -704,7 +707,7 @@ public struct ModMenuView: View {
     private func packageRow(_ package: InstallableModMenuEntry) -> some View {
         VStack(alignment: .leading, spacing: compactModRows ? 5 : 8) {
             HStack(spacing: 9) {
-                Image(systemName: "shippingbox")
+                Image(systemName: package.isDataPackage ? "doc.zipper" : "shippingbox")
                     .font(.title3.weight(.semibold)).foregroundColor(.secondary).frame(width: 25)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(package.displayName).font(.headline).lineLimit(1)
@@ -713,7 +716,7 @@ public struct ModMenuView: View {
                     }
                 }
                 Spacer(minLength: 6)
-                Text("STORED")
+                Text(package.isDataPackage ? "DATA ONLY" : "STORED")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 7).padding(.vertical, 4)
                     .background(Color.secondary.opacity(0.12))
@@ -722,9 +725,14 @@ public struct ModMenuView: View {
             Text("v\(package.version) · \(package.runtimeKind)")
                 .font(.caption).foregroundColor(.secondary)
             HStack(alignment: .center, spacing: 8) {
-                Label(package.enabledForNextLaunch ? "Selected for next launch" : "Not selected", systemImage: package.enabledForNextLaunch ? "checkmark.circle" : "circle")
-                    .font(.caption)
-                    .foregroundColor(package.enabledForNextLaunch ? .secondary : .orange)
+                if package.isDataPackage {
+                    Label("Not applied to Minecraft", systemImage: "tray")
+                        .font(.caption).foregroundColor(.secondary)
+                } else {
+                    Label(package.enabledForNextLaunch ? "Selected for next launch" : "Not selected", systemImage: package.enabledForNextLaunch ? "checkmark.circle" : "circle")
+                        .font(.caption)
+                        .foregroundColor(package.enabledForNextLaunch ? .secondary : .orange)
+                }
                 Spacer(minLength: 4)
                 if onRemovePackage != nil {
                     Button("Remove", role: .destructive) { requestRemoval(package) }
@@ -732,7 +740,7 @@ public struct ModMenuView: View {
                         .disabled(isWorking || isLoadingPackages)
                 }
             }
-            Text("Execution runtime unavailable")
+            Text(package.isDataPackage ? "Data package stored and checksum-verified. No game resource adapter is active." : "Execution runtime unavailable")
                 .font(.caption2).foregroundColor(.secondary)
         }
         .padding(compactModRows ? 9 : 13)
@@ -781,10 +789,16 @@ public struct ModMenuView: View {
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
-        guard case .success(let urls) = result, let url = urls.first,
-              let inspector = onInspectPackage, onImportPackage != nil else {
+        guard case .success(let urls) = result, let url = urls.first else {
             if case .failure(let error) = result { actionError = error.localizedDescription }
-            else { actionError = "Package preview or import is unavailable." }
+            return
+        }
+        if url.pathExtension.lowercased() == "bedatapack" {
+            importDataPackage(url)
+            return
+        }
+        guard let inspector = onInspectPackage, onImportPackage != nil else {
+            actionError = "MOD package preview or import is unavailable."
             return
         }
         isWorking = true
@@ -803,6 +817,29 @@ public struct ModMenuView: View {
                 isWorking = false
                 actionError = error.localizedDescription
             }
+        }
+    }
+
+    private func importDataPackage(_ url: URL) {
+        guard let importer = onImportDataPackage else {
+            actionError = "Data package import is unavailable."
+            return
+        }
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                let package = try await Task.detached(priority: .userInitiated) {
+                    try importer(url)
+                }.value
+                installedPackages = Self.sortedPackages(installedPackages.filter { $0.id != package.id } + [package])
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
+            hasStartedPackageLoad = false
+            packageReloadRequested = false
+            await loadInstalledPackages()
         }
     }
 
