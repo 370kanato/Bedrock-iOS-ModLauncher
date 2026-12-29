@@ -102,3 +102,14 @@ Installable v2 package permission entries must use a known permission ID and inc
 ## Update feed client (transport foundation)
 
 `BeModReleaseFeedClient` fetches an envelope from an HTTPS endpoint, enforces a 2 MiB response cap, rejects credentials/fragments and cross-origin/downgrade redirects, and passes the envelope to the existing Ed25519 verifier. Production endpoint/key provisioning, update UI, download-to-install wiring, and device validation are still absent.
+
+ 
+## BeMod data packages (.bedatapack)
+
+`.bedatapack` is a BeMod-defined data-only archive, not a Java datapack and not a native Bedrock `.mcpack` / `.mcaddon`. The current host CLI accepts:
+
+```sh
+bemod-package inspect path/to/Example.bedatapack
+```
+
+The command performs bounded ZIP preflight, extracts to a temporary staging directory, validates the v1 manifest and exact payload file set, verifies declared SHA-256 hashes, and prints a JSON report. It does not install the data package, activate it, or apply resources to Minecraft. A verified Bedrock resource adapter and package-store workflow are still required.
