@@ -123,4 +123,40 @@ final class BeModDataPackageInspectorTests: XCTestCase {
     }
 
 
+
+    func testDataPackageStoreInstallsListsAndRemovesValidatedPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let archive = base.appendingPathComponent("Example.bedatapack")
+        try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
+        let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
+
+        let installed = try store.install(archiveAt: archive)
+        XCTAssertEqual(installed.manifest.id, "org.example.language")
+        XCTAssertEqual(try store.installedPackages().map { $0.manifest.id }, ["org.example.language"])
+        try store.remove(id: "org.example.language", version: "1.0.0")
+        XCTAssertTrue(try store.installedPackages().isEmpty)
+    }
+
+    func testDataPackageStoreRejectsDuplicateWithoutRemovingExistingPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let archive = base.appendingPathComponent("Example.bedatapack")
+        try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
+        let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
+        _ = try store.install(archiveAt: archive)
+
+        XCTAssertThrowsError(try store.install(archiveAt: archive)) { error in
+            XCTAssertEqual(error as? BeModDataPackageStoreError, .duplicatePackage("org.example.language", "1.0.0"))
+        }
+        XCTAssertEqual(try store.installedPackages().count, 1)
+    }
+
+
 }
