@@ -72,7 +72,7 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Define a raw-payload Ed25519 signed release-manifest envelope and fail-closed verifier with tests.
 - [x] Persist desired enablement for exact installable package ID/version pairs with atomic file replacement and validation tests. This is state persistence only; it does not execute packages.
 - [ ] Integrate production trust-root provisioning and key rotation into signed host releases.
-- [ ] Implement HTTPS feed and bounded artifact download into staging.
+- [ ] Implement HTTPS release-feed retrieval and signed-envelope verification integration.\n- [x] Stream signed artifacts into unique staging files with a hard byte cap, HTTPS final-response enforcement, exact size checks, and SHA-256 verification.\n- [ ] Connect the downloader to the package store's inspect/install pipeline.
 - [ ] Reuse existing archive preflight, checksum, and package inspectors for downloaded artifacts.
 - [ ] Implement runtime activation, startup health checks, rollback journal, and crash-safe data migration.
 - [ ] Connect package enablement to ModMenu UI and the future runtime.
