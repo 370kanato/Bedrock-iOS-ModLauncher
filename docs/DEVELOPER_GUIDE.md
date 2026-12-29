@@ -81,3 +81,24 @@ The current app storage model is Documents/BedrockIOSMods:
 The Mod Menu source includes file-picker import and removal. Import installs and records desired next-launch selection; removal clears desired activation and removes the validated package. Files-folder changes are reconciled on menu load, manual refresh, and app foreground. This is not a continuous watcher. Direct Files app operations have not yet been verified on the installed device.
 
 Do not confuse desired next-launch selection with runtime-active status. The UI labels stored packages as STORED and states that execution is unavailable. For the full current state see [Engineering Status](ENGINEERING_STATUS.md).
+
+
+## Package validation CLI (source added; not yet built)
+
+A first host-side package validation command is now defined:
+
+```sh
+bemod-package inspect ./MyMod.bemod
+# validate is an alias for inspect
+bemod-package validate ./MyMod.bemod
+```
+
+The command installs the archive into a private temporary directory using the same package-store inspection/install pipeline, prints a JSON report for the validated manifest, then removes the temporary directory. It does not execute WASM, activate the package, access Minecraft, or sign an IPA. The executable target is `BeModPackageCLI`; it has not been compiled or run.
+
+## Permission declarations (source foundation)
+
+Installable v2 package permission entries must use a known permission ID and include a non-empty reason. Unknown IDs are rejected. The host stores grants separately in an app-owned permission file and denies activation/import when a package requests permissions that have not been granted. The current UI does not yet provide a consent/revocation screen, and no WASM host-import call path exists yet; therefore this is not yet a complete runtime sandbox.
+
+## Update feed client (transport foundation)
+
+`BeModReleaseFeedClient` fetches an envelope from an HTTPS endpoint, enforces a 2 MiB response cap, rejects credentials/fragments and cross-origin/downgrade redirects, and passes the envelope to the existing Ed25519 verifier. Production endpoint/key provisioning, update UI, download-to-install wiring, and device validation are still absent.
