@@ -150,6 +150,32 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.load())
     }
 
+    func testClearRejectsJournalReachedThroughSymlinkedParent() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: base)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let externalStore = InstallableModPackageUpdateJournalStore(
+            fileURL: outside.appendingPathComponent("package-update-journal.json")
+        )
+        try externalStore.begin(.init(
+            installedPackage: .init(modID: "org.example.mod", version: "1.0.0"),
+            previousEnabledPackages: []
+        ))
+        let stateLink = base.appendingPathComponent("State", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: stateLink, withDestinationURL: outside)
+        let linkedStore = InstallableModPackageUpdateJournalStore(
+            fileURL: stateLink.appendingPathComponent("package-update-journal.json")
+        )
+
+        XCTAssertThrowsError(try linkedStore.clear())
+        XCTAssertNotNil(try externalStore.load())
+    }
+
     func testRejectsSymbolicLinkJournalFile() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
