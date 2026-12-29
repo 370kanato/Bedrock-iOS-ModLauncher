@@ -230,11 +230,15 @@ private final class ModMenuOverlayController: NSObject {
                 let journalStore = InstallableModPackageUpdateJournalStore(
                     fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
                 )
+                let permissionStore = ModPermissionStore(
+                    fileURL: try ModPermissionStore.defaultFileURL()
+                )
                 let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
                     archiveAt: archiveURL,
                     packageStore: store,
                     activationStore: activationStore,
-                    journalStore: journalStore
+                    journalStore: journalStore,
+                    permissionStore: permissionStore
                 )
                 let package = try store.installedPackages().first {
                     $0.manifest.id == update.installed.modID &&
