@@ -118,3 +118,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Also report failures when the Imported directory cannot be prepared, when an Incoming entry is not a regular non-symlink file, and when moving successful/duplicate archives into Imported fails. Previously swallowed duplicate-move errors are no longer silent.
 - Added regression assertions that an invalid Incoming archive is reported with a non-empty reason and remains available in Incoming. Test source is not executed.
 - Source-only change. No compile, test, build, CI, IPA packaging/signing, install, or device validation was performed.
+
+
+## Continued package scan request sequencing review (2026-12-29)
+
+- Static review found that a Files/app-foreground rescan request could be dropped if another package scan was already in flight: the second call returned at the in-flight guard after resetting the cached-load flag.
+- Added a deferred rescan-request flag. A rescan requested during an active scan is now queued and starts after the current scan completes, provided no package operation is still working.
+- This is a source-level sequencing fix only. No concurrency test, compiler validation, build, CI, IPA, signing, install, or device check was run.
