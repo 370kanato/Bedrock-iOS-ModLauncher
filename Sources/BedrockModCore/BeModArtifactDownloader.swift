@@ -38,10 +38,27 @@ public enum BeModArtifactDownloadError: Error, Equatable, CustomStringConvertibl
 public struct BeModArtifactDownloader {
     public let session: URLSession
     public let fileManager: FileManager
+    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate?
 
-    public init(session: URLSession = .shared, fileManager: FileManager = .default) {
-        self.session = session
+    /// A supplied session must enforce the same redirect policy. The default
+    /// ephemeral session rejects cross-origin and downgrade redirects before
+    /// URLSession sends the redirected request.
+    public init(session: URLSession? = nil, fileManager: FileManager = .default) {
         self.fileManager = fileManager
+        if let session {
+            self.session = session
+            self.redirectDelegate = nil
+        } else {
+            let delegate = BeModSameOriginHTTPSRedirectDelegate(
+                originCheck: BeModReleaseFeedClient.isSameSecureOrigin
+            )
+            self.redirectDelegate = delegate
+            self.session = URLSession(
+                configuration: .ephemeral,
+                delegate: delegate,
+                delegateQueue: nil
+            )
+        }
     }
 
     public func download(
@@ -53,6 +70,7 @@ public struct BeModArtifactDownloader {
               artifact.size > 0, artifact.size <= 512 * 1024 * 1024,
               artifact.sha256.count == 64,
               artifact.sha256.allSatisfy({ $0.isHexDigit }),
+              artifact.url.user == nil, artifact.url.password == nil, artifact.url.fragment == nil,
               ["bemod", "zip", "ipa"].contains(artifact.format) else {
             throw BeModArtifactDownloadError.invalidArtifactURL
         }
@@ -97,7 +115,8 @@ public struct BeModArtifactDownloader {
         request.timeoutInterval = 180
         do {
             let (bytes, response) = try await session.bytes(for: request)
-            guard response.url?.scheme?.lowercased() == "https" else {
+            guard let finalURL = response.url,
+                  BeModReleaseFeedClient.isSameSecureOrigin(artifact.url, finalURL) else {
                 throw BeModArtifactDownloadError.invalidArtifactURL
             }
             guard let http = response as? HTTPURLResponse else {
