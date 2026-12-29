@@ -31,12 +31,20 @@ public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
     public let displayName: String
     public let version: String
     public let runtimeKind: String
+    public let enabledForNextLaunch: Bool
 
-    public init(modID: String, displayName: String, version: String, runtimeKind: String) {
+    public init(
+        modID: String,
+        displayName: String,
+        version: String,
+        runtimeKind: String,
+        enabledForNextLaunch: Bool = false
+    ) {
         self.modID = modID
         self.displayName = displayName
         self.version = version
         self.runtimeKind = runtimeKind
+        self.enabledForNextLaunch = enabledForNextLaunch
     }
 }
 
@@ -284,8 +292,9 @@ public struct ModMenuView: View {
             Text("v\(package.version) · \(package.runtimeKind)")
                 .font(.caption).foregroundColor(.secondary)
             HStack {
-                Text("Validated · Runtime unavailable")
-                    .font(.caption).foregroundColor(.orange)
+                Text(package.enabledForNextLaunch ? "Enabled next launch · Runtime unavailable" : "Stored · Not enabled · Runtime unavailable")
+                    .font(.caption)
+                    .foregroundColor(package.enabledForNextLaunch ? .secondary : .orange)
                 Spacer()
                 if onRemovePackage != nil {
                     Button("Remove", role: .destructive) {
