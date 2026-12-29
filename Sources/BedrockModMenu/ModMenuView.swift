@@ -67,6 +67,7 @@ public struct ModMenuView: View {
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
+    private let packageRecoveryError: String?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -89,6 +90,7 @@ public struct ModMenuView: View {
         onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
+        packageRecoveryError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -100,6 +102,7 @@ public struct ModMenuView: View {
         self.onImportPackage = onImportPackage
         self.onRemovePackage = onRemovePackage
         self.configurationError = configurationError
+        self.packageRecoveryError = packageRecoveryError
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
@@ -189,6 +192,13 @@ public struct ModMenuView: View {
                     Section("Activation configuration error") {
                         Text(configurationError).foregroundColor(.red)
                         Text("Selection is disabled until this configuration problem is corrected.")
+                            .font(.caption).foregroundColor(.secondary)
+                    }
+                }
+                if let packageRecoveryError {
+                    Section("Package update recovery error") {
+                        Text(packageRecoveryError).foregroundColor(.red)
+                        Text("The pending package update could not be recovered. Package activation was not assumed successful.")
                             .font(.caption).foregroundColor(.secondary)
                     }
                 }
