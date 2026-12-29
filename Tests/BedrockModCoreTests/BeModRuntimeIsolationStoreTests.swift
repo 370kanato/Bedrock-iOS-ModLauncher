@@ -87,6 +87,35 @@ final class BeModRuntimeIsolationStoreTests: XCTestCase {
         XCTAssertFalse(record.mayScheduleCallbacks)
     }
 
+    func testInvokeRecordsThreeWasmTrapsAndBlocksSubsequentCallbacks() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        try store.markRunning(id)
+
+        for _ in 0..<3 {
+            XCTAssertThrowsError(try store.invoke(id, callback: "on_tick") {
+                throw BeModRuntimeInvocationFailure(
+                    failureClass: .wasmTrap,
+                    stableCode: "wasm.trap.unreachable"
+                )
+            })
+        }
+        XCTAssertEqual(try store.record(for: id)?.observedState, .quarantined)
+        XCTAssertThrowsError(try store.invoke(id, callback: "on_tick") { true })
+    }
+
+    func testInvokeRunsOnlyWhenExactIdentityIsRunning() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        XCTAssertThrowsError(try store.invoke(id, callback: "on_start") { true })
+        try store.markRunning(id)
+        XCTAssertTrue(try store.invoke(id, callback: "on_tick") { true })
+    }
+
     func testInvalidIdentityIsRejected() {
         XCTAssertThrowsError(try BeModRuntimeIdentity(
             id: "../escape", packageVersion: "1.0.0",
