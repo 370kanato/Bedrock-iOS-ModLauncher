@@ -45,7 +45,7 @@ static BIModResult hello_load(BIModInstance *instance,
     if (mod_state == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
     *mod_state = NULL;
     if (instance == NULL || host == NULL ||
-        host->struct_size < sizeof(BIModHostAPI) ||
+        host->struct_size < offsetof(BIModHostAPI, log) + sizeof(host->log) ||
         host->abi_major != BI_MOD_ABI_MAJOR || host->log == NULL) {
         return BI_MOD_ERROR_UNSUPPORTED_ABI;
     }
