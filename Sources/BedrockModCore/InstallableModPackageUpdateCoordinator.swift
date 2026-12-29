@@ -143,6 +143,21 @@ public enum InstallableModPackageUpdateCoordinator {
         return try activationStore.reconcileInstalledPackages(installedPackages)
     }
 
+    /// Re-reads the canonical package store while holding the transaction lock,
+    /// then reconciles activation against that fresh snapshot atomically.
+    @discardableResult
+    public static func reconcileActivation(
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws -> InstallableModActivationConfiguration {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        return try packageStore.withExclusiveAccess {
+            let installed = try packageStore.installedPackageReferencesWithoutIncomingImport()
+            return try activationStore.reconcileInstalledPackages(installed)
+        }
+    }
+
     /// Removes a stored package and clears its desired activation under the same
     /// transaction lock used by install/update. This prevents an install/remove race
     /// from leaving activation enabled for a package that was just deleted.
