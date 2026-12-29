@@ -175,8 +175,14 @@ private final class ModMenuOverlayController: NSObject {
         } catch {
             packageRootURL = nil
         }
+        let dataPackageRootURL: URL?
+        do {
+            dataPackageRootURL = try BeModDataPackageStore.defaultRootURL()
+        } catch {
+            dataPackageRootURL = nil
+        }
         let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
-        if let packageRootURL {
+        if let packageRootURL, let dataPackageRootURL {
             onLoadPackages = {
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
                 let stateRoot = packageRootURL.deletingLastPathComponent()
@@ -209,7 +215,18 @@ private final class ModMenuOverlayController: NSObject {
                         enabledForNextLaunch: enabled.contains(reference)
                     )
                 }
-                return (packages: menuPackages, incomingIssues: scan.incomingIssues)
+                let dataPackages = try BeModDataPackageStore(rootURL: dataPackageRootURL).installedPackages()
+                let dataMenuPackages = dataPackages.map { package in
+                    InstallableModMenuEntry(
+                        modID: package.manifest.id,
+                        displayName: package.manifest.name,
+                        version: package.manifest.version,
+                        runtimeKind: "data:(package.manifest.content.kind)",
+                        enabledForNextLaunch: false,
+                        isDataPackage: true
+                    )
+                }
+                return (packages: menuPackages + dataMenuPackages, incomingIssues: scan.incomingIssues)
             }
         } else {
             onLoadPackages = nil
@@ -217,10 +234,11 @@ private final class ModMenuOverlayController: NSObject {
 
         let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
         let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
+        let onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
         let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
         let onRevokePermission: (@Sendable (String, String) throws -> Void)?
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
-        if let packageRootURL {
+        if let packageRootURL, let dataPackageRootURL {
             onInspectPackage = { archiveURL in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
@@ -263,6 +281,19 @@ private final class ModMenuOverlayController: NSObject {
                     enabledForNextLaunch: true
                 )
             }
+            onImportDataPackage = { archiveURL in
+                let didAccess = archiveURL.startAccessingSecurityScopedResource()
+                defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
+                let installed = try BeModDataPackageStore(rootURL: dataPackageRootURL).install(archiveAt: archiveURL)
+                return InstallableModMenuEntry(
+                    modID: installed.manifest.id,
+                    displayName: installed.manifest.name,
+                    version: installed.manifest.version,
+                    runtimeKind: "data:(installed.manifest.content.kind)",
+                    enabledForNextLaunch: false,
+                    isDataPackage: true
+                )
+            }
             onLoadPermissionGrants = {
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                 let grants = try permissionStore.allGrantedPermissions()
@@ -287,6 +318,13 @@ private final class ModMenuOverlayController: NSObject {
                 )
             }
             onRemovePackage = { package in
+                if package.isDataPackage {
+                    try BeModDataPackageStore(rootURL: dataPackageRootURL).remove(
+                        id: package.modID,
+                        version: package.version
+                    )
+                    return
+                }
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
                 let stateRoot = packageRootURL.deletingLastPathComponent()
                     .appendingPathComponent("State", isDirectory: true)
@@ -303,6 +341,7 @@ private final class ModMenuOverlayController: NSObject {
         } else {
             onInspectPackage = nil
             onImportPackage = nil
+            onImportDataPackage = nil
             onLoadPermissionGrants = nil
             onRevokePermission = nil
             onRemovePackage = nil
@@ -348,6 +387,7 @@ private final class ModMenuOverlayController: NSObject {
             onLoadPackages: onLoadPackages,
             onInspectPackage: onInspectPackage,
             onImportPackage: onImportPackage,
+            onImportDataPackage: onImportDataPackage,
             onLoadPermissionGrants: onLoadPermissionGrants,
             onRevokePermission: onRevokePermission,
             startupRecoveryMessage: startupRecoveryMessage,
