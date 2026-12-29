@@ -44,12 +44,14 @@ public enum BeModPackageBuilder {
         }
 
         let outputParent = output.deletingLastPathComponent()
-        guard let parentValues = try? outputParent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-              parentValues.isDirectory == true else {
+        guard let parentValues = try? outputParent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else {
             throw BeModPackageBuilderError.outputParentMustExist
         }
         guard parentValues.isSymbolicLink != true else {
             throw BeModPackageBuilderError.unsafeOutputParent
+        }
+        guard parentValues.isDirectory == true else {
+            throw BeModPackageBuilderError.outputParentMustExist
         }
         guard !fileManager.fileExists(atPath: output.path) else {
             throw BeModPackageBuilderError.outputAlreadyExists
