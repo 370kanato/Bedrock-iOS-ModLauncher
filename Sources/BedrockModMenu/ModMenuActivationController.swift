@@ -176,6 +176,7 @@ public final class ModMenuActivationController {
 
     private func readExistingActivationOrder() throws -> Data? {
         let manager = FileManager.default
+        try validateActivationOrderParent(createIfMissing: false)
         guard manager.fileExists(atPath: activationOrderURL.path) else { return nil }
         let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
         guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -195,15 +196,7 @@ public final class ModMenuActivationController {
     private func writeActivationOrder(_ data: Data) throws {
         let manager = FileManager.default
         let directory = activationOrderURL.deletingLastPathComponent()
-        try manager.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
-        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
-            throw ModMenuActivationError.unsafeActivationOrderFile
-        }
+        try validateActivationOrderParent(createIfMissing: true)
         if manager.fileExists(atPath: activationOrderURL.path) {
             let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
             guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -213,6 +206,35 @@ public final class ModMenuActivationController {
         guard data.count <= ModActivationOrderCodec.maximumBytes else { throw ModMenuActivationError.tooManyRuntimeMods }
         try data.write(to: activationOrderURL, options: [.atomic])
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: activationOrderURL.path)
+    }
+
+    /// Validates the existing parent before creating the activation-order
+    /// directory. Recursive directory creation could follow a pre-existing
+    /// symlink and redirect the order file outside the app's managed container.
+    private func validateActivationOrderParent(createIfMissing: Bool) throws {
+        let manager = FileManager.default
+        let directory = activationOrderURL.deletingLastPathComponent()
+        let ancestor = directory.deletingLastPathComponent()
+        guard let ancestorValues = try? ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        if manager.fileExists(atPath: directory.path) {
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw ModMenuActivationError.unsafeActivationOrderFile
+            }
+        } else if createIfMissing {
+            try manager.createDirectory(
+                at: directory,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700]
+            )
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw ModMenuActivationError.unsafeActivationOrderFile
+            }
+        }
     }
 
     private func validateEmbedded(_ modIDs: [String]) throws {
