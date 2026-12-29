@@ -283,3 +283,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Connected the recovery marker to ModMenu. The Mods screen explains that the previous native MOD startup did not finish and offers an explicit action to clear all selected native MODs and remove the recovery marker. The user can then re-enable MODs individually on subsequent launches.
 - This is deliberately a startup-load crash-loop guard, not a general runtime crash monitor. It cannot identify the exact failing MOD, so it skips all native MODs. It only covers process interruption during the synchronous startup batch; crashes after that batch returns, runtime callbacks, and crashes in other app components are not detected. A normal force-quit during the marked startup window can also be treated as an incomplete startup.
 - No C compiler, Swift compiler, tests, CI/workflow, Framework build, IPA, signing, installation, or device validation was run. Raw source brace checks are not compilation. The recovery behavior still needs explicit device validation after the user authorizes it.
+
+## Permission persistence rollback and recovery-selection regression coverage (2026-12-29)
+
+- Hardened ModPermissionStore.saveUnlocked so a failed atomic data write or subsequent permission-metadata update attempts to restore the previous file contents (or remove a newly created file). If that restoration also fails, the store reports an unsafe-store error instead of hiding the partial state.
+- Added source test coverage for ModMenuActivationController.replaceSelection([]), proving that the recovery action can clear all selected native MOD roots and persist an empty activation-order file.
+- Tightened the C startup marker size comparison with an explicit unsigned cast and aligned its MOD ID array parameter with the caller's actual array type.
+- Re-fetched the updated permission store, coordinator, Bootstrap C source, ModMenu view/overlay/presentation, and relevant tests. Raw brace counts remain balanced. No C/Swift compilation or test execution was performed; startup recovery durability and UI behavior still require device validation.
