@@ -61,7 +61,9 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
         let unrelated = InstallableModPackageReference(modID: "org.example.other", version: "2.0.0")
         let installed = InstallableModPackageReference(modID: "org.example.mod", version: "1.1.0")
-        _ = try activation.replaceEnabledPackages([previous, unrelated, installed])
+        // The active configuration can contain only one version per MOD ID.
+        // The previous version is retained in the update result for rollback.
+        _ = try activation.replaceEnabledPackages([unrelated, installed])
 
         let update = InstallableModPackageUpdateResult(
             installed: installed,
