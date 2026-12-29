@@ -64,6 +64,6 @@ See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated st
 
 - v2 installable package permissions now validate against a known ID set. Unknown permissions are rejected. The persistent grant store is deny-by-default and separate from manifest declarations.
 - The package update coordinator checks requested permissions before installing/activating; Files Incoming and file-picker paths pass the app-owned grant store. Missing grants fail closed before package files are written.
-- This is not a WASM sandbox: no WASM engine is embedded, no host imports are exposed, and no user consent/revocation UI is connected. Stored WASM payloads remain inert.
+- The source UI now includes permission review/consent and Settings grant revocation, with serialized install/activate and revoke/deactivate transactions. Incoming automatic import still leaves missing-grant archives pending for explicit Import-picker consent. This is not a WASM sandbox: no engine is embedded, no host imports are exposed, and no per-call enforcement exists. Stored WASM payloads remain inert.
 - A first `bemod-package inspect|validate` host CLI target uses the same package store validation pipeline and emits a JSON manifest report. It has not been built or executed.
 - For engine selection and trade-offs, see [WASM Runtime Decision](WASM_RUNTIME_DECISION.md).
