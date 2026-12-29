@@ -93,3 +93,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added an unexecuted regression test for canonically equivalent Unicode archive paths.
 - Source review also reconfirmed that invalid or unsupported archives are intentionally left in Incoming, while successful and duplicate archives move to Imported. However, the current best-effort import path does not surface per-file failure reasons in the UI; this remains a usability/diagnostics gap for a later change.
 - Validation boundary: these changes were committed to the feature branch only. Tests remain unexecuted; no compiler, build, CI, IPA, signing, install, or device validation was run.
+
+
+## Continued read-path audit: state and journal ancestor validation (2026-12-29)
+
+- Activation configuration reads now validate the State directory and its immediate ancestor when present, before checking or reading the configuration file. This rejects a configuration reached through a symlinked State or BedrockIOSMods directory.
+- Update-journal reads now perform the same ancestor validation. Existing write-side checks remain in place.
+- Added unexecuted regression tests that place valid JSON outside the managed root and attempt to read it through a symlinked State directory; both activation and journal paths must reject the read.
+- These checks complement the previous symlink-parent write tests. They are source-level changes only; no tests or compiler validation were run.
