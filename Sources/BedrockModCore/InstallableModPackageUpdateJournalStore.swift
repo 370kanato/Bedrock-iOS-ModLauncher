@@ -15,7 +15,7 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
     /// False only for journals written by older versions that did not record ownership.
     /// Unknown ownership must fail safe: recovery may restore activation, but never delete.
     public let packageOwnershipWasRecorded: Bool
-    public var phase
+    public var phase: Phase
 
     private enum CodingKeys: String, CodingKey {
         case transactionID, installedPackage, previousEnabledPackages, packageExistedBeforeTransaction, phase
@@ -44,6 +44,15 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
         self.packageExistedBeforeTransaction = packageExistedBeforeTransaction
         self.packageOwnershipWasRecorded = true
         self.phase = phase
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var values = encoder.container(keyedBy: CodingKeys.self)
+        try values.encode(transactionID, forKey: .transactionID)
+        try values.encode(installedPackage, forKey: .installedPackage)
+        try values.encode(previousEnabledPackages, forKey: .previousEnabledPackages)
+        try values.encode(packageExistedBeforeTransaction, forKey: .packageExistedBeforeTransaction)
+        try values.encode(phase, forKey: .phase)
     }
 }
 
