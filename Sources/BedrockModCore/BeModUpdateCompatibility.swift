@@ -43,6 +43,18 @@ public struct BeModVersion: Hashable, Comparable, Sendable, CustomStringConverti
         self.buildMetadata = metadata.map { $0.split(separator: ".").map(String.init) } ?? []
     }
 
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.major == rhs.major && lhs.minor == rhs.minor && lhs.patch == rhs.patch &&
+        lhs.prerelease == rhs.prerelease
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(major)
+        hasher.combine(minor)
+        hasher.combine(patch)
+        hasher.combine(prerelease)
+    }
+
     public static func < (lhs: Self, rhs: Self) -> Bool {
         if lhs.major != rhs.major { return lhs.major < rhs.major }
         if lhs.minor != rhs.minor { return lhs.minor < rhs.minor }
