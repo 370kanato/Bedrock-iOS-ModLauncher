@@ -77,7 +77,9 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [ ] Connect the downloader to the package store's inspect/install pipeline.
 - [ ] Reuse existing archive preflight, checksum, and package inspectors for downloaded artifacts.
 - [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version.
-- [x] Add a persistent update journal with pending-transaction rollback and committed-transaction cleanup recovery.\n- [ ] Implement runtime activation, startup health checks, and crash-safe data migration.\n- [ ] Wire journal recovery into the host startup path before package enablement is consumed.
+- [x] Add a persistent update journal with pending-transaction rollback and committed-transaction cleanup recovery.
+- [ ] Implement runtime activation, startup health checks, and crash-safe data migration.
+- [ ] Wire journal recovery into the host startup path before package enablement is consumed.
 - [ ] Connect package enablement to ModMenu UI and the future runtime.
 - [ ] Add host IPA release notification separately from in-app MOD updates.
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
