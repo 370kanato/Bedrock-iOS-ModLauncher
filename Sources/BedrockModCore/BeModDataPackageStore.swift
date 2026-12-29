@@ -110,8 +110,15 @@ public final class BeModDataPackageStore {
     /// Invalid files remain in Incoming; successful and duplicate files move to Imported.
     public func importIncomingArchivesBestEffort() throws -> [IncomingModArchiveIssue] {
         Self.filesystemLock.lock()
-        defer { Self.filesystemLock.unlock() }
-        try prepareRoot()
+        do {
+            try prepareRoot()
+            Self.filesystemLock.unlock()
+        } catch {
+            Self.filesystemLock.unlock()
+            throw error
+        }
+        // Match the MOD archive scanner lock order: never hold the package
+        // filesystem lock while waiting for the shared Incoming scan lock.
         Self.incomingImportLock.lock()
         defer { Self.incomingImportLock.unlock() }
 
