@@ -31,6 +31,42 @@ final class ModRuntimeLoadPlanBuilderTests: XCTestCase {
         XCTAssertEqual(plan.bootstrapLoadOrderText, "org.example.core\norg.example.addon\n")
     }
 
+
+    func testRequestedPermissionsAreDeniedUntilGrantedForRuntimePlan() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let frameworks = root.appendingPathComponent("Frameworks", isDirectory: true)
+        try FileManager.default.createDirectory(at: frameworks, withIntermediateDirectories: true)
+        let framework = frameworks.appendingPathComponent("NetworkMod.framework", isDirectory: true)
+        try makeFramework(at: framework, name: "NetworkMod", bundleIdentifier: "org.example.network")
+        let manifest = ModManifest(
+            id: "org.example.network",
+            name: "Network Mod",
+            version: "1.0.0",
+            requestedPermissions: [ModPermissionID.outboundNetwork]
+        )
+        let config = ModActivationConfiguration(enabledModIDs: [manifest.id])
+        let arguments: (ModPermissionStore?) -> ModRuntimeLoadPlan = { store in
+            try! ModRuntimeLoadPlanBuilder.build(
+                configuration: config,
+                installedManifests: [manifest.id: manifest],
+                embeddedFrameworkURLs: [manifest.id: framework],
+                appFrameworksDirectory: frameworks,
+                permissionStore: store
+            )
+        }
+        XCTAssertThrowsError(try arguments(nil)) { error in
+            XCTAssertEqual(
+                error as? ModRuntimeLoadPlanError,
+                .permissionDenied(modID: manifest.id, permissions: [ModPermissionID.outboundNetwork])
+            )
+        }
+
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        try permissionStore.grant(ModPermissionID.outboundNetwork, to: manifest.id)
+        XCTAssertEqual(try arguments(permissionStore).dependencyFirstModIDs, [manifest.id])
+    }
+
     func testRejectsFrameworkOutsideAppBundle() throws {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
