@@ -53,7 +53,14 @@ private func run() throws {
     }
 
     let archiveURL = URL(fileURLWithPath: arguments[1]).standardizedFileURL
-    guard FileManager.default.fileExists(atPath: archiveURL.path) else {
+    // fileExists follows symbolic links and reports false for dangling links.
+    // Reject the directory entry itself before checking whether it resolves.
+    if let values = try? archiveURL.resourceValues(forKeys: [.isSymbolicLinkKey]),
+       values.isSymbolicLink == true {
+        throw CocoaError(.fileReadInvalidFileName)
+    }
+    guard let archiveValues = try? archiveURL.resourceValues(forKeys: [.isRegularFileKey]),
+          archiveValues.isRegularFile == true else {
         throw CocoaError(.fileNoSuchFile)
     }
 
