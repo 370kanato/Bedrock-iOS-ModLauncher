@@ -321,4 +321,83 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertTrue(try fileManager.contentsOfDirectory(atPath: outside.path).isEmpty)
     }
 
+
+    func testRejectsUnexpectedRootEntryInInstallablePackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let package = base.appendingPathComponent("Package", isDirectory: true)
+        let resources = package.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.exacttree",
+          "name": "Exact Tree",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: package.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        try Data("unlisted".utf8).write(to: package.appendingPathComponent("README.md"))
+
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .unexpectedPackageEntry("README.md"))
+        }
+    }
+
+    func testRejectsScriptSidecarInResourcePackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let package = base.appendingPathComponent("Package", isDirectory: true)
+        let resources = package.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.scriptpayload",
+          "name": "Script Payload",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: package.appendingPathComponent("mod.json"))
+        try Data("console.log('not allowed')".utf8).write(to: resources.appendingPathComponent("loader.js"))
+
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .nativeCodeNotAllowed("Resources/loader.js"))
+        }
+    }
+
+    func testRejectsUnlistedWasmModuleBesideDeclaredEntry() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let package = base.appendingPathComponent("Package", isDirectory: true)
+        let modules = package.appendingPathComponent("Modules", isDirectory: true)
+        try FileManager.default.createDirectory(at: modules, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.wasmextra",
+          "name": "WASM Extra",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "wasm", "entry": "Modules/main.wasm" }
+        }
+        """
+        let validHeader = Data([0x00, 0x61, 0x73, 0x6D, 0x01, 0x00, 0x00, 0x00])
+        try Data(manifest.utf8).write(to: package.appendingPathComponent("mod.json"))
+        try validHeader.write(to: modules.appendingPathComponent("main.wasm"))
+        try validHeader.write(to: modules.appendingPathComponent("extra.wasm"))
+
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .unexpectedPackageEntry("Modules/extra.wasm"))
+        }
+    }
+
 }
