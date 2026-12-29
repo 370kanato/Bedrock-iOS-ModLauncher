@@ -142,6 +142,7 @@ public final class InstallableModPackageActivationStore {
     }
 
     private func loadUnlocked() throws -> InstallableModActivationConfiguration {
+        try validateParentDirectoriesIfPresent()
         guard fileManager.fileExists(atPath: fileURL.path) else {
             return InstallableModActivationConfiguration()
         }
@@ -166,6 +167,17 @@ public final class InstallableModPackageActivationStore {
         }
         try Self.validate(configuration)
         return configuration
+    }
+
+    private func validateParentDirectoriesIfPresent() throws {
+        let parent = fileURL.deletingLastPathComponent()
+        for directory in [parent, parent.deletingLastPathComponent()] {
+            guard fileManager.fileExists(atPath: directory.path) else { continue }
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+            }
+        }
     }
 
     private func saveUnlocked(
