@@ -33,6 +33,7 @@ const MAX_STACK_BYTES: usize = 1024 * 1024;
 const MAX_EXPORT_NAME_BYTES: usize = 96;
 const MAX_INSTANCES: usize = 16;
 const MAX_CONCURRENT_CALLS: usize = 4;
+const MAX_CONCURRENT_COMPILATIONS: usize = 2;
 const MAX_AGGREGATE_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_AGGREGATE_MODULE_BYTES: usize = 64 * 1024 * 1024;
 
@@ -87,10 +88,23 @@ impl Drop for ResourceReservation {
 }
 
 struct CallPermit;
+struct CompilationPermit;
 
 impl CallPermit {
     fn acquire() -> Option<Self> {
         if reserve(&ACTIVE_CALLS, 1, MAX_CONCURRENT_CALLS) { Some(Self) } else { None }
+    }
+}
+
+impl CompilationPermit {
+    fn acquire() -> Option<Self> {
+        if reserve(&ACTIVE_COMPILATIONS, 1, MAX_CONCURRENT_COMPILATIONS) { Some(Self) } else { None }
+    }
+}
+
+impl Drop for CompilationPermit {
+    fn drop(&mut self) {
+        ACTIVE_COMPILATIONS.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -116,6 +130,7 @@ static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 static RESERVED_MEMORY_BYTES: AtomicUsize = AtomicUsize::new(0);
 static RESERVED_MODULE_BYTES: AtomicUsize = AtomicUsize::new(0);
 static ACTIVE_CALLS: AtomicUsize = AtomicUsize::new(0);
+static ACTIVE_COMPILATIONS: AtomicUsize = AtomicUsize::new(0);
 static INSTANCES: OnceLock<Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>>> = OnceLock::new();
 
 fn instances() -> &'static Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>> {
@@ -178,6 +193,10 @@ fn create_inner(
     let reservation = match ResourceReservation::acquire(memory_limit, wasm_len) {
         Some(reservation) => reservation,
         None => return STATUS_RESOURCE_LIMIT,
+    };
+    let _compilation_permit = match CompilationPermit::acquire() {
+        Some(permit) => permit,
+        None => return STATUS_BUSY,
     };
     // Copy caller-owned bytes before parsing; no borrowed FFI buffer escapes this call.
     let wasm = unsafe { slice::from_raw_parts(wasm_ptr, wasm_len) }.to_vec();
