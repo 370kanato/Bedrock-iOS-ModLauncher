@@ -1,0 +1,174 @@
+import Foundation
+
+/// Stable permission identifiers. A declared permission is a request, never a grant.
+public enum ModPermissionID {
+    public static let modDataRead = "permission.files.mod-data.read"
+    public static let modDataWrite = "permission.files.mod-data.write"
+    public static let sharedData = "permission.files.shared-data"
+    public static let outboundNetwork = "permission.network.outbound"
+    public static let worldModify = "permission.world.modify"
+    public static let playerModify = "permission.player.modify"
+    public static let entityModify = "permission.entity.modify"
+    public static let inventoryModify = "permission.inventory.modify"
+    public static let renderModify = "permission.render.modify"
+    public static let inputCapture = "permission.input.capture"
+    public static let chatWrite = "permission.chat.write"
+    public static let multiplayerSync = "permission.multiplayer.sync"
+
+    public static let all: Set<String> = [
+        modDataRead, modDataWrite, sharedData, outboundNetwork, worldModify,
+        playerModify, entityModify, inventoryModify, renderModify, inputCapture,
+        chatWrite, multiplayerSync
+    ]
+}
+
+public enum ModPermissionError: Error, Equatable, CustomStringConvertible {
+    case invalidModID(String)
+    case unknownPermission(String)
+    case unsafeStorePath
+    case corruptStore
+    case denied(modID: String, permissions: [String])
+
+    public var description: String {
+        switch self {
+        case .invalidModID(let id): return "Invalid MOD identifier: \(id)"
+        case .unknownPermission(let id): return "Unknown MOD permission: \(id)"
+        case .unsafeStorePath: return "MOD permission store path is unsafe"
+        case .corruptStore: return "MOD permission store is malformed"
+        case .denied(let id, let permissions):
+            return "MOD \(id) is missing permission grants: \(permissions.joined(separator: ", "))"
+        }
+    }
+}
+
+/// Persistent, deny-by-default grants. Callers must obtain explicit user consent
+/// before invoking grant(); manifest declarations alone never modify this store.
+public final class ModPermissionStore {
+    private struct FileFormat: Codable {
+        let schemaVersion: Int
+        let grants: [String: [String]]
+    }
+
+    private let fileURL: URL
+    private let lock = NSLock()
+
+    public init(fileURL: URL) {
+        self.fileURL = fileURL
+    }
+
+    public func grantedPermissions(for modID: String) throws -> Set<String> {
+        try validateModID(modID)
+        return try withLock {
+            try loadUnlocked()[modID] ?? []
+        }
+    }
+
+    public func grant(_ permission: String, to modID: String) throws {
+        try validateModID(modID)
+        try validatePermission(permission)
+        try withLock {
+            var grants = try loadUnlocked()
+            grants[modID, default: []].insert(permission)
+            try saveUnlocked(grants)
+        }
+    }
+
+    public func revoke(_ permission: String, from modID: String) throws {
+        try validateModID(modID)
+        try validatePermission(permission)
+        try withLock {
+            var grants = try loadUnlocked()
+            grants[modID]?.remove(permission)
+            if grants[modID]?.isEmpty == true { grants.removeValue(forKey: modID) }
+            try saveUnlocked(grants)
+        }
+    }
+
+    public func authorize(_ requestedPermissions: [String], for modID: String) throws {
+        try validateModID(modID)
+        for permission in requestedPermissions { try validatePermission(permission) }
+        let granted = try grantedPermissions(for: modID)
+        let missing = Set(requestedPermissions).subtracting(granted).sorted()
+        guard missing.isEmpty else {
+            throw ModPermissionError.denied(modID: modID, permissions: missing)
+        }
+    }
+
+    private func loadUnlocked() throws -> [String: Set<String>] {
+        let manager = FileManager.default
+        let parent = fileURL.deletingLastPathComponent()
+        guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
+            throw ModPermissionError.unsafeStorePath
+        }
+        guard manager.fileExists(atPath: fileURL.path) else { return [:] }
+        guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw ModPermissionError.unsafeStorePath
+        }
+        do {
+            let data = try Data(contentsOf: fileURL)
+            guard data.count <= 256 * 1024 else { throw ModPermissionError.corruptStore }
+            let decoded = try JSONDecoder().decode(FileFormat.self, from: data)
+            guard decoded.schemaVersion == 1 else { throw ModPermissionError.corruptStore }
+            var result: [String: Set<String>] = [:]
+            for (modID, permissions) in decoded.grants {
+                try validateModID(modID)
+                var unique = Set<String>()
+                for permission in permissions {
+                    try validatePermission(permission)
+                    guard unique.insert(permission).inserted else { throw ModPermissionError.corruptStore }
+                }
+                result[modID] = unique
+            }
+            return result
+        } catch let error as ModPermissionError {
+            throw error
+        } catch {
+            throw ModPermissionError.corruptStore
+        }
+    }
+
+    private func saveUnlocked(_ grants: [String: Set<String>]) throws {
+        let parent = fileURL.deletingLastPathComponent()
+        guard let values = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              values.isDirectory == true, values.isSymbolicLink != true else {
+            throw ModPermissionError.unsafeStorePath
+        }
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+                  values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw ModPermissionError.unsafeStorePath
+            }
+        }
+        let format = FileFormat(
+            schemaVersion: 1,
+            grants: grants.mapValues { $0.sorted() }
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let data = try encoder.encode(format)
+        guard data.count <= 256 * 1024 else { throw ModPermissionError.corruptStore }
+        try data.write(to: fileURL, options: [.atomic])
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+    }
+
+    private func validatePermission(_ permission: String) throws {
+        guard ModPermissionID.all.contains(permission) else {
+            throw ModPermissionError.unknownPermission(permission)
+        }
+    }
+
+    private func validateModID(_ modID: String) throws {
+        guard modID.utf8.count <= 128,
+              modID.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil else {
+            throw ModPermissionError.invalidModID(modID)
+        }
+    }
+
+    private func withLock<T>(_ body: () throws -> T) rethrows -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        return try body()
+    }
+}
