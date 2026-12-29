@@ -14,6 +14,19 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
     public let packageExistedBeforeTransaction: Bool
     public var phase
 
+    private enum CodingKeys: String, CodingKey {
+        case transactionID, installedPackage, previousEnabledPackages, packageExistedBeforeTransaction, phase
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        transactionID = try values.decode(UUID.self, forKey: .transactionID)
+        installedPackage = try values.decode(InstallableModPackageReference.self, forKey: .installedPackage)
+        previousEnabledPackages = try values.decode([InstallableModPackageReference].self, forKey: .previousEnabledPackages)
+        packageExistedBeforeTransaction = try values.decodeIfPresent(Bool.self, forKey: .packageExistedBeforeTransaction) ?? false
+        phase = try values.decode(Phase.self, forKey: .phase)
+    }
+
     public init(
         transactionID: UUID = UUID(),
         installedPackage: InstallableModPackageReference,
