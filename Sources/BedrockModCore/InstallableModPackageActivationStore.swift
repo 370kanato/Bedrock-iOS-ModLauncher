@@ -85,7 +85,8 @@ public final class InstallableModPackageActivationStore {
         defer { lock.unlock() }
         var packages = Set(try loadUnlocked().enabledPackages)
         if enabled {
-            guard packages.contains(reference) || packages.count < Self.maximumEnabledPackages else {
+            packages = Set(packages.filter { $0.modID != modID })
+            guard packages.count < Self.maximumEnabledPackages else {
                 throw InstallableModPackageActivationStoreError.tooManyEnabledPackages
             }
             packages.insert(reference)
@@ -216,9 +217,11 @@ public final class InstallableModPackageActivationStore {
             throw InstallableModPackageActivationStoreError.tooManyEnabledPackages
         }
         var seen = Set<InstallableModPackageReference>()
+        var seenModIDs = Set<String>()
         for reference in configuration.enabledPackages {
             try validate(reference)
-            guard seen.insert(reference).inserted else {
+            guard seen.insert(reference).inserted,
+                  seenModIDs.insert(reference.modID).inserted else {
                 throw InstallableModPackageActivationStoreError.duplicatePackage(reference.modID, reference.version)
             }
         }
