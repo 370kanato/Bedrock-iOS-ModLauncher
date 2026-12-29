@@ -220,3 +220,9 @@
 - Artifact downloader now preserves task cancellation instead of converting it to a generic transport failure; source change is uncompiled and untested.
 - Direct GitHub Actions references in both workflows are pinned to full commit SHAs. Format audit: 6/6 direct references in `build-hello-mod.yml`, 3/3 in `one-shot-ipa-validation.yml`; this does not verify upstream provenance or transitive dependencies.
 - No build/test/CI/IPA/sign/install/device operation was performed. Gate 0–7 remain open.
+
+
+## Signed-envelope allocation bound (2026-12-29)
+
+- Added a pre-decode maximum Base64 input length for the Ed25519 signature field, in addition to the existing signed-payload bound, and added an oversized-signature regression test source.
+- Source-only; test and compiler validation remain pending. Gate 0–7 remain open.
