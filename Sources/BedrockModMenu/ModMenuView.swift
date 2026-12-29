@@ -422,8 +422,13 @@ public struct ModMenuView: View {
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Updates") {
-                Label("Update feed is not connected yet", systemImage: "clock")
-                Text("Automatic update checks and channel selection will be enabled when the signed update client is integrated.")
+                Label("Signed feed transport is implemented; not configured", systemImage: "network")
+                Text("The client accepts an HTTPS endpoint, limits response size, rejects cross-origin redirects, and verifies the signed envelope. A trusted release-key ring, endpoint configuration, update UI, and download-to-install flow are still required.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Section("Permissions") {
+                Label("Deny by default", systemImage: "hand.raised")
+                Text("MOD manifests can declare known permission IDs. Grants are stored separately and activation planning rejects missing grants. A user-facing consent and revocation screen is not connected yet.")
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Runtime and compatibility") {
