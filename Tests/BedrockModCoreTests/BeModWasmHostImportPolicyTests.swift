@@ -66,6 +66,39 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
         ))
     }
 
+    func testHostCallBudgetChargesAggregateCallsBytesAndWork() throws {
+        let budget = try BeModWasmHostCallBudget(
+            maximumCalls: 2,
+            maximumPayloadBytes: 8,
+            maximumWorkUnits: 10
+        )
+        try budget.charge(payloadBytes: 4, workUnits: 3)
+        try budget.charge(payloadBytes: 4, workUnits: 7)
+        let snapshot = budget.snapshot()
+        XCTAssertEqual(snapshot.calls, 2)
+        XCTAssertEqual(snapshot.payloadBytes, 8)
+        XCTAssertEqual(snapshot.workUnits, 10)
+        XCTAssertThrowsError(try budget.charge(payloadBytes: 0, workUnits: 0)) { error in
+            XCTAssertEqual(error as? BeModWasmPolicyError, .hostBudgetExceeded)
+        }
+        // Rejected charges do not mutate the counters.
+        let afterRejection = budget.snapshot()
+        XCTAssertEqual(afterRejection.calls, 2)
+        XCTAssertEqual(afterRejection.payloadBytes, 8)
+        XCTAssertEqual(afterRejection.workUnits, 10)
+    }
+
+    func testHostCallBudgetRejectsOverflowAndInvalidLimits() throws {
+        XCTAssertThrowsError(try BeModWasmHostCallBudget(maximumCalls: 0))
+        let budget = try BeModWasmHostCallBudget(
+            maximumCalls: 4,
+            maximumPayloadBytes: UInt64.max,
+            maximumWorkUnits: 8
+        )
+        XCTAssertThrowsError(try budget.charge(payloadBytes: UInt64.max, workUnits: 1))
+        XCTAssertEqual(budget.snapshot().calls, 0)
+    }
+
     func testPayloadLimitIsEnforcedBeforeDispatch() throws {
         let item = try BeModHostImport(name: "core.log", capabilityID: "core.logging")
         let policy = try BeModHostImportPolicy(imports: [item])
