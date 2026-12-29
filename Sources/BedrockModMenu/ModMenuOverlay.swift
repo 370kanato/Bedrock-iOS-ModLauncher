@@ -171,7 +171,7 @@ private final class ModMenuOverlayController: NSObject {
         } catch {
             packageRootURL = nil
         }
-        let onLoadPackages: (@Sendable () throws -> [InstallableModMenuEntry])?
+        let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
         if let packageRootURL {
             onLoadPackages = {
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
@@ -182,7 +182,7 @@ private final class ModMenuOverlayController: NSObject {
                 )
                 // Discovery may import Incoming archives and update activation state,
                 // so read enablement only after discovery has completed.
-                let packages = try store.installedPackages()
+                let scan = try store.installedPackagesWithImportReport()\n                let packages = scan.packages
                 let installedReferences = Set(packages.map {
                     InstallableModPackageReference(
                         modID: $0.manifest.id,
@@ -197,7 +197,7 @@ private final class ModMenuOverlayController: NSObject {
                     activationStore: activationStore
                 )
                 let enabled = Set(activation.enabledPackages)
-                return packages.map { package in
+                let menuPackages = packages.map { package in
                     let reference = InstallableModPackageReference(
                         modID: package.manifest.id,
                         version: package.manifest.version
@@ -210,6 +210,7 @@ private final class ModMenuOverlayController: NSObject {
                         enabledForNextLaunch: enabled.contains(reference)
                     )
                 }
+                return (packages: menuPackages, incomingIssues: scan.incomingIssues)
             }
         } else {
             onLoadPackages = nil
