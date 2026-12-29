@@ -144,7 +144,19 @@ public final class InstallableModPackageStore {
                   values.isRegularFile == true, values.isSymbolicLink != true else { continue }
 
             do {
-                _ = try install(archiveAt: archiveURL)
+                let stateRoot = sharedRoot.appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                )
+                _ = try InstallableModPackageUpdateCoordinator.installAndActivate(
+                    archiveAt: archiveURL,
+                    packageStore: self,
+                    activationStore: activationStore,
+                    journalStore: journalStore
+                )
                 try moveImportedArchive(archiveURL, into: imported)
             } catch InstallableModPackageStoreError.duplicatePackage(_, _) {
                 try? moveImportedArchive(archiveURL, into: imported)
