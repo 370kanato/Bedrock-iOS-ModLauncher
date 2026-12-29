@@ -113,7 +113,7 @@ final class DependencyResolverTests: XCTestCase {
         let result = try ModDependencyResolver.resolve(
             enabledModIDs: [mod.id], manifests: [mod.id: mod, core.id: core]
         )
-        XCTAssertEqual(result.map(\\.id), [core.id, mod.id])
+        XCTAssertEqual(result.map(\.id), [core.id, mod.id])
     }
 
     func testMalformedUnselectedCatalogManifestIsRejected() {
@@ -138,7 +138,7 @@ final class DependencyResolverTests: XCTestCase {
         let second = try ModDependencyResolver.resolve(
             enabledModIDs: [alpha.id, beta.id], manifests: catalog
         )
-        XCTAssertEqual(first.map(\\.id), second.map(\\.id))
+        XCTAssertEqual(first.map(\.id), second.map(\.id))
     }
 
     func testConflictIsRejected() {
