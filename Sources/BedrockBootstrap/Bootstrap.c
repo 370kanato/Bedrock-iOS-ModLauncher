@@ -369,7 +369,20 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
 
     CFBundleRef bundle = CFBundleCreate(kCFAllocatorDefault, frameworkURL);
     if (bundle == NULL) return BI_MOD_ERROR_INITIALIZATION;
-    /* Function lookup loads the executable when needed and keeps bundle lifetime explicit. */
+
+    /*
+     * Load explicitly so a dyld/signature failure is reported at a distinct
+     * stage instead of being collapsed into a missing registration symbol.
+     * The bundle is retained for every successful record and released on failure.
+     */
+    CFErrorRef load_error = NULL;
+    if (!CFBundleLoadExecutableAndReturnError(bundle, &load_error)) {
+        if (load_error != NULL) CFRelease(load_error);
+        CFRelease(bundle);
+        return BI_MOD_ERROR_INITIALIZATION;
+    }
+    if (load_error != NULL) CFRelease(load_error);
+
     void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
     if (symbol == NULL) {
         CFRelease(bundle);
