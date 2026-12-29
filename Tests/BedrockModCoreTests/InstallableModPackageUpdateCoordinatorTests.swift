@@ -90,4 +90,49 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
 
         XCTAssertEqual(restored.enabledPackages, [unrelated])
     }
+
+    func testDuplicateInstallDoesNotDeletePreExistingPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.duplicate",
+          "name": "Duplicate Safety MOD",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("duplicate.bemod")
+        try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+        let existing = try packageStore.install(archiveAt: archive)
+        let beforeActivation = try activationStore.load()
+
+        XCTAssertThrowsError(
+            try InstallableModPackageUpdateCoordinator.installAndActivate(
+                archiveAt: archive,
+                packageStore: packageStore,
+                activationStore: activationStore,
+                journalStore: journalStore
+            )
+        )
+
+        XCTAssertTrue(try packageStore.containsInstalledPackage(
+            modID: existing.manifest.id,
+            version: existing.manifest.version
+        ))
+        XCTAssertEqual(try activationStore.load(), beforeActivation)
+        XCTAssertNil(try journalStore.load())
+    }
+
 }
