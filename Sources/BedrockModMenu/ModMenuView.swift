@@ -92,6 +92,7 @@ public struct ModMenuView: View {
     @State private var showResetSettingsConfirmation = false
     @State private var selectedSection: ModMenuSection = .mods
     @State private var isPackageLoadInFlight = false
+    @State private var packageReloadRequested = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
@@ -586,7 +587,13 @@ public struct ModMenuView: View {
     }
 
     private func loadInstalledPackages() async {
-        guard !hasStartedPackageLoad, !isPackageLoadInFlight, !isWorking else { return }
+        // If the app becomes active while a scan is still running, remember the
+        // rescan request instead of dropping it behind the in-flight guard.
+        if isPackageLoadInFlight {
+            packageReloadRequested = true
+            return
+        }
+        guard !hasStartedPackageLoad, !isWorking else { return }
         hasStartedPackageLoad = true
         guard let loader = onLoadPackages else {
             isLoadingPackages = false
@@ -597,6 +604,11 @@ public struct ModMenuView: View {
         defer {
             isPackageLoadInFlight = false
             isLoadingPackages = false
+            if packageReloadRequested && !isWorking {
+                packageReloadRequested = false
+                hasStartedPackageLoad = false
+                Task { await loadInstalledPackages() }
+            }
         }
         do {
             let result = try await Task.detached(priority: .utility) { try loader() }.value
