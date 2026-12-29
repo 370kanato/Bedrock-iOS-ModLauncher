@@ -113,3 +113,8 @@ bemod-package inspect path/to/Example.bedatapack
 ```
 
 The command performs bounded ZIP preflight, extracts to a temporary staging directory, validates the v1 manifest and exact payload file set, verifies declared SHA-256 hashes, and prints a JSON report. It does not install the data package, activate it, or apply resources to Minecraft. A verified Bedrock resource adapter and package-store workflow are still required.
+
+ 
+## Data package store API
+
+`BeModDataPackageStore` exposes validated `install(archiveAt:)`, `installedPackages()`, and exact-version `remove(id:version:)` operations under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`. It rejects duplicate versions and preserves the already-installed package. This core store is not yet connected to the Mod Menu or Files import UI, and stored data packages are not activated or applied to Minecraft.
