@@ -247,3 +247,12 @@
 - [ ] Complete SDK templates, stable ABI/API contract, package builder, and CLI build/package commands.
 - [ ] Verify Files folder visibility and add/move/delete/import/rollback on the actual installed iPhone.
 - No item above is a freeze gate pass until tests/build/device evidence is recorded. WASM execution, Game API, runtime health rollback, full SDK, and Files device verification remain open.
+
+## Permission consent UI source integration (2026-12-29)
+
+- [x] Add file-picker archive preview that shows every requested permission ID and reason before package installation; require explicit allow or cancel.
+- [x] Persist the consented grant set atomically and restore the previous set if package installation fails; report a rollback failure rather than silently ignoring it.
+- [x] Add Settings grant inventory and revoke action; disable that MOD ID's selected package activation before removing the grant.
+- [ ] Add an interactive consent queue for archives dropped into the Files-visible Incoming folder (current automatic import leaves missing-grant archives pending and the user must select them via Import).
+- [ ] Add per-WASM-host-import authorization and a real execution sandbox; current checks only gate coarse install/activation and do not sandbox native in-process code.
+- Source changes and source tests are not build/test evidence. No Swift compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run. All freeze gates remain open.
