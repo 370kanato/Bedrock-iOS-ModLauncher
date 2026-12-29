@@ -471,3 +471,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - `InstallableModPackageInspector` now reapplies 2,048 filesystem-entry, 256 MiB per-file, and 512 MiB total payload limits while enumerating the extracted package tree. Added a source regression case with an over-limit number of empty files.
 - Commit: inspector bounds `a1fac60ea677996992ae5406c219a375bb5350ca`; test source `815ef70fc1f82b6d5e4f340c3449551fb9b42da9`; architecture doc `212e0d209ceb024c79c3e75af7670f27c609e569` (CLI documentation commit; bounds detail appended separately).
 - Tests remain unexecuted. No compiler/build/CI/IPA/device validation.
+
+
+## Final source-only audit pass for this work block (2026-12-29)
+
+- Reworked installable package tree inspection to use a streaming `FileManager` enumerator with an error handler rather than materializing full directory listings recursively. This keeps the 2,048-entry bound effective against oversized single directories and propagates enumeration errors.
+- The `.bemod` package inspector reapplies 2,048-entry, 256 MiB per-file, and 512 MiB total payload bounds during installed-directory reinspection, not only during initial ZIP preflight. Regression source for over-limit entry count is present.
+- `BeModPackageBuilder` now distinguishes a missing output parent from a symlinked output parent and rejects the latter. A source regression case verifies no file is written through a symlink.
+- Rechecked `.github/workflows/build-hello-mod.yml` direct action references: all six explicit `uses:` dependencies are full commit SHA pins. This classification does not verify the referenced commits or transitive dependencies and is not a build/test result.
+- Latest implementation branch head for this pass: `29404e771060729ca0cf29a315c995383fea319f`; compare against base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`: 341 commits ahead, 0 behind, 56 changed paths. These are Git history metrics only.
+- No compiler, Swift tests, Cargo build, CLI run, GitHub Actions workflow, Framework/IPA build, signing, installation, or device validation has been run.
