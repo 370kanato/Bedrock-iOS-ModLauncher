@@ -143,6 +143,74 @@ public struct BeModReleaseFeedClient {
         }
     }
 
+
+    /// Fetches through the persistent trust store. This is the preferred path:
+    /// key rotation/revocation and the per-channel anti-replay sequence are
+    /// applied atomically only after the envelope signature and manifest validate.
+    public func fetchLatest(
+        from endpoint: URL,
+        trustStore: BeModReleaseTrustStore,
+        allowedChannels: Set<String> = ["stable"]
+    ) async throws -> BeModReleaseManifest {
+        guard Self.isValidEndpoint(endpoint) else {
+            throw BeModReleaseFeedClientError.invalidEndpoint
+        }
+
+        var request = URLRequest(url: endpoint)
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 30
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+
+        do {
+            let (bytes, response) = try await session.bytes(for: request)
+            guard let http = response as? HTTPURLResponse else {
+                throw BeModReleaseFeedClientError.invalidResponse
+            }
+            guard (200...299).contains(http.statusCode) else {
+                throw BeModReleaseFeedClientError.httpStatus(http.statusCode)
+            }
+            guard let finalURL = response.url,
+                  Self.isSameSecureOrigin(endpoint, finalURL) else {
+                throw BeModReleaseFeedClientError.crossOriginRedirect
+            }
+            if http.expectedContentLength > Int64(Self.maximumEnvelopeBytes) {
+                throw BeModReleaseFeedClientError.responseTooLarge
+            }
+
+            var data = Data()
+            data.reserveCapacity(min(
+                Self.maximumEnvelopeBytes,
+                http.expectedContentLength > 0 ? Int(http.expectedContentLength) : 16 * 1024
+            ))
+            for try await byte in bytes {
+                guard data.count < Self.maximumEnvelopeBytes else {
+                    throw BeModReleaseFeedClientError.responseTooLarge
+                }
+                data.append(byte)
+            }
+
+            let envelope: BeModSignedReleaseEnvelope
+            do {
+                envelope = try JSONDecoder().decode(BeModSignedReleaseEnvelope.self, from: data)
+            } catch {
+                throw BeModReleaseFeedClientError.invalidResponse
+            }
+            return try trustStore.verifyRelease(envelope, allowedChannels: allowedChannels)
+        } catch let error as BeModReleaseFeedClientError {
+            throw error
+        } catch let error as BeModReleaseVerificationError {
+            throw error
+        } catch let error as BeModReleaseTrustError {
+            throw error
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let error as URLError where error.code == .cancelled {
+            throw CancellationError()
+        } catch {
+            throw BeModReleaseFeedClientError.transportFailure
+        }
+    }
+
     static func isValidEndpoint(_ url: URL) -> Bool {
         url.scheme?.lowercased() == "https" && url.host != nil &&
         url.user == nil && url.password == nil && url.fragment == nil
