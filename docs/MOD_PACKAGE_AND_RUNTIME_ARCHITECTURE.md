@@ -71,7 +71,7 @@ See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated st
  
 ## BeMod data-only package boundary
 
-The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as Java datapack or native Bedrock add-on compatibility. Source now includes bounded ZIP inspection/extraction, strict manifest/file-set validation, SHA-256 verification, and a host CLI report. There is still no managed data-package store, activation path, resource-type adapter, or verified Minecraft asset application. See [BEDATAPACK_FORMAT.md](BEDATAPACK_FORMAT.md).
+The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as Java datapack or native Bedrock add-on compatibility. Source now includes bounded ZIP inspection/extraction, strict manifest/file-set validation, SHA-256 verification, and a host CLI report. A managed data-package store and Mod Menu Files-picker import/removal path now exist; activation, a resource-type adapter, and verified Minecraft asset application remain absent. See [BEDATAPACK_FORMAT.md](BEDATAPACK_FORMAT.md).
 
 
 ## Data package storage status
