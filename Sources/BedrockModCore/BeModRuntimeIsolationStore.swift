@@ -160,7 +160,7 @@ public final class BeModRuntimeIsolationStore {
             var file = try loadUnlocked()
             var record = file.records[identity.storageKey] ?? BeModRuntimeRecord(identity: identity)
             record.desiredEnabled = enabled
-            if !enabled, record.observedState == .running || !enabled && record.observedState == .starting {
+            if !enabled && (record.observedState == .running || record.observedState == .starting) {
                 record.observedState = .stopping
             } else if enabled, record.quarantinedAt == nil, record.observedState == .discovered {
                 record.observedState = .ready
