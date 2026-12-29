@@ -167,4 +167,26 @@ final class ModPermissionStoreTests: XCTestCase {
         }
     }
 
+
+    func testRejectsPermissionStoreAncestorSymlink() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        let outsideParent = outside.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        try FileManager.default.createDirectory(at: outsideParent, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let encoded = Data("""
+        {"schemaVersion":1,"grants":{"org.example.mod":["\(ModPermissionID.playerModify)"]}}
+        """.utf8)
+        try encoded.write(to: outsideParent.appendingPathComponent("permissions.json"))
+        let ancestorLink = root.appendingPathComponent("linked-ancestor", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: ancestorLink, withDestinationURL: outside)
+        let store = ModPermissionStore(
+            fileURL: ancestorLink.appendingPathComponent("BedrockIOSMods/permissions.json")
+        )
+
+        XCTAssertThrowsError(try store.grantedPermissions(for: "org.example.mod")) { error in
+            XCTAssertEqual(error as? ModPermissionError, .unsafeStorePath)
+        }
+    }
+
 }
