@@ -247,3 +247,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Files sharing flags and folder import code remain present, but actual Files app visibility and external add/move/delete behavior on the installed iPhone are not verified.
 - No SDK is frozen. The CLI is an initial package validation utility only; templates, ABI/API docs, builder/packager, and release workflow remain incomplete.
 - All added tests are source only. No compiler, tests, CI/workflow, build, IPA, signing, install, or device validation was run.
+
+
+## Atomic permission grant-set primitive (2026-12-29)
+
+- Added `ModPermissionStore.setGrantedPermissions(_:for:)` to replace a MOD's complete permission grant set in one validated, atomic persistence operation. This is safer for future consent/revocation UI than a sequence of independent grant/revoke writes, which could leave a partially changed set after an I/O failure.
+- Added regression test source for replacement, clearing, persistence, and ensuring an unknown permission leaves the previous grant set unchanged.
+- This is a core primitive only. No consent/revocation UI has been connected, and it does not create per-host-call enforcement or sandbox native in-process MOD code.
+- Test source has not been executed. No compiler, test, CI, build, IPA, signing, installation, or device validation was performed.
