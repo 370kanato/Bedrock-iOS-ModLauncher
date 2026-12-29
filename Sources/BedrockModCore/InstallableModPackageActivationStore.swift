@@ -121,6 +121,20 @@ public final class InstallableModPackageActivationStore {
         }))
     }
 
+    /// Removes desired activation for packages that are no longer present and valid
+    /// in the canonical package store (for example, after edits in the iOS Files app).
+    @discardableResult
+    public func reconcileInstalledPackages(
+        _ installedPackages: Set<InstallableModPackageReference>
+    ) throws -> InstallableModActivationConfiguration {
+        lock.lock()
+        defer { lock.unlock() }
+        let current = try loadUnlocked()
+        let retained = current.enabledPackages.filter { installedPackages.contains($0) }
+        guard retained != current.enabledPackages else { return current }
+        return try saveUnlocked(InstallableModActivationConfiguration(enabledPackages: retained))
+    }
+
     public func isEnabled(modID: String, version: String) throws -> Bool {
         let reference = InstallableModPackageReference(modID: modID, version: version)
         try Self.validate(reference)
