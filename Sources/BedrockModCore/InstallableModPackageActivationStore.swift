@@ -173,11 +173,25 @@ public final class InstallableModPackageActivationStore {
     ) throws -> InstallableModActivationConfiguration {
         try Self.validate(configuration)
         let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
+        // Validate the existing ancestor before creating State. Recursive creation
+        // here could follow a pre-existing BedrockIOSMods symlink and redirect writes.
+        let ancestor = directory.deletingLastPathComponent()
+        let ancestorValues = try ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+        }
+        if fileManager.fileExists(atPath: directory.path) {
+            let existingValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard existingValues.isDirectory == true, existingValues.isSymbolicLink != true else {
+                throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+            }
+        } else {
+            try fileManager.createDirectory(
+                at: directory,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
         let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
             throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
