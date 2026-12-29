@@ -146,4 +146,49 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(try journalStore.load())
     }
 
+    func testLegacyJournalWithUnknownPackageOwnershipNeverDeletesPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.legacy",
+          "name": "Legacy Journal MOD",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("legacy.bemod")
+        try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let installed = try packageStore.install(archiveAt: archive)
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let journalURL = base.appendingPathComponent("State/journal.json")
+        let journalStore = InstallableModPackageUpdateJournalStore(fileURL: journalURL)
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: .init(modID: installed.manifest.id, version: installed.manifest.version),
+            previousEnabledPackages: []
+        )
+        let encoded = try JSONEncoder().encode(record)
+        var object = try XCTUnwrap(JSONSerialization.jsonObject(with: encoded) as? [String: Any])
+        object.removeValue(forKey: "packageExistedBeforeTransaction")
+        let legacyData = try JSONSerialization.data(withJSONObject: object)
+        try FileManager.default.createDirectory(at: journalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try legacyData.write(to: journalURL)
+
+        XCTAssertTrue(try journalStore.recover(activationStore: activationStore, packageStore: packageStore))
+        XCTAssertTrue(try packageStore.containsInstalledPackage(
+            modID: installed.manifest.id,
+            version: installed.manifest.version
+        ))
+        XCTAssertNil(try journalStore.load())
+    }
+
 }
