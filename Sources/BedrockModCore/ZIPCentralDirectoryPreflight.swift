@@ -1,7 +1,6 @@
 import Foundation
 
 public enum ZIPCentralDirectoryPreflightError: Error, LocalizedError, Equatable, CustomStringConvertible {
-    var errorDescription: String? { description }
     case malformedEndRecord
     case archiveFileTooLarge
     case symbolicLinkArchive
@@ -27,6 +26,7 @@ public enum ZIPCentralDirectoryPreflightError: Error, LocalizedError, Equatable,
         case .unsupportedCompressionMethod(let method): return "Unsupported ZIP compression method: \(method)"
         }
     }
+    public var errorDescription: String? { description }
 }
 
 /// Validates raw ZIP central-directory records before ZIPFoundation iteration.
