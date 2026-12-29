@@ -326,7 +326,12 @@ pub extern "C" fn bemod_instance_destroy(handle: u64) -> i32 {
     catch_unwind(AssertUnwindSafe(|| {
         if handle == 0 { return STATUS_INVALID_ARGUMENT; }
         let removed = lock_unpoisoned(instances()).remove(&handle);
-        if removed.is_some() { STATUS_OK } else { STATUS_INVALID_HANDLE }
+        if let Some(runtime) = removed {
+            runtime.cancelled.store(true, Ordering::Release);
+            STATUS_OK
+        } else {
+            STATUS_INVALID_HANDLE
+        }
     })).unwrap_or(STATUS_INTERNAL)
 }
 
