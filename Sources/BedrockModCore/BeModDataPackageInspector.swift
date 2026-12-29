@@ -48,6 +48,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
     case nonRegularFile(String)
     case fileTooLarge(String)
     case packageTooLarge
+    case tooManyEntries
     case sizeMismatch(String)
     case checksumMismatch(String)
     case unsupportedExecutable(String)
@@ -70,6 +71,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
         case .nonRegularFile(let path): return "Expected a regular file: \(path)"
         case .fileTooLarge(let path): return "Data package file exceeds 16 MiB: \(path)"
         case .packageTooLarge: return "Data package exceeds 256 MiB"
+        case .tooManyEntries: return "Data package contains too many files or directories"
         case .sizeMismatch(let path): return "Data package file size does not match manifest: \(path)"
         case .checksumMismatch(let path): return "Data package SHA-256 mismatch: \(path)"
         case .unsupportedExecutable(let path): return "Executable content is not allowed in .bedatapack: \(path)"
@@ -199,7 +201,8 @@ public enum BeModDataPackageInspector {
 
     private static func validateManifest(_ manifest: BeModDataPackageManifest) throws {
         guard manifest.schemaVersion == 1 else { throw BeModDataPackageError.unsupportedSchema }
-        guard manifest.id.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil,
+        guard manifest.id.count <= 128,
+              manifest.id.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil,
               manifest.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false,
               manifest.name.count <= 128,
               manifest.version.range(of: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil,
@@ -276,9 +279,15 @@ public enum BeModDataPackageInspector {
             guard values.isSymbolicLink != true else { throw BeModDataPackageError.symbolicLink(relative) }
             if values.isDirectory == true {
                 directories.insert(relative)
+                guard files.count + directories.count <= maximumFileCount * 2 else {
+                    throw BeModDataPackageError.tooManyEntries
+                }
                 try enumerate(child, relativeTo: root, files: &files, directories: &directories)
             } else if values.isRegularFile == true {
                 files.insert(relative)
+                guard files.count + directories.count <= maximumFileCount * 2 else {
+                    throw BeModDataPackageError.tooManyEntries
+                }
             } else {
                 throw BeModDataPackageError.nonRegularFile(relative)
             }
