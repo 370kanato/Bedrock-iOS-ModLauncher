@@ -88,6 +88,17 @@ public struct ModMenuView: View {
     @State private var isLoadingPackages: Bool
     @State private var hasStartedPackageLoad = false
     @State private var packagePendingRemoval: InstallableModMenuEntry?
+    @State private var selectedSection: ModMenuSection = .mods
+    @State private var isPackageLoadInFlight = false
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
+    @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
+
+    private enum ModMenuSection: String, CaseIterable {
+        case mods = "Mods"
+        case settings = "Settings"
+        var symbol: String { self == .mods ? "square.grid.2x2" : "gearshape" }
+    }
 
     public init(
         snapshot: ModMenuSnapshot,
@@ -141,101 +152,26 @@ public struct ModMenuView: View {
 
     public var body: some View {
         NavigationView {
-            List {
-                Section {
-                    HStack(spacing: 0) {
-                        summary("Active", value: snapshot.activeCount)
-                        Spacer(minLength: 8)
-                        summary("Inactive", value: snapshot.inactiveCount)
-                        Spacer(minLength: 8)
-                        summary("Failed", value: snapshot.failedCount)
+            VStack(spacing: 0) {
+                HStack(spacing: 0) {
+                    sidebar
+                    Divider()
+                    Group {
+                        if selectedSection == .mods { modsContent }
+                        else { settingsContent }
                     }
-                    .accessibilityElement(children: .combine)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-
-                Section("Native MODs · \(filteredNativeMods.count)") {
-                    if filteredNativeMods.isEmpty {
-                        Text(searchText.isEmpty ? "No registered native MODs" : "No matching native MODs")
-                            .foregroundColor(.secondary)
-                    }
-                    ForEach(filteredNativeMods) { entry in nativeRow(entry) }
-                }
-
-                Section {
-                    HStack {
-                        Text("Installed packages · \(filteredPackages.count)")
-                        Spacer()
-                        if onImportPackage != nil {
-                            Button {
-                                isImporterPresented = true
-                            } label: {
-                                Label("Import", systemImage: "plus.circle")
-                            }
-                            .disabled(isWorking)
-                        }
-                    }
-                    if isLoadingPackages {
-                        HStack(spacing: 8) {
-                            ProgressView()
-                            Text("Loading installed packages…")
-                                .font(.caption).foregroundColor(.secondary)
-                        }
-                    } else if filteredPackages.isEmpty {
-                        Text(searchText.isEmpty ? "No installable packages" : "No matching packages")
-                            .foregroundColor(.secondary)
-                    }
-                    ForEach(filteredPackages) { package in packageRow(package) }
-                }
-
-                if isWorking {
-                    Section {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            Text("Validating and installing package…")
-                                .font(.caption).foregroundColor(.secondary)
-                        }
-                    }
-                }
-                if let configurationError {
-                    Section("Activation configuration error") {
-                        Text(configurationError).foregroundColor(.red)
-                        Text("Selection is disabled until this configuration problem is corrected.")
-                            .font(.caption).foregroundColor(.secondary)
-                    }
-                }
-                if let packageRecoveryError {
-                    Section("Package update recovery error") {
-                        Text(packageRecoveryError).foregroundColor(.red)
-                        Text("The pending package update could not be recovered. Package activation was not assumed successful.")
-                            .font(.caption).foregroundColor(.secondary)
-                    }
-                }
-                if let saveError {
-                    Section("Save error") { Text(saveError).foregroundColor(.red) }
-                }
-                if let actionError {
-                    Section("Package operation error") { Text(actionError).foregroundColor(.red) }
-                }
-                Section {
-                    Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
-                        .font(.footnote).foregroundColor(.secondary)
-                    Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
-                        .font(.footnote).foregroundColor(.secondary)
+                Divider()
+                HStack {
+                    Spacer()
+                    Button("Done") { onClose?() }
+                        .disabled(onClose == nil || isWorking)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
                 }
             }
-            #if os(iOS)
-            .listStyle(.insetGrouped)
-            #else
-            .listStyle(.automatic)
-            #endif
-            .task { await loadInstalledPackages() }
-            .searchable(text: $searchText, prompt: "Search MOD name or ID")
-            .navigationTitle("Bedrock ModMenu")
-            .toolbar {
-                ToolbarItem(placement: .automatic) {
-                    Button("Done") { onClose?() }.disabled(onClose == nil || isWorking)
-                }
-            }
+            .navigationBarHidden(true)
             .fileImporter(
                 isPresented: $isImporterPresented,
                 allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, .zip],
@@ -245,7 +181,7 @@ public struct ModMenuView: View {
             .confirmationDialog(
                 "Remove \(packagePendingRemoval?.displayName ?? "package")?",
                 isPresented: Binding(
-                    get: { packagePendingRemoval != nil },
+                    get: { confirmPackageRemoval && packagePendingRemoval != nil },
                     set: { if !$0 { packagePendingRemoval = nil } }
                 ),
                 titleVisibility: .visible
@@ -255,7 +191,184 @@ public struct ModMenuView: View {
             } message: {
                 Text("This removes the stored package files. It does not affect embedded native MODs.")
             }
+            .onChange(of: scenePhase) { phase in
+                guard phase == .active else { return }
+                hasStartedPackageLoad = false
+                Task { await loadInstalledPackages() }
+            }
         }
+        .navigationViewStyle(StackNavigationViewStyle())
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 8) {
+            Text("BeMod").font(.headline).padding(.top, 18).padding(.bottom, 12)
+            ForEach(ModMenuSection.allCases, id: \.self) { section in
+                Button { selectedSection = section } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: section.symbol).font(.system(size: 19, weight: .semibold))
+                        Text(section.rawValue).font(.caption.weight(.medium))
+                    }
+                    .foregroundColor(selectedSection == section ? .white : .primary)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(selectedSection == section ? Color.accentColor : Color.clear)
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selectedSection == section ? .isSelected : [])
+            }
+            Spacer(minLength: 8)
+        }
+        .padding(.horizontal, 7)
+        .frame(width: 88)
+        .background(Color(.secondarySystemBackground))
+    }
+
+    private var modsContent: some View {
+        List {
+            Section {
+                HStack(spacing: 0) {
+                    summary("Active", value: snapshot.activeCount)
+                    Spacer(minLength: 6)
+                    summary("Inactive", value: snapshot.inactiveCount)
+                    Spacer(minLength: 6)
+                    summary("Failed", value: snapshot.failedCount)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Section("Native MODs · \(filteredNativeMods.count)") {
+                if filteredNativeMods.isEmpty {
+                    Text(searchText.isEmpty ? "No registered native MODs" : "No matching native MODs")
+                        .foregroundColor(.secondary)
+                }
+                ForEach(filteredNativeMods) { entry in nativeRow(entry) }
+            }
+            Section {
+                HStack {
+                    Text("Installed packages · \(filteredPackages.count)")
+                    Spacer()
+                    Button {
+                        hasStartedPackageLoad = false
+                        Task { await loadInstalledPackages() }
+                    } label: {
+                        Image(systemName: "arrow.clockwise")
+                    }
+                    .disabled(isLoadingPackages || isWorking)
+                    .accessibilityLabel("Refresh installed packages")
+                    if onImportPackage != nil {
+                        Button { isImporterPresented = true } label: {
+                            Label("Import", systemImage: "plus.circle")
+                        }
+                        .disabled(isWorking)
+                    }
+                }
+                if isLoadingPackages {
+                    HStack(spacing: 8) {
+                        ProgressView()
+                        Text("Loading installed packages…").font(.caption).foregroundColor(.secondary)
+                    }
+                } else if filteredPackages.isEmpty {
+                    Text(searchText.isEmpty ? "No installable packages" : "No matching packages")
+                        .foregroundColor(.secondary)
+                }
+                ForEach(filteredPackages) { package in packageRow(package) }
+            }
+            if isWorking {
+                Section {
+                    HStack(spacing: 10) {
+                        ProgressView()
+                        Text("Validating and installing package…").font(.caption).foregroundColor(.secondary)
+                    }
+                }
+            }
+            if let configurationError {
+                Section("Activation configuration error") {
+                    Text(configurationError).foregroundColor(.red)
+                    Text("Selection is disabled until this configuration problem is corrected.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            if let packageRecoveryError {
+                Section("Package update recovery error") {
+                    Text(packageRecoveryError).foregroundColor(.red)
+                    Text("The pending package update could not be recovered. Package activation was not assumed successful.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            if let saveError { Section("Save error") { Text(saveError).foregroundColor(.red) } }
+            if let actionError { Section("Package operation error") { Text(actionError).foregroundColor(.red) } }
+            Section {
+                Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
+                    .font(.footnote).foregroundColor(.secondary)
+                Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
+                    .font(.footnote).foregroundColor(.secondary)
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #else
+        .listStyle(.automatic)
+        #endif
+        .task { await loadInstalledPackages() }
+        .searchable(text: $searchText, prompt: "Search MOD name or ID")
+        .navigationTitle("Mods")
+    }
+
+    private var settingsContent: some View {
+        List {
+            Section("General") {
+                Toggle("Show advanced diagnostics", isOn: $showAdvancedDiagnostics)
+                Toggle("Confirm before removing a package", isOn: $confirmPackageRemoval)
+            }
+            Section("Package storage") {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("BeMod package directory").font(.subheadline.weight(.semibold))
+                    Text(packageDirectoryDescription)
+                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                }
+                Label("Files app visibility must be verified in the host IPA.", systemImage: "info.circle")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Section("Updates") {
+                Label("Update feed is not connected yet", systemImage: "clock")
+                Text("Automatic update checks and channel selection will be enabled when the signed update client is integrated.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Section("Runtime and compatibility") {
+                LabeledContent("WASM runtime", value: "Not available")
+                LabeledContent("Minecraft Game API", value: "Draft / not available")
+                LabeledContent("External package execution", value: "Not available")
+            }
+            Section("Diagnostics") {
+                LabeledContent("Native MODs", value: String(snapshot.entries.count))
+                LabeledContent("Stored packages", value: String(installedPackages.count))
+                if showAdvancedDiagnostics {
+                    LabeledContent("Active", value: String(snapshot.activeCount))
+                    LabeledContent("Failed", value: String(snapshot.failedCount))
+                    Text("Stored package files are validated but are not proof of runtime execution.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+            }
+            Section("About") {
+                LabeledContent("BeMod", value: "iOS Mod Platform")
+                LabeledContent("Package format", value: ".bemod")
+                LabeledContent("Data package format", value: ".bedatapack · planned")
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #else
+        .listStyle(.automatic)
+        #endif
+        .navigationTitle("Settings")
+    }
+
+    private var packageDirectoryDescription: String {
+        guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+            return "Documents directory unavailable"
+        }
+        return documents.appendingPathComponent("BedrockIOSMods/Incoming", isDirectory: true).path
     }
 
     private func nativeRow(_ entry: ModMenuEntry) -> some View {
@@ -298,7 +411,7 @@ public struct ModMenuView: View {
                 Spacer()
                 if onRemovePackage != nil {
                     Button("Remove", role: .destructive) {
-                        packagePendingRemoval = package
+                        requestRemoval(package)
                     }
                     .font(.caption)
                     .disabled(isWorking)
@@ -308,21 +421,25 @@ public struct ModMenuView: View {
     }
 
     private func loadInstalledPackages() async {
-        guard !hasStartedPackageLoad else { return }
+        guard !hasStartedPackageLoad, !isPackageLoadInFlight else { return }
         hasStartedPackageLoad = true
         guard let loader = onLoadPackages else {
             isLoadingPackages = false
             return
         }
+        isPackageLoadInFlight = true
+        isLoadingPackages = true
+        defer {
+            isPackageLoadInFlight = false
+            isLoadingPackages = false
+        }
         do {
-            let packages = try await Task.detached(priority: .utility) {
-                try loader()
-            }.value
+            let packages = try await Task.detached(priority: .utility) { try loader() }.value
             installedPackages = Self.sortedPackages(packages)
+            actionError = nil
         } catch {
             actionError = error.localizedDescription
         }
-        isLoadingPackages = false
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
@@ -343,6 +460,11 @@ public struct ModMenuView: View {
             }
             isWorking = false
         }
+    }
+
+    private func requestRemoval(_ package: InstallableModMenuEntry) {
+        packagePendingRemoval = package
+        if !confirmPackageRemoval { confirmRemoval() }
     }
 
     private func confirmRemoval() {
