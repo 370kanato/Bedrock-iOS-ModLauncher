@@ -4,7 +4,6 @@ public enum ModArchiveEntryKind: Sendable, Equatable {
     case file
     case directory
     case symbolicLink
-    public var errorDescription: String? { description }
 }
 
 /// Metadata read from a ZIP central-directory entry before any file is extracted.
@@ -48,6 +47,7 @@ public enum ModArchivePreflightError: Error, LocalizedError, Equatable, CustomSt
         case .invalidSizeMetadata(let path): return "Invalid ZIP size metadata: \(path)"
         }
     }
+    public var errorDescription: String? { description }
 }
 
 /// Performs metadata-only safety checks before a ZIP library writes any entries.
