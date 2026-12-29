@@ -213,11 +213,18 @@ public final class ModPermissionStore {
               values.isDirectory == true, values.isSymbolicLink != true else {
             throw ModPermissionError.unsafeStorePath
         }
-        if FileManager.default.fileExists(atPath: fileURL.path) {
+        let manager = FileManager.default
+        let previousData: Data?
+        if manager.fileExists(atPath: fileURL.path) {
             guard let values = try? fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
                   values.isRegularFile == true, values.isSymbolicLink != true else {
                 throw ModPermissionError.unsafeStorePath
             }
+            let oldData = try Data(contentsOf: fileURL)
+            guard oldData.count <= 256 * 1024 else { throw ModPermissionError.corruptStore }
+            previousData = oldData
+        } else {
+            previousData = nil
         }
         let format = FileFormat(
             schemaVersion: 1,
@@ -227,8 +234,22 @@ public final class ModPermissionStore {
         encoder.outputFormatting = [.sortedKeys]
         let data = try encoder.encode(format)
         guard data.count <= 256 * 1024 else { throw ModPermissionError.corruptStore }
-        try data.write(to: fileURL, options: [.atomic])
-        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        do {
+            try data.write(to: fileURL, options: [.atomic])
+            try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        } catch {
+            do {
+                if let previousData {
+                    try previousData.write(to: fileURL, options: [.atomic])
+                    try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+                } else if manager.fileExists(atPath: fileURL.path) {
+                    try manager.removeItem(at: fileURL)
+                }
+            } catch {
+                throw ModPermissionError.unsafeStorePath
+            }
+            throw error
+        }
     }
 
     private func validatePermission(_ permission: String) throws {
