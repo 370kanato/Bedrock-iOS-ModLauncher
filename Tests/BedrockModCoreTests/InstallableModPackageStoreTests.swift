@@ -141,7 +141,8 @@ final class InstallableModPackageStoreTests: XCTestCase {
         let abandonedStaging = root.appendingPathComponent(".bemod-staging-crash", isDirectory: true)
         let abandonedIncoming = root.appendingPathComponent(".incoming-crash", isDirectory: true)
         let unrelatedHiddenDirectory = root.appendingPathComponent(".user-hidden", isDirectory: true)
-        for directory in [abandonedStaging, abandonedIncoming, unrelatedHiddenDirectory] {
+        let activeStaging = root.appendingPathComponent(".bemod-staging-active", isDirectory: true)
+        for directory in [abandonedStaging, abandonedIncoming, unrelatedHiddenDirectory, activeStaging] {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
         }
         let staleDate = Date(timeIntervalSinceNow: -48 * 60 * 60)
@@ -154,6 +155,7 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: abandonedStaging.path))
         XCTAssertFalse(fileManager.fileExists(atPath: abandonedIncoming.path))
         XCTAssertTrue(fileManager.fileExists(atPath: unrelatedHiddenDirectory.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: activeStaging.path), "Fresh staging directories must not be removed")
     }
 
     func testLeavesInvalidIncomingArchiveForInspection() throws {
