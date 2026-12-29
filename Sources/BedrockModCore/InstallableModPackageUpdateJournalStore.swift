@@ -12,6 +12,9 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
     /// True when the exact package version existed before the transaction began.
     /// Recovery must never delete a package it did not create.
     public let packageExistedBeforeTransaction: Bool
+    /// False only for journals written by older versions that did not record ownership.
+    /// Unknown ownership must fail safe: recovery may restore activation, but never delete.
+    public let packageOwnershipWasRecorded: Bool
     public var phase
 
     private enum CodingKeys: String, CodingKey {
@@ -23,7 +26,8 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
         transactionID = try values.decode(UUID.self, forKey: .transactionID)
         installedPackage = try values.decode(InstallableModPackageReference.self, forKey: .installedPackage)
         previousEnabledPackages = try values.decode([InstallableModPackageReference].self, forKey: .previousEnabledPackages)
-        packageExistedBeforeTransaction = try values.decodeIfPresent(Bool.self, forKey: .packageExistedBeforeTransaction) ?? false
+        packageOwnershipWasRecorded = values.contains(.packageExistedBeforeTransaction)
+        packageExistedBeforeTransaction = try values.decodeIfPresent(Bool.self, forKey: .packageExistedBeforeTransaction) ?? true
         phase = try values.decode(Phase.self, forKey: .phase)
     }
 
@@ -38,6 +42,7 @@ public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Send
         self.installedPackage = installedPackage
         self.previousEnabledPackages = previousEnabledPackages
         self.packageExistedBeforeTransaction = packageExistedBeforeTransaction
+        self.packageOwnershipWasRecorded = true
         self.phase = phase
     }
 }
@@ -127,6 +132,7 @@ public final class InstallableModPackageUpdateJournalStore {
             _ = try activationStore.replaceEnabledPackages(record.previousEnabledPackages)
         }
         if record.phase == .activationPending, isInstalled,
+           record.packageOwnershipWasRecorded,
            !record.packageExistedBeforeTransaction {
             try packageStore.remove(
                 modID: record.installedPackage.modID,
