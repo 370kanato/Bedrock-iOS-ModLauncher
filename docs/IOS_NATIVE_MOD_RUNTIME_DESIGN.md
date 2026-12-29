@@ -15,7 +15,7 @@ Current LeviLauncher documentation states that Android native mods are loaded as
 Reusable design concepts:
 - stable MOD identifier and manifest metadata;
 - explicit lifecycle phases;
-- dependency-first activation and reverse-order cleanup (the caller must currently supply the order; Bootstrap does not resolve dependency graphs yet);
+- dependency-first activation and reverse-order cleanup (a pure resolver exists, but the startup caller must currently supply its result; Bootstrap does not resolve dependency graphs itself);
 - mod-owned configuration/data directories;
 - logging and structured error results;
 - hooks/events owned by a MOD and removed on disable/unload.
