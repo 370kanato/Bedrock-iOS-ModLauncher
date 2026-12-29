@@ -53,6 +53,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
     case checksumMismatch(String)
     case unsupportedExecutable(String)
     case unsupportedResourceType(String)
+    case invalidResourcePayload(String)
     case hashingUnavailable
 
     public var description: String {
@@ -77,6 +78,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
         case .checksumMismatch(let path): return "Data package SHA-256 mismatch: \(path)"
         case .unsupportedExecutable(let path): return "Executable content is not allowed in .bedatapack: \(path)"
         case .unsupportedResourceType(let path): return "Resource path or file type is not allowed for this .bedatapack content kind: \(path)"
+        case .invalidResourcePayload(let path): return "Resource file content is invalid for its declared type: \(path)"
         case .hashingUnavailable: return "SHA-256 verification is unavailable on this platform"
         }
     }
@@ -178,6 +180,7 @@ public enum BeModDataPackageInspector {
             guard !overflow, sum <= maximumTotalBytes else { throw BeModDataPackageError.packageTooLarge }
             totalBytes = sum
             try rejectExecutablePayload(at: url, relativePath: file.path)
+            try validateResourcePayload(at: url, relativePath: file.path)
             #if canImport(CryptoKit)
             let digest = SHA256.hash(data: try Data(contentsOf: url, options: [.mappedIfSafe]))
                 .map { String(format: "%02x", $0) }.joined()
@@ -265,6 +268,63 @@ public enum BeModDataPackageInspector {
                     }
                 }
             }
+        }
+    }
+
+    private static func validateResourcePayload(at url: URL, relativePath: String) throws {
+        let fileExtension = url.pathExtension.lowercased()
+        switch fileExtension {
+        case "json":
+            let data = try Data(contentsOf: url, options: [.mappedIfSafe])
+            guard (try? JSONSerialization.jsonObject(with: data)) is [String: Any] else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+        case "lang":
+            guard let text = try? String(contentsOf: url, encoding: .utf8),
+                  !text.contains("\\0") else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+            for line in text.components(separatedBy: .newlines) {
+                let trimmed = line.trimmingCharacters(in: .whitespaces)
+                if trimmed.isEmpty || trimmed.hasPrefix("#") { continue }
+                guard let separator = trimmed.firstIndex(of: "="),
+                      !trimmed[..<separator].trimmingCharacters(in: .whitespaces).isEmpty else {
+                    throw BeModDataPackageError.invalidResourcePayload(relativePath)
+                }
+            }
+        case "png":
+            let handle = try FileHandle(forReadingFrom: url)
+            let header = handle.readData(ofLength: 24)
+            try handle.close()
+            let bytes = Array(header)
+            let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+            guard bytes.count == 24,
+                  Array(bytes.prefix(8)) == signature,
+                  Array(bytes[12..<16]) == [0x49, 0x48, 0x44, 0x52],
+                  bytes[16..<24].contains(where: { $0 != 0 }) else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+        case "tga":
+            let handle = try FileHandle(forReadingFrom: url)
+            let header = handle.readData(ofLength: 18)
+            try handle.close()
+            let bytes = Array(header)
+            guard bytes.count == 18, bytes[1] == 0,
+                  [2, 3, 10, 11].contains(Int(bytes[2])),
+                  (bytes[12] != 0 || bytes[13] != 0),
+                  (bytes[14] != 0 || bytes[15] != 0),
+                  [8, 16, 24, 32].contains(Int(bytes[16])) else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+        case "ogg":
+            let handle = try FileHandle(forReadingFrom: url)
+            let header = handle.readData(ofLength: 4)
+            try handle.close()
+            guard header == Data([0x4F, 0x67, 0x67, 0x53]) else {
+                throw BeModDataPackageError.invalidResourcePayload(relativePath)
+            }
+        default:
+            throw BeModDataPackageError.invalidResourcePayload(relativePath)
         }
     }
 
