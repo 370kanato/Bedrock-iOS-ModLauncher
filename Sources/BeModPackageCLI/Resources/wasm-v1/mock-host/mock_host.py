@@ -28,6 +28,10 @@ class MockHost:
     }
 
     def call(self, import_name: str, payload: bytes = b"", work_units: int = 1):
+        if not isinstance(payload, bytes):
+            raise HostError("invalid_payload")
+        if not isinstance(work_units, int) or isinstance(work_units, bool) or work_units < 0:
+            raise HostError("invalid_work_units")
         if import_name not in self.IMPORT_PERMISSIONS:
             raise HostError("unknown_import")
         if import_name not in self.declared_imports:
@@ -84,6 +88,12 @@ def self_test():
         assert str(error) == "host_budget_exceeded"
     else:
         raise AssertionError("host call budget was not enforced")
+    try:
+        host.call("bemod.log", b"negative", work_units=-1)
+    except HostError as error:
+        assert str(error) == "invalid_work_units"
+    else:
+        raise AssertionError("negative work budget was accepted")
     print("Mock Host self-test passed (simulation only)")
 
 
