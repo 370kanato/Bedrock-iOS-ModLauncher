@@ -67,7 +67,9 @@ static BIModResult hello_load(BIModInstance *instance,
     }
     hello_log(state, 1, "[HelloMod] Minecraft game version API is not available");
 
-    if (host->get_mod_data_directory != NULL) {
+    if (host->struct_size >= offsetof(BIModHostAPI, get_mod_data_directory) +
+                             sizeof(host->get_mod_data_directory) &&
+        host->get_mod_data_directory != NULL) {
         const char *directory =
             host->get_mod_data_directory(instance, host->user_data);
         if (directory != NULL) {
