@@ -117,6 +117,17 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
         let existing = try packageStore.install(archiveAt: archive)
         let beforeActivation = try activationStore.load()
+        try journalStore.begin(.init(
+            installedPackage: .init(modID: existing.manifest.id, version: existing.manifest.version),
+            previousEnabledPackages: beforeActivation.enabledPackages,
+            packageExistedBeforeTransaction: true
+        ))
+        XCTAssertTrue(try journalStore.recover(activationStore: activationStore, packageStore: packageStore))
+        XCTAssertTrue(try packageStore.containsInstalledPackage(
+            modID: existing.manifest.id,
+            version: existing.manifest.version
+        ))
+        XCTAssertNil(try journalStore.load())
 
         XCTAssertThrowsError(
             try InstallableModPackageUpdateCoordinator.installAndActivate(
