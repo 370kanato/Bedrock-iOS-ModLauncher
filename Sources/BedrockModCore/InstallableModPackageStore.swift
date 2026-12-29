@@ -100,6 +100,27 @@ public final class InstallableModPackageStore {
         }
     }
 
+    /// Checks one exact installed package without importing or moving Incoming archives.
+    public func containsInstalledPackage(modID: String, version: String) throws -> Bool {
+        try prepareRoot()
+        let idComponents = try ModPackagePath.components(of: modID)
+        let versionComponents = try ModPackagePath.components(of: version)
+        guard idComponents.count == 1, versionComponents.count == 1 else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        let idDirectory = rootURL.appendingPathComponent(idComponents[0], isDirectory: true)
+        let packageURL = idDirectory.appendingPathComponent(versionComponents[0], isDirectory: true)
+        guard fileManager.fileExists(atPath: idDirectory.path),
+              fileManager.fileExists(atPath: packageURL.path) else { return false }
+        guard isSafeDirectory(idDirectory), isSafeDirectory(packageURL),
+              let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
+              inspected.manifest.id == modID,
+              inspected.manifest.version == version else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        return true
+    }
+
     /// Imports regular .bemod/.zip files dropped into the shared Incoming folder.
     /// Successful and duplicate archives are moved to Imported; invalid archives remain
     /// in Incoming so a failed package is never silently discarded.
