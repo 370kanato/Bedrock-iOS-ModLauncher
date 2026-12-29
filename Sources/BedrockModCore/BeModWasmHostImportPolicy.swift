@@ -71,6 +71,7 @@ public enum BeModWasmPolicyError: Error, Equatable {
     case capabilityNotDeclared(String)
     case permissionNotDeclared(String)
     case permissionDenied(String)
+    case permissionStoreUnavailable
     case hostPayloadTooLarge
 }
 
@@ -135,14 +136,27 @@ public struct BeModHostImportPolicy: Sendable {
         guard declaredCapabilities.contains(item.capabilityID) else {
             throw BeModWasmPolicyError.capabilityNotDeclared(item.capabilityID)
         }
-        guard let permission = item.requiredPermissionID else { return }
-        guard declaredPermissions.contains(permission) else {
+        if let permission = item.requiredPermissionID,
+           !declaredPermissions.contains(permission) {
             throw BeModWasmPolicyError.permissionNotDeclared(permission)
         }
+
+        // Even permission-free imports must validate the MOD identity and read the
+        // current grant store. This keeps malformed identities and a corrupt/
+        // unavailable permission store from bypassing the common authorization path.
         do {
-            try permissionStore.authorize([permission], for: modID)
+            try permissionStore.authorize(
+                item.requiredPermissionID.map { [$0] } ?? [],
+                for: modID
+            )
+        } catch let error as ModPermissionError {
+            if case .denied(_, let permissions) = error,
+               let permission = permissions.first {
+                throw BeModWasmPolicyError.permissionDenied(permission)
+            }
+            throw BeModWasmPolicyError.permissionStoreUnavailable
         } catch {
-            throw BeModWasmPolicyError.permissionDenied(permission)
+            throw BeModWasmPolicyError.permissionStoreUnavailable
         }
     }
 }
