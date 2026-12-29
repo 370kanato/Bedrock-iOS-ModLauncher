@@ -442,4 +442,33 @@ final class InstallableModPackageStoreTests: XCTestCase {
         ))
     }
 
+
+    func testRejectsExtractedPackageWithTooManyFilesystemEntries() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let package = base.appendingPathComponent("Package", isDirectory: true)
+        let resources = package.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.toomanyfiles",
+          "name": "Too Many Files",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: package.appendingPathComponent("mod.json"))
+        for index in 0..<2_047 {
+            let file = resources.appendingPathComponent(String(format: "asset-%04d.bin", index))
+            XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data()))
+        }
+
+        XCTAssertThrowsError(try InstallableModPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .tooManyPackageEntries)
+        }
+    }
+
 }
