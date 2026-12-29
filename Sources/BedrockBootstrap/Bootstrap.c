@@ -332,7 +332,8 @@ static void bi_disable_record(BIModLoadedRecord *record) {
     record->active = false;
 }
 
-static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
+static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL, uint32_t *failure_stage) {
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
     if (frameworkURL == NULL) return BI_MOD_ERROR_INVALID_ARGUMENT;
 
     CFBundleRef main_bundle = CFBundleGetMainBundle();
@@ -375,6 +376,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
      * stage instead of being collapsed into a missing registration symbol.
      * The bundle is retained for every successful record and released on failure.
      */
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_EXECUTABLE_LOAD;
     CFErrorRef load_error = NULL;
     if (!CFBundleLoadExecutableAndReturnError(bundle, &load_error)) {
         if (load_error != NULL) CFRelease(load_error);
@@ -383,6 +385,7 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL) {
     }
     if (load_error != NULL) CFRelease(load_error);
 
+    if (failure_stage != NULL) *failure_stage = BI_MOD_FAILURE_STAGE_REGISTRATION;
     void *symbol = CFBundleGetFunctionPointerForName(bundle, CFSTR("BIModGetRegistration"));
     if (symbol == NULL) {
         CFRelease(bundle);
@@ -455,8 +458,9 @@ BIModResult BIModBootstrapLoadFramework(BIModFrameworkURL frameworkURL) {
     /* Reject callback-driven reentrancy while a registry mutation is in progress. */
     if (pthread_main_np() != 1 || g_registry_mutating) return BI_MOD_ERROR_INVALID_ARGUMENT;
     g_registry_mutating = true;
-    BIModResult result = bi_load_framework(frameworkURL);
-    if (result != BI_MOD_OK) bi_record_framework_failure(frameworkURL, BI_MOD_FAILURE_STAGE_LOAD, result);
+    uint32_t failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
+    BIModResult result = bi_load_framework(frameworkURL, &failure_stage);
+    if (result != BI_MOD_OK) bi_record_framework_failure(frameworkURL, failure_stage, result);
     g_registry_mutating = false;
     return result;
 }
@@ -486,10 +490,11 @@ BIModResult BIModBootstrapLoadFrameworks(const BIModFrameworkURL *frameworkURLs,
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        BIModResult result = bi_load_framework(frameworkURLs[index]);
+        uint32_t failure_stage = BI_MOD_FAILURE_STAGE_LOAD;
+        BIModResult result = bi_load_framework(frameworkURLs[index], &failure_stage);
         if (result == BI_MOD_OK) continue;
 
-        bi_record_framework_failure(frameworkURLs[index], BI_MOD_FAILURE_STAGE_LOAD, result);
+        bi_record_framework_failure(frameworkURLs[index], failure_stage, result);
 
         /* Restore pre-transaction records to their original active state. */
         for (uint32_t rollback = initial_count; rollback > 0; rollback--) {
