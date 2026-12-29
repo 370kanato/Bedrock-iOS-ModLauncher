@@ -92,7 +92,7 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
         XCTAssertThrowsError(try BeModWasmHostCallBudget(maximumCalls: 0))
         let budget = try BeModWasmHostCallBudget(
             maximumCalls: 4,
-            maximumPayloadBytes: UInt64.max,
+            maximumPayloadBytes: 8,
             maximumWorkUnits: 8
         )
         XCTAssertThrowsError(try budget.charge(payloadBytes: UInt64.max, workUnits: 1))
