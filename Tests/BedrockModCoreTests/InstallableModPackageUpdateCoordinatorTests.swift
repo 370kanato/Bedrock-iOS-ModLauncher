@@ -184,14 +184,17 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
 
         let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
         let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("State/permissions.json"))
         let installed = try packageStore.install(archiveAt: archive)
+        try permissionStore.grant(ModPermissionID.playerModify, to: installed.manifest.id)
         _ = try activationStore.setEnabled(true, modID: installed.manifest.id, version: installed.manifest.version)
 
         try InstallableModPackageUpdateCoordinator.removeAndDeactivate(
             modID: installed.manifest.id,
             version: installed.manifest.version,
             packageStore: packageStore,
-            activationStore: activationStore
+            activationStore: activationStore,
+            permissionStore: permissionStore
         )
 
         XCTAssertFalse(try packageStore.containsInstalledPackage(
@@ -202,6 +205,7 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
             modID: installed.manifest.id,
             version: installed.manifest.version
         ))
+        XCTAssertTrue(try permissionStore.grantedPermissions(for: installed.manifest.id).isEmpty)
     }
 
     func testReconcileActivationUsesFreshStoreStateWithoutImportingIncoming() throws {
