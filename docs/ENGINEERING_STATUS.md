@@ -202,3 +202,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - The manual iOS Framework workflow's explicit BedrockModCore `swiftc` source list omitted `BeModReleaseManifestVerifier.swift` and `BeModArtifactDownloader.swift`, even though these files are part of the Swift Package target. Added both files to the explicit framework source list so the packaged BedrockModCore module can expose the existing release-security primitives.
 - Inspected workflow triggers: this workflow runs on push/PR only for `audit/**` branches and on explicit manual dispatch. The current feature branch is not an `audit/**` branch; no workflow was dispatched or executed.
 - This is a source-list/documentation correction only. No compiler, test, CI, build, framework archive, IPA, signing, install, or device validation was performed.
+
+
+## Additional pre-build reliability and workflow audit (2026-12-29)
+
+- Artifact downloader now preserves cooperative task cancellation (including `URLError.cancelled`) as `CancellationError` instead of collapsing it into a generic transport failure. Its existing deferred cleanup still removes the incomplete staging file. This source change has not been compiled or exercised.
+- Pinned the direct GitHub Actions dependencies in `.github/workflows/one-shot-ipa-validation.yml` to the same full commit SHAs used by the regular workflow: checkout and upload-artifact.
+- Ran the independent direct-reference format check against both workflows. It classified all 6 references in `build-hello-mod.yml` and all 3 references in `one-shot-ipa-validation.yml` as full commit SHAs, with no unresolved direct references. This check does not verify that the referenced commits are authentic/upstream-correct and does not inspect transitive dependencies.
+- No tests, compiler, workflow, CI, framework build, IPA packaging/signing, install, or device validation was run. Foundation freeze gates remain open.
