@@ -76,4 +76,4 @@ The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as
 
 ## Data package storage status
 
-`BeModDataPackageStore` now provides validated install/list/remove under the app-owned `Documents/BedrockIOSMods/DataPackages/<id>/<version>` hierarchy. It stages on the same managed filesystem, serializes operations, preserves already-installed versions on duplicate rejection, and cleans stale private staging directories. It is not yet wired to the Mod Menu or Files picker; no activation or Minecraft resource adapter exists.
+`BeModDataPackageStore` now provides validated install/list/remove under the app-owned `Documents/BedrockIOSMods/DataPackages/<id>/<version>` hierarchy. It stages on the same managed filesystem, serializes operations, preserves already-installed versions on duplicate rejection, and cleans stale private staging directories. The Mod Menu now lists these packages separately, accepts `.bedatapack` through its Files picker, and supports removal; Settings displays the store path. Incoming-folder auto-import, activation, and the Minecraft resource adapter remain absent.
