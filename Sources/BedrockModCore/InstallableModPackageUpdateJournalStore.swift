@@ -93,10 +93,10 @@ public final class InstallableModPackageUpdateJournalStore {\n    private static
         guard let record = try load() else { return false }
         if record.phase == .activationPending {
             _ = try activationStore.replaceEnabledPackages(record.previousEnabledPackages)
-            let isInstalled = try packageStore.installedPackages().contains {
-                $0.manifest.id == record.installedPackage.modID &&
-                $0.manifest.version == record.installedPackage.version
-            }
+            let isInstalled = try packageStore.containsInstalledPackage(
+                modID: record.installedPackage.modID,
+                version: record.installedPackage.version
+            )
             if isInstalled {
                 try packageStore.remove(
                     modID: record.installedPackage.modID,
