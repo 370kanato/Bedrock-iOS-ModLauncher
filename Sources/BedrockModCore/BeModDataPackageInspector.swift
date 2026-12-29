@@ -278,7 +278,8 @@ public enum BeModDataPackageInspector {
         switch fileExtension {
         case "json":
             let data = try Data(contentsOf: url, options: [.mappedIfSafe])
-            guard let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            guard let json = try? JSONSerialization.jsonObject(with: data),
+                  let object = json as? [String: Any] else {
                 throw BeModDataPackageError.invalidResourcePayload(relativePath)
             }
             try validateJSONResource(object, relativePath: relativePath)
