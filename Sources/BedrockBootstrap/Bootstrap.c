@@ -888,15 +888,50 @@ static void bi_write_bootstrap_status(const char *message) {
     int n = snprintf(directory, sizeof(directory), "%s/Documents/BedrockIOSMods", home);
     if (n <= 0 || (size_t)n >= sizeof(directory)) return;
     if (mkdir(directory, 0700) != 0 && errno != EEXIST) return;
-    struct stat st;
-    if (lstat(directory, &st) != 0 || !S_ISDIR(st.st_mode) || S_ISLNK(st.st_mode)) return;
+
+    struct stat directory_stat;
+    if (lstat(directory, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode) ||
+        (directory_stat.st_mode & 077) != 0) {
+        return;
+    }
+
     n = snprintf(path, sizeof(path), "%s/bootstrap-status.txt", directory);
     if (n <= 0 || (size_t)n >= sizeof(path)) return;
-    FILE *file = fopen(path, "a");
-    if (file == NULL) return;
-    fprintf(file, "%s\n", message);
-    fclose(file);
-    chmod(path, 0600);
+
+    /* Never follow a pre-existing status-file symlink outside this directory. */
+    int descriptor = open(path, O_WRONLY | O_APPEND | O_CREAT | O_NOFOLLOW, 0600);
+    if (descriptor < 0) return;
+
+    struct stat file_stat;
+    if (fstat(descriptor, &file_stat) != 0 || !S_ISREG(file_stat.st_mode)) {
+        close(descriptor);
+        return;
+    }
+    /* Keep repeated launch diagnostics bounded instead of growing forever. */
+    if (file_stat.st_size > 64 * 1024 && ftruncate(descriptor, 0) != 0) {
+        close(descriptor);
+        return;
+    }
+
+    size_t length = strnlen(message, 1024);
+    if (length == 1024) {
+        close(descriptor);
+        return;
+    }
+    char line[1026];
+    memcpy(line, message, length);
+    line[length] = '\n';
+    size_t total = length + 1;
+    size_t offset = 0;
+    while (offset < total) {
+        ssize_t written = write(descriptor, line + offset, total - offset);
+        if (written < 0 && errno == EINTR) continue;
+        if (written <= 0) break;
+        offset += (size_t)written;
+    }
+    (void)fchmod(descriptor, 0600);
+    close(descriptor);
 }
 
 static CFBundleRef g_modmenu_bundle = NULL;
