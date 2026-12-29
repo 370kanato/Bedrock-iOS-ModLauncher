@@ -454,3 +454,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Package removal now optionally clears persisted grants after the final installed version of that MOD ID is removed; grants remain while another version of the same MOD ID is still installed. The Mod Menu passes its permission store into the removal coordinator. Updated the removal regression test to verify grant cleanup.
 - Source commits: Incoming consent gate `ef4602392eab34dd766f1cce8120d30b640d6b26`; test `7342684e80528419aefe16c3c50c41c4f7bc8222`; removal grant cleanup `0de1721d7fb55bf52f03eccb73f0867d6161b14e`; Mod Menu wiring `f79c8693033dc604a131a9c45ca4592e5aad5b7f`; removal test `c5f062dfecf9137d047ef27caf6c7276ca8be606`.
 - Tests not run. No compiler, CI, build, IPA, signing, install, or device validation was performed.
+
+
+## Package authoring SDK progress (2026-12-29)
+
+- Added `BeModPackageBuilder` in BedrockModCore. It validates the extracted source package, refuses output inside the source tree or overwriting an existing output, creates a ZIP in the destination parent, reopens it through `InstallableModArchiveInstaller` (ZIP central-directory preflight + strict package inspector), sets restrictive file permissions on staging, then moves to the final output.
+- Added `bemod-package pack <package-directory> <output.bemod>` to the CLI while retaining inspect/validate. Added source regression tests for valid pack/inspect roundtrip, output-inside-source rejection, and preservation of existing output.
+- Added the new Core source file to the manually enumerated iOS Framework build workflow. Workflow was not triggered.
+- Commits: builder `378d44221df9d8faba9413350ec6d621dd51ee16`; safe final move `1e2a7005f4d7bc396e17fbaedc2f8254b98d0a57`; builder tests `a4491579094bbd2640f4f628b1a734821390572c`; CLI `01f2842661305a21a8b220c7c97b72dce863f7cb`; manual build source list `3a3caa6a6fe320e6d5bb9ed071dd5e56ddb03ffa`; staging permission before final move `6d5583b1f0f059fdb29350a1ec1d9d7436514cad`; developer guide `9adc9311fe86de8da9d55864051a84ea52e1e588`; architecture docs `3a7d69a540753c45504c318193979a4dca05d5f3`.
+- No compiler, Swift test, CLI execution, workflow, build, IPA, signing, install, or device validation has been performed.
