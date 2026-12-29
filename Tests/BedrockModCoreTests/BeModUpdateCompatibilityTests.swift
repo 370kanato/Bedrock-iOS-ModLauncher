@@ -15,6 +15,7 @@ final class BeModUpdateCompatibilityTests: XCTestCase {
         let second = try XCTUnwrap(BeModVersion("2.3.4+build.9"))
         XCTAssertEqual(first, second)
         XCTAssertFalse(first < second)
+        XCTAssertEqual(Set([first, second]).count, 1, "Equal SemVer values must hash identically")
     }
 
     func testRejectsInvalidSemanticVersions() {
@@ -59,6 +60,28 @@ final class BeModUpdateCompatibilityTests: XCTestCase {
                 .unsupportedMinecraftBuild("1.26.71")
             ]
         )
+    }
+
+    func testCompatibilityRejectsHostAboveMaximum() throws {
+        let candidate = BeModUpdateCandidate(
+            componentID: "org.example.mod",
+            version: try XCTUnwrap(BeModVersion("1.0.0")),
+            maximumHostVersion: try XCTUnwrap(BeModVersion("2.0.0"))
+        )
+        let context = BeModCompatibilityContext(
+            hostVersion: try XCTUnwrap(BeModVersion("2.1.0")),
+            apiVersion: try XCTUnwrap(BeModVersion("1.0.0")),
+            minecraftBuild: "1.26.71"
+        )
+        XCTAssertEqual(
+            BeModUpdateCompatibilityPlanner.failures(for: candidate, in: context),
+            [.hostTooNew(maximum: "2.0.0", actual: "2.1.0")]
+        )
+    }
+
+    func testInvalidRequirementIsRejected() {
+        XCTAssertThrowsError(try BeModVersionRequirement(">=1.0.0,"))
+        XCTAssertThrowsError(try BeModVersionRequirement("not-a-version"))
     }
 
     func testCompatibleCandidatePasses() throws {
