@@ -310,7 +310,11 @@ public struct ModMenuView: View {
                             .font(.subheadline.weight(.semibold)).foregroundColor(.orange)
                         Text("These files were left in Incoming. Fix or remove them in the Files app, then rescan.")
                             .font(.caption).foregroundColor(.secondary)
-                        ForEach(incomingImportIssues, id: \.fileName) { issue in
+                        if incomingImportIssues.count > 20 {
+                            Text("Showing the first 20 issues. Move or fix files in Incoming, then rescan.")
+                                .font(.caption2).foregroundColor(.secondary)
+                        }
+                        ForEach(Array(incomingImportIssues.prefix(20)), id: \.fileName) { issue in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(issue.fileName).font(.caption.weight(.semibold)).textSelection(.enabled)
                                 Text(issue.reason).font(.caption2).foregroundColor(.secondary).textSelection(.enabled)
@@ -668,6 +672,7 @@ public struct ModMenuView: View {
             }
             isWorking = false
             hasStartedPackageLoad = false
+            packageReloadRequested = false
             await loadInstalledPackages()
         }
     }
