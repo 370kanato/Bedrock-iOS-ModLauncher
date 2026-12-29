@@ -565,7 +565,7 @@ The six requested tracks have moved beyond the contract-only checkpoint, but the
 
 ### WASM / Rust runtime
 - Added `Runtime/BeModWasmRuntime`: Wasmi 2.0.6 exact dependency pin, Rust 1.86.0 toolchain pin, staticlib/rlib crate, C header, and opaque-handle C ABI source.
-- ABI v1 currently admits only no-import modules, rejects WASI and all imports, disables start functions, copies bounded module bytes, enforces per-instance fuel/stack/recursion/memory/table/instance limits, caps each module at 16 MiB, reserves up to 512 MiB aggregate requested memory and 64 MiB aggregate module bytes, and supports cancellation only between calls.
+- ABI v1 currently admits only no-import modules, rejects WASI and all imports, disables start functions, copies bounded module bytes, enables Wasmi strict parser/compiler limits and eager deterministic translation, enforces per-instance fuel/stack/recursion/memory/table/instance limits, caps each module at 16 MiB, reserves up to 512 MiB aggregate requested memory and 64 MiB aggregate module bytes, and caps process-wide concurrency at 2 module compilations / 4 guest calls. Cancellation is only between calls.
 - Added Rust source tests and an XCFramework packaging script. **Not compiled or tested**. Cargo.lock is not generated; no transitive lock/license inventory; no XCFramework produced; Package.swift/Xcode target does not link the Rust library; no Swift bridge/dispatcher exists. This is a constrained interpreter prototype, not an executable MOD runtime in the app.
 
 ### Per-MOD isolation
