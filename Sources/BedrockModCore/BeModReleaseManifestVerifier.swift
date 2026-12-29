@@ -71,6 +71,7 @@ public enum BeModReleaseVerificationError: Error, Equatable, CustomStringConvert
     case invalidComponentID
     case invalidVersion(String)
     case invalidCompatibilityVersion(String)
+    case invalidMinecraftBuild(String)
     case invalidArtifact
     case sequenceRollback(minimum: UInt64, received: UInt64)
 
@@ -152,6 +153,15 @@ public enum BeModReleaseManifestVerifier {
         for version in [manifest.minimumHostVersion, manifest.maximumHostVersion, manifest.requiredAPIVersion].compactMap({ $0 }) {
             guard BeModVersion(version) != nil else {
                 throw BeModReleaseVerificationError.invalidCompatibilityVersion(version)
+            }
+        }
+        var minecraftBuilds = Set<String>()
+        for build in manifest.supportedMinecraftBuilds {
+            guard !build.isEmpty, build.utf8.count <= 64,
+                  build == build.trimmingCharacters(in: .whitespacesAndNewlines),
+                  build.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-" || $0 == "_") }),
+                  minecraftBuilds.insert(build).inserted else {
+                throw BeModReleaseVerificationError.invalidMinecraftBuild(build)
             }
         }
         guard manifest.artifact.url.scheme?.lowercased() == "https",
