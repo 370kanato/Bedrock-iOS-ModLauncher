@@ -233,3 +233,17 @@
 - Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
 - Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
 - Test source only; no test or compiler execution. Foundation freeze gates remain open.
+
+
+## Runtime and tooling progress (2026-12-29)
+
+- [x] Add bounded HTTPS signed-feed transport client and source-level endpoint/redirect tests.
+- [x] Add deny-by-default permission store, permission declaration validation, and coarse activation/import gates; tests added but not executed.
+- [x] Add first `bemod-package inspect|validate` CLI source target; not built or run.
+- [ ] Select and embed a maintained iOS-compatible WASM interpreter with explicit resource limits and host-import sandbox.
+- [ ] Connect every WASM host import to per-call capability and permission checks; add consent/revocation UI.
+- [ ] Implement verified Minecraft build adapter and at least one reversible, read-only game API.
+- [ ] Add persistent startup health marker, crash-loop detection, and automatic quarantine/rollback for runtime failures.
+- [ ] Complete SDK templates, stable ABI/API contract, package builder, and CLI build/package commands.
+- [ ] Verify Files folder visibility and add/move/delete/import/rollback on the actual installed iPhone.
+- No item above is a freeze gate pass until tests/build/device evidence is recorded. WASM execution, Game API, runtime health rollback, full SDK, and Files device verification remain open.
