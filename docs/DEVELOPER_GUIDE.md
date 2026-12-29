@@ -97,7 +97,7 @@ The command installs the archive into a private temporary directory using the sa
 
 ## Permission declarations (source foundation)
 
-Installable v2 package permission entries must use a known permission ID and include a non-empty reason. Unknown IDs are rejected. The host stores grants separately in an app-owned permission file and denies activation/import when a package requests permissions that have not been granted. The current UI does not yet provide a consent/revocation screen, and no WASM host-import call path exists yet; therefore this is not yet a complete runtime sandbox.
+Installable v2 package permission entries must use a known permission ID and include a non-empty reason. Unknown IDs are rejected. The host stores grants separately in an app-owned permission file and denies activation/import when a package requests permissions that have not been granted. The current source UI includes a permission review sheet, explicit consent, Settings grant inventory/revocation, and serialized revoke/deactivate. Incoming-folder automatic import cannot display the consent sheet; missing-grant archives remain in Incoming until selected through the Import picker. No WASM host-import call path or per-call enforcement exists, so this is not a runtime sandbox.
 
 ## Update feed client (transport foundation)
 
