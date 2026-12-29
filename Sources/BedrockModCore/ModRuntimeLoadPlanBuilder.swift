@@ -17,7 +17,7 @@ public enum ModRuntimeLoadPlanError: Error, Equatable, CustomStringConvertible {
         case .duplicateFrameworkPath(let path): return "Multiple MODs resolve to the same Framework path: \(path)"
         case .invalidEmbeddedFramework(let reason): return "Embedded MOD Framework failed validation: \(reason)"
         case .tooManyRuntimeMods: return "The runtime Bootstrap supports at most 32 distinct MOD Frameworks per game process"
-        case .permissionDenied(let id, let permissions): return "MOD \\(id) is missing permission grants: \\(permissions.joined(separator: ", "))"
+        case .permissionDenied(let id, let permissions): return "MOD \(id) is missing permission grants: \(permissions.joined(separator: ", "))"
         }
     }
 }
