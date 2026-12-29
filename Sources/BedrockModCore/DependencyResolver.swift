@@ -31,9 +31,10 @@ public enum ModDependencyResolver {
         enabledModIDs: [String],
         manifests: [String: ModManifest]
     ) throws -> [ModManifest] {
-        for (key, manifest) in manifests where key != manifest.id {
-            throw ModResolutionError.invalidManifestID(expected: key, actual: manifest.id)
-        }
+        // Validate the complete catalog before traversing it. This keeps malformed
+        // dependency/conflict declarations from being silently ignored merely because
+        // a particular MOD is not reachable from the enabled roots.
+        try ModManifestValidator.validateCatalog(manifests)
 
         var selected = Set<String>()
         var ordered: [ModManifest] = []
