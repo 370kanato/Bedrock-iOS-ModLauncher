@@ -1,0 +1,86 @@
+import XCTest
+import CryptoKit
+@testable import BedrockModCore
+
+final class BeModDataPackageInspectorTests: XCTestCase {
+    private func makePackage(
+        under base: URL,
+        payload: Data = Data("hello".utf8),
+        extraFile: Bool = false,
+        checksumOverride: String? = nil
+    ) throws -> URL {
+        let root = base.appendingPathComponent("Example.bedatapack", isDirectory: true)
+        let resource = root.appendingPathComponent("Resources/texts/en_US.lang")
+        try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try payload.write(to: resource)
+        if extraFile {
+            try Data("unlisted".utf8).write(to: root.appendingPathComponent("Resources/extra.txt"))
+        }
+        let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
+        let checksum = checksumOverride ?? digest
+        let manifest = """
+        {
+          "schemaVersion": 1,
+          "id": "org.example.language",
+          "name": "Example Language",
+          "version": "1.0.0",
+          "target": {
+            "platform": "ios",
+            "game": "minecraft-bedrock",
+            "minecraftVersions": ["1.26.71"]
+          },
+          "content": { "root": "Resources", "kind": "localization" },
+          "files": [
+            { "path": "Resources/texts/en_US.lang", "sha256": "\(checksum)", "size": \(payload.count) }
+          ]
+        }
+        """
+        try Data(manifest.utf8).write(to: root.appendingPathComponent("bedatapack.json"))
+        return root
+    }
+
+    func testInspectsValidDataPackageAndVerifiesDigest() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let result = try BeModDataPackageInspector.inspect(extractedPackageAt: package)
+        XCTAssertEqual(result.manifest.id, "org.example.language")
+        XCTAssertEqual(result.manifest.files.count, 1)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: result.resourceURL.path))
+    }
+
+    func testRejectsChecksumMismatch() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base, checksumOverride: String(repeating: "0", count: 64))
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .checksumMismatch("Resources/texts/en_US.lang"))
+        }
+    }
+
+    func testRejectsUnlistedPayloadFile() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base, extraFile: true)
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package))
+    }
+
+    func testRejectsManifestPathTraversal() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let manifestURL = package.appendingPathComponent("bedatapack.json")
+        let original = try String(contentsOf: manifestURL, encoding: .utf8)
+        try original.replacingOccurrences(of: "Resources/texts/en_US.lang", with: "Resources/../outside.lang")
+            .write(to: manifestURL, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package))
+    }
+}
