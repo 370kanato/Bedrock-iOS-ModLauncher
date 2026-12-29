@@ -395,15 +395,19 @@ static BIModResult bi_load_framework(BIModFrameworkURL frameworkURL, uint32_t *f
     typedef const BIModRegistration *(*BIModGetRegistrationFunction)(void);
     BIModGetRegistrationFunction get_registration = (BIModGetRegistrationFunction)symbol;
     const BIModRegistration *registration = get_registration();
-    if (registration == NULL || registration->struct_size < sizeof(BIModRegistration)) {
+    if (registration == NULL ||
+        registration->struct_size < offsetof(BIModRegistration, callbacks) +
+                                    sizeof(registration->callbacks)) {
         CFRelease(bundle);
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
 
     const BIModDescriptor *descriptor = &registration->descriptor;
     const BIModCallbacks *callbacks = &registration->callbacks;
-    if (descriptor->struct_size < sizeof(BIModDescriptor) ||
-        callbacks->struct_size < sizeof(BIModCallbacks) ||
+    if (descriptor->struct_size < offsetof(BIModDescriptor, display_name) +
+                                  sizeof(descriptor->display_name) ||
+        callbacks->struct_size < offsetof(BIModCallbacks, unload) +
+                                 sizeof(callbacks->unload) ||
         !bi_valid_string(descriptor->mod_id) ||
         !bi_valid_string(descriptor->version) ||
         !bi_valid_string(descriptor->display_name) ||
