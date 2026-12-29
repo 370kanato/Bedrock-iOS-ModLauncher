@@ -108,3 +108,12 @@ No update component is considered complete until its tests and device behavior a
 - Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
 - Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
 - Test source only; no test or compiler execution. Foundation freeze gates remain open.
+
+
+## Signed release-feed transport foundation (2026-12-29)
+
+- Added `BeModReleaseFeedClient`: HTTPS-only endpoint validation, credential/fragment rejection, 30-second request timeout, JSON Accept header, 2 MiB streaming response cap, final-response HTTPS/same-origin enforcement, and delegation to the existing Ed25519 signed-envelope verifier.
+- Preserves verifier diagnostics and cooperative cancellation rather than collapsing them into transport errors.
+- Added source-level tests for endpoint validation, cross-origin/downgrade/port redirect rejection, and the envelope byte cap. Tests are not executed.
+- Added the new feed client to the explicit manual BedrockModCore Framework source list.
+- Not complete: no production endpoint, trusted public-key provisioning/rotation, channel UI, scheduled checks, feed cache, update presentation, download-to-install integration, or device test. The UI now describes this as a transport foundation, not a connected updater.
