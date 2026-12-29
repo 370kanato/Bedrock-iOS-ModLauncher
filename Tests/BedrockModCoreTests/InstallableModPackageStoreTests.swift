@@ -36,6 +36,36 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertTrue(try store.installedPackages().isEmpty)
     }
 
+
+    func testRejectsUnknownInstallablePackagePermission() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.unknownpermission",
+          "name": "Unknown Permission",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" },
+          "permissions": [{ "id": "permission.root.access", "reason": "Not allowed" }]
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        let archive = base.appendingPathComponent("unknown-permission.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+        XCTAssertThrowsError(try InstallableModPackageStore(
+            rootURL: base.appendingPathComponent("Packages", isDirectory: true)
+        ).inspectArchive(at: archive)) { error in
+            XCTAssertEqual(error as? InstallableModPackageError, .unknownPermission("permission.root.access"))
+        }
+    }
+
     func testIgnoresMalformedPackageDirectories() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
