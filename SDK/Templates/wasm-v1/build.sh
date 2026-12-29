@@ -3,7 +3,9 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 OUT="$ROOT/dist"
-mkdir -p "$OUT"
+PACKAGE="$OUT/package"
+rm -rf "$PACKAGE"
+mkdir -p "$PACKAGE/Modules"
 
 if ! command -v clang >/dev/null 2>&1; then
   echo "clang with wasm32-unknown-unknown support is required" >&2
@@ -15,7 +17,10 @@ clang --target=wasm32-unknown-unknown -Oz -nostdlib \
   -Wl,--export=bemod_on_start \
   -Wl,--export=bemod_on_stop \
   -Wl,--strip-all \
-  "$ROOT/src/mod.c" -o "$OUT/mod.wasm"
+  "$ROOT/src/mod.c" -o "$PACKAGE/Modules/mod.wasm"
 
-echo "Created $OUT/mod.wasm"
-echo "This is a WASM module only; packaging/installation into Minecraft is not implemented yet."
+cp "$ROOT/mod.json" "$PACKAGE/mod.json"
+
+echo "Created package directory: $PACKAGE"
+echo "Edit mod.json and replace REPLACE_WITH_MINECRAFT_VERSION before packing."
+echo "Pack with: bemod-package pack \"$PACKAGE\" \"$OUT/hello.bemod\""
