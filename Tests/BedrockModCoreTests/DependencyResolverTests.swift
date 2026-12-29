@@ -103,6 +103,44 @@ final class DependencyResolverTests: XCTestCase {
         XCTAssertThrowsError(try ModManifestValidator.validate(manifest))
     }
 
+
+    func testOptionalDependencyPresentIsIncludedInDependencyOrder() throws {
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.2.0")
+        let mod = ModManifest(
+            id: "org.example.mod", name: "Mod", version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: "^1.0.0", optional: true)]
+        )
+        let result = try ModDependencyResolver.resolve(
+            enabledModIDs: [mod.id], manifests: [mod.id: mod, core.id: core]
+        )
+        XCTAssertEqual(result.map(\\.id), [core.id, mod.id])
+    }
+
+    func testMalformedUnselectedCatalogManifestIsRejected() {
+        let enabled = ModManifest(id: "org.example.enabled", name: "Enabled", version: "1.0.0")
+        let malformed = ModManifest(
+            id: "org.example.unselected", name: "Unselected", version: "01.0.0"
+        )
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(
+            enabledModIDs: [enabled.id],
+            manifests: [enabled.id: enabled, malformed.id: malformed]
+        ))
+    }
+
+    func testResolverOutputIsDeterministicAcrossRootInputOrder() throws {
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "1.0.0")
+        let alpha = ModManifest(id: "org.example.alpha", name: "Alpha", version: "1.0.0")
+        let beta = ModManifest(id: "org.example.beta", name: "Beta", version: "1.0.0")
+        let catalog = [core.id: core, alpha.id: alpha, beta.id: beta]
+        let first = try ModDependencyResolver.resolve(
+            enabledModIDs: [beta.id, alpha.id], manifests: catalog
+        )
+        let second = try ModDependencyResolver.resolve(
+            enabledModIDs: [alpha.id, beta.id], manifests: catalog
+        )
+        XCTAssertEqual(first.map(\\.id), second.map(\\.id))
+    }
+
     func testConflictIsRejected() {
         let a = ModManifest(id: "org.example.a", name: "A", version: "1.0.0", conflicts: ["org.example.b"])
         let b = ModManifest(id: "org.example.b", name: "B", version: "1.0.0")
