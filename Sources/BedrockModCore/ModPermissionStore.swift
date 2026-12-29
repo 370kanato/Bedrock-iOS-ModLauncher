@@ -28,6 +28,7 @@ public enum ModPermissionError: Error, Equatable, CustomStringConvertible {
     case unsafeStorePath
     case corruptStore
     case denied(modID: String, permissions: [String])
+    case unrequestedPermission(String)
 
     public var description: String {
         switch self {
@@ -37,6 +38,8 @@ public enum ModPermissionError: Error, Equatable, CustomStringConvertible {
         case .corruptStore: return "MOD permission store is malformed"
         case .denied(let id, let permissions):
             return "MOD \(id) is missing permission grants: \(permissions.joined(separator: ", "))"
+        case .unrequestedPermission(let permission):
+            return "MOD attempted to grant a permission it did not request: \(permission)"
         }
     }
 }
@@ -50,7 +53,7 @@ public final class ModPermissionStore {
     }
 
     private let fileURL: URL
-    private let lock = NSLock()
+    private static let processLock = NSLock()
 
     public init(fileURL: URL) {
         self.fileURL = fileURL.standardizedFileURL
@@ -105,6 +108,37 @@ public final class ModPermissionStore {
         let missing = Set(requestedPermissions).subtracting(granted).sorted()
         guard missing.isEmpty else {
             throw ModPermissionError.denied(modID: modID, permissions: missing)
+        }
+    }
+
+    /// Atomically applies explicit consent for a manifest's requested permissions.
+    /// Returns the previous grant set so callers can restore it if installation fails.
+    public func grantConsentedPermissions(
+        _ consentedPermissions: Set<String>,
+        for modID: String,
+        requiring requestedPermissions: Set<String>
+    ) throws -> Set<String> {
+        try validateModID(modID)
+        for permission in consentedPermissions.union(requestedPermissions) {
+            try validatePermission(permission)
+        }
+        let unrequested = consentedPermissions.subtracting(requestedPermissions)
+        guard unrequested.isEmpty else {
+            throw ModPermissionError.unrequestedPermission(unrequested.sorted().first ?? "")
+        }
+        return try withLock {
+            var grants = try loadUnlocked()
+            let previous = grants[modID] ?? []
+            let next = previous.union(consentedPermissions)
+            let missing = requestedPermissions.subtracting(next).sorted()
+            guard missing.isEmpty else {
+                throw ModPermissionError.denied(modID: modID, permissions: missing)
+            }
+            if next != previous {
+                grants[modID] = next
+                try saveUnlocked(grants)
+            }
+            return previous
         }
     }
 
@@ -211,8 +245,8 @@ public final class ModPermissionStore {
     }
 
     private func withLock<T>(_ body: () throws -> T) rethrows -> T {
-        lock.lock()
-        defer { lock.unlock() }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         return try body()
     }
 }
