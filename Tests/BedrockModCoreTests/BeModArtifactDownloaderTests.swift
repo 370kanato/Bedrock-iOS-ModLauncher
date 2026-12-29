@@ -62,6 +62,7 @@ final class BeModArtifactDownloaderTests: XCTestCase {
     }
     #endif
 
+    #if canImport(CryptoKit)
     func testRejectsCredentialBearingArtifactURLBeforeNetworkAccess() async throws {
         let artifact = BeModReleaseManifest.Artifact(
             url: URL(string: "https://user:password@example.org/mod.bemod")!,
@@ -81,5 +82,6 @@ final class BeModArtifactDownloaderTests: XCTestCase {
             XCTAssertEqual(error as? BeModArtifactDownloadError, .invalidArtifactURL)
         }
     }
+    #endif
 
 }
