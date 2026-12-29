@@ -18,7 +18,7 @@ Example.bedatapack
     └── config/
 ```
 
-The root manifest is validated against [bedatapack-v1.schema.json](../schemas/bedatapack-v1.schema.json). Every payload entry is explicitly listed with a lowercase SHA-256 digest and exact byte size. Unlisted files are rejected by the future inspector. The archive must not contain symlinks, path traversal, Mach-O, dylib, Framework, WASM, scripts, or other executable payloads.
+The root manifest is validated against [bedatapack-v1.schema.json](../schemas/bedatapack-v1.schema.json). Every payload entry is explicitly listed with a lowercase SHA-256 digest and exact byte size. The extracted-directory inspector rejects unlisted files. The archive must not contain symlinks, path traversal, Mach-O, dylib, Framework, WASM, scripts, or other executable payloads.
 
 ## Limits proposed for v1
 
@@ -29,6 +29,10 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 - Duplicate manifest paths and duplicate archive entries are rejected.
 - Installation is staged, hash-verified, then atomically committed; interrupted staging is recoverable.
 - No package is applied to a live world until a versioned, build-compatible resource adapter exists.
+
+## Current source implementation (2026-12-29)
+
+`BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions. It is an extracted-directory validator only; it does not safely extract ZIP archives, install or activate packages, apply assets to Minecraft, or verify game compatibility. Regression test source covers a valid package, digest mismatch, unlisted file, and traversal path. Tests have not been run.
 
 ## Required implementation gates
 
