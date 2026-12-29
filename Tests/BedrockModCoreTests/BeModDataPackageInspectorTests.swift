@@ -63,7 +63,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
 
         let package = try makePackage(
             under: base,
-            payload: Data("{}".utf8),
+            payload: Data("{\"format_version\":\"1.12.0\",\"minecraft:geometry\":[]}".utf8),
             contentKind: "resource",
             resourcePath: "Resources/models/entity.json"
         )
