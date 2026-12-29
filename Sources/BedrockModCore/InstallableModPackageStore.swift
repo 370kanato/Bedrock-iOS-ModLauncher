@@ -251,6 +251,24 @@ public final class InstallableModPackageStore {
         try createSafeDirectory(sharedRoot)
         try createSafeDirectory(rootURL)
         try createSafeDirectory(sharedRoot.appendingPathComponent("Incoming", isDirectory: true))
+        try removeAbandonedInstallDirectories()
+    }
+
+    /// A process termination can bypass the installer's defer cleanup. Remove only
+    /// private, direct-child staging names while holding the package filesystem lock.
+    private func removeAbandonedInstallDirectories() throws {
+        let children = try fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: []
+        )
+        for child in children {
+            let name = child.lastPathComponent
+            guard name.hasPrefix(".bemod-staging-") || name.hasPrefix(".incoming-") else { continue }
+            guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  values.isDirectory == true, values.isSymbolicLink != true else { continue }
+            try fileManager.removeItem(at: child)
+        }
     }
 
     private func createSafeDirectory(_ url: URL) throws {
