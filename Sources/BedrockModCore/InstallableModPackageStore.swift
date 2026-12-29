@@ -87,39 +87,53 @@ public final class InstallableModPackageStore {
         // Do not hold filesystemLock while importing: the coordinator acquires
         // its transaction lock before entering withExclusiveAccess.
         let incomingIssues = importIncomingArchivesBestEffort()
-        let packages = try withExclusiveAccess {
-            let ids = try fileManager.contentsOfDirectory(
-                at: rootURL,
-                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                options: [.skipsHiddenFiles]
-            )
-            var result: [InstalledModPackage] = []
-            for idDirectory in ids {
-                guard isSafeDirectory(idDirectory),
-                      let versions = try? fileManager.contentsOfDirectory(
-                        at: idDirectory,
-                        includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                        options: [.skipsHiddenFiles]
-                      ) else { continue }
-                for packageURL in versions where isSafeDirectory(packageURL) {
-                    guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
-                          idDirectory.lastPathComponent == inspected.manifest.id,
-                          packageURL.lastPathComponent == inspected.manifest.version else { continue }
-                    result.append(InstalledModPackage(
-                        manifest: inspected.manifest,
-                        packageURL: packageURL,
-                        payloadURL: inspected.payloadURL
-                    ))
-                }
-            }
-            return result.sorted {
-                if $0.manifest.id == $1.manifest.id {
-                    return $0.manifest.version < $1.manifest.version
-                }
-                return $0.manifest.id < $1.manifest.id
+        let packages = try withExclusiveAccess { try discoverInstalledPackagesUnlocked() }
+        return InstallableModPackageScanResult(packages: packages, incomingIssues: incomingIssues)
+    }
+
+    /// Returns current installed package identities without importing Incoming files.
+    /// The coordinator uses this while holding its transaction lock so activation
+    /// reconciliation cannot apply a stale package snapshot.
+    func installedPackageReferencesWithoutIncomingImport() throws -> Set<InstallableModPackageReference> {
+        try withExclusiveAccess {
+            try prepareRoot()
+            return Set(try discoverInstalledPackagesUnlocked().map {
+                InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
+            })
+        }
+    }
+
+    private func discoverInstalledPackagesUnlocked() throws -> [InstalledModPackage] {
+        let ids = try fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        var result: [InstalledModPackage] = []
+        for idDirectory in ids {
+            guard isSafeDirectory(idDirectory),
+                  let versions = try? fileManager.contentsOfDirectory(
+                    at: idDirectory,
+                    includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                    options: [.skipsHiddenFiles]
+                  ) else { continue }
+            for packageURL in versions where isSafeDirectory(packageURL) {
+                guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
+                      idDirectory.lastPathComponent == inspected.manifest.id,
+                      packageURL.lastPathComponent == inspected.manifest.version else { continue }
+                result.append(InstalledModPackage(
+                    manifest: inspected.manifest,
+                    packageURL: packageURL,
+                    payloadURL: inspected.payloadURL
+                ))
             }
         }
-        return InstallableModPackageScanResult(packages: packages, incomingIssues: incomingIssues)
+        return result.sorted {
+            if $0.manifest.id == $1.manifest.id {
+                return $0.manifest.version < $1.manifest.version
+            }
+            return $0.manifest.id < $1.manifest.id
+        }
     }
 
     /// Removes one exact package version after re-validating its manifest and path.
