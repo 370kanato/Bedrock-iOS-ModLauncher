@@ -182,7 +182,8 @@ private final class ModMenuOverlayController: NSObject {
                 )
                 // Discovery may import Incoming archives and update activation state,
                 // so read enablement only after discovery has completed.
-                let scan = try store.installedPackagesWithImportReport()\n                let packages = scan.packages
+                let scan = try store.installedPackagesWithImportReport()
+                let packages = scan.packages
                 let installedReferences = Set(packages.map {
                     InstallableModPackageReference(
                         modID: $0.manifest.id,
