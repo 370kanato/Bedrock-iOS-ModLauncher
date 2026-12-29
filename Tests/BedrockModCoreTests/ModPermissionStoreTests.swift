@@ -53,6 +53,49 @@ final class ModPermissionStoreTests: XCTestCase {
         XCTAssertEqual(grants["org.example.other"], [ModPermissionID.chatWrite])
     }
 
+    func testConsentGrantIsAtomicAndReturnsPreviousSet() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try store.setGrantedPermissions([ModPermissionID.modDataRead], for: "org.example.mod")
+
+        let previous = try store.grantConsentedPermissions(
+            [ModPermissionID.outboundNetwork],
+            for: "org.example.mod",
+            requiring: [ModPermissionID.modDataRead, ModPermissionID.outboundNetwork]
+        )
+
+        XCTAssertEqual(previous, Set([ModPermissionID.modDataRead]))
+        XCTAssertEqual(
+            try store.grantedPermissions(for: "org.example.mod"),
+            Set([ModPermissionID.modDataRead, ModPermissionID.outboundNetwork])
+        )
+    }
+
+    func testConsentGrantRejectsUnrequestedOrMissingPermissionsWithoutMutation() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try store.grant(ModPermissionID.chatWrite, to: "org.example.mod")
+
+        XCTAssertThrowsError(try store.grantConsentedPermissions(
+            [ModPermissionID.outboundNetwork],
+            for: "org.example.mod",
+            requiring: [ModPermissionID.modDataRead]
+        )) { error in
+            XCTAssertEqual(error as? ModPermissionError, .unrequestedPermission(ModPermissionID.outboundNetwork))
+        }
+        XCTAssertThrowsError(try store.grantConsentedPermissions(
+            [],
+            for: "org.example.mod",
+            requiring: [ModPermissionID.modDataRead]
+        )) { error in
+            XCTAssertEqual(error as? ModPermissionError, .denied(
+                modID: "org.example.mod",
+                permissions: [ModPermissionID.modDataRead]
+            ))
+        }
+        XCTAssertEqual(try store.grantedPermissions(for: "org.example.mod"), Set([ModPermissionID.chatWrite]))
+    }
+
     func testGrantSetCanBeReplacedAndClearedAtomically() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
