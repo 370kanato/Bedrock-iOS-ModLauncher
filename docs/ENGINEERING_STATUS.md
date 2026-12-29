@@ -255,3 +255,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added regression test source for replacement, clearing, persistence, and ensuring an unknown permission leaves the previous grant set unchanged.
 - This is a core primitive only. No consent/revocation UI has been connected, and it does not create per-host-call enforcement or sandbox native in-process MOD code.
 - Test source has not been executed. No compiler, test, CI, build, IPA, signing, installation, or device validation was performed.
+
+## Package permission consent and revocation UI (2026-12-29)
+
+- Connected the file-picker package import path to a validated archive preview. Before installation, the UI displays each requested permission ID and the manifest-provided reason; the user must explicitly choose “Allow and import” or cancel.
+- Consent is persisted with one atomic setGrantedPermissions replacement before the existing package coordinator checks the grant set. If installation fails, the previous grant set is restored; if restoration itself fails, the UI receives an explicit rollback-failure diagnostic.
+- Added a Settings list of stored grants and a revoke action. Revocation first removes every enabled package selection for that MOD ID, then removes the selected grant, so the next-launch selection is disabled before access is withdrawn.
+- Added allGrantedPermissions and source test coverage for reading the validated complete grant snapshot. Corrected ModMenuPresentation's package-load callback signature to match the tuple consumed by ModMenuView.
+- Incoming-folder automatic import still cannot display interactive consent: archives lacking grants remain in Incoming with an issue. The UI now directs users to choose the archive through Import to review permissions. A dedicated Incoming-item consent queue remains future work.
+- This is consent bookkeeping and coarse activation gating only. There is still no WASM runtime, per-host-call permission enforcement, or sandbox for embedded native in-process MODs. Revocation cannot interrupt already-running code; the package runtime is not available yet.
+- Static re-fetch inspection only: touched Swift files have balanced raw brace counts and the callback wiring was re-read. This is not Swift parsing, compilation, or test execution. No compiler, tests, CI/workflow, build, IPA, signing, installation, or device validation was performed. The pre-build/pre-test restriction remains active.
