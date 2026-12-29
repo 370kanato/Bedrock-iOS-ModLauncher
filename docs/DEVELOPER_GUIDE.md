@@ -83,21 +83,24 @@ The Mod Menu source includes file-picker import and removal. Import installs and
 Do not confuse desired next-launch selection with runtime-active status. The UI labels stored packages as STORED and states that execution is unavailable. For the full current state see [Engineering Status](ENGINEERING_STATUS.md).
 
 
-## Package validation CLI (source added; not yet built)
+## Package CLI (source added; not yet built)
 
-A first host-side package validation command is now defined:
+The host-side CLI now supports package validation and building:
 
 ```sh
 bemod-package inspect ./MyMod.bemod
 # validate is an alias for inspect
 bemod-package validate ./MyMod.bemod
+
+# build a validated package directory into a distributable archive
+bemod-package pack ./MyMod ./dist/MyMod.bemod
 ```
 
-The command installs the archive into a private temporary directory using the same package-store inspection/install pipeline, prints a JSON report for the validated manifest, then removes the temporary directory. It does not execute WASM, activate the package, access Minecraft, or sign an IPA. The executable target is `BeModPackageCLI`; it has not been compiled or run.
+The `inspect`/`validate` command validates an archive in a private temporary directory and prints a JSON report. The `pack` command validates an extracted package directory, creates a ZIP archive, then re-opens it through the same ZIP preflight and package inspector used at install before moving it to the requested `.bemod` output path. It refuses to overwrite existing output and cannot write the archive inside its source package. It does not execute WASM, activate the package, access Minecraft, or sign an IPA. The executable target is `BeModPackageCLI`; it has not been compiled or run.
 
 ## Permission declarations (source foundation)
 
-Installable v2 package permission entries must use a known permission ID and include a non-empty reason. Unknown IDs are rejected. The host stores grants separately in an app-owned permission file and denies activation/import when a package requests permissions that have not been granted. The current source UI includes a permission review sheet, explicit consent, Settings grant inventory/revocation, and serialized revoke/deactivate. Incoming-folder automatic import cannot display the consent sheet; missing-grant archives remain in Incoming until selected through the Import picker. No WASM host-import call path or per-call enforcement exists, so this is not a runtime sandbox.
+Installable v2 package permission entries must use a known permission ID and include a non-empty reason. Unknown IDs are rejected. The host stores grants separately in an app-owned permission file and denies activation/import when a package requests permissions that have not been granted. The current source UI includes a permission review sheet, explicit consent, Settings grant inventory/revocation, and serialized revoke/deactivate. Incoming-folder automatic import cannot display the consent sheet; all permission-bearing archives remain in Incoming until selected through the Import picker, regardless of previously stored grants. No WASM host-import call path or per-call enforcement exists, so this is not a runtime sandbox.
 
 ## Update feed client (transport foundation)
 
