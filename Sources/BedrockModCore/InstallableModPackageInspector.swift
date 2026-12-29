@@ -79,6 +79,7 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
     case invalidWasmHeader
     case nativeCodeNotAllowed(String)
     case unknownPermission(String)
+    case unexpectedPackageEntry(String)
 
     public var description: String {
         switch self {
@@ -150,6 +151,7 @@ public enum InstallableModPackageInspector {
             throw InstallableModPackageError.malformedManifest
         }
         try validate(manifest)
+        try validatePackageTree(at: root, manifest: manifest)
 
         let payloadURL = try ModPackagePath.resolve(manifest.runtime.entry, under: root)
         var payloadIsDirectory: ObjCBool = false
@@ -182,8 +184,96 @@ public enum InstallableModPackageInspector {
             }
         }
 
-        try rejectNativePayloads(under: root)
+        try rejectNativePayloads(
+            under: root,
+            allowingWasmAt: manifest.runtime.kind == .wasm ? manifest.runtime.entry : nil
+        )
         return InstallableModPackageInspection(manifest: manifest, payloadURL: payloadURL)
+    }
+
+    /// Enforces an exact package layout. WASM packages contain only the declared
+    /// module; resource packages contain only mod.json and data under Resources.
+    private static func validatePackageTree(
+        at root: URL,
+        manifest: InstallableModManifest
+    ) throws {
+        let expectedRootEntries: Set<String> = [
+            "mod.json",
+            manifest.runtime.kind == .wasm ? "Modules" : "Resources"
+        ]
+        let rootEntries = try FileManager.default.contentsOfDirectory(atPath: root.path)
+        for entry in rootEntries where !expectedRootEntries.contains(entry) {
+            throw InstallableModPackageError.unexpectedPackageEntry(entry)
+        }
+
+        var files = Set<String>()
+        var directories = Set<String>()
+        try enumeratePackageTree(
+            at: root,
+            relativeTo: root,
+            files: &files,
+            directories: &directories
+        )
+        guard files.contains("mod.json") else {
+            throw InstallableModPackageError.missingManifest
+        }
+
+        switch manifest.runtime.kind {
+        case .wasm:
+            let expectedFiles: Set<String> = ["mod.json", manifest.runtime.entry]
+            guard files == expectedFiles else {
+                throw InstallableModPackageError.unexpectedPackageEntry(
+                    files.subtracting(expectedFiles).sorted().first ??
+                    expectedFiles.subtracting(files).sorted().first ?? "package file set"
+                )
+            }
+            let components = manifest.runtime.entry.split(separator: "/")
+            let expectedDirectories = Set((1..<components.count).map {
+                components.prefix($0).joined(separator: "/")
+            })
+            guard directories == expectedDirectories else {
+                throw InstallableModPackageError.unexpectedPackageEntry(
+                    directories.subtracting(expectedDirectories).sorted().first ??
+                    expectedDirectories.subtracting(directories).sorted().first ?? "package directory set"
+                )
+            }
+        case .resources:
+            guard directories.contains("Resources"),
+                  files.allSatisfy({ $0 == "mod.json" || $0.hasPrefix("Resources/") }),
+                  directories.allSatisfy({ $0 == "Resources" || $0.hasPrefix("Resources/") }) else {
+                throw InstallableModPackageError.unexpectedPackageEntry(
+                    files.first(where: { $0 != "mod.json" && !$0.hasPrefix("Resources/") }) ?? "Resources"
+                )
+            }
+        }
+    }
+
+    private static func enumeratePackageTree(
+        at directory: URL,
+        relativeTo root: URL,
+        files: inout Set<String>,
+        directories: inout Set<String>
+    ) throws {
+        let children = try FileManager.default.contentsOfDirectory(
+            at: directory,
+            includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
+            options: []
+        )
+        for child in children {
+            let values = try child.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
+            let relative = String(child.path.dropFirst(root.path.count + 1))
+            guard values.isSymbolicLink != true else {
+                throw InstallableModPackageError.symbolicLinkNotAllowed(relative)
+            }
+            if values.isDirectory == true {
+                directories.insert(relative)
+                try enumeratePackageTree(at: child, relativeTo: root, files: &files, directories: &directories)
+            } else if values.isRegularFile == true {
+                files.insert(relative)
+            } else {
+                throw InstallableModPackageError.payloadNotRegularFile(relative)
+            }
+        }
     }
 
     private static func hasOnlyKeys(_ object: [String: Any], allowed: Set<String>) -> Bool {
@@ -277,7 +367,16 @@ public enum InstallableModPackageInspector {
         }
     }
 
-    private static func rejectNativePayloads(under root: URL) throws {
+    private static func rejectNativePayloads(
+        under root: URL,
+        allowingWasmAt allowedWasmPath: String?
+    ) throws {
+        let blockedExtensions: Set<String> = [
+            "framework", "dylib", "so", "appex", "dll", "exe", "com", "scr",
+            "js", "mjs", "cjs", "ts", "py", "pyc", "rb", "pl", "php", "lua",
+            "jar", "class", "sh", "bash", "zsh", "command", "bat", "cmd",
+            "ps1", "psm1", "vbs", "hta", "html", "svg", "o", "a", "apk", "ipa"
+        ]
         guard let enumerator = FileManager.default.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
@@ -285,9 +384,10 @@ public enum InstallableModPackageInspector {
         ) else { throw InstallableModPackageError.malformedManifest }
         for case let fileURL as URL in enumerator {
             try rejectSymlink(fileURL)
+            let relativePath = String(fileURL.path.dropFirst(root.path.count + 1))
             let ext = fileURL.pathExtension.lowercased()
-            if ["framework", "dylib", "so", "appex"].contains(ext) {
-                throw InstallableModPackageError.nativeCodeNotAllowed(fileURL.path)
+            if blockedExtensions.contains(ext) || (ext == "wasm" && relativePath != allowedWasmPath) {
+                throw InstallableModPackageError.nativeCodeNotAllowed(relativePath)
             }
             let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey])
             guard values.isRegularFile == true else { continue }
@@ -295,16 +395,18 @@ public enum InstallableModPackageInspector {
             let prefix = Array(handle.readData(ofLength: 4))
             handle.closeFile()
             let isMachO = [
-                [0xFE, 0xED, 0xFA, 0xCE], // 32-bit Mach-O
-                [0xCE, 0xFA, 0xED, 0xFE], // swapped 32-bit Mach-O
-                [0xCF, 0xFA, 0xED, 0xFE], // 64-bit Mach-O
-                [0xFE, 0xED, 0xFA, 0xCF], // swapped 64-bit Mach-O
-                [0xCA, 0xFE, 0xBA, 0xBE], // fat Mach-O
-                [0xBE, 0xBA, 0xFE, 0xCA], // swapped fat Mach-O
-                [0xCA, 0xFE, 0xBA, 0xBF], // fat 64-bit Mach-O
-                [0xBF, 0xBA, 0xFE, 0xCA]  // swapped fat 64-bit Mach-O
+                [0xFE, 0xED, 0xFA, 0xCE], [0xCE, 0xFA, 0xED, 0xFE],
+                [0xCF, 0xFA, 0xED, 0xFE], [0xFE, 0xED, 0xFA, 0xCF],
+                [0xCA, 0xFE, 0xBA, 0xBE], [0xBE, 0xBA, 0xFE, 0xCA],
+                [0xCA, 0xFE, 0xBA, 0xBF], [0xBF, 0xBA, 0xFE, 0xCA]
             ].contains(prefix)
-            if isMachO { throw InstallableModPackageError.nativeCodeNotAllowed(fileURL.path) }
+            let isELF = prefix == [0x7F, 0x45, 0x4C, 0x46]
+            let isWindowsExecutable = prefix.count >= 2 && prefix[0] == 0x4D && prefix[1] == 0x5A
+            let isScript = prefix.starts(with: [0x23, 0x21])
+            let isWasm = prefix == [0x00, 0x61, 0x73, 0x6D] && relativePath != allowedWasmPath
+            if isMachO || isELF || isWindowsExecutable || isScript || isWasm {
+                throw InstallableModPackageError.nativeCodeNotAllowed(relativePath)
+            }
         }
     }
 }
