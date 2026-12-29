@@ -222,7 +222,11 @@ public struct ModMenuView: View {
         }
         .padding(.horizontal, 7)
         .frame(width: 88)
+        #if os(iOS)
         .background(Color(.secondarySystemBackground))
+        #else
+        .background(Color.secondary.opacity(0.08))
+        #endif
     }
 
     private var modsContent: some View {
@@ -336,24 +340,24 @@ public struct ModMenuView: View {
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Runtime and compatibility") {
-                LabeledContent("WASM runtime", value: "Not available")
-                LabeledContent("Minecraft Game API", value: "Draft / not available")
-                LabeledContent("External package execution", value: "Not available")
+                settingsValueRow("WASM runtime", value: "Not available")
+                settingsValueRow("Minecraft Game API", value: "Draft / not available")
+                settingsValueRow("External package execution", value: "Not available")
             }
             Section("Diagnostics") {
-                LabeledContent("Native MODs", value: String(snapshot.entries.count))
-                LabeledContent("Stored packages", value: String(installedPackages.count))
+                settingsValueRow("Native MODs", value: String(snapshot.entries.count))
+                settingsValueRow("Stored packages", value: String(installedPackages.count))
                 if showAdvancedDiagnostics {
-                    LabeledContent("Active", value: String(snapshot.activeCount))
-                    LabeledContent("Failed", value: String(snapshot.failedCount))
+                    settingsValueRow("Active", value: String(snapshot.activeCount))
+                    settingsValueRow("Failed", value: String(snapshot.failedCount))
                     Text("Stored package files are validated but are not proof of runtime execution.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
             Section("About") {
-                LabeledContent("BeMod", value: "iOS Mod Platform")
-                LabeledContent("Package format", value: ".bemod")
-                LabeledContent("Data package format", value: ".bedatapack · planned")
+                settingsValueRow("BeMod", value: "iOS Mod Platform")
+                settingsValueRow("Package format", value: ".bemod")
+                settingsValueRow("Data package format", value: ".bedatapack · planned")
             }
         }
         #if os(iOS)
@@ -362,6 +366,14 @@ public struct ModMenuView: View {
         .listStyle(.automatic)
         #endif
         .navigationTitle("Settings")
+    }
+
+    private func settingsValueRow(_ title: String, value: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title)
+            Spacer(minLength: 8)
+            Text(value).foregroundColor(.secondary).multilineTextAlignment(.trailing)
+        }
     }
 
     private var packageDirectoryDescription: String {
