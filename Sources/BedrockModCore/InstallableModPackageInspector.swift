@@ -78,6 +78,7 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
     case symbolicLinkNotAllowed(String)
     case invalidWasmHeader
     case nativeCodeNotAllowed(String)
+    case unknownPermission(String)
 
     public var description: String {
         switch self {
@@ -238,8 +239,10 @@ public enum InstallableModPackageInspector {
         }
         var permissionIDs = Set<String>()
         for permission in manifest.permissions {
-            guard !permission.id.isEmpty, permission.id.utf8.count <= 128,
-                  !permission.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+            guard ModPermissionID.all.contains(permission.id) else {
+                throw InstallableModPackageError.unknownPermission(permission.id)
+            }
+            guard !permission.reason.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   permission.reason.utf8.count <= 512,
                   permissionIDs.insert(permission.id).inserted else {
                 throw InstallableModPackageError.invalidRuntime
