@@ -125,3 +125,16 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Static review found that a Files/app-foreground rescan request could be dropped if another package scan was already in flight: the second call returned at the in-flight guard after resetting the cached-load flag.
 - Added a deferred rescan-request flag. A rescan requested during an active scan is now queued and starts after the current scan completes, provided no package operation is still working.
 - This is a source-level sequencing fix only. No concurrency test, compiler validation, build, CI, IPA, signing, install, or device check was run.
+
+
+## Pre-build source audit continuation (2026-12-29)
+
+- Incoming import diagnostics now use structured per-file issues and display the first 20 entries to avoid an unbounded SwiftUI list. The UI states when more than 20 issues exist.
+- Package/archive validation errors now conform to `LocalizedError` and expose their existing human-readable descriptions through `localizedDescription`, so the Incoming diagnostics can show meaningful reasons instead of generic NSError text.
+- Fixed a source-generation formatting defect found during static re-fetch: a literal escaped newline had entered the ModMenu state declaration. It was replaced with a real source newline and all reviewed touched files were re-fetched; no literal backslash-n sequences remain in those files.
+- Coalesced a queued foreground rescan with the post-import/post-removal scan so the same requested refresh does not trigger a redundant second scan.
+- Crash-interruption review: the package store's install path uses private `.incoming-UUID` and `.bemod-staging-UUID` directories. A process termination bypasses `defer` cleanup, so discovery now removes only direct-child directories with those reserved prefixes while holding the package filesystem lock. Unrelated hidden directories and symlink/non-directory entries are not removed.
+- Added a regression test source for abandoned private staging-directory cleanup, alongside the Incoming invalid-archive report/preservation assertion. These tests remain unexecuted.
+- Static source review confirmed the workflow's manual iOS ModMenu compile list includes the package archive preflight, ZIP central-directory preflight, installer, and store archive extension source files. This is a source-list inspection only, not a build result.
+- Current implementation branch head at this documentation update: `bd6b97ba6fbde7cbaa0645943252102ac161511e` (75 commits ahead, 0 behind the recorded base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`).
+- No compiler, tests, workflow, CI, framework build, IPA packaging/signing, installation, or device validation was performed. Build/test authorization remains withheld; this branch is still pre-build.
