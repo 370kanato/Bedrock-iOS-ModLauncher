@@ -315,3 +315,11 @@
 - [x] Add source regression cases for successful import, invalid-file retention, and duplicate preservation.
 - [ ] Execute the tests and verify Files-provider behavior only after explicit user authorization.
 - Incoming integration is source-only; no test, compiler, CI, IPA, signing, install, or device validation was run. Data packages remain stored only and are not applied to Minecraft.
+
+
+## Conditional build authorization update (2026-12-29)
+
+- ユーザーは「問題をすべて解決した後ならビルドしてよい」と条件付きで承認済み。これは未解決ブロッカーが残る現時点でのビルド・テスト・Actions実行を許可するものではない。
+- `.bedatapack` Incoming自動取込はソース実装済み。resource/content-kind path-extension allowlistも追加した。いずれもテスト未実行・実機未確認。
+- `.bedatapack` のMinecraft適用、WASM実行エンジン、実ゲームAPI/Game Adapter、Updater trust-root/health loop、SDK/package builder等は未解決。Gate 0〜7を完了扱いにしない。
+- 条件を満たすまで、コンパイラ、テスト、Cargo build、GitHub Actions、Framework/IPA、署名、インストール、実機検証を実行しない。
