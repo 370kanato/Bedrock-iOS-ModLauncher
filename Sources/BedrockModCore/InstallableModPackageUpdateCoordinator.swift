@@ -295,7 +295,8 @@ public enum InstallableModPackageUpdateCoordinator {
         modID: String,
         version: String,
         packageStore: InstallableModPackageStore,
-        activationStore: InstallableModPackageActivationStore
+        activationStore: InstallableModPackageActivationStore,
+        permissionStore: ModPermissionStore? = nil
     ) throws {
         transactionLock.lock()
         defer { transactionLock.unlock() }
@@ -306,6 +307,12 @@ public enum InstallableModPackageUpdateCoordinator {
             _ = try activationStore.setEnabled(false, modID: modID, version: version)
             if try packageStore.containsInstalledPackage(modID: modID, version: version) {
                 try packageStore.remove(modID: modID, version: version)
+            }
+            if let permissionStore {
+                let remaining = try packageStore.installedPackageReferencesWithoutIncomingImport()
+                if !remaining.contains(where: { $0.modID == modID }) {
+                    try permissionStore.setGrantedPermissions([], for: modID)
+                }
             }
         }
     }
