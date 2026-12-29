@@ -14,6 +14,7 @@ public enum ModMenuPresentation {
         onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
+        packageRecoveryError: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) -> UIViewController {
@@ -27,6 +28,7 @@ public enum ModMenuPresentation {
                 onImportPackage: onImportPackage,
                 onRemovePackage: onRemovePackage,
                 configurationError: configurationError,
+                packageRecoveryError: packageRecoveryError,
                 requiredDependencyIDs: requiredDependencyIDs,
                 onClose: onClose
             )
