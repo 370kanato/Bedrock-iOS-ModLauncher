@@ -4,6 +4,23 @@ import Foundation
 /// The package store may live in the app's Files-visible Documents directory;
 /// SwiftPM clients can link ZIPFoundation and use this installation API.
 public extension InstallableModPackageStore {
+    /// Reads and validates an archive's manifest without adding it to the package store.
+    /// A temporary extraction is used so the exact same ZIP and package inspection
+    /// pipeline protects both transaction planning and installation.
+    func inspectArchive( at archiveURL: URL) throws -> InstallableModManifest {
+        let parent = fileManager.temporaryDirectory.appendingPathComponent(
+            ".bemod-preview-\\(UUID().uuidString)", isDirectory: true
+        )
+        try fileManager.createDirectory(at: parent, withIntermediateDirectories: false)
+        defer { try? fileManager.removeItem(at: parent) }
+        let destination = parent.appendingPathComponent("package", isDirectory: true)
+        return try InstallableModArchiveInstaller.install(
+            archiveAt: archiveURL,
+            to: destination,
+            fileManager: fileManager
+        ).manifest
+    }
+
     @discardableResult
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
         let fm = fileManager
