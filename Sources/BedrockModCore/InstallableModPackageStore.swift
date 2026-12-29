@@ -259,14 +259,18 @@ public final class InstallableModPackageStore {
     private func removeAbandonedInstallDirectories() throws {
         let children = try fileManager.contentsOfDirectory(
             at: rootURL,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey],
             options: []
         )
+        let staleBefore = Date().addingTimeInterval(-24 * 60 * 60)
         for child in children {
             let name = child.lastPathComponent
             guard name.hasPrefix(".bemod-staging-") || name.hasPrefix(".incoming-") else { continue }
-            guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                  values.isDirectory == true, values.isSymbolicLink != true else { continue }
+            guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]),
+                  values.isDirectory == true,
+                  values.isSymbolicLink != true,
+                  let modifiedAt = values.contentModificationDate,
+                  modifiedAt < staleBefore else { continue }
             try fileManager.removeItem(at: child)
         }
     }
