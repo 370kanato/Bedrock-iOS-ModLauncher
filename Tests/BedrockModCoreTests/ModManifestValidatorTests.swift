@@ -33,4 +33,33 @@ final class ModManifestValidatorTests: XCTestCase {
             XCTAssertEqual(error as? ModManifestValidationError, .invalidVersion("1.0.0\n"))
         }
     }
+
+    func testAcceptsKnownRequestedPermissionsWithoutGrantingThem() throws {
+        let manifest = ModManifest(
+            id: "org.example.network",
+            name: "Network",
+            version: "1.0.0",
+            requestedPermissions: [ModPermissionID.outboundNetwork]
+        )
+        XCTAssertNoThrow(try ModManifestValidator.validate(manifest))
+    }
+
+    func testRejectsUnknownAndDuplicateRequestedPermissions() {
+        let unknown = ModManifest(
+            id: "org.example.network", name: "Network", version: "1.0.0",
+            requestedPermissions: ["permission.root.access"]
+        )
+        XCTAssertThrowsError(try ModManifestValidator.validate(unknown)) { error in
+            XCTAssertEqual(error as? ModManifestValidationError, .unknownPermission("permission.root.access"))
+        }
+
+        let duplicate = ModManifest(
+            id: "org.example.network", name: "Network", version: "1.0.0",
+            requestedPermissions: [ModPermissionID.outboundNetwork, ModPermissionID.outboundNetwork]
+        )
+        XCTAssertThrowsError(try ModManifestValidator.validate(duplicate)) { error in
+            XCTAssertEqual(error as? ModManifestValidationError, .duplicatePermission(ModPermissionID.outboundNetwork))
+        }
+    }
+
 }
