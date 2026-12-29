@@ -25,7 +25,7 @@ public enum InstallableModPackageUpdateCoordinator {
         archiveAt archiveURL: URL,
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
-        journalStore: InstallableModPackageUpdateJournalStore? = nil
+        journalStore: InstallableModPackageUpdateJournalStore
     ) throws -> InstallableModPackageUpdateResult {
         transactionLock.lock()
         defer { transactionLock.unlock() }
@@ -40,28 +40,26 @@ public enum InstallableModPackageUpdateCoordinator {
         let next = previous.filter { $0.modID != installed.modID } + [installed]
         let transactionID = UUID()
 
-        if let journalStore {
-            do {
-                try journalStore.begin(.init(
-                    transactionID: transactionID,
-                    installedPackage: installed,
-                    previousEnabledPackages: previous
-                ))
-            } catch {
-                try? packageStore.remove(modID: installed.modID, version: installed.version)
-                throw error
-            }
+        do {
+            try journalStore.begin(.init(
+                transactionID: transactionID,
+                installedPackage: installed,
+                previousEnabledPackages: previous
+            ))
+        } catch {
+            try? packageStore.remove(modID: installed.modID, version: installed.version)
+            throw error
         }
 
         do {
             _ = try activationStore.replaceEnabledPackages(next)
-            try journalStore?.markCommitted(transactionID: transactionID)
+            try journalStore.markCommitted(transactionID: transactionID)
         } catch {
             let activationError = error
             do {
                 _ = try activationStore.replaceEnabledPackages(previous)
                 try packageStore.remove(modID: installed.modID, version: installed.version)
-                try journalStore?.clear()
+                try journalStore.clear()
             } catch {
                 // Keep a pending journal and the package if rollback itself cannot finish.
                 throw error
@@ -71,7 +69,7 @@ public enum InstallableModPackageUpdateCoordinator {
 
         // A committed journal left behind by a failed unlink is safe: startup recovery
         // recognizes the committed phase and only clears the journal.
-        try? journalStore?.clear()
+        try? journalStore.clear()
         return InstallableModPackageUpdateResult(
             installed: installed,
             previousEnabledPackages: previousForMod,
