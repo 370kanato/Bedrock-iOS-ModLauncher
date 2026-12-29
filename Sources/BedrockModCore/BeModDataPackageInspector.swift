@@ -238,13 +238,21 @@ public enum BeModDataPackageInspector {
                 throw BeModDataPackageError.invalidFilePath(path)
             }
         }
-        // A declared file must never also be used as a directory by another path.
+        // A declared file must never also be used as a directory by another
+        // path. Compare canonical/case-folded ancestors too, not just exact
+        // strings, so case-insensitive filesystems cannot hide a collision.
+        var directoryByFoldedPath: [String: String] = [:]
         for path in exact {
             let components = path.split(separator: "/")
             if components.count > 2 {
                 for index in 2..<components.count {
                     let ancestor = components.prefix(index).joined(separator: "/")
-                    guard !exact.contains(ancestor) else {
+                    let foldedAncestor = collisionKey(ancestor)
+                    if let previous = directoryByFoldedPath[foldedAncestor], previous != ancestor {
+                        throw BeModDataPackageError.pathCollision(ancestor)
+                    }
+                    directoryByFoldedPath[foldedAncestor] = ancestor
+                    guard !exact.contains(ancestor), !folded.contains(foldedAncestor) else {
                         throw BeModDataPackageError.pathCollision(ancestor)
                     }
                 }
