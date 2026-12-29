@@ -94,13 +94,12 @@ public enum BeModPackageBuilder {
             throw BeModPackageBuilderError.verificationFailed
         }
 
+        try fileManager.moveItem(at: stagingArchive, to: output)
         do {
-            try fileManager.moveItem(at: stagingArchive, to: output)
             try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: output.path)
         } catch {
-            if fileManager.fileExists(atPath: output.path) {
-                try? fileManager.removeItem(at: output)
-            }
+            // Remove only the file this invocation successfully moved into place.
+            try? fileManager.removeItem(at: output)
             throw error
         }
         return sourceInspection.manifest
