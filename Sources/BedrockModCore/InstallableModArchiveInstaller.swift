@@ -33,6 +33,10 @@ public enum InstallableModArchiveInstaller {
               parentIsDirectory.boolValue else {
             throw InstallableModArchiveInstallError.destinationMustBeDirectory
         }
+        let parentValues = try parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
+            throw InstallableModArchiveInstallError.destinationMustBeDirectory
+        }
         guard !fileManager.fileExists(atPath: destination.path) else {
             throw InstallableModArchiveInstallError.destinationAlreadyExists
         }
