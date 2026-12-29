@@ -219,6 +219,16 @@ private final class ModMenuOverlayController: NSObject {
             }
             onRemovePackage = { package in
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                // Clear desired enablement before deleting files. If deletion fails,
+                // the package remains installed but safely disabled.
+                _ = try activationStore.setEnabled(
+                    false, modID: package.modID, version: package.version
+                )
                 try store.remove(modID: package.modID, version: package.version)
             }
         } else {
