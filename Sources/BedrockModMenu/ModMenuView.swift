@@ -26,28 +26,30 @@ public struct ModMenuEntry: Identifiable, Equatable, Sendable {
 }
 
 public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
-    public var id: String { "\(modID)@\(version)" }
+    public var id: String { "\(isDataPackage ? "data" : "mod"):\(modID)@\(version)" }
     public let modID: String
     public let displayName: String
     public let version: String
     public let runtimeKind: String
     public let enabledForNextLaunch: Bool
+    public let isDataPackage: Bool
 
     public init(
         modID: String,
         displayName: String,
         version: String,
         runtimeKind: String,
-        enabledForNextLaunch: Bool = false
+        enabledForNextLaunch: Bool = false,
+        isDataPackage: Bool = false
     ) {
         self.modID = modID
         self.displayName = displayName
         self.version = version
         self.runtimeKind = runtimeKind
         self.enabledForNextLaunch = enabledForNextLaunch
+        self.isDataPackage = isDataPackage
     }
 }
-
 public struct InstallableModPermissionPrompt: Identifiable, Equatable, Sendable {
     public var id: String { "\(modID)@\(version)" }
     public struct RequestedPermission: Identifiable, Equatable, Sendable {
