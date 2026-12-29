@@ -57,23 +57,29 @@ public enum InstallableModPackageUpdateCoordinator {
         let installedPackage: InstalledModPackage
         do {
             installedPackage = try packageStore.install(archiveAt: archiveURL)
-            guard installedPackage.manifest.id == installed.modID,
-                  installedPackage.manifest.version == installed.version else {
-                throw InstallableModPackageStoreError.invalidPackageDirectory
-            }
         } catch {
-            let installationError = error
-            // If cleanup fails, leave the pending journal for startup recovery.
+            // The store's installer owns and cleans its private staging directory.
+            // Never infer ownership from "package now exists": another installer may
+            // have created that exact version after the preflight check.
+            try journalStore.clear()
+            throw error
+        }
+
+        guard installedPackage.manifest.id == installed.modID,
+              installedPackage.manifest.version == installed.version else {
+            // Installation returned successfully, so this exact returned package is
+            // owned by this transaction even if the source archive changed after preview.
             do {
-                if !packageExistedBeforeTransaction,
-                   try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version) {
-                    try packageStore.remove(modID: installed.modID, version: installed.version)
-                }
+                try packageStore.remove(
+                    modID: installedPackage.manifest.id,
+                    version: installedPackage.manifest.version
+                )
                 try journalStore.clear()
             } catch {
+                // Keep the pending journal if cleanup cannot complete.
                 throw error
             }
-            throw installationError
+            throw InstallableModPackageStoreError.invalidPackageDirectory
         }
 
         do {
