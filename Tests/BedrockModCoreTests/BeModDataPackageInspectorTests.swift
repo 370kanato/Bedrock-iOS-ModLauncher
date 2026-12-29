@@ -56,6 +56,21 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: result.resourceURL.path))
     }
 
+    func testInspectsValidNestedResourceDirectory() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(
+            under: base,
+            payload: Data("{}".utf8),
+            contentKind: "resource",
+            resourcePath: "Resources/models/entity.json"
+        )
+        let result = try BeModDataPackageInspector.inspect(extractedPackageAt: package)
+        XCTAssertEqual(result.manifest.files.first?.path, "Resources/models/entity.json")
+    }
+
     func testRejectsChecksumMismatch() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
