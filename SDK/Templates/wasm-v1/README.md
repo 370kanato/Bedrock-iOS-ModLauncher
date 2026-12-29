@@ -9,7 +9,7 @@ This is a source project for the initial BeMod Wasmi ABI v1 prototype.
 
 ## Build
 
-Run `./build.sh`. The output is written to `dist/mod.wasm`.
+Run `sh build.sh`. The output is written to `dist/mod.wasm`.
 
 The module intentionally imports nothing. It exports only
 `bemod_on_start` and `bemod_on_stop`, each with signature `() -> ()`. This template is not yet a directly
