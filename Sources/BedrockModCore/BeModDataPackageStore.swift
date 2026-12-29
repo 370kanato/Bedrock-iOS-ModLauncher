@@ -162,17 +162,47 @@ public final class BeModDataPackageStore {
     }
 
     private func prepareRoot() throws {
-        let parent = rootURL.deletingLastPathComponent()
-        guard isSafeDirectory(parent) else {
+        // Create managed directories one level at a time so an existing symlink
+        // cannot redirect writes outside the app's Documents container.
+        let sharedRoot = rootURL.deletingLastPathComponent()
+        let containerParent = sharedRoot.deletingLastPathComponent()
+        guard isSafeDirectory(containerParent) else {
             throw BeModDataPackageStoreError.unsafeStoreDirectory
         }
-        if fileManager.fileExists(atPath: rootURL.path) {
-            guard isSafeDirectory(rootURL) else {
-                throw BeModDataPackageStoreError.unsafeStoreDirectory
+        try createSafeDirectory(sharedRoot)
+        try createSafeDirectory(rootURL)
+        try removeAbandonedInstallDirectories()
+    }
+
+    private func removeAbandonedInstallDirectories() throws {
+        let staleBefore = Date().addingTimeInterval(-24 * 60 * 60)
+        let idDirectories = try fileManager.contentsOfDirectory(
+            at: rootURL,
+            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        )
+        for idDirectory in idDirectories where isSafeDirectory(idDirectory) {
+            let children = try fileManager.contentsOfDirectory(
+                at: idDirectory,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey],
+                options: []
+            )
+            for child in children where child.lastPathComponent.hasPrefix(".bedatapack-install-") {
+                guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey, .contentModificationDateKey]),
+                      values.isDirectory == true, values.isSymbolicLink != true,
+                      let modifiedAt = values.contentModificationDate, modifiedAt < staleBefore else { continue }
+                try fileManager.removeItem(at: child)
             }
-        } else {
-            try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: false,
+        }
+    }
+
+    private func createSafeDirectory(_ url: URL) throws {
+        if !fileManager.fileExists(atPath: url.path) {
+            try fileManager.createDirectory(at: url, withIntermediateDirectories: false,
                                             attributes: [.posixPermissions: 0o700])
+        }
+        guard isSafeDirectory(url) else {
+            throw BeModDataPackageStoreError.unsafeStoreDirectory
         }
     }
 
