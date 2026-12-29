@@ -1,7 +1,8 @@
 import Foundation
 import ZIPFoundation
 
-public enum InstallableModArchiveInstallError: Error, Equatable, CustomStringConvertible {
+public enum InstallableModArchiveInstallError: Error, LocalizedError, Equatable, CustomStringConvertible {
+    public var errorDescription: String? { description }
     case unreadableArchive
     case destinationAlreadyExists
     case destinationMustBeDirectory
