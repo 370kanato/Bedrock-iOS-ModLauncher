@@ -315,3 +315,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added a source regression test for invalid MOD identity on a permission-free import.
 - Commits: `206755ba1232aa6a3ad00ee9a3fbac88a5fbfb0c` (policy) and `2f88752973d05f82aabcf70527d1ae0eaefb0bc1` (test).
 - Re-fetched and inspected the edited source/test after writing. Test is NOT executed; no compiler, CI, build, IPA, signing, install, or device validation was performed. This remains authorization scaffolding only; no WASM engine or runtime enforcement is integrated.
+
+ 
+## Wasmi candidate and .bedatapack inspector source checkpoint (2026-12-29)
+
+- Added `Sources/BedrockModCore/BeModDataPackageInspector.swift` and `Tests/BedrockModCoreTests/BeModDataPackageInspectorTests.swift`. The extracted-directory inspector validates strict manifest shape, schema v1 identity/target/content, path traversal/duplicates/case collisions/file-directory collisions, exact payload file-set equality, 16 MiB per-file and 256 MiB total limits, SHA-256, symlinks/non-regular entries, and common native/script/WASM executable signatures/extensions. Tests cover valid package, checksum mismatch, unlisted file, and traversal. Source-only; tests not run.
+- This does NOT implement ZIP archive extraction/preflight for .bedatapack, managed store/install/remove/rollback, resource-type validation, activation, or Minecraft asset application. No game resource adapter exists.
+- Researched Wasmi 2.0.6. It documents interpreter execution, fuel metering, max stack height/recursion, Store memory/resource limits, and a Rust C API. Rust lists aarch64-apple-ios as Tier 2 with std. Wasmi 2.0.6 is the preferred integration-spike candidate, not a production-approved or integrated engine. Current upstream audit entries apply to earlier 0.31/0.36–0.38 releases, not 2.0.6.
+- Updated `docs/WASM_RUNTIME_DECISION.md` with evidence, limits, iOS build integration requirements, and fail-closed boundary; updated `docs/BEDATAPACK_FORMAT.md` with actual source status.
+- No Cargo dependency, Cargo.lock, Rust bridge, Package.swift linkage, C/Swift compile, test execution, CI, IPA, signing, install, or device validation was performed.
