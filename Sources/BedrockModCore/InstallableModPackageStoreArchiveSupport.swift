@@ -7,7 +7,7 @@ public extension InstallableModPackageStore {
     /// Reads and validates an archive's manifest without adding it to the package store.
     /// A temporary extraction is used so the exact same ZIP and package inspection
     /// pipeline protects both transaction planning and installation.
-    func inspectArchive( at archiveURL: URL) throws -> InstallableModManifest {
+    func inspectArchive(at archiveURL: URL) throws -> InstallableModManifest {
         let parent = fileManager.temporaryDirectory.appendingPathComponent(
             ".bemod-preview-\(UUID().uuidString)", isDirectory: true
         )
