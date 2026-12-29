@@ -123,7 +123,7 @@ static void bi_initialize_host_game_version(void) {
 static const char *bi_host_game_version(void *user_data) {
     (void)user_data;
     if (pthread_once(&g_host_game_version_once, bi_initialize_host_game_version) != 0 ||
-        g_host_game_version[0] == '\\0') {
+        g_host_game_version[0] == '\0') {
         return NULL;
     }
     return g_host_game_version;
