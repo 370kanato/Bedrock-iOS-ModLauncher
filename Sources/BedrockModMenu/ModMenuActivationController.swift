@@ -195,7 +195,6 @@ public final class ModMenuActivationController {
 
     private func writeActivationOrder(_ data: Data) throws {
         let manager = FileManager.default
-        let directory = activationOrderURL.deletingLastPathComponent()
         try validateActivationOrderParent(createIfMissing: true)
         if manager.fileExists(atPath: activationOrderURL.path) {
             let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
