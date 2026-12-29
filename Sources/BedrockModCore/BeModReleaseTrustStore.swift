@@ -175,6 +175,7 @@ public final class BeModReleaseTrustStore {
                   state.keyEpoch < UInt64.max, payload.epoch == state.keyEpoch + 1,
                   payload.keyID != authorizingKeyID,
                   !state.revokedKeyIDs.contains(payload.keyID),
+                  !state.revokedKeyIDs.contains(authorizingKeyID),
                   let authorizer = state.trustedPublicKeys[authorizingKeyID],
                   state.trustedPublicKeys[payload.keyID] != nil,
                   !payload.reasonCode.isEmpty,
@@ -244,7 +245,11 @@ public final class BeModReleaseTrustStore {
               state.trustedPublicKeys.count <= 32,
               state.trustedPublicKeys.allSatisfy({ $0.key.count <= 64 && $0.value.count == 32 }),
               state.revokedKeyIDs.isSubset(of: Set(state.trustedPublicKeys.keys)),
-              state.highestSequenceByChannel.count <= 16 else {
+              state.revokedKeyIDs.allSatisfy({ $0.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil }),
+              state.highestSequenceByChannel.count <= 16,
+              state.highestSequenceByChannel.allSatisfy({
+                  $0.key.range(of: "^[a-z0-9][a-z0-9._-]{0,31}$", options: .regularExpression) != nil && $0.value > 0
+              }) else {
             throw BeModReleaseTrustError.corruptStore
         }
         return state
