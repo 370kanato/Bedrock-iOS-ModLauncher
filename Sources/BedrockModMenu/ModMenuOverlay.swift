@@ -313,11 +313,12 @@ private final class ModMenuOverlayController: NSObject {
                     fileURL: stateRoot.appendingPathComponent("package-activation.json")
                 )
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
-                let activation = try activationStore.load()
-                let retained = activation.enabledPackages.filter { $0.modID != modID }
-                if retained != activation.enabledPackages {
-                    _ = try activationStore.replaceEnabledPackages(retained)
-                }
+                let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
+                try InstallableModPackageUpdateCoordinator.deactivate(
+                    modID: modID,
+                    packageStore: packageStore,
+                    activationStore: activationStore
+                )
                 try permissionStore.revoke(permissionID, from: modID)
             }
             onRemovePackage = { package in
