@@ -452,6 +452,8 @@ public struct ModMenuView: View {
                     .font(.footnote).foregroundColor(.secondary)
                 Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
                     .font(.footnote).foregroundColor(.secondary)
+                Text("Data-only packages are stored and checksum-verified but are not applied to Minecraft yet.")
+                    .font(.footnote).foregroundColor(.secondary)
             }
         }
         #if os(iOS)
