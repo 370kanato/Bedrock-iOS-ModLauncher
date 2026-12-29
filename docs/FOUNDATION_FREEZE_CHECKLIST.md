@@ -371,3 +371,20 @@
 - [ ] Crash quarantine: implement attributable per-MOD runtime callback failure handling and persistent quarantine; current startup marker does not cover later callbacks or process-fatal native crashes.
 - [ ] Re-fetch and inspect all changed source/test/docs files, then resolve remaining source-level blockers before considering the conditional validation/build authorization.
 - No compiler, tests, CLI, Rust build, CI, Framework/IPA build, signing, installation, or device validation was run during this pass.
+
+## Six-workstream implementation contract checkpoint (2026-12-30)
+
+- [x] Define the WASM staticlib/C ABI boundary, typed pre-instantiation import validation, host callback budget placement, memory/stack/fuel limits, and explicit no-WASI policy in docs/FOUNDATION_IMPLEMENTATION_CONTRACT.md.
+- [x] Define per-MOD identity/state/failure classes, attributable quarantine behavior, restart persistence, explicit recovery, and limits of native process-crash attribution.
+- [x] Define SDK project template, CLI command contract, reproducible packaging, mock-host and API compatibility requirements.
+- [x] Define signed update-feed trust/rotation/replay policy, durable update transaction phases, health checks, and rollback invariants.
+- [x] Define the strict separation between portable .bedatapack validation/storage and a Minecraft-build-specific resource application adapter.
+- [x] Define the exact Minecraft binary/API/thread/lifetime/reversibility evidence required before any Game Adapter capability can be enabled.
+- [ ] Implement and source-review the Rust runtime bridge and connect every host import to live permission/budget checks.
+- [ ] Implement and test persistent per-MOD quarantine and recovery at attributable callback boundaries.
+- [ ] Implement SDK init/template, mock host, ABI negotiation, and contract test tooling.
+- [ ] Complete updater trust-root lifecycle, monotonic feed state, end-to-end transaction/health UI, and fault-injection tests.
+- [ ] Implement and verify a resource adapter for an exact supported Minecraft build.
+- [ ] Obtain the exact target Minecraft binary and prove a reversible, thread-safe Game Adapter on that build.
+- [ ] Complete source/static review and only then consider the conditional build authorization; compiler/tests/device validation remain separate gates.
+- The six checked items above mean the design contract was written and linked, not that any runtime behavior was implemented or validated.
