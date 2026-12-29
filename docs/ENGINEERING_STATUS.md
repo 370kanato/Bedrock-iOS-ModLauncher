@@ -82,3 +82,14 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added an unexecuted regression test source for direct installation through a symlinked shared root. It expects rejection before archive access or external writes.
 - ModMenu now shows package scan failures directly in the Mods screen with the error detail and a retry action. Scan errors are kept separate from import/remove operation errors instead of being copied into the generic action-error field.
 - These changes are source-only. No compiler check, test, build, CI, IPA, signing, installation, or device validation was run. The new regression test is not passed evidence.
+
+
+## Continued source audit: state-path and Unicode archive hardening (2026-12-29)
+
+- Activation-state writes no longer recursively create the State directory before checking its existing ancestor. The existing ancestor and State directory are checked for directory type and symbolic-link status; State is created one level at a time.
+- Update-journal writes now apply the same parent-by-parent checks, preventing a pre-existing symlink at the State directory from redirecting journal writes.
+- Added unexecuted regression test sources for symlinked activation-state and journal parents.
+- Archive path collision keys now apply canonical Unicode normalization followed by locale-stable case folding. This closes the NFC/NFD equivalent-name gap left by plain lowercasing.
+- Added an unexecuted regression test for canonically equivalent Unicode archive paths.
+- Source review also reconfirmed that invalid or unsupported archives are intentionally left in Incoming, while successful and duplicate archives move to Imported. However, the current best-effort import path does not surface per-file failure reasons in the UI; this remains a usability/diagnostics gap for a later change.
+- Validation boundary: these changes were committed to the feature branch only. Tests remain unexecuted; no compiler, build, CI, IPA, signing, install, or device validation was run.
