@@ -103,6 +103,23 @@ public final class ModPermissionStore {
         }
     }
 
+    /// Replaces the complete grant set in one atomic store write.
+    /// Consent and revocation flows should use this instead of issuing multiple
+    /// grant/revoke calls that could leave a partially updated set.
+    public func setGrantedPermissions(_ permissions: Set<String>, for modID: String) throws {
+        try validateModID(modID)
+        for permission in permissions { try validatePermission(permission) }
+        try withLock {
+            var grants = try loadUnlocked()
+            if permissions.isEmpty {
+                grants.removeValue(forKey: modID)
+            } else {
+                grants[modID] = permissions
+            }
+            try saveUnlocked(grants)
+        }
+    }
+
     private func loadUnlocked() throws -> [String: Set<String>] {
         let manager = FileManager.default
         let parent = fileURL.deletingLastPathComponent()
