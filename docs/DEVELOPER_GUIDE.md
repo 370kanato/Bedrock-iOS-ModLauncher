@@ -74,7 +74,7 @@ The v2 .bemod format is a ZIP container with a root mod.json. The current inspec
 
 The current app storage model is Documents/BedrockIOSMods:
 - Packages: validated installed package files under <id>/<version>.
-- Incoming: place .bemod or supported .zip files here for automatic import on the next package scan.
+- Incoming: place .bemod or supported .zip files here for automatic import on the next package scan. Packages that declare permissions are deliberately left in Incoming with a review-required issue; import those through the Mod Menu file picker so the current permission request is shown.
 - Imported: successful and duplicate source archives are moved here.
 - State: desired package activation and update journal data.
 
