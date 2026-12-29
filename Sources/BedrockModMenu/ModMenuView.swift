@@ -713,7 +713,7 @@ public struct ModMenuView: View {
     private func packageRow(_ package: InstallableModMenuEntry) -> some View {
         VStack(alignment: .leading, spacing: compactModRows ? 5 : 8) {
             HStack(spacing: 9) {
-                Image(systemName: package.isDataPackage ? "doc.zipper" : "shippingbox")
+                Image(systemName: package.isDataPackage ? "doc" : "shippingbox")
                     .font(.title3.weight(.semibold)).foregroundColor(.secondary).frame(width: 25)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(package.displayName).font(.headline).lineLimit(1)
