@@ -221,7 +221,7 @@ private final class ModMenuOverlayController: NSObject {
                         modID: package.manifest.id,
                         displayName: package.manifest.name,
                         version: package.manifest.version,
-                        runtimeKind: "data:(package.manifest.content.kind)",
+                        runtimeKind: "data:\(package.manifest.content.kind)",
                         enabledForNextLaunch: false,
                         isDataPackage: true
                     )
@@ -289,7 +289,7 @@ private final class ModMenuOverlayController: NSObject {
                     modID: installed.manifest.id,
                     displayName: installed.manifest.name,
                     version: installed.manifest.version,
-                    runtimeKind: "data:(installed.manifest.content.kind)",
+                    runtimeKind: "data:\(installed.manifest.content.kind)",
                     enabledForNextLaunch: false,
                     isDataPackage: true
                 )
