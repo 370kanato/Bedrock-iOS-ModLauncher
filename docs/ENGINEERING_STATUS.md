@@ -343,3 +343,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Staging is created on the same managed filesystem as the final store to avoid cross-volume move assumptions. Package store remains a storage layer only: no activation, rollback UI, Files Incoming importer, Mod Menu integration, asset adapter, or Minecraft application.
 - Updated `docs/BEDATAPACK_FORMAT.md` and `docs/MOD_PACKAGE_AND_RUNTIME_ARCHITECTURE.md`.
 - No compiler, test, CI, IPA, signing, install, or device validation was performed.
+
+ 
+## Embedded framework source-list reconciliation (2026-12-29)
+
+- Static review of `.github/workflows/build-hello-mod.yml` found that the manually enumerated BedrockModCore source list did not include the newly added WASM host policy or .bedatapack inspector/archive inspector/store files. Package.swift auto-discovers target sources, but this IPA-embeddable framework workflow does not.
+- Added `BeModWasmHostImportPolicy.swift`, `BeModDataPackageInspector.swift`, `BeModDataPackageArchiveInspector.swift`, and `BeModDataPackageStore.swift` to the manual Core compilation source list.
+- This is workflow-source editing only. The workflow was NOT triggered and no compiler, test, CI, framework, IPA, signing, install, or device validation was performed.
