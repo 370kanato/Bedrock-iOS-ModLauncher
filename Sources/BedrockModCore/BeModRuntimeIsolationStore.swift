@@ -307,11 +307,11 @@ public final class BeModRuntimeIsolationStore {
     }
 
     private func saveUnlocked(_ file: FileFormat) throws {
-        let data = try JSONEncoder.sorted.encode(file)
-        guard data.count <= Self.maximumFileBytes else { throw BeModRuntimeIsolationError.recordLimitReached }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
+        let data = try encoder.encode(file)
+        guard data.count <= Self.maximumFileBytes else { throw BeModRuntimeIsolationError.recordLimitReached }
         try data.write(to: fileURL, options: [.atomic])
     }
 }
