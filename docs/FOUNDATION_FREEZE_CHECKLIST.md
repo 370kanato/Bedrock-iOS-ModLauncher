@@ -199,3 +199,10 @@
 - Artifact downloader staging-directory creation now avoids recursive directory creation and rejects a missing/unsafe immediate parent or a symlink/non-directory staging path.
 - Signed manifest verification now caps payload size at 1 MiB before and after Base64 decoding and rejects Ed25519 signatures that are not exactly 64 bytes. Regression test source was added for both cases.
 - These changes are uncompiled and untested. No freeze gate is complete based on this source-only change. Full staging path race review and device validation remain open.
+
+
+## Staging-path regression test source (2026-12-29)
+
+- Added tests for rejecting symlinked immediate parent and symlinked final staging directories in the artifact downloader.
+- The test file is under the Swift Package Manager test target's declared path. This is a manifest/source-layout inspection only; test discovery and execution remain unverified.
+- No test, compiler, build, CI, IPA, signing, or device validation was performed.
