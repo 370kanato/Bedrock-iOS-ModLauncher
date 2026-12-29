@@ -87,6 +87,7 @@ public enum BeModReleaseVerificationError: Error, Equatable, CustomStringConvert
         case .invalidComponentID: return "Invalid release component identifier"
         case .invalidVersion(let version): return "Invalid release version: \(version)"
         case .invalidCompatibilityVersion(let version): return "Invalid compatibility version: \(version)"
+        case .invalidMinecraftBuild(let build): return "Invalid Minecraft build identifier: \(build)"
         case .invalidArtifact: return "Invalid release artifact metadata"
         case .sequenceRollback(let minimum, let received):
             return "Release sequence rollback: minimum \(minimum), received \(received)"
