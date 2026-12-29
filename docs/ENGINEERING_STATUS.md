@@ -180,3 +180,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - No new source defect was confirmed in this pass. Do not treat this as a clean compile or runtime result: Swift actor isolation, SDK availability, framework linkage, filesystem race behavior, and UI lifecycle behavior still require compiler/tests/device evidence.
 - The branch is not ready to be called a frozen, complete MOD platform. Blocking gaps remain: no current-branch compile/test evidence; Files app behavior not checked on the target iPhone; WASM runtime and enforced capability/permission API absent; stable Minecraft Game Adapter APIs absent; trusted update-feed integration and startup health checks absent; SDK/CLI and full compatibility contract incomplete.
 - No compiler, tests, CI/workflow, framework build, IPA packaging/signing, install, or device validation was started. The user’s instruction to stop immediately before build/test remains in force.
+
+
+## 2026-12-29, continued source-only security pass
+
+- Hardened artifact staging-directory setup: the downloader no longer recursively creates a caller-provided staging path. It requires an existing non-symlink directory parent, creates only the final staging directory level, and validates the resulting directory. This reduces the risk of recursive creation traversing a pre-existing symlink. The caller must supply an app-owned parent; broader path-chain guarantees and runtime race behavior still need platform testing.
+- Bounded signed release-manifest envelope input before Base64 decoding and after decoding (1 MiB payload cap), and required the Ed25519 signature to have its exact 64-byte length. Added source-level regression tests for oversized payload rejection and malformed signature length/diagnostic.
+- These are source and test-source changes only. The new and existing tests were not executed; no Swift parser/compiler, CI, build, IPA, signing, install, or device validation was run.
+- No trusted release key ring, release-feed client, downloader-to-package-store transaction, runtime activation, or startup health-check flow was added. Those remain implementation gates rather than implied capabilities.
