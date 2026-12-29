@@ -350,3 +350,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Static review of `.github/workflows/build-hello-mod.yml` found that the manually enumerated BedrockModCore source list did not include the newly added WASM host policy or .bedatapack inspector/archive inspector/store files. Package.swift auto-discovers target sources, but this IPA-embeddable framework workflow does not.
 - Added `BeModWasmHostImportPolicy.swift`, `BeModDataPackageInspector.swift`, `BeModDataPackageArchiveInspector.swift`, and `BeModDataPackageStore.swift` to the manual Core compilation source list.
 - This is workflow-source editing only. The workflow was NOT triggered and no compiler, test, CI, framework, IPA, signing, install, or device validation was performed.
+
+
+## .bedatapack Mod Menu integration checkpoint (2026-12-29)
+
+- Extended InstallableModMenuEntry with a distinct data-package identity/type so a data package and executable MOD can share the same ID/version without SwiftUI row identity collisions.
+- Wired BeModDataPackageStore through ModMenuOverlay and ModMenuPresentation: package discovery merges data-only entries with .bemod entries; .bedatapack import uses the Files document picker and directly validates/stores without executable permission grants; removal routes to the data store.
+- Updated the Mods list to show a separate DATA ONLY state, no next-launch enablement, and an explicit not-applied-to-Minecraft notice. Settings now shows the DataPackages directory.
+- Added Tests/BedrockModMenuTests/InstallableModMenuEntryTests.swift for data-package identity separation. Source-only; not run.
+- Incoming-folder auto-import for .bedatapack is still absent. The user must select the archive through Import. There is no resource-type adapter or in-game activation.
+- Updated developer and architecture documentation. No build, test, CI, IPA, signing, install, or device validation occurred.
