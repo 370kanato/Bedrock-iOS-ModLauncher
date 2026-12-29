@@ -272,9 +272,11 @@ fn create_inner(
         let state = caller.data_mut();
         state.host_calls += 1;
         state.host_bytes += length;
-        if state.log_bytes + length > MAX_LOG_QUEUE_BYTES || state.logs.len() >= MAX_LOG_QUEUE_ENTRIES {
+        while state.log_bytes + length > MAX_LOG_QUEUE_BYTES || state.logs.len() >= MAX_LOG_QUEUE_ENTRIES {
             if let Some(oldest) = state.logs.pop_front() {
                 state.log_bytes = state.log_bytes.saturating_sub(oldest.len());
+            } else {
+                break;
             }
         }
         if length <= MAX_LOG_QUEUE_BYTES {
@@ -426,7 +428,8 @@ pub extern "C" fn bemod_instance_read_log(
             return STATUS_BUFFER_TOO_SMALL;
         }
         let record = runtime.store.data_mut().logs.pop_front().expect("front checked");
-        runtime.store.data_mut().log_bytes = runtime.store.data().log_bytes.saturating_sub(record.len());
+        let remaining_log_bytes = runtime.store.data().log_bytes.saturating_sub(record.len());
+        runtime.store.data_mut().log_bytes = remaining_log_bytes;
         if !record.is_empty() {
             unsafe { ptr::copy_nonoverlapping(record.as_ptr(), out_ptr, record.len()); }
         }
