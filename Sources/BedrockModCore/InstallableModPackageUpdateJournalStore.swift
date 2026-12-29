@@ -137,6 +137,7 @@ public final class InstallableModPackageUpdateJournalStore {
     public func clear() throws {
         lock.lock()
         defer { lock.unlock() }
+        try rejectSymlink(at: fileURL)
         guard fileManager.fileExists(atPath: fileURL.path) else { return }
         try validateExistingFile()
         try fileManager.removeItem(at: fileURL)
@@ -173,6 +174,7 @@ public final class InstallableModPackageUpdateJournalStore {
 
     private func loadUnlocked() throws -> InstallableModPackageUpdateJournalRecord? {
         try validateParentDirectoriesIfPresent()
+        try rejectSymlink(at: fileURL)
         guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
         try validateExistingFile()
         let data = try Data(contentsOf: fileURL)
@@ -189,6 +191,7 @@ public final class InstallableModPackageUpdateJournalStore {
     private func validateParentDirectoriesIfPresent() throws {
         let parent = fileURL.deletingLastPathComponent()
         for directory in [parent, parent.deletingLastPathComponent()] {
+            try rejectSymlink(at: directory)
             guard fileManager.fileExists(atPath: directory.path) else { continue }
             let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
             guard values.isDirectory == true, values.isSymbolicLink != true else {
@@ -203,6 +206,9 @@ public final class InstallableModPackageUpdateJournalStore {
         // Check the existing state-root ancestor before creating the journal
         // directory; recursive creation could traverse a pre-existing symlink.
         let ancestor = directory.deletingLastPathComponent()
+        try rejectSymlink(at: ancestor)
+        try rejectSymlink(at: directory)
+        try rejectSymlink(at: fileURL)
         let ancestorValues = try ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
             throw InstallableModPackageUpdateJournalError.unsafeJournalPath
@@ -238,6 +244,7 @@ public final class InstallableModPackageUpdateJournalStore {
 
     private func validateExistingFile() throws {
         try validateParentDirectoriesIfPresent()
+        try rejectSymlink(at: fileURL)
         let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
         guard values.isRegularFile == true, values.isSymbolicLink != true else {
             throw InstallableModPackageUpdateJournalError.unsafeJournalPath
@@ -246,6 +253,12 @@ public final class InstallableModPackageUpdateJournalStore {
         guard let size = attributes[.size] as? NSNumber,
               size.uint64Value <= UInt64(Self.maximumJournalBytes) else {
             throw InstallableModPackageUpdateJournalError.journalTooLarge
+        }
+    }
+
+    private func rejectSymlink(at url: URL) throws {
+        if (try? fileManager.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw InstallableModPackageUpdateJournalError.unsafeJournalPath
         }
     }
 
