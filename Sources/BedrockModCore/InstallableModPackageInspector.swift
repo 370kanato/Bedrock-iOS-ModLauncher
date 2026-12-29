@@ -96,6 +96,8 @@ public enum InstallableModPackageError: Error, LocalizedError, Equatable, Custom
         case .symbolicLinkNotAllowed(let path): return "Symbolic links are not allowed: \(path)"
         case .invalidWasmHeader: return "WASM payload has an invalid WebAssembly magic/version header"
         case .nativeCodeNotAllowed(let path): return "Native executable payloads are not supported in installable packages: \(path)"
+        case .unknownPermission(let id): return "Unknown MOD permission request: \(id)"
+        case .unexpectedPackageEntry(let path): return "Unexpected or unlisted package entry: \(path)"
         }
     }
     public var errorDescription: String? { description }
