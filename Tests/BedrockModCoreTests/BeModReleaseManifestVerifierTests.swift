@@ -62,7 +62,9 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
             envelope: envelope,
             trustedPublicKeys: ["release-2026": privateKey.publicKey.rawRepresentation],
             minimumSequence: 0
-        ))
+        )) { error in
+            XCTAssertEqual(error as? BeModReleaseVerificationError, .invalidSignature)
+        }
     }
     #endif
 
