@@ -436,3 +436,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - While adding the new error case, source inspection found the `InstallableModPackageError.description` switch was already missing `.unknownPermission`; the new `.unexpectedPackageEntry` case was also added. Both are now handled, eliminating a known non-exhaustive switch compile blocker by source review only.
 - Commits: inspector exact-tree hardening `707c5341b5b7cba13f5f29f82dcde7818911a7ec`; test cases `20119b4592694aef2586dba9873816fefd3ae818`; exhaustive error descriptions `ee1d5eb7584e344d81f508c4ea1ac81397987a03`; architecture docs `3a7d69a540753c45504c318193979a4dca05d5f3`; developer guide `9027ce6427542cff126378eea18cc2df1c2bc048`; freeze checklist `8bebc370011e9ff4172483a24c1e8992b0c47695`.
 - No compiler, Swift tests, CI/Actions, Rust/Cargo build, Framework/IPA, signing, installation, or device validation was performed.
+
+
+## Activation-order path hardening (2026-12-29)
+
+- Static audit found `ModMenuActivationController.writeActivationOrder` used recursive directory creation and checked the final directory only after creation. A pre-existing symlink could therefore redirect the write before the check.
+- Replaced recursive creation with parent-by-parent validation: the existing ancestor must be a real directory, an existing activation-order parent must not be a symlink, and a missing parent is created one level at a time then revalidated. Reads also validate an existing parent before accessing the file.
+- Added a source regression test that supplies a symlinked activation-order parent and asserts the write is rejected and no file appears at the symlink target. Test not executed.
+- Source commits: `d1de85e1a31142aa281324216e6ab83d10f94484`, cleanup `3af0be02ea68b4c6cd697df0064734a87aaceda2`, regression test `37fbaec8298b25a80d5f023613a366bba7e1be09`.
+- No compiler, test, CI, build, IPA, signing, installation, or device validation was performed.
