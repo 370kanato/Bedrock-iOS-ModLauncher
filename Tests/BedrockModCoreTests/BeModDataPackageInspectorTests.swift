@@ -1,5 +1,6 @@
 import XCTest
 import CryptoKit
+import ZIPFoundation
 @testable import BedrockModCore
 
 final class BeModDataPackageInspectorTests: XCTestCase {
@@ -100,5 +101,26 @@ final class BeModDataPackageInspectorTests: XCTestCase {
             XCTAssertEqual(error as? BeModDataPackageError, .pathCollision("Resources/texts"))
         }
     }
+
+
+    func testArchiveInspectorExtractsAndValidatesPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let archive = base.appendingPathComponent("Example.bedatapack")
+        try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
+        let destination = base.appendingPathComponent("Extracted", isDirectory: true)
+        let inspected = try BeModDataPackageArchiveInspector.inspect(
+            archiveAt: archive,
+            extractingTo: destination
+        )
+        XCTAssertEqual(inspected.manifest.id, "org.example.language")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: destination.appendingPathComponent("Resources/texts/en_US.lang").path
+        ))
+    }
+
 
 }
