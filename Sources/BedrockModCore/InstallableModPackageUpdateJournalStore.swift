@@ -35,7 +35,8 @@ public enum InstallableModPackageUpdateJournalError: Error, Equatable {
 
 /// A single-record, atomic journal for the install/activation boundary.
 /// Pending transactions restore the complete previous enablement set on recovery.
-public final class InstallableModPackageUpdateJournalStore {\n    private static let modIDExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
+public final class InstallableModPackageUpdateJournalStore {
+    private static let modIDExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
     public static let maximumJournalBytes = 64 * 1024
     public let fileURL: URL
     private let fileManager: FileManager
