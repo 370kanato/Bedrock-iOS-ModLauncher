@@ -1,29 +1,43 @@
-# Hello BeMod — WASM project template
+# Hello BeMod — WASM SDK template
 
-This is a source project for the initial BeMod Wasmi ABI v1 prototype.
+This starter follows the installable v2 .bemod package layout and uses the
+initial Wasmi runtime ABI v1.
 
 ## Requirements
 
 - Clang with the wasm32-unknown-unknown target
 - Python 3 (Mock Host simulation only)
+- The BeMod package CLI built from this repository
 
-## Build
+## Build and package
 
-Run `sh build.sh`. The output is written to `dist/mod.wasm`.
+1. Edit `mod.json` and replace `REPLACE_WITH_MINECRAFT_VERSION` with the
+   exact Minecraft version you are targeting.
+2. Run `sh build.sh`. It creates `dist/package/mod.json` and
+   `dist/package/Modules/mod.wasm`.
+3. Run `bemod-package pack "dist/package" "dist/hello.bemod"`.
+4. Validate the result with
+   `bemod-package inspect "dist/hello.bemod"`.
 
-The module intentionally imports nothing. It exports only
-`bemod_on_start` and `bemod_on_stop`, each with signature `() -> ()`. This template is not yet a directly
-loadable .bemod package.
+The C starter exports `bemod_on_start` and `bemod_on_stop`, each with
+signature `() -> ()`. It deliberately imports no host functions.
 
 ## Mock Host
 
 Run `python3 ../../MockHost/mock_host.py --self-test` from this directory.
-The Mock Host simulates capability declaration, per-call permission checks,
-and aggregate host-call budgets. It does not execute Wasm or Minecraft APIs.
+The Mock Host simulates declared imports, per-call permission checks (including
+revocation), and aggregate host-call budgets. It does not execute Wasm and is
+not connected to the iOS runtime.
 
-## Current limitations
+## Runtime and packaging limitations
 
-- No .bemod WASM package inspector/packer yet.
-- No host imports are admitted by runtime ABI v1.
-- No player/world/entity/render API is advertised.
-- The Game Adapter is unavailable until an exact Minecraft binary is fingerprinted.
+- The current Rust runtime ABI v1 rejects all guest imports. The Mock Host
+  models the planned permission-aware host contract; it does not imply those
+  imports are available in the app.
+- The Rust static library is not yet linked into the iOS app.
+- The SDK package CLI can validate and pack v2 WASM packages, but the app does
+  not yet execute them.
+- No Minecraft player/world/entity/render APIs are exposed.
+- .bedatapack files remain data-only and are not applied to Minecraft.
+- The Game Adapter remains disabled until exact Minecraft binary, symbol,
+  layout, and thread-safety evidence is supplied and reviewed.
