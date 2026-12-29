@@ -33,6 +33,7 @@ struct IPAInspectionReport: Encodable {
     let shortVersion: String?
     let buildVersion: String?
     let minimumOSVersion: String?
+    let mainExecutableSHA256: String
     let architectures: [String]
     let arm64SliceIdentities: [Arm64SliceIdentityReport]
     let arm64Dependencies: [String]
@@ -77,6 +78,7 @@ enum BedrockIPAInspect {
                 shortVersion: result.shortVersion,
                 buildVersion: result.buildVersion,
                 minimumOSVersion: result.minimumOSVersion,
+                mainExecutableSHA256: result.mainExecutableSHA256,
                 architectures: result.mainExecutable.architectures,
                 arm64SliceIdentities: result.mainExecutable.arm64Slices.map {
                     Arm64SliceIdentityReport(cpuSubtype: $0.cpuSubtype, buildUUID: $0.buildUUID)
@@ -114,7 +116,7 @@ enum BedrockIPAInspect {
                 },
                 patchReadinessError: result.bootstrapPatchReadinessError,
                 canInsertIntoAllSlices: result.bootstrapPatchReadiness?.canInsertIntoAllSlices ?? false,
-                note: "Read-only structural inspection. A code-signature blob is not proof of cryptographic validity. This tool does not decrypt binaries, modify or re-sign the IPA, or prove on-device runtime behavior."
+                note: "Read-only structural inspection. The executable SHA-256 and Mach-O UUIDs identify this exact binary but do not prove adapter symbols, layouts, thread safety, code-signature validity, or on-device runtime behavior. This tool does not decrypt binaries, modify or re-sign the IPA."
             )
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
