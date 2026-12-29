@@ -911,7 +911,13 @@ static void bi_install_modmenu_overlay(void) {
         bi_write_bootstrap_status("MODMENU_MAIN_BUNDLE_UNAVAILABLE");
         return;
     }
-    CFURLRef frameworks_url = CFBundleCopyPrivateFrameworksURL(main_bundle);
+    /*
+     * Use the same concrete App.app/Frameworks resolution as native MODs.
+     * CFBundleCopyPrivateFrameworksURL can resolve a different location on
+     * some bundle layouts and would make the built-in menu disagree with the
+     * loader's framework search root.
+     */
+    CFURLRef frameworks_url = bi_copy_frameworks_url(main_bundle);
     if (frameworks_url == NULL) {
         bi_write_bootstrap_status("MODMENU_FRAMEWORKS_DIRECTORY_UNAVAILABLE");
         return;
