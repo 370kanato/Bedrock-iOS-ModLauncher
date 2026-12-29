@@ -88,7 +88,10 @@ public final class BeModReleaseTrustStore {
                 throw BeModReleaseTrustError.unsafeStorePath
             }
             if manager.fileExists(atPath: self.fileURL.path) {
-                _ = try Self.load(self.fileURL)
+                let existing = try Self.load(self.fileURL)
+                guard pinnedPublicKeys.allSatisfy({ existing.trustedPublicKeys[$0.key] == $0.value }) else {
+                    throw BeModReleaseTrustError.corruptStore
+                }
             } else {
                 let seed = FileFormat(schemaVersion: 1, keyEpoch: 0,
                                       trustedPublicKeys: pinnedPublicKeys,
