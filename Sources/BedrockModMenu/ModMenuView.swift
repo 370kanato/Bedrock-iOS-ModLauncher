@@ -89,6 +89,7 @@ public struct ModMenuView: View {
     @State private var isLoadingPackages: Bool
     @State private var hasStartedPackageLoad = false
     @State private var packagePendingRemoval: InstallableModMenuEntry?
+    @State private var showResetSettingsConfirmation = false
     @State private var selectedSection: ModMenuSection = .mods
     @State private var isPackageLoadInFlight = false
     @Environment(\.scenePhase) private var scenePhase
@@ -182,6 +183,14 @@ public struct ModMenuView: View {
                 allowsMultipleSelection: false,
                 onCompletion: handleImport
             )
+            .alert(isPresented: $showResetSettingsConfirmation) {
+                Alert(
+                    title: Text("Reset display preferences?"),
+                    message: Text("Appearance, card density, MOD identifier visibility, diagnostics visibility and removal confirmation will return to their defaults."),
+                    primaryButton: .destructive(Text("Reset")) { resetDisplayPreferences() },
+                    secondaryButton: .cancel()
+                )
+            }
             .confirmationDialog(
                 "Remove \(packagePendingRemoval?.displayName ?? "package")?",
                 isPresented: Binding(
@@ -364,6 +373,10 @@ public struct ModMenuView: View {
                         .padding(.top, 5)
                     Text(packageDirectoryDescription(for: "Imported"))
                         .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                    Text("Activation and update state").font(.subheadline.weight(.semibold))
+                        .padding(.top, 5)
+                    Text(packageDirectoryDescription(for: "State"))
+                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                 }
                 Label("The IPA packager enables Files document sharing. Actual visibility must be confirmed on the installed iPhone app.", systemImage: "info.circle")
                     .font(.caption).foregroundColor(.secondary)
@@ -400,8 +413,17 @@ public struct ModMenuView: View {
                 }
                 .disabled(isLoadingPackages || isWorking)
             }
+            Section("Maintenance") {
+                Button {
+                    showResetSettingsConfirmation = true
+                } label: {
+                    Label("Reset display preferences", systemImage: "arrow.counterclockwise")
+                }
+            }
             Section("About") {
                 settingsValueRow("BeMod", value: "iOS Mod Platform")
+                settingsValueRow("App version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown")
+                settingsValueRow("Build", value: Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "Unknown")
                 settingsValueRow("Package format", value: ".bemod")
                 settingsValueRow("Data package format", value: ".bedatapack · planned")
             }
@@ -412,6 +434,14 @@ public struct ModMenuView: View {
         .listStyle(.automatic)
         #endif
         .navigationTitle("Settings")
+    }
+
+    private func resetDisplayPreferences() {
+        appearance = "system"
+        compactModRows = false
+        showModIdentifiers = true
+        showAdvancedDiagnostics = false
+        confirmPackageRemoval = true
     }
 
     private func settingsValueRow(_ title: String, value: String) -> some View {
