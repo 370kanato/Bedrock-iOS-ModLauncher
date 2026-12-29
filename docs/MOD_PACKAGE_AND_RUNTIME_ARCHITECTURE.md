@@ -58,3 +58,12 @@ Host API capabilityはplanned/unverifiedとして管理する。core lifecycle/l
 The branch adds a persistent Mods/Settings navigation. Settings controls that currently have real effects are appearance (system/light/dark), compact MOD cards, MOD identifier visibility, advanced diagnostics visibility, package-removal confirmation, and manual package rescan. Update feed, WASM runtime, and game API are shown as unavailable rather than represented by nonfunctional controls. These changes are source-only until the user authorizes validation.
 
 See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated status of all eight workstreams.
+
+
+## Runtime foundation update (2026-12-29)
+
+- v2 installable package permissions now validate against a known ID set. Unknown permissions are rejected. The persistent grant store is deny-by-default and separate from manifest declarations.
+- The package update coordinator checks requested permissions before installing/activating; Files Incoming and file-picker paths pass the app-owned grant store. Missing grants fail closed before package files are written.
+- This is not a WASM sandbox: no WASM engine is embedded, no host imports are exposed, and no user consent/revocation UI is connected. Stored WASM payloads remain inert.
+- A first `bemod-package inspect|validate` host CLI target uses the same package store validation pipeline and emits a JSON manifest report. It has not been built or executed.
+- For engine selection and trade-offs, see [WASM Runtime Decision](WASM_RUNTIME_DECISION.md).
