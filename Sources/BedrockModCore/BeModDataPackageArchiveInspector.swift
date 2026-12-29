@@ -37,7 +37,9 @@ public enum BeModDataPackageArchiveInspector {
         guard parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
             throw BeModDataPackageArchiveError.invalidDestination
         }
-        guard !fileManager.fileExists(atPath: destination.path) else {
+        let destinationValues = try? destination.resourceValues(forKeys: [.isSymbolicLinkKey])
+        guard destinationValues?.isSymbolicLink != true,
+              !fileManager.fileExists(atPath: destination.path) else {
             throw BeModDataPackageArchiveError.destinationAlreadyExists
         }
 
