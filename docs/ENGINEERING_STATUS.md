@@ -483,3 +483,14 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - No compiler, Swift tests, Cargo build, CLI run, GitHub Actions workflow, Framework/IPA build, signing, installation, or device validation has been run.
 
 - 追加監査でactivation-orderファイル自体のdangling symlinkも発見。`fileExists`はリンク先が無い場合falseとなるため、通常の存在確認より前に`destinationOfSymbolicLink`でsymlink自体を検出して拒否するよう修正。dangling linkの回帰テストソースを追加。関連commit: `5a6311a58497593dae2ca14c6c742188b7a904cd`, test `690bbd431efd9aa534ac71a6d59801f65d1468c9`, robust detection `de17bbee74b8f77cfac5b8f477d5d14864e6bcd2`, test assertion `dca14f98293ab80b40a324876ee00e4475931056`。未実行。
+
+
+## Persisted state symlink audit (2026-12-29)
+
+- Static review found several persisted state stores used `fileExists` before checking symlink status. A dangling symlink reports as missing and could bypass the regular-file checks. The older embedded `ModActivationStore` also used recursive directory creation before checking the resulting directory, which could traverse a pre-existing symlink.
+- `ModActivationStore` now validates its ancestor and state directory before one-level creation, and checks file/parent symlinks using `destinationOfSymbolicLink` before `fileExists`.
+- `InstallableModPackageActivationStore` and `InstallableModPackageUpdateJournalStore` now reject dangling symlinks at state file, parent, and ancestor paths; journal clear also rejects a dangling symlink instead of silently treating it as absent.
+- `ModPermissionStore` now rejects dangling symlinks at the store file and parent on load, and at the file/parent/ancestor before save.
+- Added source regression cases for symlinked activation parent, dangling activation file, dangling package activation file, dangling journal on load/clear, and dangling permission file/parent. Tests remain unexecuted.
+- Commits: ModActivationStore `30d85e411e6ff932671c22155d0465550130c95b`; activation tests `e050257a75273a4e00831b69ee20dcdee0a3345c`; package activation store `f4609ffd81a9d74cab9f124a1d2639e98cb4f97b`; package activation tests `1389538f81af9d326429e4fad44b8201402b6844`; journal store `6dda68a64e880be5cf7492bed398787a2a022e23`; journal tests `552ef59c98a7527563fec1ca1011860137a50b00`; permission store `3da6549524b3bf0da251696daa99107720816f95`; permission tests `9794999dbff0052f59d7cd5f68fe41303eb6b786`.
+- No compiler, tests, CI, build, IPA, signing, installation, or device validation was performed.
