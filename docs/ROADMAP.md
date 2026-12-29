@@ -16,6 +16,19 @@
 - [ ] Game AdapterをMinecraft build単位で実証し、F3 Debug MODを最初の統合テストにする
 
 
+## Update / Maintenance Foundation
+
+- [x] Host / Bootstrap ABI / ModMenu / Minecraft Adapter / SDK / MODを独立versioningする方針を定義
+- [x] signed release manifest、SHA-256、compatibility gate、staging、atomic activation、rollbackの設計を文書化（[UPDATE_ARCHITECTURE.md](UPDATE_ARCHITECTURE.md)）
+- [ ] canonical signed release manifest schemaとtrusted-key rotationを実装・テスト
+- [ ] SemVer / ABI / API namespace / Minecraft fingerprint compatibility plannerを実装・テスト
+- [ ] HTTPS update feedと安全なstaging downloadを実装
+- [ ] resource/data MODの更新・前version保持・rollbackを実装
+- [ ] MOD data migration / backup / crash recoveryを実装
+- [ ] ModMenuへ更新確認・changelog・更新・再起動要求・rollback UIを追加
+- [ ] host IPAの新バージョン通知とSideStore等での再インストール導線を整備（silent self-updateは行わない）
+- [ ] tampered feed/artifact、downgrade、途中失敗、disk full、互換性不一致、rollback、offline startupを検証
+
 ## Phase 0 — 技術成立条件の確認
 - [x] Private GitHubリポジトリへの接続確認
 - [x] LeviLauncher Android / Preloaderの公開ソース解析
