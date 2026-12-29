@@ -26,6 +26,26 @@ final class BeModReleaseManifestVerifierTests: XCTestCase {
         XCTAssertEqual(manifest.sequence, 12)
     }
 
+    func testRejectsInvalidOrDuplicateMinecraftBuildIdentifiers() throws {
+        let privateKey = Curve25519.Signing.PrivateKey()
+        for builds in ["[\"1.26.71\",\"1.26.71\"]", "[\"\"]", "[\"1.26.71/evil\"]"] {
+            let payload = Data("""
+            {"schemaVersion":1,"channel":"stable","sequence":12,"componentID":"org.example.mod","version":"1.2.0","supportedMinecraftBuilds":\\(builds),"artifact":{"url":"https://example.org/mod.bemod","size":1024,"sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","format":"bemod"}}
+            """.utf8)
+            let signature = try privateKey.signature(for: payload)
+            let envelope = BeModSignedReleaseEnvelope(
+                keyID: "release-2026",
+                payloadBase64: payload.base64EncodedString(),
+                signatureBase64: signature.base64EncodedString()
+            )
+            XCTAssertThrowsError(try BeModReleaseManifestVerifier.verify(
+                envelope: envelope,
+                trustedPublicKeys: ["release-2026": privateKey.publicKey.rawRepresentation],
+                minimumSequence: 12
+            ))
+        }
+    }
+
     func testRejectsTamperedPayload() throws {
         let privateKey = Curve25519.Signing.PrivateKey()
         let payload = Data("""
