@@ -8,6 +8,19 @@
 extern "C" {
 #endif
 
+enum BeModRuntimeStatus {
+    BEMOD_RUNTIME_OK = 0,
+    BEMOD_RUNTIME_INVALID_ARGUMENT = 1,
+    BEMOD_RUNTIME_INVALID_MODULE = 2,
+    BEMOD_RUNTIME_IMPORT_REJECTED = 3,
+    BEMOD_RUNTIME_RESOURCE_LIMIT = 4,
+    BEMOD_RUNTIME_INVALID_HANDLE = 5,
+    BEMOD_RUNTIME_CANCELLED = 6,
+    BEMOD_RUNTIME_EXPORT_OR_TRAP = 7,
+    BEMOD_RUNTIME_BUSY = 8,
+    BEMOD_RUNTIME_INTERNAL = 255
+};
+
 uint32_t bemod_runtime_abi_version(void);
 int32_t bemod_instance_create(const uint8_t *wasm_ptr, size_t wasm_len,
                               uint64_t fuel_per_call, size_t memory_limit_bytes,
