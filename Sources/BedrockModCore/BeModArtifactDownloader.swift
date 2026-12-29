@@ -57,16 +57,29 @@ public struct BeModArtifactDownloader {
             throw BeModArtifactDownloadError.invalidArtifactURL
         }
         let directory = stagingDirectory.standardizedFileURL
-        if !fileManager.fileExists(atPath: directory.path) {
+        // Never recursively create a caller-supplied staging path: recursive
+        // creation can traverse a pre-existing symlink in the managed path.
+        // The caller must provide an existing, app-owned parent directory.
+        let parent = directory.deletingLastPathComponent()
+        let parentValues = try parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
+            throw BeModArtifactDownloadError.invalidStagingDirectory
+        }
+        if fileManager.fileExists(atPath: directory.path) {
+            let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+                throw BeModArtifactDownloadError.invalidStagingDirectory
+            }
+        } else {
             try fileManager.createDirectory(
                 at: directory,
-                withIntermediateDirectories: true,
+                withIntermediateDirectories: false,
                 attributes: [.posixPermissions: 0o700]
             )
-        }
-        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
-            throw BeModArtifactDownloadError.invalidStagingDirectory
+            let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+                throw BeModArtifactDownloadError.invalidStagingDirectory
+            }
         }
 
         let destination = directory.appendingPathComponent("artifact-\(UUID().uuidString).\(artifact.format)")
