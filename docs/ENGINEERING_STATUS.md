@@ -224,3 +224,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Tightened the malformed Ed25519 signature test to assert the exact `invalidSignature` diagnostic.
 - Updated the unknown-key test to use a correctly sized 64-byte signature so it reaches and actually covers the unknown-key validation branch rather than failing earlier on signature length.
 - Test source only; no test or compiler execution. Foundation freeze gates remain open.
+
+
+## Feed transport and permission foundation (2026-12-29)
+
+- Added bounded HTTPS signed-feed retrieval in `BeModReleaseFeedClient`: same-origin final response, response byte cap, signed-envelope verification, cancellation propagation. Added endpoint policy tests and included the source in the manual Framework source list.
+- Added native manifest permission declarations with allowlist/duplicate validation, a deny-by-default persistent `ModPermissionStore`, and activation/load-plan checks that reject missing grants. Added source-level regression tests for permission persistence, revocation, symlink rejection, manifest validation, and runtime load-plan denial.
+- Updated Settings copy to distinguish implemented feed transport from the still-unconfigured updater, and to describe the current permission foundation accurately.
+- All added tests are source only and unexecuted. No compiler, tests, CI, build, IPA, signing, installation, or device validation was run.
+- Remaining: no WASM execution engine; no verified Minecraft Game Adapter/API; no per-call permission sandbox or user consent UI; no installable-package permission consent integration; no trusted release keys/endpoint or update UI/transaction wiring; no startup runtime health monitor/automatic crash rollback; no SDK/CLI; Files app real-device behavior still unverified.
