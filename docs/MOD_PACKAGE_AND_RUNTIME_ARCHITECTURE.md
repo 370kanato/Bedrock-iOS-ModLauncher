@@ -1,7 +1,7 @@
 # BeMod MOD Package & Runtime Architecture — Draft 0.2
 
 状態: 実装と設計を区別したドラフト。実機検証前の機能を利用可能と表現しない。
-基準: `audit/installable-mod-packages-20261228`
+基準: `feature/bemod-settings-files-optimization-20261229`
 
 ## 1. 最終目標
 
@@ -22,9 +22,16 @@ ZIPコンテナ `.bemod` のルートに `mod.json` を置く。v2 manifestの�
 
 ## 4. Storage / package management
 
-標準保存先候補はApplication Support/BedrockIOSMods/Packages。package pathは `<id>/<version>`。installは一時領域へ展開・検査してから確定先へmoveし、既存versionを上書きしない。一覧表示時にもmanifestとpayloadを再検査する。削除はIDとversionを指定し、対象packageを再検査してから行う。
+現在のcanonical保存先はMinecraft appのDocuments/BedrockIOSMods配下。IPA packagerはmain app Info.plistにUIFileSharingEnabled=trueとLSSupportsOpeningDocumentsInPlace=trueを設定・検査する。標準フォルダは次の通り。
 
-実装済み: ZIP archive preflight、v2 static inspector、caller-supplied directoryへのatomic archive installer、Application Support配下のstore facade、およびMod Menuからのインストール済みpackage一覧表示。未実装/未検証: Mod Menuからのファイル選択import・削除UI、WASM runtimeとの接続、package enable/disable状態の統合、実機import/remove検証。
+- Documents/BedrockIOSMods/Packages — validated installed packages。package pathは <id>/<version>。
+- Documents/BedrockIOSMods/Incoming — Filesアプリから .bemod / supported .zip を置くdrop folder。
+- Documents/BedrockIOSMods/Imported — successful / duplicate archiveの保管先。
+- Documents/BedrockIOSMods/State — package activationとupdate journalの永続状態。
+
+installは一時領域へ展開・検査してから確定先へmoveし、既存versionを上書きしない。一覧表示時にもmanifestとpayloadを再検査する。削除はIDとversionを指定し、対象packageを再検査してから行う。package discovery時にIncomingを処理し、手動refreshとapp foreground復帰時にも再スキャンする。continuous filesystem watcherではない。
+
+実装ソース: ZIP archive preflight、v2 static inspector、atomic archive installer、Documents配下のstore facade、Incoming import、Mod Menu import/remove、desired next-launch activation、journal recovery、Files変更後のactivation reconciliation。remove/deactivateとinstall/activateは同じtransaction lockで直列化する。現在のfeature branchの追加テストは未実行であり、Filesアプリ上の直接操作も実機未検証。WASM runtimeとの接続・実行は未実装。
 
 ## 5. Runtime / API
 
@@ -44,3 +51,10 @@ Host API capabilityはplanned/unverifiedとして管理する。core lifecycle/l
 
 実機で確認済み: Bootstrap / Mod Menu表示、およびnative HelloModのload/enable callbackログ。
 未検証: v2 package storeの実機動作、WASM execution、Minecraft app-private integration、player/world/render hooks、F3、Culling、Fly、Litematica。
+
+
+## 8. Current implementation evidence (2026-12-29)
+
+The branch adds a persistent Mods/Settings navigation. Settings controls that currently have real effects are appearance (system/light/dark), compact MOD cards, MOD identifier visibility, advanced diagnostics visibility, package-removal confirmation, and manual package rescan. Update feed, WASM runtime, and game API are shown as unavailable rather than represented by nonfunctional controls. These changes are source-only until the user authorizes validation.
+
+See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated status of all eight workstreams.
