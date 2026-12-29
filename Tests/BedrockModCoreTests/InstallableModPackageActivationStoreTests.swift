@@ -1,0 +1,56 @@
+import XCTest
+@testable import BedrockModCore
+
+final class InstallableModPackageActivationStoreTests: XCTestCase {
+    func testEnablesAndDisablesExactPackageVersion() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("state/packages.json"))
+
+        _ = try store.setEnabled(true, modID: "org.example.mod", version: "1.2.0")
+        XCTAssertTrue(try store.isEnabled(modID: "org.example.mod", version: "1.2.0"))
+        XCTAssertFalse(try store.isEnabled(modID: "org.example.mod", version: "1.1.0"))
+
+        _ = try store.setEnabled(false, modID: "org.example.mod", version: "1.2.0")
+        XCTAssertFalse(try store.isEnabled(modID: "org.example.mod", version: "1.2.0"))
+    }
+
+    func testPersistsAndSortsEnabledPackages() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let url = base.appendingPathComponent("packages.json")
+        let store = InstallableModPackageActivationStore(fileURL: url)
+        _ = try store.replaceEnabledPackages([
+            .init(modID: "org.example.zeta", version: "1.0.0"),
+            .init(modID: "org.example.alpha", version: "2.0.0")
+        ])
+
+        let reloaded = try InstallableModPackageActivationStore(fileURL: url).load()
+        XCTAssertEqual(reloaded.enabledPackages.map(\.modID), ["org.example.alpha", "org.example.zeta"])
+    }
+
+    func testRejectsDuplicateAndUnsafeReferences() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("packages.json"))
+
+        XCTAssertThrowsError(try store.replaceEnabledPackages([
+            .init(modID: "org.example.mod", version: "1.0.0"),
+            .init(modID: "org.example.mod", version: "1.0.0")
+        ]))
+        XCTAssertThrowsError(try store.setEnabled(true, modID: "../escape", version: "1.0.0"))
+        XCTAssertThrowsError(try store.setEnabled(true, modID: "org.example.mod", version: "../../escape"))
+    }
+
+    func testRejectsSymlinkConfigurationFile() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let target = base.appendingPathComponent("target.json")
+        try Data("{\"schemaVersion\":1,\"enabledPackages\":[]}".utf8).write(to: target)
+        let link = base.appendingPathComponent("packages.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        XCTAssertThrowsError(try InstallableModPackageActivationStore(fileURL: link).load())
+    }
+}
