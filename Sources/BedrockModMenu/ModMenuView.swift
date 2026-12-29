@@ -302,6 +302,25 @@ public struct ModMenuView: View {
                         .foregroundColor(.secondary)
                 }
                 ForEach(filteredPackages) { package in packageRow(package) }
+                if let packageScanError {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("Package scan failed", systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundColor(.red)
+                        Text(packageScanError)
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                            .textSelection(.enabled)
+                        Button {
+                            hasStartedPackageLoad = false
+                            Task { await loadInstalledPackages() }
+                        } label: {
+                            Label("Retry scan", systemImage: "arrow.clockwise")
+                        }
+                        .disabled(isLoadingPackages || isWorking)
+                    }
+                    .padding(.vertical, 4)
+                }
             }
             if isWorking {
                 Section {
@@ -570,8 +589,9 @@ public struct ModMenuView: View {
             packageScanError = nil
             actionError = nil
         } catch {
+            // Keep scan failures separate from import/remove errors so the UI
+            // can explain exactly which operation needs attention.
             packageScanError = error.localizedDescription
-            actionError = error.localizedDescription
         }
     }
 
