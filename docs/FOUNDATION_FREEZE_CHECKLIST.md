@@ -158,3 +158,10 @@
 - Added Incoming per-file failure diagnostics, bounded issue rendering, human-readable localized error descriptions, and cleanup of abandoned private install staging directories.
 - Added regression test source for interrupted staging cleanup. No tests or compiler checks have been run for this update.
 - Gate 0–7 remain open. No IPA build or packaging is authorized or started. Do not infer readiness from the prior CI run recorded above; that run targets an earlier commit and does not validate this branch head.
+
+
+## Recovery and Settings review (2026-12-29)
+
+- Source-reviewed journal recovery, activation reconciliation, coordinated install/remove locking, and Settings control wiring.
+- Custom package/archive errors now expose human-readable diagnostics through `LocalizedError`.
+- Review is static only; no concurrency tests, compiler checks, builds, Actions, IPA, or device validation were run. All freeze gates remain open pending evidence.
