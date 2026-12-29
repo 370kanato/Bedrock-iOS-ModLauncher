@@ -26,6 +26,16 @@ public final class InstallableModPackageStore {
     public let rootURL: URL
     let fileManager: FileManager
 
+    // Shared by every store instance in this process. Recursive because the
+    // coordinator holds this lock across a transaction and calls store methods.
+    private static let filesystemLock = NSRecursiveLock()
+
+    func withExclusiveAccess<T>(_ operation: () throws -> T) rethrows -> T {
+        Self.filesystemLock.lock()
+        defer { Self.filesystemLock.unlock() }
+        return try operation()
+    }
+
     public init(rootURL: URL, fileManager: FileManager = .default) {
         self.rootURL = rootURL.standardizedFileURL
         self.fileManager = fileManager
@@ -45,42 +55,47 @@ public final class InstallableModPackageStore {
     /// Returns valid installed packages. Incoming .bemod files are imported first.
     /// Invalid archives are left in Incoming for the user to inspect or remove.
     public func installedPackages() throws -> [InstalledModPackage] {
-        try prepareRoot()
+        try withExclusiveAccess { try prepareRoot() }
+        // Do not hold filesystemLock while importing: the coordinator acquires
+        // its transaction lock before entering withExclusiveAccess.
         importIncomingArchivesBestEffort()
-        let ids = try fileManager.contentsOfDirectory(
-            at: rootURL,
-            includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
-        )
-        var result: [InstalledModPackage] = []
-        for idDirectory in ids {
-            guard isSafeDirectory(idDirectory),
-                  let versions = try? fileManager.contentsOfDirectory(
-                    at: idDirectory,
-                    includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
-                    options: [.skipsHiddenFiles]
-                  ) else { continue }
-            for packageURL in versions where isSafeDirectory(packageURL) {
-                guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
-                      idDirectory.lastPathComponent == inspected.manifest.id,
-                      packageURL.lastPathComponent == inspected.manifest.version else { continue }
-                result.append(InstalledModPackage(
-                    manifest: inspected.manifest,
-                    packageURL: packageURL,
-                    payloadURL: inspected.payloadURL
-                ))
+        return try withExclusiveAccess {
+            let ids = try fileManager.contentsOfDirectory(
+                at: rootURL,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                options: [.skipsHiddenFiles]
+            )
+            var result: [InstalledModPackage] = []
+            for idDirectory in ids {
+                guard isSafeDirectory(idDirectory),
+                      let versions = try? fileManager.contentsOfDirectory(
+                        at: idDirectory,
+                        includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey],
+                        options: [.skipsHiddenFiles]
+                      ) else { continue }
+                for packageURL in versions where isSafeDirectory(packageURL) {
+                    guard let inspected = try? InstallableModPackageInspector.inspect(extractedPackageAt: packageURL),
+                          idDirectory.lastPathComponent == inspected.manifest.id,
+                          packageURL.lastPathComponent == inspected.manifest.version else { continue }
+                    result.append(InstalledModPackage(
+                        manifest: inspected.manifest,
+                        packageURL: packageURL,
+                        payloadURL: inspected.payloadURL
+                    ))
+                }
             }
-        }
-        return result.sorted {
-            if $0.manifest.id == $1.manifest.id {
-                return $0.manifest.version < $1.manifest.version
+            return result.sorted {
+                if $0.manifest.id == $1.manifest.id {
+                    return $0.manifest.version < $1.manifest.version
+                }
+                return $0.manifest.id < $1.manifest.id
             }
-            return $0.manifest.id < $1.manifest.id
         }
     }
 
     /// Removes one exact package version after re-validating its manifest and path.
     public func remove(modID: String, version: String) throws {
+        try withExclusiveAccess {
         try prepareRoot()
         let idComponents = try ModPackagePath.components(of: modID)
         let versionComponents = try ModPackagePath.components(of: version)
@@ -98,10 +113,11 @@ public final class InstallableModPackageStore {
         if (try? fileManager.contentsOfDirectory(atPath: idDirectory.path).isEmpty) == true {
             try fileManager.removeItem(at: idDirectory)
         }
+        }
     }
-
     /// Checks one exact installed package without importing or moving Incoming archives.
     public func containsInstalledPackage(modID: String, version: String) throws -> Bool {
+        try withExclusiveAccess {
         try prepareRoot()
         let idComponents = try ModPackagePath.components(of: modID)
         let versionComponents = try ModPackagePath.components(of: version)
@@ -119,8 +135,8 @@ public final class InstallableModPackageStore {
             throw InstallableModPackageStoreError.invalidPackageDirectory
         }
         return true
+        }
     }
-
     /// Imports regular .bemod/.zip files dropped into the shared Incoming folder.
     /// Successful and duplicate archives are moved to Imported; invalid archives remain
     /// in Incoming so a failed package is never silently discarded.
