@@ -60,7 +60,6 @@ public final class BeModReleaseTrustStore {
     private static let lock = NSLock()
     private static let maximumStoreBytes = 128 * 1024
     private let fileURL: URL
-    private let pinnedKeyIDs: Set<String>
 
     public init(fileURL: URL, pinnedPublicKeys: [String: Data]) throws {
         guard !pinnedPublicKeys.isEmpty,
@@ -72,7 +71,6 @@ public final class BeModReleaseTrustStore {
             throw BeModReleaseTrustError.invalidPinnedKeys
         }
         self.fileURL = fileURL.standardizedFileURL
-        self.pinnedKeyIDs = Set(pinnedPublicKeys.keys)
         try Self.lock.synchronized {
             let parent = self.fileURL.deletingLastPathComponent()
             let manager = FileManager.default
@@ -110,24 +108,21 @@ public final class BeModReleaseTrustStore {
                   !state.revokedKeyIDs.contains(envelope.keyID) else {
                 throw BeModReleaseTrustError.unknownSigningKey
             }
-            let highest = state.highestSequenceByChannel
-            let manifest: BeModReleaseManifest
-            do {
-                let last = highest.values.isEmpty ? 0 : (highest[envelope.keyID] ?? 0)
-                guard last < UInt64.max else { throw BeModReleaseTrustError.sequenceExhausted }
-                manifest = try BeModReleaseManifestVerifier.verify(
-                    envelope: envelope,
-                    trustedPublicKeys: [envelope.keyID: current],
-                    minimumSequence: last + 1,
-                    allowedChannels: allowedChannels
-                )
-            } catch let error as BeModReleaseTrustError {
-                throw error
-            } catch {
+            guard envelope.payloadBase64.utf8.count <= ((BeModReleaseManifestVerifier.maximumPayloadBytes + 2) / 3) * 4 + 4,
+                  let payload = Data(base64Encoded: envelope.payloadBase64),
+                  payload.count <= BeModReleaseManifestVerifier.maximumPayloadBytes,
+                  let preview = try? JSONDecoder().decode(BeModReleaseManifest.self, from: payload) else {
                 throw BeModReleaseTrustError.invalidSignature
             }
-            let lastForChannel = state.highestSequenceByChannel[manifest.channel] ?? 0
-            guard manifest.sequence > lastForChannel else {
+            let lastForChannel = state.highestSequenceByChannel[preview.channel] ?? 0
+            guard lastForChannel < UInt64.max else { throw BeModReleaseTrustError.sequenceExhausted }
+            let manifest = try BeModReleaseManifestVerifier.verify(
+                envelope: envelope,
+                trustedPublicKeys: [envelope.keyID: current],
+                minimumSequence: lastForChannel + 1,
+                allowedChannels: allowedChannels
+            )
+            guard manifest.channel == preview.channel, manifest.sequence > lastForChannel else {
                 throw BeModReleaseTrustError.sequenceExhausted
             }
             state.highestSequenceByChannel[manifest.channel] = manifest.sequence
@@ -146,12 +141,13 @@ public final class BeModReleaseTrustStore {
         try Self.lock.synchronized {
             var state = try Self.load(fileURL)
             guard payload.schemaVersion == 1,
-                  payload.epoch == state.keyEpoch + 1,
+                  state.keyEpoch < UInt64.max, payload.epoch == state.keyEpoch + 1,
                   payload.previousKeyID != payload.newKeyID,
                   payload.previousKeyID.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
                   payload.newKeyID.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
                   state.revokedKeyIDs.contains(payload.newKeyID) == false,
                   state.trustedPublicKeys[payload.newKeyID] == nil,
+                  !state.revokedKeyIDs.contains(payload.previousKeyID),
                   let oldKey = state.trustedPublicKeys[payload.previousKeyID],
                   let newKey = Data(base64Encoded: payload.newPublicKeyBase64),
                   newKey.count == 32 else {
@@ -176,7 +172,7 @@ public final class BeModReleaseTrustStore {
         try Self.lock.synchronized {
             var state = try Self.load(fileURL)
             guard payload.schemaVersion == 1,
-                  payload.epoch == state.keyEpoch + 1,
+                  state.keyEpoch < UInt64.max, payload.epoch == state.keyEpoch + 1,
                   payload.keyID != authorizingKeyID,
                   !state.revokedKeyIDs.contains(payload.keyID),
                   let authorizer = state.trustedPublicKeys[authorizingKeyID],
