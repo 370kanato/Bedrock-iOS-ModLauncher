@@ -17,7 +17,9 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
 }
 
 /// Coordinates package installation with persisted enablement and crash recovery.
-public enum InstallableModPackageUpdateCoordinator {\n    private static let transactionLock = NSLock()
+public enum InstallableModPackageUpdateCoordinator {
+    private static let transactionLock = NSLock()
+
     @discardableResult
     public static func installAndActivate(
         archiveAt archiveURL: URL,
@@ -25,6 +27,9 @@ public enum InstallableModPackageUpdateCoordinator {\n    private static let tra
         activationStore: InstallableModPackageActivationStore,
         journalStore: InstallableModPackageUpdateJournalStore? = nil
     ) throws -> InstallableModPackageUpdateResult {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
         let previous = try activationStore.load().enabledPackages
         let installedPackage = try packageStore.install(archiveAt: archiveURL)
         let installed = InstallableModPackageReference(
@@ -52,16 +57,16 @@ public enum InstallableModPackageUpdateCoordinator {\n    private static let tra
             _ = try activationStore.replaceEnabledPackages(next)
             try journalStore?.markCommitted(transactionID: transactionID)
         } catch {
-            // Restore desired state before removing the newly installed package.
-            // If restoration fails, retain the journal and package for startup recovery.
+            let activationError = error
             do {
                 _ = try activationStore.replaceEnabledPackages(previous)
                 try packageStore.remove(modID: installed.modID, version: installed.version)
                 try journalStore?.clear()
             } catch {
+                // Keep a pending journal and the package if rollback itself cannot finish.
                 throw error
             }
-            throw error
+            throw activationError
         }
 
         // A committed journal left behind by a failed unlink is safe: startup recovery
