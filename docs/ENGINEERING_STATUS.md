@@ -1,6 +1,6 @@
 # BeMod engineering status — 2026-12-29
 
-This is an evidence-based snapshot of the feature branch. It is not a release-readiness declaration. The user's explicit instruction is: **do not build, run tests, package/sign an IPA, install, or trigger a build workflow until the user authorizes it.**
+This is an evidence-based snapshot of the feature branch. It is not a release-readiness declaration. The user's explicit conditional authorization is: **builds/tests/CI/IPA work may begin only after all identified source and architecture blockers have been resolved.** This condition is not yet met; do not trigger validation workflows or build artifacts prematurely.
 
 ## Current working branch
 
@@ -40,7 +40,7 @@ The selected engine must still satisfy iOS arm64 interpreter/no-JIT requirements
 
 ## 6. Data packs
 
-**Not implemented.** .bedatapack remains a separate planned data-only format. It must not be conflated with .bemod, Java datapacks, or unsupported assumptions about .mcpack/.mcaddon. A separate schema, storage/apply path, lifecycle, tests, and compatibility adapter are still required.
+**Partially source-implemented; not active in Minecraft.** `.bedatapack` is a separate BeMod-defined data-only format and must not be conflated with `.bemod`, Java datapacks, or native `.mcpack`/`.mcaddon`. Schema v1, strict manifest/file-set/hash validation, ZIP preflight/extraction, managed install/list/remove, Files picker import, Incoming auto-import, Mod Menu data-only listing, and a content-kind path/extension allowlist exist in source. Tests remain unexecuted. There is no verified Bedrock resource adapter, activation/deactivation path, or in-game application.
 
 ## 7. Updates and compatibility
 
@@ -405,3 +405,14 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Branch comparison against base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`: 283 commits ahead, 0 behind, 54 changed files. This remains a commit-history metric only.
 - Added .bedatapack Incoming-folder import in `BeModDataPackageStore.swift`, shared scan-lock ordering with the .bemod scanner, Mod Menu issue aggregation, and three source regression cases. Checklist marks source implementation only.
 - The tests remain unexecuted. No compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed.
+
+
+## Conditional build authorization and current source audit (2026-12-29)
+
+- The user has now explicitly authorized build/test/CI use **only after all identified problems have been resolved**. This supersedes the earlier requirement for a separate blanket authorization, but it does not authorize premature validation while known source/architecture blockers remain.
+- Reconciled `.bedatapack` documentation with the implementation: Incoming auto-import is present in `BeModDataPackageStore.swift`; valid/duplicate archives move to Imported and invalid archives remain available in Incoming with an issue surfaced by the Mod Menu.
+- Added a content-kind-specific path/extension allowlist in `BeModDataPackageInspector`: localization is limited to `Resources/texts/*.lang`; configuration to `Resources/config/*.json`; resource/mixed packages to a fixed list of data asset directories/extensions. This is a BeMod package-safety rule, not a verified Minecraft compatibility claim.
+- Added source regression cases for rejecting a non-localization file in a localization package and an unknown resource directory in a mixed package. Neither test has been executed.
+- Updated `docs/BEDATAPACK_FORMAT.md` to accurately distinguish source implementation from semantic validation, adapter, activation, and device evidence.
+- Still unresolved: WASM engine and actual sandbox/dispatch; Minecraft binary fingerprint and game adapter/APIs; complete updater trust-root/update-health integration; SDK/package-builder/mock-host/contract-test gaps; native runtime crash quarantine; full semantic validation of structured resource files; all compiler/test/CI and device validation.
+- No compiler, test runner, Cargo build, GitHub Actions workflow, framework build, IPA packaging/signing, installation, or device validation has been run. The conditional authorization is not yet activated because the blockers above remain.
