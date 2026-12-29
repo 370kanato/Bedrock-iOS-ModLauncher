@@ -144,6 +144,10 @@ final class InstallableModPackageStoreTests: XCTestCase {
         for directory in [abandonedStaging, abandonedIncoming, unrelatedHiddenDirectory] {
             try fileManager.createDirectory(at: directory, withIntermediateDirectories: false)
         }
+        let staleDate = Date(timeIntervalSinceNow: -48 * 60 * 60)
+        for directory in [abandonedStaging, abandonedIncoming] {
+            try fileManager.setAttributes([.modificationDate: staleDate], ofItemAtPath: directory.path)
+        }
 
         _ = try InstallableModPackageStore(rootURL: root, fileManager: fileManager).installedPackagesWithImportReport()
 
