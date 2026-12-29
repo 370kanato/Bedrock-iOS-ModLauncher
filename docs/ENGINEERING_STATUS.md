@@ -195,3 +195,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added `BeModArtifactDownloaderTests.swift` with source-level cases for a symlinked immediate parent and a symlinked staging directory. Both assert rejection before any network transfer is attempted.
 - Swift Package Manager declares the test target over `Tests/BedrockModCoreTests`, so the new test source is within the target's conventional source directory. This was checked from `Package.swift`; no package resolution, build, or test discovery was executed.
 - Tests remain unexecuted. The source change does not close filesystem race or real-device validation gates.
+
+
+## Framework source-list consistency correction (2026-12-29)
+
+- The manual iOS Framework workflow's explicit BedrockModCore `swiftc` source list omitted `BeModReleaseManifestVerifier.swift` and `BeModArtifactDownloader.swift`, even though these files are part of the Swift Package target. Added both files to the explicit framework source list so the packaged BedrockModCore module can expose the existing release-security primitives.
+- Inspected workflow triggers: this workflow runs on push/PR only for `audit/**` branches and on explicit manual dispatch. The current feature branch is not an `audit/**` branch; no workflow was dispatched or executed.
+- This is a source-list/documentation correction only. No compiler, test, CI, build, framework archive, IPA, signing, install, or device validation was performed.
