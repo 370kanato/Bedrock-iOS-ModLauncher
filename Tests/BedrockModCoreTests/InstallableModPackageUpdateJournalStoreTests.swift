@@ -1,0 +1,81 @@
+import XCTest
+@testable import BedrockModCore
+
+final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
+    func testPersistsPendingRecordAndMarksItCommitted() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("state/update-journal.json"))
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: installed,
+            previousEnabledPackages: [previous]
+        )
+
+        try store.begin(record)
+        XCTAssertEqual(try store.load(), record)
+        try store.markCommitted(transactionID: record.transactionID)
+        XCTAssertEqual(try store.load()?.phase, .committed)
+        try store.clear()
+        XCTAssertNil(try store.load())
+    }
+
+    func testRejectsSecondPendingTransaction() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("journal.json"))
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: .init(modID: "org.example.mod", version: "2.0.0"),
+            previousEnabledPackages: []
+        )
+        try store.begin(record)
+        XCTAssertThrowsError(try store.begin(record))
+    }
+
+    func testRecoveryRestoresPreviousActivationAndClearsPendingJournal() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("state/packages.json"))
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("state/update-journal.json"))
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        let unrelated = InstallableModPackageReference(modID: "org.example.other", version: "3.0.0")
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        _ = try activation.replaceEnabledPackages([installed, unrelated])
+        try journal.begin(.init(installedPackage: installed, previousEnabledPackages: [previous, unrelated]))
+
+        XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertEqual(Set(try activation.load().enabledPackages), Set([previous, unrelated]))
+        XCTAssertNil(try journal.load())
+    }
+
+    func testRecoveryKeepsCommittedActivationAndOnlyClearsJournal() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("state/packages.json"))
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("state/update-journal.json"))
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        _ = try activation.replaceEnabledPackages([installed])
+        let record = InstallableModPackageUpdateJournalRecord(installedPackage: installed, previousEnabledPackages: [])
+        try journal.begin(record)
+        try journal.markCommitted(transactionID: record.transactionID)
+
+        XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertEqual(try activation.load().enabledPackages, [installed])
+        XCTAssertNil(try journal.load())
+    }
+
+    func testRejectsSymbolicLinkJournalFile() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let target = base.appendingPathComponent("target.json")
+        try Data("{}".utf8).write(to: target)
+        let link = base.appendingPathComponent("journal.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+
+        XCTAssertThrowsError(try InstallableModPackageUpdateJournalStore(fileURL: link).load())
+    }
+}
