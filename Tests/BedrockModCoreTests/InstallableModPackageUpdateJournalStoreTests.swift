@@ -50,21 +50,42 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         XCTAssertNil(try journal.load())
     }
 
-    func testRecoveryKeepsCommittedActivationAndOnlyClearsJournal() throws {
+    func testRecoveryRestoresPreviousStateWhenCommittedPackageIsMissing() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
         let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("state/packages.json"))
         let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("state/update-journal.json"))
         let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
         let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
         _ = try activation.replaceEnabledPackages([installed])
-        let record = InstallableModPackageUpdateJournalRecord(installedPackage: installed, previousEnabledPackages: [])
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: installed,
+            previousEnabledPackages: [previous]
+        )
         try journal.begin(record)
         try journal.markCommitted(transactionID: record.transactionID)
 
+        // No package was installed at the recorded path. Recovery must not leave
+        // the activation file pointing at a missing package.
         XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
-        XCTAssertEqual(try activation.load().enabledPackages, [installed])
+        XCTAssertEqual(try activation.load().enabledPackages, [previous])
         XCTAssertNil(try journal.load())
+    }
+
+    func testRejectsTwoVersionsOfSameMODInPreviousState() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let store = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("journal.json"))
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: .init(modID: "org.example.next", version: "1.0.0"),
+            previousEnabledPackages: [
+                .init(modID: "org.example.mod", version: "1.0.0"),
+                .init(modID: "org.example.mod", version: "2.0.0")
+            ]
+        )
+
+        XCTAssertThrowsError(try store.begin(record))
     }
 
     func testRejectsInvalidPackageIdentityInJournal() throws {
