@@ -54,27 +54,25 @@ final class BeModSameOriginHTTPSRedirectDelegate: NSObject, URLSessionTaskDelega
 public struct BeModReleaseFeedClient {
     public static let maximumEnvelopeBytes = 2 * 1024 * 1024
 
-    public let session: URLSession
-    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate?
+    private let session: URLSession
+    // Retain the delegate for the lifetime of URLSession. URLSession's delegate
+    // reference is not relied on as the ownership mechanism.
+    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate
 
-    /// A supplied session is intended for controlled tests/custom transports and
-    /// must enforce the same redirect policy. The default session rejects
-    /// cross-origin and downgrade redirects before following them.
-    public init(session: URLSession? = nil) {
-        if let session {
-            self.session = session
-            self.redirectDelegate = nil
-        } else {
-            let delegate = BeModSameOriginHTTPSRedirectDelegate(
-                originCheck: Self.isSameSecureOrigin
-            )
-            self.redirectDelegate = delegate
-            self.session = URLSession(
-                configuration: .ephemeral,
-                delegate: delegate,
-                delegateQueue: nil
-            )
-        }
+    /// Always constructs a session whose redirect delegate rejects cross-origin
+    /// and HTTPS-downgrade redirects before the redirected request is sent.
+    /// Do not accept an arbitrary injected URLSession here: a caller-supplied
+    /// session can silently bypass the redirect security boundary.
+    public init() {
+        let delegate = BeModSameOriginHTTPSRedirectDelegate(
+            originCheck: Self.isSameSecureOrigin
+        )
+        self.redirectDelegate = delegate
+        self.session = URLSession(
+            configuration: .ephemeral,
+            delegate: delegate,
+            delegateQueue: nil
+        )
     }
 
     public func fetchLatest(
