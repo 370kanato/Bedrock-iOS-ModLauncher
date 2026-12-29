@@ -179,8 +179,11 @@ private final class ModMenuOverlayController: NSObject {
                 let activationStore = InstallableModPackageActivationStore(
                     fileURL: stateRoot.appendingPathComponent("package-activation.json")
                 )
+                // Discovery may import Incoming archives and update activation state,
+                // so read enablement only after discovery has completed.
+                let packages = try store.installedPackages()
                 let enabled = Set(try activationStore.load().enabledPackages)
-                return try store.installedPackages().map { package in
+                return packages.map { package in
                     let reference = InstallableModPackageReference(
                         modID: package.manifest.id,
                         version: package.manifest.version
