@@ -260,7 +260,7 @@ The contract is now partially represented in source, with the following exact bo
 - Wasmi 2.0.6 Rust staticlib/C ABI source exists, but ABI v1 rejects all imports and only invokes no-argument/no-result lifecycle exports. The crate is not linked to Swift/Xcode, Cargo.lock is absent, and it has not been compiled. No downloaded MOD may be enabled in the app.
 - Per-MOD persistent quarantine state exists, but no runtime dispatcher calls it yet. The store alone does not isolate an executing MOD.
 - SDK v2 WASM project template, Mock Host simulator, and `bemod-package init` source exist. The Mock Host is simulation-only and no CLI or template command has been executed.
-- Release key rotation/revocation, per-channel sequence persistence, and feed integration source exist. Trust state is file-backed and not yet anchored to a hardware-backed/rollback-resistant store; post-update health confirmation and rollback remain unimplemented.
+- Release key rotation/revocation, per-channel sequence persistence, and feed integration source exist. A durable post-update health gate now records required host checks and rollback-required state, but it is not wired to the update journal/installer/startup and does not itself restore the previous package. Trust state is file-backed and not yet anchored to hardware-backed/rollback-resistant storage.
 - .bedatapack JSON document-envelope checks are stronger, but full Bedrock semantic validation and application remain unimplemented. DATA ONLY is still the only truthful UI status.
 - IPA inspection exposes main executable SHA-256 and Mach-O UUID/build identity; the exact target Minecraft binary has not been supplied. No Game Adapter symbols, layouts, thread/lifetime proof, or reversible adapter exist.
 
