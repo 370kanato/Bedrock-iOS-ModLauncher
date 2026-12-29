@@ -1,0 +1,96 @@
+import Foundation
+import XCTest
+@testable import BedrockModCore
+
+final class BeModRuntimeIsolationStoreTests: XCTestCase {
+    private func makeStore() throws -> (BeModRuntimeIsolationStore, URL) {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModRuntimeIsolationTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        return (BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json")), root)
+    }
+
+    private func identity(digest: String = String(repeating: "a", count: 64)) throws -> BeModRuntimeIdentity {
+        try BeModRuntimeIdentity(id: "sample.test", packageVersion: "1.0.0",
+                                 packageDigest: digest, runtimeABI: 1)
+    }
+
+    func testThreeAttributableFailuresQuarantineOnlyExactPackageIdentity() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try identity()
+        let replacement = try identity(digest: String(repeating: "b", count: 64))
+        try store.setDesiredEnabled(true, for: first)
+        try store.markRunning(first)
+
+        for index in 0..<2 {
+            let failure = try BeModRuntimeFailure(
+                failureClass: .wasmTrap, stableCode: "trap.\(index)",
+                occurredAt: Date(timeIntervalSince1970: 1_000 + Double(index))
+            )
+            let record = try store.recordFailure(failure, for: first)
+            XCTAssertNotEqual(record.observedState, .quarantined)
+        }
+        let third = try BeModRuntimeFailure(
+            failureClass: .wasmTrap, stableCode: "trap.third",
+            occurredAt: Date(timeIntervalSince1970: 1_002)
+        )
+        let quarantined = try store.recordFailure(third, for: first)
+        XCTAssertEqual(quarantined.observedState, .quarantined)
+        XCTAssertFalse(quarantined.mayScheduleCallbacks)
+        XCTAssertNil(try store.record(for: replacement))
+    }
+
+    func testResourceLimitQuarantinesImmediatelyAndPersistsAcrossReload() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        let failure = try BeModRuntimeFailure(failureClass: .resourceLimit, stableCode: "fuel.exhausted")
+        let record = try store.recordFailure(failure, for: id)
+        XCTAssertEqual(record.observedState, .quarantined)
+
+        let reloaded = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        XCTAssertEqual(try reloaded.record(for: id)?.quarantineReason, "fuel.exhausted")
+    }
+
+    func testTransientHostErrorDoesNotCountOrStopRunningMOD() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        try store.markRunning(id)
+        let failure = try BeModRuntimeFailure(
+            failureClass: .hostAPIError, stableCode: "storage.busy", transient: true
+        )
+        let record = try store.recordFailure(failure, for: id)
+        XCTAssertEqual(record.observedState, .running)
+        XCTAssertTrue(record.mayScheduleCallbacks)
+        XCTAssertTrue(record.recentFailures.isEmpty)
+    }
+
+    func testClearingQuarantineDoesNotReenableMOD() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        _ = try store.recordFailure(
+            BeModRuntimeFailure(failureClass: .resourceLimit, stableCode: "memory.limit"),
+            for: id
+        )
+        try store.setDesiredEnabled(false, for: id)
+        try store.clearQuarantine(for: id)
+        let record = try XCTUnwrap(store.record(for: id))
+        XCTAssertNil(record.quarantinedAt)
+        XCTAssertFalse(record.desiredEnabled)
+        XCTAssertEqual(record.observedState, .discovered)
+        XCTAssertFalse(record.mayScheduleCallbacks)
+    }
+
+    func testInvalidIdentityIsRejected() {
+        XCTAssertThrowsError(try BeModRuntimeIdentity(
+            id: "../escape", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "a", count: 64), runtimeABI: 1
+        ))
+    }
+}
