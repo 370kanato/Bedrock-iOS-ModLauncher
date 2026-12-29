@@ -119,8 +119,8 @@ public final class BeModDataPackageStore {
         }
         // Match the MOD archive scanner lock order: never hold the package
         // filesystem lock while waiting for the shared Incoming scan lock.
-        Self.incomingImportLock.lock()
-        defer { Self.incomingImportLock.unlock() }
+        InstallableModPackageStore.incomingImportLock.lock()
+        defer { InstallableModPackageStore.incomingImportLock.unlock() }
 
         let sharedRoot = rootURL.deletingLastPathComponent()
         let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
