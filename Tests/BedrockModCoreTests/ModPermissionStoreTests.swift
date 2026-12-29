@@ -140,4 +140,31 @@ final class ModPermissionStoreTests: XCTestCase {
             XCTAssertEqual(error as? ModPermissionError, .unsafeStorePath)
         }
     }
+
+    func testRejectsDanglingPermissionStoreSymlink() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let path = root.appendingPathComponent("permissions.json")
+        let missingTarget = root.appendingPathComponent("missing-permissions.json")
+        try FileManager.default.createSymbolicLink(at: path, withDestinationURL: missingTarget)
+
+        XCTAssertThrowsError(try store.grantedPermissions(for: "org.example.mod")) { error in
+            XCTAssertEqual(error as? ModPermissionError, .unsafeStorePath)
+        }
+    }
+
+    func testRejectsDanglingPermissionStoreParentSymlink() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let missingTarget = root.appendingPathComponent("missing-directory", isDirectory: true)
+        let parentLink = root.appendingPathComponent("linked-parent", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: parentLink, withDestinationURL: missingTarget)
+        let store = ModPermissionStore(fileURL: parentLink.appendingPathComponent("permissions.json"))
+
+        XCTAssertThrowsError(try store.grantedPermissions(for: "org.example.mod")) { error in
+            XCTAssertEqual(error as? ModPermissionError, .unsafeStorePath)
+        }
+    }
+
 }
