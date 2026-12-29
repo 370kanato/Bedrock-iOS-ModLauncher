@@ -335,3 +335,5 @@
 - `ModMenuActivationController` のactivation-order保存先について、symlink parentを作成前に拒否するsource fixと回帰テストを追加。テスト未実行。
 
 - 権限付き `.bemod` のIncoming自動有効化を停止し、pickerでの明示レビュー必須化。最終version削除時の権限grant cleanupと回帰テストソースを追加。テスト未実行。
+
+- `.bemod` のインストール後ディレクトリ再検査にもentry 2,048・単一file 256 MiB・合計512 MiBの上限を適用。超過entry数のテストソースを追加。未実行。
