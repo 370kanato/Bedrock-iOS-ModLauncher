@@ -369,7 +369,7 @@ public struct ModMenuView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         Label("\(incomingImportIssues.count) Incoming archive(s) need attention", systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline.weight(.semibold)).foregroundColor(.orange)
-                        Text("These files were left in Incoming. Fix or remove them in the Files app, then rescan.")
+                        Text("These files remain in Incoming. Use Import to review and approve requested permissions; fix or remove invalid files in Files, then rescan.")
                             .font(.caption).foregroundColor(.secondary)
                         if incomingImportIssues.count > 20 {
                             Text("Showing the first 20 issues. Move or fix files in Incoming, then rescan.")
