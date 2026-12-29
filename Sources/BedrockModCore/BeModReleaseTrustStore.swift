@@ -248,7 +248,11 @@ public final class BeModReleaseTrustStore {
               state.schemaVersion == 1,
               !state.trustedPublicKeys.isEmpty,
               state.trustedPublicKeys.count <= 32,
-              state.trustedPublicKeys.allSatisfy({ $0.key.count <= 64 && $0.value.count == 32 }),
+              state.trustedPublicKeys.allSatisfy({
+                  $0.key.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil &&
+                  $0.value.count == 32
+              }),
+              state.trustedPublicKeys.keys.contains(where: { !state.revokedKeyIDs.contains($0) }),
               state.revokedKeyIDs.isSubset(of: Set(state.trustedPublicKeys.keys)),
               state.revokedKeyIDs.allSatisfy({ $0.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil }),
               state.highestSequenceByChannel.count <= 16,
