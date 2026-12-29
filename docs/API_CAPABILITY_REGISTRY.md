@@ -68,7 +68,8 @@
 
 Permission IDはcapability IDと同一にしない。APIが利用可能でも、操作ごとに認可が必要な場合がある。
 
-- `permission.files.mod-data`: 自MOD専用領域のread/write
+- `permission.files.mod-data.read`: 自MOD専用領域の読み取り
+- `permission.files.mod-data.write`: 自MOD専用領域への書き込み
 - `permission.files.shared-data`: 明示的に共有されたMOD間データへのアクセス
 - `permission.network.outbound`: 外部通信
 - `permission.world.modify`: ワールド状態変更
@@ -79,6 +80,8 @@ Permission IDはcapability IDと同一にしない。APIが利用可能でも、
 - `permission.input.capture`: 入力監視・capture
 - `permission.chat.write`: チャット送信
 - `permission.multiplayer.sync`: マルチプレイ同期データ送受信
+
+この一覧のIDは `ModPermissionID` の実装と一致する。
 
 MODの要求をすべて自動許可しない。ゲームやサーバーの権限、プライバシー、チート防止、iOS制約も考慮する。
 
