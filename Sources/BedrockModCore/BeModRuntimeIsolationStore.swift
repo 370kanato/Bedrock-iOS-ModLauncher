@@ -198,8 +198,8 @@ public final class BeModRuntimeIsolationStore {
             var file = try loadUnlocked()
             var record = file.records[identity.storageKey] ?? BeModRuntimeRecord(identity: identity)
             record.lastFailure = failure
-            let attributable = !failure.transient && failure.failureClass != .hostAPIError &&
-                failure.failureClass != .processInterrupted
+            let attributable = !failure.transient &&
+                (failure.failureClass == .wasmTrap || failure.failureClass == .lifecycleTimeout)
             if attributable {
                 record.observedState = .failed
                 record.recentFailures.append(failure)
@@ -210,8 +210,8 @@ public final class BeModRuntimeIsolationStore {
                 .sorted { $0.occurredAt < $1.occurredAt }
                 .suffix(32))
 
-            let immediate = attributable && (failure.failureClass == .resourceLimit ||
-                failure.failureClass == .hostIntegrityFailure)
+            let immediate = failure.failureClass == .resourceLimit ||
+                failure.failureClass == .hostIntegrityFailure
             let repeated = attributable && record.recentFailures.count >= Self.repeatedFailureThreshold
             if immediate || repeated {
                 record.observedState = .quarantined
