@@ -367,4 +367,42 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn rejects_all_guest_imports_until_typed_host_dispatcher_exists() {
+        // (module (type (func)) (import "env" "foo" (func (type 0))))
+        let wasm: [u8; 27] = [
+            0, 97, 115, 109, 1, 0, 0, 0,
+            1, 4, 1, 96, 0, 0,
+            2, 11, 1, 3, 101, 110, 118, 3, 102, 111, 111, 0, 0,
+        ];
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_IMPORT_REJECTED
+        );
+        assert_eq!(handle, 0);
+    }
+
+    #[test]
+    fn rejects_guest_start_functions() {
+        // (module (type (func)) (func (type 0)) (start 0))
+        let wasm: [u8; 27] = [
+            0, 97, 115, 109, 1, 0, 0, 0,
+            1, 4, 1, 96, 0, 0,
+            3, 2, 1, 0,
+            8, 1, 0,
+            10, 4, 1, 2, 0, 11,
+        ];
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_INVALID_MODULE
+        );
+        assert_eq!(handle, 0);
+    }
+
+
 }
