@@ -189,7 +189,27 @@ private final class ModMenuOverlayController: NSObject {
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
-                let package = try store.install(archiveAt: archiveURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                )
+                let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
+                    archiveAt: archiveURL,
+                    packageStore: store,
+                    activationStore: activationStore,
+                    journalStore: journalStore
+                )
+                let package = try store.installedPackages().first {
+                    $0.manifest.id == update.installed.modID &&
+                    $0.manifest.version == update.installed.version
+                }
+                guard let package else {
+                    throw InstallableModPackageStoreError.invalidPackageDirectory
+                }
                 return InstallableModMenuEntry(
                     modID: package.manifest.id,
                     displayName: package.manifest.name,
