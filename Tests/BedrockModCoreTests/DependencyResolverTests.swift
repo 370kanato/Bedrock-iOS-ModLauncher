@@ -104,6 +104,18 @@ final class DependencyResolverTests: XCTestCase {
     }
 
 
+    func testIncompatibleOptionalDependencyIsSkipped() throws {
+        let core = ModManifest(id: "org.example.core", name: "Core", version: "2.0.0")
+        let mod = ModManifest(
+            id: "org.example.mod", name: "Mod", version: "1.0.0",
+            dependencies: [ModDependency(id: core.id, version: "<2.0.0", optional: true)]
+        )
+        let result = try ModDependencyResolver.resolve(
+            enabledModIDs: [mod.id], manifests: [mod.id: mod, core.id: core]
+        )
+        XCTAssertEqual(result.map(\\.id), [mod.id])
+    }
+
     func testOptionalDependencyPresentIsIncludedInDependencyOrder() throws {
         let core = ModManifest(id: "org.example.core", name: "Core", version: "1.2.0")
         let mod = ModManifest(
