@@ -16,16 +16,14 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
     }
 }
 
-/// Coordinates package installation with the persisted enablement switch.
-/// The old version is deliberately retained so a caller can roll back safely.
+/// Coordinates package installation with persisted enablement and crash recovery.
 public enum InstallableModPackageUpdateCoordinator {
-    /// Installs a validated archive, then atomically switches enablement to the new
-    /// version. If the configuration write fails, the newly installed package is removed.
     @discardableResult
     public static func installAndActivate(
         archiveAt archiveURL: URL,
         packageStore: InstallableModPackageStore,
-        activationStore: InstallableModPackageActivationStore
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore? = nil
     ) throws -> InstallableModPackageUpdateResult {
         let previous = try activationStore.load().enabledPackages
         let installedPackage = try packageStore.install(archiveAt: archiveURL)
@@ -33,25 +31,49 @@ public enum InstallableModPackageUpdateCoordinator {
             modID: installedPackage.manifest.id,
             version: installedPackage.manifest.version
         )
+        let previousForMod = previous.filter { $0.modID == installed.modID }
         let next = previous.filter { $0.modID != installed.modID } + [installed]
+        let transactionID = UUID()
+
+        if let journalStore {
+            do {
+                try journalStore.begin(.init(
+                    transactionID: transactionID,
+                    installedPackage: installed,
+                    previousEnabledPackages: previous
+                ))
+            } catch {
+                try? packageStore.remove(modID: installed.modID, version: installed.version)
+                throw error
+            }
+        }
 
         do {
             _ = try activationStore.replaceEnabledPackages(next)
+            try journalStore?.markCommitted(transactionID: transactionID)
         } catch {
-            // Do not leave an unreferenced package behind after a failed activation switch.
-            try? packageStore.remove(modID: installed.modID, version: installed.version)
+            // Restore desired state before removing the newly installed package.
+            // If restoration fails, retain the journal and package for startup recovery.
+            do {
+                _ = try activationStore.replaceEnabledPackages(previous)
+                try packageStore.remove(modID: installed.modID, version: installed.version)
+                try journalStore?.clear()
+            } catch {
+                throw error
+            }
             throw error
         }
 
+        // A committed journal left behind by a failed unlink is safe: startup recovery
+        // recognizes the committed phase and only clears the journal.
+        try? journalStore?.clear()
         return InstallableModPackageUpdateResult(
             installed: installed,
-            previousEnabledPackages: previous.filter { $0.modID == installed.modID },
+            previousEnabledPackages: previousForMod,
             activated: true
         )
     }
 
-    /// Restores the previously enabled version(s) for this MOD ID.
-    /// The new version remains installed, allowing a later retry without re-download.
     @discardableResult
     public static func rollback(
         _ update: InstallableModPackageUpdateResult,
