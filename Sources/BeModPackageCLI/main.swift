@@ -43,7 +43,7 @@ private func initializeWasmProject(at destination: URL) throws {
         if (try? fileManager.destinationOfSymbolicLink(atPath: ancestor.path)) != nil {
             throw BeModPackageCLIError.unsafeProjectDestination
         }
-        ancestor.deleteLastPathComponent()
+        ancestor = ancestor.deletingLastPathComponent()
     }
     if (try? fileManager.destinationOfSymbolicLink(atPath: target.path)) != nil ||
         fileManager.fileExists(atPath: target.path) {
