@@ -79,6 +79,31 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         XCTAssertThrowsError(try InstallableModPackageActivationStore(fileURL: link).load())
     }
 
+    func testRejectsSymlinkedConfigurationParentBeforeWriting() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: base)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let stateLink = base.appendingPathComponent("State", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: stateLink, withDestinationURL: outside)
+        let store = InstallableModPackageActivationStore(
+            fileURL: stateLink.appendingPathComponent("package-activation.json")
+        )
+
+        XCTAssertThrowsError(try store.setEnabled(
+            true,
+            modID: "org.example.mod",
+            version: "1.0.0"
+        ))
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: outside.appendingPathComponent("package-activation.json").path
+        ))
+    }
+
     func testReconcileRemovesActivationForPackagesMissingFromFilesStore() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
