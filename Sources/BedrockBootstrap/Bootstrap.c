@@ -686,9 +686,148 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
     return found && !ambiguous;
 }
 
+#define BI_STARTUP_PENDING_FILE "bootstrap-startup-pending.txt"
+#define BI_STARTUP_RECOVERY_FILE "bootstrap-startup-recovery.txt"
+
+static bool bi_startup_state_path(const char *name, char *path, size_t capacity) {
+    const char *home = getenv("HOME");
+    if (home == NULL || home[0] == '\0' || name == NULL || path == NULL || capacity == 0) return false;
+    char directory[PATH_MAX];
+    int written = snprintf(directory, sizeof(directory), "%s/Documents/BedrockIOSMods", home);
+    if (written <= 0 || (size_t)written >= sizeof(directory)) return false;
+    if (mkdir(directory, 0700) != 0 && errno != EEXIST) return false;
+
+    struct stat directory_stat;
+    if (lstat(directory, &directory_stat) != 0 ||
+        !S_ISDIR(directory_stat.st_mode) || S_ISLNK(directory_stat.st_mode) ||
+        (directory_stat.st_mode & 077) != 0) {
+        return false;
+    }
+    written = snprintf(path, capacity, "%s/%s", directory, name);
+    return written > 0 && (size_t)written < capacity;
+}
+
+static bool bi_startup_state_exists(const char *name, bool *unsafe) {
+    if (unsafe != NULL) *unsafe = false;
+    char path[PATH_MAX];
+    if (!bi_startup_state_path(name, path, sizeof(path))) {
+        if (unsafe != NULL) *unsafe = true;
+        return false;
+    }
+    struct stat item_stat;
+    if (lstat(path, &item_stat) != 0) {
+        if (errno != ENOENT && unsafe != NULL) *unsafe = true;
+        return false;
+    }
+    if (!S_ISREG(item_stat.st_mode) || S_ISLNK(item_stat.st_mode) ||
+        item_stat.st_size < 0 || item_stat.st_size > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) {
+        if (unsafe != NULL) *unsafe = true;
+    }
+    return true;
+}
+
+static bool bi_write_startup_state(const char *name, const char *contents) {
+    if (contents == NULL) return false;
+    char path[PATH_MAX];
+    if (!bi_startup_state_path(name, path, sizeof(path))) return false;
+
+    struct stat existing_stat;
+    if (lstat(path, &existing_stat) == 0) {
+        if (!S_ISREG(existing_stat.st_mode) || S_ISLNK(existing_stat.st_mode)) return false;
+    } else if (errno != ENOENT) {
+        return false;
+    }
+
+    char temporary[PATH_MAX];
+    int written = snprintf(temporary, sizeof(temporary), "%s.tmp.XXXXXX", path);
+    if (written <= 0 || (size_t)written >= sizeof(temporary)) return false;
+    int descriptor = mkstemp(temporary);
+    if (descriptor < 0) return false;
+
+    bool ok = fchmod(descriptor, 0600) == 0;
+    size_t length = strnlen(contents, BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 1u);
+    if (length > BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES) ok = false;
+    size_t offset = 0;
+    while (ok && offset < length) {
+        ssize_t count = write(descriptor, contents + offset, length - offset);
+        if (count < 0 && errno == EINTR) continue;
+        if (count <= 0) { ok = false; break; }
+        offset += (size_t)count;
+    }
+    if (ok && fsync(descriptor) != 0) ok = false;
+    if (close(descriptor) != 0) ok = false;
+    if (ok && rename(temporary, path) != 0) ok = false;
+    if (!ok) (void)unlink(temporary);
+    return ok;
+}
+
+static bool bi_remove_startup_state(const char *name) {
+    char path[PATH_MAX];
+    if (!bi_startup_state_path(name, path, sizeof(path))) return false;
+    struct stat item_stat;
+    if (lstat(path, &item_stat) != 0) return errno == ENOENT;
+    if (!S_ISREG(item_stat.st_mode) || S_ISLNK(item_stat.st_mode)) return false;
+    return unlink(path) == 0 || errno == ENOENT;
+}
+
+static bool bi_enter_startup_recovery_safe_mode(void) {
+    bool pending_unsafe = false;
+    bool recovery_unsafe = false;
+    bool pending = bi_startup_state_exists(BI_STARTUP_PENDING_FILE, &pending_unsafe);
+    bool recovery = bi_startup_state_exists(BI_STARTUP_RECOVERY_FILE, &recovery_unsafe);
+
+    if (pending_unsafe || recovery_unsafe) {
+        bi_write_bootstrap_status("STARTUP_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
+        bi_host_log(&g_host_context, 0, "Startup recovery state is unsafe; native MODs are skipped");
+        return true;
+    }
+    if (pending) {
+        if (!recovery && !bi_write_startup_state(
+                BI_STARTUP_RECOVERY_FILE,
+                "BEMOD_STARTUP_RECOVERY_V1\nPrevious native MOD startup did not finish.\n")) {
+            bi_write_bootstrap_status("STARTUP_RECOVERY_MARKER_WRITE_FAILED_MODS_SKIPPED");
+            bi_host_log(&g_host_context, 0, "Could not persist startup recovery state; native MODs are skipped");
+            return true;
+        }
+        if (!bi_remove_startup_state(BI_STARTUP_PENDING_FILE)) {
+            bi_write_bootstrap_status("STARTUP_PENDING_MARKER_CLEAR_FAILED_MODS_SKIPPED");
+            return true;
+        }
+        recovery = true;
+        bi_write_bootstrap_status("PREVIOUS_STARTUP_INCOMPLETE_SAFE_MODE");
+    }
+    if (recovery) {
+        bi_write_bootstrap_status("STARTUP_RECOVERY_SAFE_MODE");
+        bi_host_log(&g_host_context, 1, "Native MODs are skipped until startup recovery is resolved in ModMenu");
+        return true;
+    }
+    return false;
+}
+
+static bool bi_write_startup_pending(const char mod_ids[][BI_BOOTSTRAP_STRING_LIMIT],
+                                     uint32_t count) {
+    char contents[BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 1u];
+    size_t used = (size_t)snprintf(contents, sizeof(contents), "BEMOD_STARTUP_PENDING_V1\n");
+    if (used >= sizeof(contents)) return false;
+    for (uint32_t index = 0; index < count; index++) {
+        size_t length = strnlen(mod_ids[index], BI_BOOTSTRAP_STRING_LIMIT);
+        if (length == 0 || length >= BI_BOOTSTRAP_STRING_LIMIT ||
+            used + length + 1u >= sizeof(contents)) return false;
+        memcpy(contents + used, mod_ids[index], length);
+        used += length;
+        contents[used++] = '\n';
+        contents[used] = '\0';
+    }
+    return bi_write_startup_state(BI_STARTUP_PENDING_FILE, contents);
+}
+
 static void bi_load_startup_mods(void) {
     g_failure_count = 0;
     memset(g_failures, 0, sizeof(g_failures));
+    if (bi_enter_startup_recovery_safe_mode()) {
+        bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
+        return;
+    }
     CFBundleRef main_bundle = CFBundleGetMainBundle();
     if (main_bundle == NULL) {
         bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
@@ -843,10 +982,22 @@ static void bi_load_startup_mods(void) {
     CFRelease(frameworks_url);
 
     if (valid && mod_count > 0) {
-        BIModResult result = BIModBootstrapLoadFrameworks(framework_urls, mod_count);
-        if (result != BI_MOD_OK) {
-            bi_host_log(&g_host_context, 0, "Native MOD startup sequence failed and was rolled back");
+        if (!bi_write_startup_pending(mod_ids, mod_count)) {
+            bi_record_failure(NULL, BI_MOD_FAILURE_STAGE_CONFIGURATION, BI_MOD_ERROR_INITIALIZATION);
+            bi_host_log(&g_host_context, 0, "Could not persist startup health marker; native MODs are skipped");
+            bi_write_bootstrap_status("STARTUP_HEALTH_MARKER_WRITE_FAILED_MODS_SKIPPED");
             valid = false;
+        } else {
+            BIModResult result = BIModBootstrapLoadFrameworks(framework_urls, mod_count);
+            /* A returned result means the process survived the startup load transaction. */
+            if (!bi_remove_startup_state(BI_STARTUP_PENDING_FILE)) {
+                bi_host_log(&g_host_context, 0, "Could not clear startup health marker; next launch will use safe mode");
+                bi_write_bootstrap_status("STARTUP_HEALTH_MARKER_CLEAR_FAILED");
+            }
+            if (result != BI_MOD_OK) {
+                bi_host_log(&g_host_context, 0, "Native MOD startup sequence failed and was rolled back");
+                valid = false;
+            }
         }
     } else if (valid) {
         bi_host_log(&g_host_context, 1, "Embedded MOD load order is empty");
