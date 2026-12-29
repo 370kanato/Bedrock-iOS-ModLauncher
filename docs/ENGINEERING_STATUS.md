@@ -375,3 +375,10 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 
 - Added source tests for the new configurable ModArchivePreflight limits: entry count, per-file uncompressed bytes, total uncompressed bytes, and a valid explicitly bounded archive. Existing .bemod defaults remain unchanged by default arguments.
 - Tests not executed. Updated FOUNDATION_FREEZE_CHECKLIST.md to record the Wasmi 2.0.6 preferred-candidate status and .bedatapack source/UI implementation without marking any freeze gate complete.
+
+
+## Latest source-only branch compare (2026-12-29)
+
+- Branch compare against 07191a51d2990f1bf4d2bced51b66f6fa4cf61bc: 271 commits ahead, 0 behind, 54 changed files. The count is historical delta only and does not indicate readiness.
+- Latest .bedatapack docs now include the Mod Menu Files-picker workflow, validated local store, and current test-source coverage. Freeze checklist explicitly leaves all build/test/device gates open.
+- No build, compiler, tests, CI/Actions, IPA, signing, install, or device validation has been run. This remains the required pre-build state.
