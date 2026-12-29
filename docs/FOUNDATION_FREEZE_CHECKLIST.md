@@ -359,3 +359,15 @@
 - Added a regression source case for a valid nested resource path (`Resources/models/entity.json`). The existing valid localization test also exercises the direct-child case. Tests have not been executed.
 - Source commits: validator `57a02ca3058305dc74a1b21ff0a06bb534419631`; regression test `1d45d63519c8aab82d04de52409949bd81f13ffa`.
 - No compiler, tests, CLI, CI, IPA, signing, install, or device validation was run. This correction is source-only.
+
+## Parallel six-workstream source pass (2026-12-30)
+
+- [x] WASM foundation: add thread-safe per-invocation host callback budget for call count, aggregate payload bytes, and host work units; reject overflow and exhausted charges. Added source regression cases; not executed. This is not connected to a runtime dispatcher yet.
+- [ ] WASM runtime: integrate pinned Wasmi staticlib/C ABI, validate typed imports before instantiation, enforce fuel/stack/recursion/memory/table/instance limits, validate guest-memory ranges, and prove iOS linkage.
+- [ ] Game Adapter: obtain the actual target Minecraft binary/build identity and verified reversible API/game-thread integration evidence. Do not invent offsets or symbols.
+- [ ] Data packages: keep .bedatapack data-only until a verified Bedrock resource adapter and safe activation/rollback are implemented.
+- [x] Updater transport: remove arbitrary public URLSession injection so production release-feed sessions always use the same-origin HTTPS redirect delegate. Trust-root lifecycle, durable sequence state, artifact transport policy, end-to-end integration, and post-update health checks remain open.
+- [x] SDK CLI: reject symlink/dangling-symlink and non-regular archive input paths before inspect/validate. The CLI has not been built or executed.
+- [ ] Crash quarantine: implement attributable per-MOD runtime callback failure handling and persistent quarantine; current startup marker does not cover later callbacks or process-fatal native crashes.
+- [ ] Re-fetch and inspect all changed source/test/docs files, then resolve remaining source-level blockers before considering the conditional validation/build authorization.
+- No compiler, tests, CLI, Rust build, CI, Framework/IPA build, signing, installation, or device validation was run during this pass.
