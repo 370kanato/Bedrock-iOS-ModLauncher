@@ -188,11 +188,25 @@ public final class InstallableModPackageUpdateJournalStore {
     private func writeUnlocked(_ record: InstallableModPackageUpdateJournalRecord) throws {
         try validate(record)
         let directory = fileURL.deletingLastPathComponent()
-        try fileManager.createDirectory(
-            at: directory,
-            withIntermediateDirectories: true,
-            attributes: [.posixPermissions: 0o700]
-        )
+        // Check the existing state-root ancestor before creating the journal
+        // directory; recursive creation could traverse a pre-existing symlink.
+        let ancestor = directory.deletingLastPathComponent()
+        let ancestorValues = try ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw InstallableModPackageUpdateJournalError.unsafeJournalPath
+        }
+        if fileManager.fileExists(atPath: directory.path) {
+            let existingValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard existingValues.isDirectory == true, existingValues.isSymbolicLink != true else {
+                throw InstallableModPackageUpdateJournalError.unsafeJournalPath
+            }
+        } else {
+            try fileManager.createDirectory(
+                at: directory,
+                withIntermediateDirectories: false,
+                attributes: [.posixPermissions: 0o700]
+            )
+        }
         let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
         guard values.isDirectory == true, values.isSymbolicLink != true else {
             throw InstallableModPackageUpdateJournalError.unsafeJournalPath
