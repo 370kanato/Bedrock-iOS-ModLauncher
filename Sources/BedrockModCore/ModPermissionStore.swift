@@ -162,9 +162,15 @@ public final class ModPermissionStore {
     private func loadUnlocked() throws -> [String: Set<String>] {
         let manager = FileManager.default
         let parent = fileURL.deletingLastPathComponent()
+        if (try? manager.destinationOfSymbolicLink(atPath: parent.path)) != nil {
+            throw ModPermissionError.unsafeStorePath
+        }
         guard manager.fileExists(atPath: parent.path) else { return [:] }
         guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               parentValues.isDirectory == true, parentValues.isSymbolicLink != true else {
+            throw ModPermissionError.unsafeStorePath
+        }
+        if (try? manager.destinationOfSymbolicLink(atPath: fileURL.path)) != nil {
             throw ModPermissionError.unsafeStorePath
         }
         guard manager.fileExists(atPath: fileURL.path) else { return [:] }
@@ -198,6 +204,11 @@ public final class ModPermissionStore {
     private func saveUnlocked(_ grants: [String: Set<String>]) throws {
         let parent = fileURL.deletingLastPathComponent()
         let ancestor = parent.deletingLastPathComponent()
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: ancestor.path)) != nil ||
+           (try? FileManager.default.destinationOfSymbolicLink(atPath: parent.path)) != nil ||
+           (try? FileManager.default.destinationOfSymbolicLink(atPath: fileURL.path)) != nil {
+            throw ModPermissionError.unsafeStorePath
+        }
         guard let ancestorValues = try? ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
             throw ModPermissionError.unsafeStorePath
