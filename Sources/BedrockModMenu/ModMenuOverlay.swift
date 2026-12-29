@@ -13,8 +13,11 @@ private final class ModMenuOverlayController: NSObject {
     private weak var attachedWindow: UIWindow?
     private var button: UIButton?
     private var didRegisterObservers = false
+    private var didAttemptPackageRecovery = false
+    private var packageRecoveryError: String?
 
     func installWhenReady() {
+        recoverPackageUpdatesIfNeeded()
         guard let window = activeWindow() else {
             registerForWindowAvailability()
             return
@@ -44,6 +47,28 @@ private final class ModMenuOverlayController: NSObject {
         ])
         attachedWindow = window
         button = control
+    }
+
+
+    private func recoverPackageUpdatesIfNeeded() {
+        guard !didAttemptPackageRecovery else { return }
+        didAttemptPackageRecovery = true
+        do {
+            let packageRoot = try InstallableModPackageStore.defaultRootURL()
+            let packageStore = InstallableModPackageStore(rootURL: packageRoot)
+            let activationStore = InstallableModPackageActivationStore(
+                fileURL: try InstallableModPackageActivationStore.defaultFileURL()
+            )
+            let journalStore = InstallableModPackageUpdateJournalStore(
+                fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+            )
+            _ = try journalStore.recover(
+                activationStore: activationStore,
+                packageStore: packageStore
+            )
+        } catch {
+            packageRecoveryError = String(describing: error)
+        }
     }
 
     private func activeWindow() -> UIWindow? {
@@ -190,6 +215,7 @@ private final class ModMenuOverlayController: NSObject {
             onImportPackage: onImportPackage,
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
+            packageRecoveryError: packageRecoveryError,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
