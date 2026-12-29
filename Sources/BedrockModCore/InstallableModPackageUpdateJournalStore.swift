@@ -1,0 +1,176 @@
+import Foundation
+
+public struct InstallableModPackageUpdateJournalRecord: Codable, Equatable, Sendable {
+    public enum Phase: String, Codable, Sendable {
+        case activationPending
+        case committed
+    }
+
+    public let transactionID: UUID
+    public let installedPackage: InstallableModPackageReference
+    public let previousEnabledPackages: [InstallableModPackageReference]
+    public var phase: Phase
+
+    public init(
+        transactionID: UUID = UUID(),
+        installedPackage: InstallableModPackageReference,
+        previousEnabledPackages: [InstallableModPackageReference],
+        phase: Phase = .activationPending
+    ) {
+        self.transactionID = transactionID
+        self.installedPackage = installedPackage
+        self.previousEnabledPackages = previousEnabledPackages
+        self.phase = phase
+    }
+}
+
+public enum InstallableModPackageUpdateJournalError: Error, Equatable {
+    case journalAlreadyExists
+    case missingJournal
+    case transactionMismatch
+    case invalidJournal
+    case unsafeJournalPath
+    case journalTooLarge
+}
+
+/// A single-record, atomic journal for the install/activation boundary.
+/// Pending transactions restore the complete previous enablement set on recovery.
+public final class InstallableModPackageUpdateJournalStore {
+    public static let maximumJournalBytes = 64 * 1024
+    public let fileURL: URL
+    private let fileManager: FileManager
+    private let lock = NSLock()
+
+    public init(fileURL: URL, fileManager: FileManager = .default) {
+        self.fileURL = fileURL.standardizedFileURL
+        self.fileManager = fileManager
+    }
+
+    public func load() throws -> InstallableModPackageUpdateJournalRecord? {
+        lock.lock()
+        defer { lock.unlock() }
+        return try loadUnlocked()
+    }
+
+    public func begin(_ record: InstallableModPackageUpdateJournalRecord) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard try loadUnlocked() == nil else {
+            throw InstallableModPackageUpdateJournalError.journalAlreadyExists
+        }
+        try validate(record)
+        try writeUnlocked(record)
+    }
+
+    public func markCommitted(transactionID: UUID) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard var record = try loadUnlocked() else {
+            throw InstallableModPackageUpdateJournalError.missingJournal
+        }
+        guard record.transactionID == transactionID else {
+            throw InstallableModPackageUpdateJournalError.transactionMismatch
+        }
+        record.phase = .committed
+        try writeUnlocked(record)
+    }
+
+    public func clear() throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard fileManager.fileExists(atPath: fileURL.path) else { return }
+        try validateExistingFile()
+        try fileManager.removeItem(at: fileURL)
+    }
+
+    /// Call once during host startup, before package enablement is consumed.
+    /// A pending transaction is rolled back; a committed transaction is retained.
+    @discardableResult
+    public func recover(
+        activationStore: InstallableModPackageActivationStore,
+        packageStore: InstallableModPackageStore
+    ) throws -> Bool {
+        guard let record = try load() else { return false }
+        if record.phase == .activationPending {
+            _ = try activationStore.replaceEnabledPackages(record.previousEnabledPackages)
+            let isInstalled = try packageStore.installedPackages().contains {
+                $0.manifest.id == record.installedPackage.modID &&
+                $0.manifest.version == record.installedPackage.version
+            }
+            if isInstalled {
+                try packageStore.remove(
+                    modID: record.installedPackage.modID,
+                    version: record.installedPackage.version
+                )
+            }
+        }
+        try clear()
+        return true
+    }
+
+    private func loadUnlocked() throws -> InstallableModPackageUpdateJournalRecord? {
+        guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
+        try validateExistingFile()
+        let data = try Data(contentsOf: fileURL)
+        guard data.count <= Self.maximumJournalBytes else {
+            throw InstallableModPackageUpdateJournalError.journalTooLarge
+        }
+        guard let record = try? JSONDecoder().decode(InstallableModPackageUpdateJournalRecord.self, from: data) else {
+            throw InstallableModPackageUpdateJournalError.invalidJournal
+        }
+        try validate(record)
+        return record
+    }
+
+    private func writeUnlocked(_ record: InstallableModPackageUpdateJournalRecord) throws {
+        try validate(record)
+        let directory = fileURL.deletingLastPathComponent()
+        try fileManager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard values.isDirectory == true, values.isSymbolicLink != true else {
+            throw InstallableModPackageUpdateJournalError.unsafeJournalPath
+        }
+        if fileManager.fileExists(atPath: fileURL.path) {
+            try validateExistingFile()
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(record)
+        guard data.count <= Self.maximumJournalBytes else {
+            throw InstallableModPackageUpdateJournalError.journalTooLarge
+        }
+        try data.write(to: fileURL, options: [.atomic])
+        try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+    }
+
+    private func validateExistingFile() throws {
+        let values = try fileURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw InstallableModPackageUpdateJournalError.unsafeJournalPath
+        }
+        let attributes = try fileManager.attributesOfItem(atPath: fileURL.path)
+        guard let size = attributes[.size] as? NSNumber,
+              size.uint64Value <= UInt64(Self.maximumJournalBytes) else {
+            throw InstallableModPackageUpdateJournalError.journalTooLarge
+        }
+    }
+
+    private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
+        guard record.previousEnabledPackages.count <= InstallableModPackageActivationStore.maximumEnabledPackages,
+              Set(record.previousEnabledPackages).count == record.previousEnabledPackages.count,
+              record.installedPackage.modID.utf8.count <= 128,
+              BeModVersion(record.installedPackage.version) != nil else {
+            throw InstallableModPackageUpdateJournalError.invalidJournal
+        }
+        for reference in record.previousEnabledPackages {
+            guard reference.modID.utf8.count <= 128,
+                  BeModVersion(reference.version) != nil else {
+                throw InstallableModPackageUpdateJournalError.invalidJournal
+            }
+        }
+    }
+}
