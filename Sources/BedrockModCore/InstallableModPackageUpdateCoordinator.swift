@@ -51,7 +51,9 @@ public enum InstallableModPackageUpdateCoordinator {
             transactionID: transactionID,
             installedPackage: installed,
             previousEnabledPackages: previous,
-            packageExistedBeforeTransaction: packageExistedBeforeTransaction
+            // Start conservatively: until install succeeds, recovery must not
+            // assume that a package appearing at this path belongs to this transaction.
+            packageExistedBeforeTransaction: true
         ))
 
         let installedPackage: InstalledModPackage
@@ -64,6 +66,11 @@ public enum InstallableModPackageUpdateCoordinator {
             try journalStore.clear()
             throw error
         }
+
+        try journalStore.recordPackageOwnership(
+            transactionID: transactionID,
+            packageExistedBeforeTransaction: packageExistedBeforeTransaction
+        )
 
         guard installedPackage.manifest.id == installed.modID,
               installedPackage.manifest.version == installed.version else {
