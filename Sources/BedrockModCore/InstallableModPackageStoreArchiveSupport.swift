@@ -1,8 +1,8 @@
 import Foundation
 
 /// ZIP-backed installation is kept out of the IPA-embedded Mod Menu build.
-/// The menu only needs validated package discovery and removal; SwiftPM clients
-/// can link ZIPFoundation and use this installation API.
+/// The package store may live in the app's Files-visible Documents directory;
+/// SwiftPM clients can link ZIPFoundation and use this installation API.
 public extension InstallableModPackageStore {
     @discardableResult
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
