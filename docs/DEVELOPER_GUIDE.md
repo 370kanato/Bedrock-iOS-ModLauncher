@@ -70,7 +70,7 @@ The next SDK work is to add a versioned function-table contract, capability disc
 
 ## Installable .bemod packages (current source behavior)
 
-The v2 .bemod format is a ZIP container with a root mod.json. The current inspector validates manifest identity, target/runtime metadata, archive paths and payload structure. WASM payloads are checked as package data; they are **not executed** because no WASM runtime has been selected or integrated.
+The v2 .bemod format is a ZIP container with a root mod.json. The current inspector validates manifest identity, target/runtime metadata, archive paths and payload structure. WASM payloads are checked as package data; they are **not executed** because no WASM runtime has been selected or integrated. The package tree is strict: a WASM package may contain only `mod.json` and its single declared module under `Modules/`; a resource package may contain only `mod.json` and data under `Resources/`. Extra root files, undeclared modules, symlinks, native executable signatures, and common script payload types are rejected.
 
 The current app storage model is Documents/BedrockIOSMods:
 - Packages: validated installed package files under <id>/<version>.
