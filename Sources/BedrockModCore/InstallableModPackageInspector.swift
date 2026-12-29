@@ -64,7 +64,8 @@ public struct InstallableModManifest: Codable, Equatable, Sendable {
     }
 }
 
-public enum InstallableModPackageError: Error, Equatable, CustomStringConvertible {
+public enum InstallableModPackageError: Error, LocalizedError, Equatable, CustomStringConvertible {
+    public var errorDescription: String? { description }
     case missingManifest
     case oversizedManifest
     case malformedManifest
