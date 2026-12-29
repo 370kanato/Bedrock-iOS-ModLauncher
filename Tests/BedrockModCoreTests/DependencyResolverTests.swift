@@ -127,6 +127,18 @@ final class DependencyResolverTests: XCTestCase {
         ))
     }
 
+    func testMalformedRequirementInUnselectedCatalogEntryIsRejected() {
+        let enabled = ModManifest(id: "org.example.enabled", name: "Enabled", version: "1.0.0")
+        let malformed = ModManifest(
+            id: "org.example.unselected", name: "Unselected", version: "1.0.0",
+            dependencies: [ModDependency(id: "org.example.core", version: "bad-range")]
+        )
+        XCTAssertThrowsError(try ModDependencyResolver.resolve(
+            enabledModIDs: [enabled.id],
+            manifests: [enabled.id: enabled, malformed.id: malformed]
+        ))
+    }
+
     func testResolverOutputIsDeterministicAcrossRootInputOrder() throws {
         let core = ModManifest(id: "org.example.core", name: "Core", version: "1.0.0")
         let alpha = ModManifest(id: "org.example.alpha", name: "Alpha", version: "1.0.0")
