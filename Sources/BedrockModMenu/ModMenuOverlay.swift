@@ -308,6 +308,38 @@ private final class ModMenuOverlayController: NSObject {
             onRemovePackage = nil
         }
 
+        let startupRecoveryURL = packageRootURL?.deletingLastPathComponent()
+            .appendingPathComponent("bootstrap-startup-recovery.txt", isDirectory: false)
+        let startupRecoveryMessage: String?
+        if let recoveryURL = startupRecoveryURL,
+           FileManager.default.fileExists(atPath: recoveryURL.path),
+           let values = try? recoveryURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+           values.isRegularFile == true, values.isSymbolicLink != true {
+            startupRecoveryMessage = "A previous native MOD startup did not finish. BeMod has skipped native MODs in safe mode to prevent a repeated startup failure. Disable all selected native MODs here, then re-enable them one at a time."
+        } else {
+            startupRecoveryMessage = nil
+        }
+
+        let onResolveStartupRecovery: (() throws -> Void)?
+        if let retainedActivationController, let recoveryURL = startupRecoveryURL {
+            onResolveStartupRecovery = {
+                _ = try retainedActivationController.replaceSelection([])
+                if FileManager.default.fileExists(atPath: recoveryURL.path) {
+                    let values = try recoveryURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+                    guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                        throw NSError(
+                            domain: "org.bedrockios.bemod.startup-recovery",
+                            code: 1,
+                            userInfo: [NSLocalizedDescriptionKey: "The startup recovery marker is not a safe regular file."]
+                        )
+                    }
+                    try FileManager.default.removeItem(at: recoveryURL)
+                }
+            }
+        } else {
+            onResolveStartupRecovery = nil
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: [],
@@ -318,6 +350,8 @@ private final class ModMenuOverlayController: NSObject {
             onImportPackage: onImportPackage,
             onLoadPermissionGrants: onLoadPermissionGrants,
             onRevokePermission: onRevokePermission,
+            startupRecoveryMessage: startupRecoveryMessage,
+            onResolveStartupRecovery: onResolveStartupRecovery,
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
             packageRecoveryError: packageRecoveryError,
