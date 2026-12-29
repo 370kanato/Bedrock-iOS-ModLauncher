@@ -426,3 +426,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Artifact URLs containing user credentials or fragments are rejected before network access. A source regression case was added for credential-bearing URLs.
 - Source changes: release feed client `f24a9b8c03a95d454ac532dbede6a6bd5cb7f939`; downloader `958ada7b96eec759dae6dd19563d23e911a61b26`; regression source `df54771ccc0e2a495ce2dd04e9e008d0cc38a096` and CryptoKit guard `45ce155263512621abc0cf670924c0daa222de19`; update architecture documentation `fb268ad603fb78b010ec737c433f251bb8f135fd`.
 - No network integration test, compiler, unit test, CI, build, IPA, signing, installation, or device validation has been performed. Redirect enforcement still needs a dedicated transport integration test in the authorized validation phase.
+
+
+## Installable .bemod exact-tree audit (2026-12-29)
+
+- Static review found that v2 package inspection checked the declared runtime payload and rejected native Mach-O/Frameworks, but did not constrain the complete extracted package tree. Unlisted root files and additional sidecar files could remain in a stored package; common script extensions and ELF/PE/shebang signatures were not rejected.
+- `InstallableModPackageInspector` now enforces exact roots and package file sets: WASM packages may contain only `mod.json` and the single manifest-declared module under `Modules/`; resource packages may contain only `mod.json` and files/directories under `Resources/`. It rejects undeclared WASM modules, unexpected root entries, symlinks, common script extensions, and Mach-O/ELF/PE/shebang/WASM sidecars. Arbitrary inert data files under Resources (including the existing `.bin` test fixture) remain supported.
+- Added source regression tests for unexpected root files, script sidecars, and unlisted WASM modules. Tests remain unexecuted.
+- While adding the new error case, source inspection found the `InstallableModPackageError.description` switch was already missing `.unknownPermission`; the new `.unexpectedPackageEntry` case was also added. Both are now handled, eliminating a known non-exhaustive switch compile blocker by source review only.
+- Commits: inspector exact-tree hardening `707c5341b5b7cba13f5f29f82dcde7818911a7ec`; test cases `20119b4592694aef2586dba9873816fefd3ae818`; exhaustive error descriptions `ee1d5eb7584e344d81f508c4ea1ac81397987a03`; architecture docs `3a7d69a540753c45504c318193979a4dca05d5f3`; developer guide `9027ce6427542cff126378eea18cc2df1c2bc048`; freeze checklist `8bebc370011e9ff4172483a24c1e8992b0c47695`.
+- No compiler, Swift tests, CI/Actions, Rust/Cargo build, Framework/IPA, signing, installation, or device validation was performed.
