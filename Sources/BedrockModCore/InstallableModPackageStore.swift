@@ -125,7 +125,7 @@ public final class InstallableModPackageStore {
             do {
                 _ = try install(archiveAt: archiveURL)
                 try moveImportedArchive(archiveURL, into: imported)
-            } catch InstallableModPackageStoreError.duplicatePackage {
+            } catch InstallableModPackageStoreError.duplicatePackage(_, _) {
                 try? moveImportedArchive(archiveURL, into: imported)
             } catch {
                 // Keep invalid/unsupported archives in Incoming for user inspection.
@@ -149,6 +149,7 @@ public final class InstallableModPackageStore {
             try fileManager.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         }
         guard isSafeDirectory(rootURL) else { throw InstallableModPackageStoreError.unsafeStoreDirectory }
+        try createSafeDirectory(rootURL.deletingLastPathComponent().appendingPathComponent("Incoming", isDirectory: true))
     }
 
     private func createSafeDirectory(_ url: URL) throws {
