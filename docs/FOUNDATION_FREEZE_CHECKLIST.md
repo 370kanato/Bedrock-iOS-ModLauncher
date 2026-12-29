@@ -388,3 +388,21 @@
 - [ ] Obtain the exact target Minecraft binary and prove a reversible, thread-safe Game Adapter on that build.
 - [ ] Complete source/static review and only then consider the conditional build authorization; compiler/tests/device validation remain separate gates.
 - The six checked items above mean the design contract was written and linked, not that any runtime behavior was implemented or validated.
+
+
+## Parallel implementation checkpoint (2026-12-30)
+
+- [x] Add initial Wasmi 2.0.6 Rust staticlib/C ABI source with no-WASI, no-import fail-closed admission, bounded module size, per-instance fuel/stack/recursion/memory/table limits, aggregate reserved memory/module byte limits, opaque handles, and between-call cancellation.
+- [ ] Generate and review Cargo.lock/transitive licenses; compile and test Rust for arm64 iOS and simulator; link the XCFramework into the iOS app; implement typed host imports, Swift dispatch, guest buffers and live permission/budget enforcement.
+- [x] Add persistent per-MOD state/quarantine policy and source regression cases.
+- [ ] Connect quarantine checks and failure attribution to actual runtime callbacks; implement UI recovery and prove behavior across relaunch.
+- [x] Add SDK WASM project template, Mock Host simulator, bundled resources, and `bemod-package init` scaffolding source.
+- [ ] Run CLI init/build/pack/inspect and Mock Host contract checks; add ABI contract tests against the real runtime; finish API negotiation and SDK docs.
+- [x] Add Ed25519 release-key rotation/revocation and per-channel sequence persistence; connect feed client to trust store; close arbitrary URLSession injection for both feed and artifact download.
+- [ ] Anchor production trust roots and anti-rollback state in app-owned secure storage; complete endpoint/channel configuration, update transaction, post-update health checks and automatic rollback.
+- [x] Strengthen .bedatapack Bedrock JSON document-envelope checks and add negative test sources.
+- [ ] Implement full resource semantic validation and a reversible Minecraft-build-specific resource adapter; keep DATA ONLY until this is proven.
+- [x] Expose exact IPA main-executable SHA-256 and Mach-O UUID/build metadata; add a fail-closed exact-fingerprint matcher and source tests.
+- [ ] Obtain the exact target Minecraft IPA, validate binary provenance, prove symbols/layout/thread/lifetime safety, and implement the adapter for that exact build.
+- [ ] Re-fetch and statically review all changed files; resolve the remaining integration/security issues before the conditional build authorization can become active.
+- No Swift/Rust build, tests, CLI, Mock Host, Cargo, CI, IPA, signing, install, or device validation was run in this checkpoint.
