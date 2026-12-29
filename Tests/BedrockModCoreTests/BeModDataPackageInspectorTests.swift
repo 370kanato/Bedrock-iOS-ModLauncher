@@ -6,20 +6,23 @@ import ZIPFoundation
 final class BeModDataPackageInspectorTests: XCTestCase {
     private func makePackage(
         under base: URL,
-        payload: Data = Data("hello".utf8),
+        payload: Data = Data("example.key=hello".utf8),
         extraFile: Bool = false,
-        checksumOverride: String? = nil
+        checksumOverride: String? = nil,
+        contentKind: String = "localization",
+        resourcePath: String = "Resources/texts/en_US.lang"
     ) throws -> URL {
         let root = base.appendingPathComponent("Example.bedatapack", isDirectory: true)
-        let resource = root.appendingPathComponent("Resources/texts/en_US.lang")
+        let resource = root.appendingPathComponent(resourcePath)
         try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
         try payload.write(to: resource)
         if extraFile {
-            try Data("unlisted".utf8).write(to: root.appendingPathComponent("Resources/extra.txt"))
+            let extra = root.appendingPathComponent("Resources/extra.txt")
+            try FileManager.default.createDirectory(at: extra.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data("unlisted".utf8).write(to: extra)
         }
         let digest = SHA256.hash(data: payload).map { String(format: "%02x", $0) }.joined()
         let checksum = checksumOverride ?? digest
-        try FileManager.default.createDirectory(at: resource.deletingLastPathComponent(), withIntermediateDirectories: true)
         let manifest = """
         {
           "schemaVersion": 1,
@@ -33,7 +36,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
           },
           "content": { "root": "Resources", "kind": "\(contentKind)" },
           "files": [
-            { "path": "Resources/texts/en_US.lang", "sha256": "\(checksum)", "size": \(payload.count) }
+            { "path": "\(resourcePath)", "sha256": "\(checksum)", "size": \(payload.count) }
           ]
         }
         """
