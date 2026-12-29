@@ -290,7 +290,8 @@
 - [x] Add a validated local data package store with versioned paths, duplicate protection, list/remove, and stale staging cleanup.
 - [x] Add host CLI inspection and Mod Menu Files-picker import/list/remove with a DATA ONLY state and Settings path display.
 - [x] Add shared Files-visible Incoming-folder `.bedatapack` import with a shared archive-scan lock, regular-file/symlink checks, validated install, duplicate handling, Imported archival, and invalid-file retention; surface scan issues in Mod Menu.
-- [ ] Add resource-type allowlist/semantic validation, data-package activation, and a verified Minecraft Bedrock resource adapter.
+- [x] Add a narrow resource-type/path allowlist and bounded basic JSON/lang/PNG/TGA/Ogg header checks (source only; not full media decoding or game-semantic validation).
+- [ ] Implement data-package activation and a verified Minecraft Bedrock resource adapter.
 - [ ] Verify Files visibility, import/remove, recovery, and actual resource application on the installed iPhone.
 - Source tests are added but not executed. These checkmarks indicate source implementation only; they do not close a freeze gate. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run.
 
@@ -349,3 +350,12 @@
 - Permission storeのancestor symlinkをload時にも拒否し、外部に存在する有効なgrant fileを読むケースの回帰テストを追加。`.bedatapack` localization/configのpath depthも直下に制限し、nested path拒否テストを追加。未実行。
 
 - `BeModPackageBuilder` now checks the output directory entry for a symbolic link before using `fileExists`, closing the dangling-output-symlink case where `fileExists` follows the link and reports false. Added a regression test source; not executed.
+
+
+## .bedatapack required-directory validation correction (2026-12-30)
+
+- Static review found an off-by-one/range error in the extracted-directory validator: it omitted the deepest required directory from the computed allowlist. This rejected valid direct-child assets such as `Resources/texts/en_US.lang` and valid nested resource paths even though their manifest and payload were valid.
+- Corrected the required-directory set to include every directory component below the package root, including the direct parent directory of each declared file.
+- Added a regression source case for a valid nested resource path (`Resources/models/entity.json`). The existing valid localization test also exercises the direct-child case. Tests have not been executed.
+- Source commits: validator `57a02ca3058305dc74a1b21ff0a06bb534419631`; regression test `1d45d63519c8aab82d04de52409949bd81f13ffa`.
+- No compiler, tests, CLI, CI, IPA, signing, install, or device validation was run. This correction is source-only.
