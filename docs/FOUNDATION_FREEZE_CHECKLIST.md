@@ -15,6 +15,15 @@
 - 自動更新は署名、ハッシュ、互換性検査、staging、rollbackを通す。失敗時に現行版を失わない。
 - ビルド/テスト/Actions実行は明示的な承認を得てから行う。
 
+## 直近の自動検証記録（2026-12-29）
+
+- 対象commit: `56258ddf0eaa972ddf649144c9a9c39045934e56`
+- GitHub Actions run: [52479960806](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52479960806) — **success**
+- 17工程すべて成功。Swift package tests、IPA packager syntax、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive/provenance/SHA-256検査、5成果物のuploadを含む。
+- これはCI上のビルド・テスト証拠であり、最新IPAの署名・インストール、HelloModの最新Frameworkでの実機lifecycle、.bemodのFiles import/update/rollback実機動作を証明しない。
+- CI artifactは期限付き（Framework等は2027-01-01、統合梱包artifactは2027-01-12まで）。再利用時は同じrunの統合artifactを取得し、同梱checksumとprovenanceを照合する。
+- Gate 0〜7のチェックボックスは、CI成功だけを理由に完了へ変更しない。実装・自動テスト・実機検証の証拠を各項目ごとに確認する。
+
 ## Gate 0 — 基板仕様の一元化
 
 - [ ] ABI、manifest、package schema、API namespace、permission、Minecraft Adapter、host versionの責務を分離して定義
