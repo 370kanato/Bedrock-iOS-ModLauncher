@@ -292,8 +292,10 @@ public final class BeModRuntimeIsolationStore {
             throw BeModRuntimeIsolationError.unsafeStorePath
         }
         let data = try Data(contentsOf: fileURL, options: [.mappedIfSafe])
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
         guard data.count <= Self.maximumFileBytes,
-              let decoded = try? JSONDecoder().decode(FileFormat.self, from: data),
+              let decoded = try? decoder.decode(FileFormat.self, from: data),
               decoded.schemaVersion == 1,
               decoded.records.count <= Self.maximumRecords else {
             throw BeModRuntimeIsolationError.corruptStore
@@ -307,22 +309,9 @@ public final class BeModRuntimeIsolationStore {
     private func saveUnlocked(_ file: FileFormat) throws {
         let data = try JSONEncoder.sorted.encode(file)
         guard data.count <= Self.maximumFileBytes else { throw BeModRuntimeIsolationError.recordLimitReached }
-        try data.write(to: fileURL, options: [.atomic, .completeFileProtectionUnlessOpen])
-    }
-}
-
-private extension JSONEncoder {
-    static var sorted: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
-        return encoder
-    }
-}
-
-private extension JSONDecoder {
-    convenience init() {
-        self.init()
-        self.dateDecodingStrategy = .iso8601
+        try data.write(to: fileURL, options: [.atomic])
     }
 }
