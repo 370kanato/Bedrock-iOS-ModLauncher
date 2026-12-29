@@ -94,7 +94,8 @@ public struct ModMenuView: View {
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
     @AppStorage("org.bedrockios.bemod.settings.compactModRows") private var compactModRows = false
-    @AppStorage("org.bedrockios.bemod.settings.showPackageIdentifiers") private var showPackageIdentifiers = true
+    @AppStorage("org.bedrockios.bemod.settings.showModIdentifiers") private var showModIdentifiers = true
+    @AppStorage("org.bedrockios.bemod.settings.appearance") private var appearance = "system"
 
     private enum ModMenuSection: String, CaseIterable {
         case mods = "Mods"
@@ -200,6 +201,7 @@ public struct ModMenuView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .preferredColorScheme(selectedColorScheme)
     }
 
     private var sidebar: some View {
@@ -335,8 +337,14 @@ public struct ModMenuView: View {
     private var settingsContent: some View {
         List {
             Section("Appearance and behavior") {
+                Picker("Appearance", selection: $appearance) {
+                    Text("System").tag("system")
+                    Text("Light").tag("light")
+                    Text("Dark").tag("dark")
+                }
+                .pickerStyle(.segmented)
                 Toggle("Compact MOD cards", isOn: $compactModRows)
-                Toggle("Show package identifiers", isOn: $showPackageIdentifiers)
+                Toggle("Show MOD identifiers", isOn: $showModIdentifiers)
                 Toggle("Show advanced diagnostics", isOn: $showAdvancedDiagnostics)
                 Toggle("Confirm before removing a package", isOn: $confirmPackageRemoval)
                 Text("These preferences are saved automatically and remain in effect after restarting Minecraft.")
@@ -432,7 +440,7 @@ public struct ModMenuView: View {
                     .frame(width: 25)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(entry.displayName).font(.headline).lineLimit(1)
-                    if showPackageIdentifiers {
+                    if showModIdentifiers {
                         Text(entry.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
                     }
                 }
@@ -465,6 +473,8 @@ public struct ModMenuView: View {
         .padding(compactModRows ? 9 : 13)
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
         .padding(.vertical, compactModRows ? 1 : 3)
     }
 
@@ -475,7 +485,7 @@ public struct ModMenuView: View {
                     .font(.title3.weight(.semibold)).foregroundColor(.secondary).frame(width: 25)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(package.displayName).font(.headline).lineLimit(1)
-                    if showPackageIdentifiers {
+                    if showModIdentifiers {
                         Text(package.modID).font(.caption2.monospaced()).foregroundColor(.secondary).lineLimit(1)
                     }
                 }
@@ -505,6 +515,8 @@ public struct ModMenuView: View {
         .padding(compactModRows ? 9 : 13)
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .listRowSeparator(.hidden)
+        .listRowBackground(Color.clear)
         .padding(.vertical, compactModRows ? 1 : 3)
     }
 
@@ -581,6 +593,14 @@ public struct ModMenuView: View {
             else { enabledForNextLaunch.remove(modID) }
             saveError = nil
         } catch { saveError = String(describing: error) }
+    }
+
+    private var selectedColorScheme: ColorScheme? {
+        switch appearance {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
     }
 
     private func summaryTile(_ title: String, value: Int, symbol: String) -> some View {
