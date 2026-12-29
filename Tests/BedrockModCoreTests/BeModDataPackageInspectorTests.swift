@@ -222,4 +222,39 @@ final class BeModDataPackageInspectorTests: XCTestCase {
     }
 
 
+
+    func testRejectsNonLocalizationAssetInLocalizationPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let manifestURL = package.appendingPathComponent("bedatapack.json")
+        let original = try String(contentsOf: manifestURL, encoding: .utf8)
+        try original.replacingOccurrences(of: "Resources/texts/en_US.lang", with: "Resources/texts/payload.json")
+            .write(to: manifestURL, atomically: true, encoding: .utf8)
+
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .unsupportedResourceType("Resources/texts/payload.json"))
+        }
+    }
+
+    func testRejectsUnknownResourceDirectoryInMixedPackage() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let manifestURL = package.appendingPathComponent("bedatapack.json")
+        let original = try String(contentsOf: manifestURL, encoding: .utf8)
+        let mixed = original
+            .replacingOccurrences(of: "\"kind\": \"localization\"", with: "\"kind\": \"mixed\"")
+            .replacingOccurrences(of: "Resources/texts/en_US.lang", with: "Resources/unknown/payload.json")
+        try mixed.write(to: manifestURL, atomically: true, encoding: .utf8)
+
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .unsupportedResourceType("Resources/unknown/payload.json"))
+        }
+    }
+
 }
