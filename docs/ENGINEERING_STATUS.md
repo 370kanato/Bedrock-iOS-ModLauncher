@@ -158,3 +158,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Stale staging cleanup is age-gated to directories whose modification time is older than 24 hours; fresh reserved staging directories are preserved to avoid deleting an active direct installer operation. Test source covers stale cleanup, unrelated hidden-directory preservation, and fresh staging preservation.
 - Source-only. No tests, compiler, build, CI, IPA, signing, install, or device validation.
 - Implementation head at this source review point: `c50d6d617012d56ce5cf2e45d7b7a109847ce2e1` (87 commits ahead, 0 behind base).
+
+
+## Final source-only pre-build pass (2026-12-29)
+
+- Re-fetched the latest package store, installer, preflight, inspector, coordinator, ModMenu view/overlay, and regression test files from the working branch.
+- Static consistency checks on the fetched files found balanced raw brace counts and no literal escaped-newline sequences. LocalizedError witnesses were checked to be placed after the intended error descriptions. These are text-level checks, not Swift parsing or compilation.
+- Added a stronger coordinator regression test that checks activation is retained for a package present in the canonical store, then removed when that package is externally removed, while a pending Incoming archive remains untouched.
+- Latest implementation source head: `6545c550a073ab8a95665cae8a918d9244a7c629` (90 commits ahead, 0 behind base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`).
+- Pre-build blockers remain explicit: current branch has not been compiled or tested; actual iPhone Files folder visibility and import/remove flows are not device-verified; WASM execution, stable Minecraft game APIs, trusted update-feed client, startup health checks, and full SDK/CLI contract remain incomplete. Foundation freeze gates 0–7 are not complete.
+- No compiler, tests, CI, build, framework archive, IPA packaging/signing, install, or device validation was performed. Stop here before build as requested.
