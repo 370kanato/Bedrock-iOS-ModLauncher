@@ -191,7 +191,10 @@ private final class ModMenuOverlayController: NSObject {
                 // Files may have removed, moved or changed a package since the
                 // previous launch. Keep desired activation only for packages
                 // that passed a fresh on-disk inspection.
-                let activation = try activationStore.reconcileInstalledPackages(installedReferences)
+                let activation = try InstallableModPackageUpdateCoordinator.reconcileActivation(
+                    installedPackages: installedReferences,
+                    activationStore: activationStore
+                )
                 let enabled = Set(activation.enabledPackages)
                 return packages.map { package in
                     let reference = InstallableModPackageReference(
