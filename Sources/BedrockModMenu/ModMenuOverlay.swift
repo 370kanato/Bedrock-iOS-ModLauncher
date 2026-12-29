@@ -171,12 +171,23 @@ private final class ModMenuOverlayController: NSObject {
         if let packageRootURL {
             onLoadPackages = {
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                )
+                let enabled = Set(try activationStore.load().enabledPackages)
                 return try store.installedPackages().map { package in
-                    InstallableModMenuEntry(
+                    let reference = InstallableModPackageReference(
+                        modID: package.manifest.id,
+                        version: package.manifest.version
+                    )
+                    return InstallableModMenuEntry(
                         modID: package.manifest.id,
                         displayName: package.manifest.name,
                         version: package.manifest.version,
-                        runtimeKind: package.manifest.runtime.kind.rawValue
+                        runtimeKind: package.manifest.runtime.kind.rawValue,
+                        enabledForNextLaunch: enabled.contains(reference)
                     )
                 }
             }
