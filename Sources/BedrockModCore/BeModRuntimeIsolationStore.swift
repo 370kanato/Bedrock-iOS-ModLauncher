@@ -201,7 +201,7 @@ public final class BeModRuntimeIsolationStore {
             let attributable = !failure.transient &&
                 (failure.failureClass == .wasmTrap || failure.failureClass == .lifecycleTimeout)
             if attributable {
-                record.observedState = .failed
+                if record.observedState != .running { record.observedState = .failed }
                 record.recentFailures.append(failure)
             }
             let cutoff = failure.occurredAt.addingTimeInterval(-Self.failureWindow)
