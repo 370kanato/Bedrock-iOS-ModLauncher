@@ -222,6 +222,10 @@ public final class InstallableModPackageStore {
                 // user explicitly reviews the current package's requests.
                 let preview = try inspectArchive(at: archiveURL)
                 if !preview.permissions.isEmpty {
+                    if try containsInstalledPackage(modID: preview.id, version: preview.version) {
+                        try moveImportedArchive(archiveURL, importedDirectory: imported)
+                        continue
+                    }
                     issues.append(IncomingModArchiveIssue(
                         fileName: archiveURL.lastPathComponent,
                         reason: "This package requests permissions. Import it through the Mod Menu picker to review and approve them."
