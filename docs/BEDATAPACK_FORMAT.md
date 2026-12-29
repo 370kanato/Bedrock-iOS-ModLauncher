@@ -36,7 +36,7 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 - `BeModDataPackageArchiveInspector.inspect(archiveAt:extractingTo:)` performs raw ZIP central-directory checks, ZIPFoundation entry metadata checks with .bedatapack-specific limits, staged extraction, then the full extracted-directory validation before moving the validated directory to the requested destination.
 - `bemod-package inspect <archive.bedatapack>` reports manifest identity, content kind, file count, and successful SHA-256 validation.
 - `BeModDataPackageStore` provides validated install/list/remove under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`, rejects duplicate versions without replacing the existing package, serializes filesystem operations, and removes stale private staging directories. It does not activate packages or apply assets to Minecraft. The Mod Menu now lists data packages separately, imports `.bedatapack` via the Files picker, and supports removal. Settings shows the store location. Incoming auto-import and in-game activation remain unimplemented.
-- Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, and valid ZIP extraction. Tests have not been run.
+- Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, valid ZIP extraction, store install/list/remove, and duplicate-install preservation. Tests have not been run.
 
 ## Required implementation gates
 
