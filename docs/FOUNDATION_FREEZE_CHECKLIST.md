@@ -150,3 +150,11 @@
 - install/activateとremove/deactivateを同じtransaction lockで直列化するcoordinator APIを追加し、remove callbackをそのAPIへ接続。regression test sourceを追加。
 - このbranchのUI/transaction変更はsource-only。ユーザーの許可がないため、build/test/CI/IPA/sign/installは実行していない。Gate 0〜7の完了扱いにはしない。
 - 8領域ごとの実装/未実装と証拠状態は ENGINEERING_STATUS.md を参照。
+
+
+## Source-only pre-build audit update (2026-12-29)
+
+- Latest source review commit before this note: `bd6b97ba6fbde7cbaa0645943252102ac161511e`.
+- Added Incoming per-file failure diagnostics, bounded issue rendering, human-readable localized error descriptions, and cleanup of abandoned private install staging directories.
+- Added regression test source for interrupted staging cleanup. No tests or compiler checks have been run for this update.
+- Gate 0–7 remain open. No IPA build or packaging is authorized or started. Do not infer readiness from the prior CI run recorded above; that run targets an earlier commit and does not validate this branch head.
