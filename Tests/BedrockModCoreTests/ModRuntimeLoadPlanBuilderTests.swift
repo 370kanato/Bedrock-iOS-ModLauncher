@@ -46,16 +46,12 @@ final class ModRuntimeLoadPlanBuilderTests: XCTestCase {
             requestedPermissions: [ModPermissionID.outboundNetwork]
         )
         let config = ModActivationConfiguration(enabledModIDs: [manifest.id])
-        let arguments: (ModPermissionStore?) -> ModRuntimeLoadPlan = { store in
-            try! ModRuntimeLoadPlanBuilder.build(
-                configuration: config,
-                installedManifests: [manifest.id: manifest],
-                embeddedFrameworkURLs: [manifest.id: framework],
-                appFrameworksDirectory: frameworks,
-                permissionStore: store
-            )
-        }
-        XCTAssertThrowsError(try arguments(nil)) { error in
+        XCTAssertThrowsError(try ModRuntimeLoadPlanBuilder.build(
+            configuration: config,
+            installedManifests: [manifest.id: manifest],
+            embeddedFrameworkURLs: [manifest.id: framework],
+            appFrameworksDirectory: frameworks
+        )) { error in
             XCTAssertEqual(
                 error as? ModRuntimeLoadPlanError,
                 .permissionDenied(modID: manifest.id, permissions: [ModPermissionID.outboundNetwork])
@@ -64,7 +60,14 @@ final class ModRuntimeLoadPlanBuilderTests: XCTestCase {
 
         let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
         try permissionStore.grant(ModPermissionID.outboundNetwork, to: manifest.id)
-        XCTAssertEqual(try arguments(permissionStore).dependencyFirstModIDs, [manifest.id])
+        let plan = try ModRuntimeLoadPlanBuilder.build(
+            configuration: config,
+            installedManifests: [manifest.id: manifest],
+            embeddedFrameworkURLs: [manifest.id: framework],
+            appFrameworksDirectory: frameworks,
+            permissionStore: permissionStore
+        )
+        XCTAssertEqual(plan.dependencyFirstModIDs, [manifest.id])
     }
 
     func testRejectsFrameworkOutsideAppBundle() throws {
