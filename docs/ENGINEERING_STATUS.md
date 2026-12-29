@@ -360,3 +360,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added Tests/BedrockModMenuTests/InstallableModMenuEntryTests.swift for data-package identity separation. Source-only; not run.
 - Incoming-folder auto-import for .bedatapack is still absent. The user must select the archive through Import. There is no resource-type adapter or in-game activation.
 - Updated developer and architecture documentation. No build, test, CI, IPA, signing, install, or device validation occurred.
+
+
+## Pre-build source reconciliation after data package UI wiring (2026-12-29)
+
+- Re-fetched and checked the new .bedatapack inspector/archive inspector/store, data package tests, ModMenuView/Presentation/Overlay, menu identity test, build workflow source list, WASM decision, data package format, and engineering status from the implementation branch.
+- GitHub compare against base 07191a51d2990f1bf4d2bced51b66f6fa4cf61bc reports 266 commits ahead, 0 behind, 55 changed files. This is a history/diff metric, not a buildability or completion measure.
+- Verified by source inspection that the manual IPA-embeddable ModMenu swiftc source list now includes the new WASM policy and all three .bedatapack core sources; the ModMenu source list includes the updated UI files. This is not compiler evidence.
+- Remaining major blockers before any production-ready build: no WASM engine/runtime integration (Wasmi only preferred candidate); no Minecraft executable fingerprint or verified Game Adapter/API; updater trust-root provisioning and complete update UI/install health loop; SDK init/package builder/mock host/contract tests; .bedatapack Incoming auto-import, asset type allowlist, activation/Bedrock adapter/device proof; runtime callback crash quarantine; all source-only tests still unexecuted.
+- User's explicit boundary remains: do not run Swift/Rust compiler, tests, CI/Actions, framework/IPA build, signing, install, or device validation until explicitly authorized.
