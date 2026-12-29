@@ -499,3 +499,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 
 - Permission storeの追加レビューで、親ディレクトリのさらに上位ancestorがsymlinkの場合に`loadUnlocked`が外部パスを読める可能性を確認。load時にもancestorを検証するよう修正し、既存データを持つancestor symlinkの回帰テストを追加。commits `0258b92c4f2e034bb46008d3d0b73cd6ed615e52`, test `c9572589783dd5a7e10deb8a0b848bfadb56e5bd`。
 - `.bedatapack` localization/configurationのパスallowlistがネスト階層を許していたため、仕様どおり直下ファイルに限定。nested localization pathの拒否テスト追加。commits `2b002807a7d908f6005fa3525d14b24f6d6f1895`, test `bb4447437be77e435269cb0a17d043faf4576d06`。
+
+
+## .bedatapack directory-validation correction (2026-12-30)
+
+- Static source review found an off-by-one/range error in the required-directory calculation. The validator omitted the deepest parent directory of declared assets, which meant valid data packages with direct-child localization/configuration assets and nested resource assets were rejected as containing unexpected directories.
+- Fixed the required-directory calculation to include all directory prefixes below the package root. Added a regression source case for `Resources/models/entity.json`; the existing valid localization test covers `Resources/texts/en_US.lang`.
+- Source commits: `57a02ca3058305dc74a1b21ff0a06bb534419631` (validator), `1d45d63519c8aab82d04de52409949bd81f13ffa` (test), `9e1554304b222ac5ddf81b5b649590726ea25f15` (checklist).
+- Tests remain unexecuted. No compiler, CLI, CI, Cargo build, IPA, signing, installation, or device validation was run. The fix is source-only and does not close the data-package activation or Minecraft adapter gates.
