@@ -117,4 +117,4 @@ The command performs bounded ZIP preflight, extracts to a temporary staging dire
  
 ## Data package store API
 
-`BeModDataPackageStore` exposes validated `install(archiveAt:)`, `installedPackages()`, and exact-version `remove(id:version:)` operations under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`. It rejects duplicate versions and preserves the already-installed package. This core store is not yet connected to the Mod Menu or Files import UI, and stored data packages are not activated or applied to Minecraft.
+`BeModDataPackageStore` exposes validated `install(archiveAt:)`, `installedPackages()`, and exact-version `remove(id:version:)` operations under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`. It rejects duplicate versions and preserves the already-installed package. The Mod Menu now accepts `.bedatapack` through its Files document picker, lists stored data packages separately from executable MOD packages, and supports removal. Settings displays the `DataPackages` location. Incoming-folder auto-import is not implemented; stored data packages are not activated or applied to Minecraft.
