@@ -28,6 +28,8 @@ public struct ModManifest: Codable, Equatable, Sendable {
     public let version: String
     public let dependencies: [ModDependency]
     public let conflicts: [String]
+    /// Requested permission IDs. These are never grants; the host checks a separate consent store.
+    public let requestedPermissions: [String]
 
     public init(
         schemaVersion: Int = 1,
@@ -35,7 +37,8 @@ public struct ModManifest: Codable, Equatable, Sendable {
         name: String,
         version: String,
         dependencies: [ModDependency] = [],
-        conflicts: [String] = []
+        conflicts: [String] = [],
+        requestedPermissions: [String] = []
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -43,10 +46,11 @@ public struct ModManifest: Codable, Equatable, Sendable {
         self.version = version
         self.dependencies = dependencies
         self.conflicts = conflicts
+        self.requestedPermissions = requestedPermissions
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, id, name, version, dependencies, conflicts
+        case schemaVersion, id, name, version, dependencies, conflicts, requestedPermissions
     }
 
     public init(from decoder: Decoder) throws {
@@ -57,5 +61,6 @@ public struct ModManifest: Codable, Equatable, Sendable {
         version = try container.decode(String.self, forKey: .version)
         dependencies = try container.decodeIfPresent([ModDependency].self, forKey: .dependencies) ?? []
         conflicts = try container.decodeIfPresent([String].self, forKey: .conflicts) ?? []
+        requestedPermissions = try container.decodeIfPresent([String].self, forKey: .requestedPermissions) ?? []
     }
 }
