@@ -67,6 +67,26 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.setEnabled(true, modID: "org.example.mod", version: "../../escape"))
     }
 
+    func testRejectsReadingConfigurationThroughSymlinkedParent() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let outside = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        defer {
+            try? FileManager.default.removeItem(at: base)
+            try? FileManager.default.removeItem(at: outside)
+        }
+        let externalConfig = outside.appendingPathComponent("package-activation.json")
+        try Data("{\"schemaVersion\":1,\"enabledPackages\":[]}".utf8).write(to: externalConfig)
+        let stateLink = base.appendingPathComponent("State", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: stateLink, withDestinationURL: outside)
+
+        let store = InstallableModPackageActivationStore(
+            fileURL: stateLink.appendingPathComponent("package-activation.json")
+        )
+        XCTAssertThrowsError(try store.load())
+    }
+
     func testRejectsSymlinkConfigurationFile() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
