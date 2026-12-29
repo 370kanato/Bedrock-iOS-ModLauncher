@@ -400,4 +400,46 @@ final class InstallableModPackageStoreTests: XCTestCase {
         }
     }
 
+
+    func testIncomingPermissionBearingPackageWaitsForExplicitPickerConsent() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let sharedRoot = base.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        let root = sharedRoot.appendingPathComponent("Packages", isDirectory: true)
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: incoming, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.permissiondrop",
+          "name": "Permission Drop",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" },
+          "permissions": [
+            { "id": "permission.player.modify", "reason": "Modify player state" }
+          ]
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = incoming.appendingPathComponent("permission-drop.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let store = InstallableModPackageStore(rootURL: root)
+        let scan = try store.installedPackagesWithImportReport()
+        XCTAssertTrue(scan.packages.isEmpty)
+        XCTAssertEqual(scan.incomingIssues.count, 1)
+        XCTAssertTrue(scan.incomingIssues[0].reason.contains("Mod Menu picker"))
+        XCTAssertTrue(fileManager.fileExists(atPath: archive.path))
+        XCTAssertFalse(fileManager.fileExists(
+            atPath: root.appendingPathComponent("org.example.permissiondrop/1.0.0").path
+        ))
+    }
+
 }
