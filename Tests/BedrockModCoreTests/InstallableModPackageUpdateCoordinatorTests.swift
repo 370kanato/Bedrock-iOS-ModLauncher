@@ -108,6 +108,29 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertTrue(try packageStore.containsInstalledPackage(modID: "org.example.networked", version: "1.0.0"))
     }
 
+    func testDeactivateForPermissionRevocationPreservesOtherMODs() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let revokedV1 = InstallableModPackageReference(modID: "org.example.revoked", version: "1.0.0")
+        let revokedV2 = InstallableModPackageReference(modID: "org.example.revoked", version: "2.0.0")
+        let unrelated = InstallableModPackageReference(modID: "org.example.keep", version: "1.0.0")
+        _ = try activationStore.replaceEnabledPackages([revokedV1, unrelated])
+
+        try InstallableModPackageUpdateCoordinator.deactivate(
+            modID: "org.example.revoked",
+            packageStore: packageStore,
+            activationStore: activationStore
+        )
+
+        XCTAssertEqual(try activationStore.load().enabledPackages, [unrelated])
+        XCTAssertFalse(try activationStore.isEnabled(modID: revokedV1.modID, version: revokedV1.version))
+        XCTAssertFalse(try activationStore.isEnabled(modID: revokedV2.modID, version: revokedV2.version))
+    }
+
     func testRemoveAndDeactivateSerializesRemovalAndClearsDesiredActivation() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
