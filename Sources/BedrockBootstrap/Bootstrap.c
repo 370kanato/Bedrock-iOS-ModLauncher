@@ -96,10 +96,37 @@ static void bi_host_log(void *user_data, int level, const char *message) {
     os_log_with_type(OS_LOG_DEFAULT, type, "%{public}s", message);
 }
 
+static char g_host_game_version[64];
+static pthread_once_t g_host_game_version_once = PTHREAD_ONCE_INIT;
+
+static void bi_initialize_host_game_version(void) {
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) return;
+
+    /* This is bundle metadata only, not an executable fingerprint. */
+    CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(
+        main_bundle, CFSTR("CFBundleShortVersionString")
+    );
+    if (value == NULL || CFGetTypeID(value) != CFStringGetTypeID()) {
+        value = CFBundleGetValueForInfoDictionaryKey(
+            main_bundle, CFSTR("CFBundleVersion")
+        );
+    }
+    if (value != NULL && CFGetTypeID(value) == CFStringGetTypeID()) {
+        (void)CFStringGetCString(
+            (CFStringRef)value, g_host_game_version,
+            sizeof(g_host_game_version), kCFStringEncodingUTF8
+        );
+    }
+}
+
 static const char *bi_host_game_version(void *user_data) {
     (void)user_data;
-    /* No stable public Minecraft iOS version API has been established yet. */
-    return NULL;
+    if (pthread_once(&g_host_game_version_once, bi_initialize_host_game_version) != 0 ||
+        g_host_game_version[0] == '\\0') {
+        return NULL;
+    }
+    return g_host_game_version;
 }
 
 static char g_mod_data_root_path[PATH_MAX];
