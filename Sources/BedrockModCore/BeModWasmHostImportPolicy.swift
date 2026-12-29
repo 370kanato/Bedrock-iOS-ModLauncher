@@ -73,6 +73,7 @@ public enum BeModWasmPolicyError: Error, Equatable {
     case permissionDenied(String)
     case permissionStoreUnavailable
     case hostPayloadTooLarge
+    case hostBudgetExceeded
 }
 
 /// A host import is callable only when it is explicitly registered and the MOD
@@ -158,5 +159,61 @@ public struct BeModHostImportPolicy: Sendable {
         } catch {
             throw BeModWasmPolicyError.permissionStoreUnavailable
         }
+    }
+}
+
+
+/// Thread-safe, per-invocation host callback budget. This bounds the number of
+/// callbacks and the aggregate bytes/work units charged by the host adapter.
+/// It is only effective when the eventual WASM dispatcher charges every callback
+/// before doing work; it does not itself interrupt guest execution.
+public final class BeModWasmHostCallBudget: @unchecked Sendable {
+    public let maximumCalls: UInt64
+    public let maximumPayloadBytes: UInt64
+    public let maximumWorkUnits: UInt64
+
+    private let lock = NSLock()
+    private var calls: UInt64 = 0
+    private var payloadBytes: UInt64 = 0
+    private var workUnits: UInt64 = 0
+
+    public init(
+        maximumCalls: UInt64 = 128,
+        maximumPayloadBytes: UInt64 = 1 * 1024 * 1024,
+        maximumWorkUnits: UInt64 = 100_000
+    ) throws {
+        guard maximumCalls > 0, maximumCalls <= 100_000,
+              maximumPayloadBytes > 0, maximumPayloadBytes <= 16 * 1024 * 1024,
+              maximumWorkUnits > 0, maximumWorkUnits <= 10_000_000 else {
+            throw BeModWasmPolicyError.invalidLimits
+        }
+        self.maximumCalls = maximumCalls
+        self.maximumPayloadBytes = maximumPayloadBytes
+        self.maximumWorkUnits = maximumWorkUnits
+    }
+
+    /// Charge a callback before copying guest memory or performing host work.
+    /// Overflow is treated as exhaustion; no counter is advanced on rejection.
+    public func charge(payloadBytes additionalBytes: UInt64, workUnits additionalWork: UInt64) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        let (nextCalls, callsOverflow) = calls.addingReportingOverflow(1)
+        let (nextBytes, bytesOverflow) = payloadBytes.addingReportingOverflow(additionalBytes)
+        let (nextWork, workOverflow) = workUnits.addingReportingOverflow(additionalWork)
+        guard !callsOverflow, !bytesOverflow, !workOverflow,
+              nextCalls <= maximumCalls,
+              nextBytes <= maximumPayloadBytes,
+              nextWork <= maximumWorkUnits else {
+            throw BeModWasmPolicyError.hostBudgetExceeded
+        }
+        calls = nextCalls
+        payloadBytes = nextBytes
+        workUnits = nextWork
+    }
+
+    public func snapshot() -> (calls: UInt64, payloadBytes: UInt64, workUnits: UInt64) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (calls, payloadBytes, workUnits)
     }
 }
