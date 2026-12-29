@@ -52,6 +52,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
     case sizeMismatch(String)
     case checksumMismatch(String)
     case unsupportedExecutable(String)
+    case unsupportedResourceType(String)
     case hashingUnavailable
 
     public var description: String {
@@ -75,6 +76,7 @@ public enum BeModDataPackageError: Error, LocalizedError, Equatable, CustomStrin
         case .sizeMismatch(let path): return "Data package file size does not match manifest: \(path)"
         case .checksumMismatch(let path): return "Data package SHA-256 mismatch: \(path)"
         case .unsupportedExecutable(let path): return "Executable content is not allowed in .bedatapack: \(path)"
+        case .unsupportedResourceType(let path): return "Resource path or file type is not allowed for this .bedatapack content kind: \(path)"
         case .hashingUnavailable: return "SHA-256 verification is unavailable on this platform"
         }
     }
@@ -240,6 +242,9 @@ public enum BeModDataPackageInspector {
                   file.size <= maximumFileBytes else {
                 throw BeModDataPackageError.invalidFilePath(path)
             }
+            guard supportsResourcePath(path, kind: manifest.content.kind) else {
+                throw BeModDataPackageError.unsupportedResourceType(path)
+            }
         }
         // A declared file must never also be used as a directory by another
         // path. Compare canonical/case-folded ancestors too, not just exact
@@ -260,6 +265,44 @@ public enum BeModDataPackageInspector {
                     }
                 }
             }
+        }
+    }
+
+    /// BeMod v1 deliberately accepts a narrow data-only asset vocabulary.
+    /// This is a package safety/format allowlist, not proof that Minecraft can
+    /// consume these assets; a verified game adapter is still required.
+    private static func supportsResourcePath(_ path: String, kind: String) -> Bool {
+        let components = path.split(separator: "/")
+        guard components.count >= 3, components.first == "Resources" else { return false }
+        let directory = String(components[1])
+        let fileExtension = URL(fileURLWithPath: path).pathExtension.lowercased()
+
+        switch kind {
+        case "localization":
+            return directory == "texts" && fileExtension == "lang"
+        case "configuration":
+            return directory == "config" && fileExtension == "json"
+        case "resource", "mixed":
+            let allowedExtensions: [String: Set<String>] = [
+                "textures": ["png", "tga"],
+                "sounds": ["ogg"],
+                "texts": ["lang"],
+                "models": ["json"],
+                "animations": ["json"],
+                "animation_controllers": ["json"],
+                "attachables": ["json"],
+                "entity": ["json"],
+                "fogs": ["json"],
+                "materials": ["json"],
+                "particles": ["json"],
+                "render_controllers": ["json"],
+                "ui": ["json"],
+                "config": ["json"]
+            ]
+            guard let extensions = allowedExtensions[directory] else { return false }
+            return extensions.contains(fileExtension)
+        default:
+            return false
         }
     }
 
