@@ -8,6 +8,7 @@ public extension InstallableModPackageStore {
     /// A temporary extraction is used so the exact same ZIP and package inspection
     /// pipeline protects both transaction planning and installation.
     func inspectArchive(at archiveURL: URL) throws -> InstallableModManifest {
+        try withExclusiveAccess {
         let parent = fileManager.temporaryDirectory.appendingPathComponent(
             ".bemod-preview-\(UUID().uuidString)", isDirectory: true
         )
@@ -19,10 +20,12 @@ public extension InstallableModPackageStore {
             to: destination,
             fileManager: fileManager
         ).manifest
+        }
     }
 
     @discardableResult
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
+        try withExclusiveAccess {
         let fm = fileManager
         if !fm.fileExists(atPath: rootURL.path) {
             try fm.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
