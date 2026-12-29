@@ -1,0 +1,73 @@
+# BeMod engineering status — 2026-12-29
+
+This is an evidence-based snapshot of the feature branch. It is not a release-readiness declaration. The user's explicit instruction is: **do not build, run tests, package/sign an IPA, install, or trigger a build workflow until the user authorizes it.**
+
+## Current working branch
+
+- Branch: 'feature/bemod-settings-files-optimization-20261229'
+- Base: '07191a51d2990f1bf4d2bced51b66f6fa4cf61bc'
+- The branch is isolated from PR #9. Do not merge or open a PR into a build-triggering base without explicit permission.
+
+## 1. Foundation and native loader
+
+**Source implemented; not revalidated on this branch.** The project contains a C Bootstrap loader, native Framework registration/lifecycle ABI draft, activation-order persistence, dependency-first load plan, and failure snapshot model. The current public ABI remains draft 1.1. The game-version callback is reserved/unavailable. Do not call the ABI frozen or claim a complete lifecycle contract until the remaining failure, threading, and device gates pass.
+
+## 2. Package format and management
+
+**Source implemented; current branch changes not test-passed.** .bemod v2 static inspection, ZIP preflight, safe staging/extraction, package storage, listing, duplicate rejection, import, and removal source paths exist. Incoming folder archives are inspected and installed during package discovery. Package selection is desired next-launch state only. A stored package is not a running MOD.
+
+The update coordinator now serializes install/activate and remove/deactivate transactions under a shared transaction lock. A regression test source was added for remove/deactivate behavior; it has not been run.
+
+## 3. Files app workflow
+
+**Source implemented at packager/store level; device behavior unverified.** The IPA packager sets and validates UIFileSharingEnabled=true and LSSupportsOpeningDocumentsInPlace=true on the main Minecraft app Info.plist. Canonical paths are:
+
+- Documents/BedrockIOSMods/Packages — validated installed packages, arranged as <id>/<version>.
+- Documents/BedrockIOSMods/Incoming — place .bemod or supported .zip archives here.
+- Documents/BedrockIOSMods/Imported — successfully imported or duplicate archives moved here.
+
+The app rescans on initial menu load, manual refresh, and app activation. It is not a continuous filesystem watcher. Direct add/move/delete/replace behavior in Files on the installed iPhone remains unverified.
+
+## 4. External runtime and sandbox
+
+**Not implemented.** No WASM engine has been selected or integrated. .bemod WASM payloads are inspected/stored only. No WASM entrypoint is executed. A runtime decision must include iOS arm64 support, license, memory/fuel/time budgets, interruption, threading, capability allowlists, and failure isolation. No arbitrary downloaded native Mach-O/Framework execution is supported.
+
+## 5. Minecraft API and SDK
+
+**Draft only.** The current native host ABI exposes lifecycle registration, logging, a MOD data directory, and host version metadata. get_game_version is unavailable. No stable player/world/entity/block/inventory/render/HUD/input/game-thread API has been established. Capability registry entries are design candidates, not working APIs. SDK templates, compatibility negotiation, permission enforcement, mock-host tests, and a complete CLI remain open.
+
+## 6. Data packs
+
+**Not implemented.** .bedatapack remains a separate planned data-only format. It must not be conflated with .bemod, Java datapacks, or unsupported assumptions about .mcpack/.mcaddon. A separate schema, storage/apply path, lifecycle, tests, and compatibility adapter are still required.
+
+## 7. Updates and compatibility
+
+**Partial source implementation.** The repository contains signed release-manifest verification, bounded HTTPS artifact download with SHA-256 verification, compatibility models, package update journaling, install/activate coordination, and recovery/rollback components. The complete trusted feed client, trusted-key lifecycle provisioning/rotation, update UI, startup health checks, Minecraft build fingerprint adapter, and end-to-end update/device validation are not complete. Host IPA/native Framework updates still require a newly signed IPA.
+
+## 8. Developer experience, distribution, and optimization
+
+**Partial source/docs; not release-ready.** Developer documentation and sample HelloMod exist, but the stable ABI/SDK and complete beginner-facing package toolchain are not finished. This branch adds a left Mods/Settings navigation, richer native/package cards, persisted appearance and density preferences, identifier visibility, diagnostics visibility, removal confirmation, and manual package rescan. It also keeps package scanning and archive operations off the SwiftUI UI task and reconciles stale package activation after discovery.
+
+No profiling, compiler validation, tests, IPA packaging, signing, install, or device verification has been performed for this branch. Do not claim performance gains or UI correctness on device without evidence.
+
+## Settings currently implemented in source
+
+- Appearance: System / Light / Dark.
+- Compact MOD cards.
+- Show/hide MOD identifiers.
+- Show/hide advanced diagnostics.
+- Confirm before package removal.
+- Manual package-folder rescan.
+- Read-only storage paths and explicit runtime/update/API availability states.
+
+Each implemented preference is persisted with @AppStorage and is connected to the corresponding UI behavior. Update channel, automatic checks, runtime permissions, and gameplay compatibility controls are intentionally not exposed as fake switches while their subsystems are absent.
+
+## Next engineering gates
+
+1. Re-review the full UI source for iOS 15 API compatibility, layout/accessibility, and state races.
+2. Audit package import/remove/recovery locking, file replacement and corruption behavior; add focused test sources where needed.
+3. Reconcile all architecture docs with the actual Documents/Incoming/Imported storage model and current implementation.
+4. Inspect the actual generated app Info.plist configuration and then verify Files operations on device when the user permits an IPA build/install.
+5. Select and integrate a supported WASM runtime only after its sandbox/host API contract is defined.
+6. Keep game API, data packs, updater, SDK and distribution work evidence-tracked; do not mark any subsystem complete from documentation alone.
+7. Run tests/build/CI and device gates only after explicit user authorization.
