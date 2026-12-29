@@ -26,7 +26,8 @@ public struct InstalledModPackage: Equatable, Sendable {
     public let payloadURL: URL
 }
 
-public enum InstallableModPackageStoreError: Error, Equatable, CustomStringConvertible {
+public enum InstallableModPackageStoreError: Error, LocalizedError, Equatable, CustomStringConvertible {
+    public var errorDescription: String? { description }
     case unsafeStoreDirectory
     case duplicatePackage(String, String)
     case invalidPackageDirectory
