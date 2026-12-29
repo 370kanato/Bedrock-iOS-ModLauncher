@@ -6,12 +6,13 @@
 
 ## 現在の前提
 
-- Minecraftの作業用コピーにはBootstrap Frameworkへのload commandが追加済み。
-- 作業用IPAはLiveContainerへ取り込めて、Minecraftのタイトル画面まで起動する。
-- タイトル画面表示だけでは、Bootstrapのdyldロード・constructor実行・MOD callback実行は証明されない。
-- HelloMod 0.2.0のソースは `Examples/HelloMod/HelloMod.c`。ログに加え、MOD専用データフォルダへcallback記録を残す設計。Framework ZIPは次回の手動Actions実行で再生成が必要。
-- HelloModはGitHub Actions上でad-hoc署名されたもの。Minecraftと同じTeam IDで再署名されるまでは、Minecraftへ組み込んで実機テストしてはいけない。
-- BIModAPIはDRAFT ONLY。HelloMod 0.2.0はログと診断ファイルを出すだけで、Minecraftのゲーム状態や描画・入力・ワールドデータを変更しない。
+- ユーザー実機では、過去の診断用IPA `Minecraft_BeMod_test4_diagnostic.ipa` のインストール後にMinecraftが起動し、内蔵Mod MenuでHello MODがactive表示になることを確認済み。別のtest5診断IPAでもHello MOD v0.2.0 ACTIVE表示を確認済み。
+- これは当時の診断用IPAに対する実機ベースラインであり、現在のPRブランチの最新ソース、ABI 1.1、更新コーディネーター統合、Mach-O JSONレポート変更、Bootstrap診断ファイルの安全性修正が実機で動作する証明ではない。
+- 最新ソースにはBootstrap Framework探索、MOD Frameworkのload/enable/disable/unload、ModMenu統合、Mach-Oのarm64 CPU subtype / `LC_UUID` 読み取りがある。ただし、最新ソースのコンパイル・IPA再生成・署名・実機検証は未実施。
+- `BIModAPI.h` はDRAFT ONLY。`get_game_version` はNULLであり、host appのbundle versionをMinecraftのバージョンとして扱わない。
+- HelloMod 0.2.0はログと診断ファイルを出すだけで、Minecraftのゲーム状態、描画、入力、ワールドデータを変更しない。
+- FrameworkをMinecraftへ組み込む実機検証は、署名条件とTeam IDの整合を別途確認してから行う。署名用秘密鍵、P12、プロビジョニングプロファイル、パスワードはチャットやGitHubへ置かない。
+- GitHub ActionsやIPAビルドは、ユーザーが実行を明示的に許可した後に行う。現時点ではソース監査と静的確認のみ。
 
 ## 受け入れゲート
 
