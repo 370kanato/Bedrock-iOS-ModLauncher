@@ -36,6 +36,12 @@ typedef enum BIModResult {
     BI_MOD_ERROR_PERMISSION = 6
 } BIModResult;
 
+/*
+ * struct_size is the byte length of the host-provided prefix. MODs must
+ * validate only through the last field they require, then gate every optional
+ * trailing field with an offsetof + sizeof(member) check. This permits newer
+ * hosts to append fields without forcing older compatible hosts to grow.
+ */
 typedef struct BIModHostAPI {
     uint32_t struct_size;
     uint32_t abi_major;
