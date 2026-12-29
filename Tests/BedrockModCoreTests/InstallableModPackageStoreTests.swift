@@ -143,8 +143,10 @@ final class InstallableModPackageStoreTests: XCTestCase {
         let invalid = incoming.appendingPathComponent("not-a-package.bemod")
         try Data("not a ZIP archive".utf8).write(to: invalid)
 
-        let found = try InstallableModPackageStore(rootURL: root).installedPackages()
-        XCTAssertTrue(found.isEmpty)
+        let scan = try InstallableModPackageStore(rootURL: root).installedPackagesWithImportReport()
+        XCTAssertTrue(scan.packages.isEmpty)
+        XCTAssertEqual(scan.incomingIssues.map(\.fileName), ["not-a-package.bemod"])
+        XCTAssertFalse(scan.incomingIssues[0].reason.isEmpty)
         XCTAssertTrue(fileManager.fileExists(atPath: invalid.path), "Invalid archives must remain available for inspection")
     }
 
