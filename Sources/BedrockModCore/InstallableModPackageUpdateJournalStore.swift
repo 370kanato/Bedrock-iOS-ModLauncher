@@ -160,7 +160,13 @@ public final class InstallableModPackageUpdateJournalStore {
         }
     }
 
-    private static func isValidModID(_ value: String) -> Bool {\n        guard value.utf8.count <= 128 else { return false }\n        let range = NSRange(value.startIndex..<value.endIndex, in: value)\n        return modIDExpression.firstMatch(in: value, range: range)?.range == range\n    }\n\n    private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
+    private static func isValidModID(_ value: String) -> Bool {
+        guard value.utf8.count <= 128 else { return false }
+        let range = NSRange(value.startIndex..<value.endIndex, in: value)
+        return modIDExpression.firstMatch(in: value, range: range)?.range == range
+    }
+
+    private func validate(_ record: InstallableModPackageUpdateJournalRecord) throws {
         guard record.previousEnabledPackages.count <= InstallableModPackageActivationStore.maximumEnabledPackages,
               Set(record.previousEnabledPackages).count == record.previousEnabledPackages.count,
               record.installedPackage.modID.utf8.count <= 128,
