@@ -21,7 +21,8 @@ public struct ModArchiveEntryMetadata: Sendable, Equatable {
     }
 }
 
-public enum ModArchivePreflightError: Error, Equatable, CustomStringConvertible {
+public enum ModArchivePreflightError: Error, LocalizedError, Equatable, CustomStringConvertible {
+    public var errorDescription: String? { description }
     case tooManyEntries
     case symbolicLinkEntry(String)
     case invalidEntryPath(String)
