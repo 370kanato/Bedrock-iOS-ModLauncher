@@ -215,45 +215,92 @@ private final class ModMenuOverlayController: NSObject {
             onLoadPackages = nil
         }
 
-        let onImportPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
+        let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
+        let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
+        let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
+        let onRevokePermission: (@Sendable (String, String) throws -> Void)?
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
         if let packageRootURL {
-            onImportPackage = { archiveURL in
+            onInspectPackage = { archiveURL in
+                let didAccess = archiveURL.startAccessingSecurityScopedResource()
+                defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
+                let manifest = try InstallableModPackageStore(rootURL: packageRootURL).inspectArchive(at: archiveURL)
+                return InstallableModPermissionPrompt(
+                    modID: manifest.id,
+                    displayName: manifest.name,
+                    version: manifest.version,
+                    permissions: manifest.permissions.map {
+                        InstallableModPermissionPrompt.RequestedPermission(permissionID: $0.id, reason: $0.reason)
+                    }
+                )
+            }
+            onImportPackage = { archiveURL, consentedPermissions in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
+                let manifest = try store.inspectArchive(at: archiveURL)
+                let requestedPermissions = Set(manifest.permissions.map(\\.id))
+                let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
+                let previousGrants = try permissionStore.grantedPermissions(for: manifest.id)
+                let nextGrants = previousGrants.union(consentedPermissions)
+                guard requestedPermissions.isSubset(of: nextGrants) else {
+                    throw ModPermissionError.denied(
+                        modID: manifest.id,
+                        permissions: requestedPermissions.subtracting(nextGrants).sorted()
+                    )
+                }
+                try permissionStore.setGrantedPermissions(nextGrants, for: manifest.id)
+                do {
+                    let stateRoot = packageRootURL.deletingLastPathComponent()
+                        .appendingPathComponent("State", isDirectory: true)
+                    let activationStore = InstallableModPackageActivationStore(
+                        fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                    )
+                    let journalStore = InstallableModPackageUpdateJournalStore(
+                        fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                    )
+                    let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
+                        archiveAt: archiveURL,
+                        packageStore: store,
+                        activationStore: activationStore,
+                        journalStore: journalStore,
+                        permissionStore: permissionStore
+                    )
+                    guard update.installed.modID == manifest.id, update.installed.version == manifest.version else {
+                        throw InstallableModPackageStoreError.invalidPackageDirectory
+                    }
+                    return InstallableModMenuEntry(
+                        modID: manifest.id,
+                        displayName: manifest.name,
+                        version: manifest.version,
+                        runtimeKind: manifest.runtime.kind.rawValue,
+                        enabledForNextLaunch: true
+                    )
+                } catch {
+                    try? permissionStore.setGrantedPermissions(previousGrants, for: manifest.id)
+                    throw error
+                }
+            }
+            onLoadPermissionGrants = {
+                let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
+                let grants = try permissionStore.allGrantedPermissions()
+                return grants.flatMap { modID, permissions in
+                    permissions.map { InstallableModPermissionGrantMenuEntry(modID: modID, permissionID: $0) }
+                }
+            }
+            onRevokePermission = { modID, permissionID in
                 let stateRoot = packageRootURL.deletingLastPathComponent()
                     .appendingPathComponent("State", isDirectory: true)
                 let activationStore = InstallableModPackageActivationStore(
                     fileURL: stateRoot.appendingPathComponent("package-activation.json")
                 )
-                let journalStore = InstallableModPackageUpdateJournalStore(
-                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
-                )
-                let permissionStore = ModPermissionStore(
-                    fileURL: try ModPermissionStore.defaultFileURL()
-                )
-                let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
-                    archiveAt: archiveURL,
-                    packageStore: store,
-                    activationStore: activationStore,
-                    journalStore: journalStore,
-                    permissionStore: permissionStore
-                )
-                let package = try store.installedPackages().first {
-                    $0.manifest.id == update.installed.modID &&
-                    $0.manifest.version == update.installed.version
+                let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
+                let activation = try activationStore.load()
+                let retained = activation.enabledPackages.filter { $0.modID != modID }
+                if retained != activation.enabledPackages {
+                    _ = try activationStore.replaceEnabledPackages(retained)
                 }
-                guard let package else {
-                    throw InstallableModPackageStoreError.invalidPackageDirectory
-                }
-                return InstallableModMenuEntry(
-                    modID: package.manifest.id,
-                    displayName: package.manifest.name,
-                    version: package.manifest.version,
-                    runtimeKind: package.manifest.runtime.kind.rawValue,
-                    enabledForNextLaunch: true
-                )
+                try permissionStore.revoke(permissionID, from: modID)
             }
             onRemovePackage = { package in
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
@@ -270,7 +317,10 @@ private final class ModMenuOverlayController: NSObject {
                 )
             }
         } else {
+            onInspectPackage = nil
             onImportPackage = nil
+            onLoadPermissionGrants = nil
+            onRevokePermission = nil
             onRemovePackage = nil
         }
 
@@ -280,7 +330,10 @@ private final class ModMenuOverlayController: NSObject {
             enabledForNextLaunch: enabledForNextLaunch,
             onSelectionChange: onSelectionChange,
             onLoadPackages: onLoadPackages,
+            onInspectPackage: onInspectPackage,
             onImportPackage: onImportPackage,
+            onLoadPermissionGrants: onLoadPermissionGrants,
+            onRevokePermission: onRevokePermission,
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
             packageRecoveryError: packageRecoveryError,
