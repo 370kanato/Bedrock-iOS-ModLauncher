@@ -212,10 +212,6 @@ public enum InstallableModPackageInspector {
             "mod.json",
             manifest.runtime.kind == .wasm ? "Modules" : "Resources"
         ]
-        let rootEntries = try FileManager.default.contentsOfDirectory(atPath: root.path)
-        for entry in rootEntries where !expectedRootEntries.contains(entry) {
-            throw InstallableModPackageError.unexpectedPackageEntry(entry)
-        }
 
         var files = Set<String>()
         var directories = Set<String>()
@@ -231,6 +227,11 @@ public enum InstallableModPackageInspector {
         )
         guard files.contains("mod.json") else {
             throw InstallableModPackageError.missingManifest
+        }
+        let actualRootEntries = Set(files.filter { !$0.contains("/") })
+            .union(directories.filter { !$0.contains("/") })
+        if let unexpected = actualRootEntries.subtracting(expectedRootEntries).sorted().first {
+            throw InstallableModPackageError.unexpectedPackageEntry(unexpected)
         }
 
         switch manifest.runtime.kind {
@@ -271,12 +272,20 @@ public enum InstallableModPackageInspector {
         entryCount: inout Int,
         totalPayloadBytes: inout UInt64
     ) throws {
-        let children = try FileManager.default.contentsOfDirectory(
+        var enumerationError: Error?
+        guard let enumerator = FileManager.default.enumerator(
             at: directory,
             includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey],
-            options: []
-        )
-        for child in children {
+            options: [],
+            errorHandler: { _, error in
+                enumerationError = error
+                return false
+            }
+        ) else {
+            throw InstallableModPackageError.malformedManifest
+        }
+
+        for case let child as URL in enumerator {
             entryCount += 1
             guard entryCount <= maximumPackageEntries else {
                 throw InstallableModPackageError.tooManyPackageEntries
@@ -288,14 +297,6 @@ public enum InstallableModPackageInspector {
             }
             if values.isDirectory == true {
                 directories.insert(relative)
-                try enumeratePackageTree(
-                    at: child,
-                    relativeTo: root,
-                    files: &files,
-                    directories: &directories,
-                    entryCount: &entryCount,
-                    totalPayloadBytes: &totalPayloadBytes
-                )
             } else if values.isRegularFile == true {
                 let attributes = try FileManager.default.attributesOfItem(atPath: child.path)
                 guard let size = attributes[.size] as? NSNumber else {
@@ -314,6 +315,9 @@ public enum InstallableModPackageInspector {
             } else {
                 throw InstallableModPackageError.payloadNotRegularFile(relative)
             }
+        }
+        if let enumerationError {
+            throw enumerationError
         }
     }
 
