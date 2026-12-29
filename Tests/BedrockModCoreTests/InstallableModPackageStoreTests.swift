@@ -131,4 +131,59 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertFalse(fileManager.fileExists(atPath: archive.path))
     }
 
+    func testLeavesInvalidIncomingArchiveForInspection() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let sharedRoot = base.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        let root = sharedRoot.appendingPathComponent("Packages", isDirectory: true)
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        try fileManager.createDirectory(at: incoming, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let invalid = incoming.appendingPathComponent("not-a-package.bemod")
+        try Data("not a ZIP archive".utf8).write(to: invalid)
+
+        let found = try InstallableModPackageStore(rootURL: root).installedPackages()
+        XCTAssertTrue(found.isEmpty)
+        XCTAssertTrue(fileManager.fileExists(atPath: invalid.path), "Invalid archives must remain available for inspection")
+    }
+
+    func testMovesDuplicateIncomingArchiveToImportedWithoutDuplicatingPackage() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let sharedRoot = base.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        let root = sharedRoot.appendingPathComponent("Packages", isDirectory: true)
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: incoming, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.duplicateincoming",
+          "name": "Duplicate Incoming",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([7, 8, 9]).write(to: resources.appendingPathComponent("asset.bin"))
+        let original = base.appendingPathComponent("original.bemod")
+        try fileManager.zipItem(at: source, to: original, shouldKeepParent: false)
+
+        let store = InstallableModPackageStore(rootURL: root)
+        _ = try store.install(archiveAt: original)
+        let duplicate = incoming.appendingPathComponent("duplicate.bemod")
+        try fileManager.copyItem(at: original, to: duplicate)
+
+        let found = try store.installedPackages()
+        XCTAssertEqual(found.map { $0.manifest.id }, ["org.example.duplicateincoming"])
+        XCTAssertFalse(fileManager.fileExists(atPath: duplicate.path))
+        XCTAssertTrue(fileManager.fileExists(atPath: sharedRoot.appendingPathComponent("Imported/duplicate.bemod").path))
+    }
+
 }
