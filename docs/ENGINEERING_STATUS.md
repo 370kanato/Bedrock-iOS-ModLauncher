@@ -399,3 +399,9 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - The workflow's manual Swift source list needs no new entry because the implementation extends the already-listed `BeModDataPackageStore.swift`; no new source file was added.
 - Data package activation/resource allowlist/Bedrock adapter remain missing. This change does not apply data assets in Minecraft.
 - No compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed.
+
+## Latest source-only branch state after Incoming integration (2026-12-29)
+
+- Branch comparison against base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`: 283 commits ahead, 0 behind, 54 changed files. This remains a commit-history metric only.
+- Added .bedatapack Incoming-folder import in `BeModDataPackageStore.swift`, shared scan-lock ordering with the .bemod scanner, Mod Menu issue aggregation, and three source regression cases. Checklist marks source implementation only.
+- The tests remain unexecuted. No compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed.
