@@ -172,6 +172,7 @@ public final class InstallableModPackageUpdateJournalStore {
     }
 
     private func loadUnlocked() throws -> InstallableModPackageUpdateJournalRecord? {
+        try validateParentDirectoriesIfPresent()
         guard fileManager.fileExists(atPath: fileURL.path) else { return nil }
         try validateExistingFile()
         let data = try Data(contentsOf: fileURL)
@@ -183,6 +184,17 @@ public final class InstallableModPackageUpdateJournalStore {
         }
         try validate(record)
         return record
+    }
+
+    private func validateParentDirectoriesIfPresent() throws {
+        let parent = fileURL.deletingLastPathComponent()
+        for directory in [parent, parent.deletingLastPathComponent()] {
+            guard fileManager.fileExists(atPath: directory.path) else { continue }
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw InstallableModPackageUpdateJournalError.unsafeJournalPath
+            }
+        }
     }
 
     private func writeUnlocked(_ record: InstallableModPackageUpdateJournalRecord) throws {
