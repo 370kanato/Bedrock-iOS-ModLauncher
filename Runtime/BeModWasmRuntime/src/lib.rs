@@ -61,9 +61,25 @@ fn make_engine() -> Engine {
         .wasm_tail_call(false)
         .wasm_bulk_memory(false)
         .set_max_recursion_depth(256)
+        .set_min_stack_height(64 * 1024)
         .set_max_stack_height(MAX_STACK_BYTES)
         .set_max_cached_stacks(0);
     Engine::new(&config)
+}
+
+fn allocate_handle() -> Option<u64> {
+    let mut current = NEXT_HANDLE.load(Ordering::Relaxed);
+    loop {
+        if current == 0 || current == u64::MAX {
+            return None;
+        }
+        match NEXT_HANDLE.compare_exchange_weak(
+            current, current + 1, Ordering::Relaxed, Ordering::Relaxed
+        ) {
+            Ok(_) => return Some(current),
+            Err(observed) => current = observed,
+        }
+    }
 }
 
 fn create_inner(
@@ -111,10 +127,10 @@ fn create_inner(
         Err(_) => return STATUS_RESOURCE_LIMIT,
     };
 
-    let handle = NEXT_HANDLE.fetch_add(1, Ordering::Relaxed);
-    if handle == 0 || handle == u64::MAX {
-        return STATUS_INTERNAL;
-    }
+    let handle = match allocate_handle() {
+        Some(handle) => handle,
+        None => return STATUS_INTERNAL,
+    };
     let runtime = RuntimeInstance {
         _engine: engine,
         store,
@@ -191,7 +207,10 @@ pub extern "C" fn bemod_instance_call(
         };
         match function.call(&mut runtime.store, ()) {
             Ok(()) => STATUS_OK,
-            Err(_) => STATUS_EXPORT_OR_TRAP,
+            Err(_) => {
+                unsafe { *out_trap_code = 1; }
+                STATUS_EXPORT_OR_TRAP
+            },
         }
     })).unwrap_or(STATUS_INTERNAL)
 }
