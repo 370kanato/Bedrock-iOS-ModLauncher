@@ -65,6 +65,11 @@ public final class ModPermissionStore {
             .appendingPathComponent("permissions.json", isDirectory: false)
     }
 
+    /// Returns a validated snapshot of every stored grant for Settings UI.
+    public func allGrantedPermissions() throws -> [String: Set<String>] {
+        try withLock { try loadUnlocked() }
+    }
+
     public func grantedPermissions(for modID: String) throws -> Set<String> {
         try validateModID(modID)
         return try withLock {
