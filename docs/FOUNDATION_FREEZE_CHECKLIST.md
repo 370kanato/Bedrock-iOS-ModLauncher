@@ -292,3 +292,15 @@
 - [ ] Add Incoming-folder auto-import, resource-type allowlist/semantic validation, data-package activation, and a verified Minecraft Bedrock resource adapter.
 - [ ] Verify Files visibility, import/remove, recovery, and actual resource application on the installed iPhone.
 - Source tests are added but not executed. These checkmarks indicate source implementation only; they do not close a freeze gate. No compiler, tests, CI, Framework build, IPA, signing, installation, or device validation was run.
+
+## Wasmi 2.0.6 tagged-source audit (2026-12-29)
+
+- [x] Inspect the exact upstream v2.0.6 Cargo manifest and Config/Module import APIs.
+- [x] Record the Rust 1.86 / Edition 2024 toolchain requirement and broad default feature set; do not inherit defaults for the plugin sandbox.
+- [x] Record that fuel bounds guest instructions but not arbitrary host work, synchronous execution has no safe Swift-timer preemption, stack-height and recursion are separate controls, and memory limits need host-wide aggregation.
+- [x] Record pre-instantiation import enumeration and the need to compare typed imports against the immutable BeMod registry before Linker construction.
+- [ ] Create a pinned isolated Rust staticlib integration spike with Cargo.lock, toolchain pin, dependency/license inventory, no WASI, explicit minimal Wasm features, portable dispatch, strict parser limits, and opaque C ABI.
+- [ ] Implement and source-review host callback pointer/range checks, current permission re-authorization, host-operation budgets, bounded callbacks, trap isolation, and cleanup.
+- [ ] Add source tests for malformed imports/modules, fuel exhaustion, stack/recursion, memory/table/instance caps, aggregate budget, and repeated create/destroy.
+- [ ] Obtain explicit user authorization before any Rust/Swift compilation, tests, CI, iOS static-library build, or device validation.
+- This section records source research only. No Rust dependency or bridge is integrated; .bemod WASM remains inert and all execution-related freeze gates remain open.
