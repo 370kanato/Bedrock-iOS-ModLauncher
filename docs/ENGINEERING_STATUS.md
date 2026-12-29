@@ -138,3 +138,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Static source review confirmed the workflow's manual iOS ModMenu compile list includes the package archive preflight, ZIP central-directory preflight, installer, and store archive extension source files. This is a source-list inspection only, not a build result.
 - Current implementation branch head at this documentation update: `bd6b97ba6fbde7cbaa0645943252102ac161511e` (75 commits ahead, 0 behind the recorded base `07191a51d2990f1bf4d2bced51b66f6fa4cf61bc`).
 - No compiler, tests, workflow, CI, framework build, IPA packaging/signing, installation, or device validation was performed. Build/test authorization remains withheld; this branch is still pre-build.
+
+
+## Recovery-path audit and diagnostic error contract (2026-12-29)
+
+- Reviewed activation persistence, journal recovery, install/remove transaction serialization, and the ModMenu startup recovery call path. Pending journal recovery restores the previous activation set and only removes a newly installed package when ownership was explicitly recorded; committed transactions with missing packages restore the previous activation state.
+- Confirmed source-level lock ordering remains transaction lock → package filesystem lock → activation/journal store locks for coordinated operations. Incoming import uses a separate serialization lock before entering the coordinator; the inspected paths do not introduce a reverse acquisition of the incoming lock.
+- Custom package validation/store errors now expose their existing descriptions via `LocalizedError.errorDescription`. The localized witness declarations were re-fetched and corrected to sit on the intended error enums (not nested runtime/entry-kind enums).
+- Reviewed Settings controls: appearance, compact cards, identifier visibility, advanced diagnostics, removal confirmation, storage paths, manual rescan, reset, app/build metadata, and explicit unavailable runtime/update status. No fake update or WASM control was found in the reviewed section.
+- No runtime concurrency test, test suite, compiler check, build, CI, IPA, signing, installation, or device validation was performed.
