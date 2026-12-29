@@ -30,6 +30,22 @@ public enum InstallableModPackageUpdateCoordinator {
         transactionLock.lock()
         defer { transactionLock.unlock() }
 
+        return try packageStore.withExclusiveAccess {
+            try installAndActivateExclusively(
+                archiveAt: archiveURL,
+                packageStore: packageStore,
+                activationStore: activationStore,
+                journalStore: journalStore
+            )
+        }
+    }
+
+    private static func installAndActivateExclusively(
+        archiveAt archiveURL: URL,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore
+    ) throws -> InstallableModPackageUpdateResult {
         let previous = try activationStore.load().enabledPackages
         // Persist the recovery intent before touching the package store. This closes
         // the crash window where extraction succeeded but no journal existed yet.
