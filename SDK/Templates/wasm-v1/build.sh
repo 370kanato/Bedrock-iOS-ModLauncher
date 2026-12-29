@@ -22,7 +22,12 @@ cleanup() {
   fi
 }
 trap cleanup EXIT HUP INT TERM
-mkdir -p "$STAGING/Modules"
+if [ -e "$STAGING" ] || [ -L "$STAGING" ]; then
+  echo "Temporary staging path already exists" >&2
+  exit 3
+fi
+mkdir "$STAGING"
+mkdir "$STAGING/Modules"
 
 clang --target=wasm32-unknown-unknown -Oz -nostdlib \
   -Wl,--no-entry \
