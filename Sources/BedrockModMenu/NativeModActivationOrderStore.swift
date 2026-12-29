@@ -30,9 +30,7 @@ public final class NativeModActivationOrderStore {
     }
 
     public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
-        guard let home = fileManager.homeDirectoryForCurrentUser as URL? else {
-            throw CocoaError(.fileNoSuchFile)
-        }
+        let home = fileManager.homeDirectoryForCurrentUser
         return home
             .appendingPathComponent("Library", isDirectory: true)
             .appendingPathComponent("Application Support", isDirectory: true)
