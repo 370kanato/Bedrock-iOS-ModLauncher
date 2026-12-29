@@ -177,6 +177,7 @@ public final class ModMenuActivationController {
     private func readExistingActivationOrder() throws -> Data? {
         let manager = FileManager.default
         try validateActivationOrderParent(createIfMissing: false)
+        try rejectActivationOrderFileSymlink()
         guard manager.fileExists(atPath: activationOrderURL.path) else { return nil }
         let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
         guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -196,6 +197,7 @@ public final class ModMenuActivationController {
     private func writeActivationOrder(_ data: Data) throws {
         let manager = FileManager.default
         try validateActivationOrderParent(createIfMissing: true)
+        try rejectActivationOrderFileSymlink()
         if manager.fileExists(atPath: activationOrderURL.path) {
             let values = try activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
             guard values.isSymbolicLink != true, values.isRegularFile == true else {
@@ -205,6 +207,13 @@ public final class ModMenuActivationController {
         guard data.count <= ModActivationOrderCodec.maximumBytes else { throw ModMenuActivationError.tooManyRuntimeMods }
         try data.write(to: activationOrderURL, options: [.atomic])
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: activationOrderURL.path)
+    }
+
+    private func rejectActivationOrderFileSymlink() throws {
+        if let values = try? activationOrderURL.resourceValues(forKeys: [.isSymbolicLinkKey]),
+           values.isSymbolicLink == true {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
     }
 
     /// Validates the existing parent before creating the activation-order
