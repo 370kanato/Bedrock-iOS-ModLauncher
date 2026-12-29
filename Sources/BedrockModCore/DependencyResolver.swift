@@ -61,6 +61,9 @@ public enum ModDependencyResolver {
                 guard let requirement = try? BeModVersionRequirement(dependency.version),
                       let dependencyVersion = BeModVersion(dependencyManifest.version),
                       requirement.contains(dependencyVersion) else {
+                    // An optional dependency must not make its parent unusable
+                    // merely because an installed version is outside the requested range.
+                    if dependency.optional { continue }
                     throw ModResolutionError.incompatibleDependency(
                         modID: id, dependencyID: dependency.id,
                         required: dependency.version, actual: dependencyManifest.version
