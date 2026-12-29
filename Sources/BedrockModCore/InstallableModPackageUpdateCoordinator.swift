@@ -165,11 +165,30 @@ public enum InstallableModPackageUpdateCoordinator {
         }
     }
 
+    /// Runs crash recovery under the same transaction lock as install/remove.
+    @discardableResult
+    public static func recoverIfNeeded(
+        journalStore: InstallableModPackageUpdateJournalStore,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws -> Bool {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        return try packageStore.withExclusiveAccess {
+            try journalStore.recover(
+                activationStore: activationStore,
+                packageStore: packageStore
+            )
+        }
+    }
+
     @discardableResult
     public static func rollback(
         _ update: InstallableModPackageUpdateResult,
         activationStore: InstallableModPackageActivationStore
     ) throws -> InstallableModActivationConfiguration {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
         let current = try activationStore.load().enabledPackages
         let retained = current.filter { $0.modID != update.installed.modID }
         return try activationStore.replaceEnabledPackages(retained + update.previousEnabledPackages)
