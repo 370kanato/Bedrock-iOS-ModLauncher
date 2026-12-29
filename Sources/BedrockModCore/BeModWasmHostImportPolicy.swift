@@ -41,9 +41,25 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
         self.maximumInstances = maximumInstances
     }
 
+    private init(validatedLinearMemoryBytes: UInt64, stackBytes: UInt64, fuel: UInt64,
+                 wallClockMilliseconds: UInt64, hostPayloadBytes: UInt64, instances: UInt32) {
+        self.maximumLinearMemoryBytes = validatedLinearMemoryBytes
+        self.maximumStackBytes = stackBytes
+        self.fuelPerInvocation = fuel
+        self.wallClockLimitMilliseconds = wallClockMilliseconds
+        self.maximumHostCallPayloadBytes = hostPayloadBytes
+        self.maximumInstances = instances
+    }
+
     public static func conservativeDefault() -> BeModWasmExecutionPolicy {
-        // The literal values satisfy the validation above.
-        return try! BeModWasmExecutionPolicy()
+        BeModWasmExecutionPolicy(
+            validatedLinearMemoryBytes: 64 * 1024 * 1024,
+            stackBytes: 1024 * 1024,
+            fuel: 10_000_000,
+            wallClockMilliseconds: 1_000,
+            hostPayloadBytes: 64 * 1024,
+            instances: 16
+        )
     }
 }
 
