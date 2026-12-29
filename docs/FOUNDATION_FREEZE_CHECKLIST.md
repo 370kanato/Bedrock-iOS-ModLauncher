@@ -337,3 +337,7 @@
 - 権限付き `.bemod` のIncoming自動有効化を停止し、pickerでの明示レビュー必須化。最終version削除時の権限grant cleanupと回帰テストソースを追加。テスト未実行。
 
 - `.bemod` のインストール後ディレクトリ再検査にもentry 2,048・単一file 256 MiB・合計512 MiBの上限を適用。超過entry数のテストソースを追加。未実行。
+
+- `.bemod` 再検査のディレクトリ列挙をstreaming方式に変更し、entry上限が単一ディレクトリの巨大配列で無効化されないようにした。enumeration errorも伝播。ソースのみ。
+- `BeModPackageBuilder` はsymlink output parentを拒否し、回帰テストソースを追加。CLI packはソースのみで未ビルド。
+- `build-hello-mod.yml` の直接 `uses:` 6件はfull commit SHA形式と確認。参照commitやtransitive dependencyの検証ではなく、CI未実行。
