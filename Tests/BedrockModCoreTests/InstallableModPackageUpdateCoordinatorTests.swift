@@ -122,6 +122,19 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         )
         XCTAssertFalse(try activationStore.isEnabled(modID: "org.example.networked", version: "1.0.0"))
         XCTAssertTrue(try permissionStore.grantedPermissions(for: "org.example.networked").isEmpty)
+
+        XCTAssertThrowsError(try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
+            archiveAt: archive,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            journalStore: journalStore,
+            permissionStore: permissionStore,
+            consentedPermissions: [ModPermissionID.outboundNetwork]
+        ))
+        XCTAssertTrue(
+            try permissionStore.grantedPermissions(for: "org.example.networked").isEmpty,
+            "A failed duplicate install must restore the previous empty grant set"
+        )
     }
 
     func testDeactivateForPermissionRevocationPreservesOtherMODs() throws {
