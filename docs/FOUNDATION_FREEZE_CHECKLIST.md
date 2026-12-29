@@ -345,3 +345,5 @@
 - Persisted activation/package activation/update journal/permission storesでdangling symlinkを検出し、`fileExists`前に拒否。旧 `ModActivationStore` のrecursive directory creationも安全な一段階作成に変更。回帰テストソース追加、未実行。
 
 - `ModActivationStore` / package activation / update journal / permission storeのstate pathについて、dangling symlinkを含むsymlink検査を`fileExists`より前に実施。再帰mkdirも安全な一段階作成へ変更。関連回帰テストソース追加、未実行。
+
+- Permission storeのancestor symlinkをload時にも拒否し、外部に存在する有効なgrant fileを読むケースの回帰テストを追加。`.bedatapack` localization/configのpath depthも直下に制限し、nested path拒否テストを追加。未実行。
