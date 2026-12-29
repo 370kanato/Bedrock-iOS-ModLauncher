@@ -327,8 +327,16 @@ public struct ModMenuView: View {
             }
             Section("Package storage") {
                 VStack(alignment: .leading, spacing: 5) {
-                    Text("BeMod package directory").font(.subheadline.weight(.semibold))
-                    Text(packageDirectoryDescription)
+                    Text("Installed packages").font(.subheadline.weight(.semibold))
+                    Text(packageDirectoryDescription(for: "Packages"))
+                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                    Text("Drop new .bemod files here").font(.subheadline.weight(.semibold))
+                        .padding(.top, 5)
+                    Text(packageDirectoryDescription(for: "Incoming"))
+                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                    Text("Successfully imported archives").font(.subheadline.weight(.semibold))
+                        .padding(.top, 5)
+                    Text(packageDirectoryDescription(for: "Imported"))
                         .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
                 }
                 Label("The IPA packager enables Files document sharing. Actual visibility must be confirmed on the installed iPhone app.", systemImage: "info.circle")
@@ -376,11 +384,14 @@ public struct ModMenuView: View {
         }
     }
 
-    private var packageDirectoryDescription: String {
+    private func packageDirectoryDescription(for folder: String) -> String {
         guard let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
             return "Documents directory unavailable"
         }
-        return documents.appendingPathComponent("BedrockIOSMods/Incoming", isDirectory: true).path
+        return documents
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent(folder, isDirectory: true)
+            .path
     }
 
     private func nativeRow(_ entry: ModMenuEntry) -> some View {
