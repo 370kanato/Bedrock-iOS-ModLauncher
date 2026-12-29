@@ -280,7 +280,7 @@ public struct ModMenuView: View {
                         Button { isImporterPresented = true } label: {
                             Label("Import", systemImage: "plus.circle")
                         }
-                        .disabled(isWorking)
+                        .disabled(isWorking || isLoadingPackages)
                     }
                 }
                 if isLoadingPackages {
@@ -507,7 +507,7 @@ public struct ModMenuView: View {
                 if onRemovePackage != nil {
                     Button("Remove", role: .destructive) { requestRemoval(package) }
                         .font(.caption.weight(.semibold))
-                        .disabled(isWorking)
+                        .disabled(isWorking || isLoadingPackages)
                 }
             }
             Text("Execution runtime unavailable")
@@ -522,7 +522,7 @@ public struct ModMenuView: View {
     }
 
     private func loadInstalledPackages() async {
-        guard !hasStartedPackageLoad, !isPackageLoadInFlight else { return }
+        guard !hasStartedPackageLoad, !isPackageLoadInFlight, !isWorking else { return }
         hasStartedPackageLoad = true
         guard let loader = onLoadPackages else {
             isLoadingPackages = false
@@ -562,6 +562,8 @@ public struct ModMenuView: View {
                 actionError = error.localizedDescription
             }
             isWorking = false
+            hasStartedPackageLoad = false
+            await loadInstalledPackages()
         }
     }
 
@@ -585,6 +587,8 @@ public struct ModMenuView: View {
                 actionError = error.localizedDescription
             }
             isWorking = false
+            hasStartedPackageLoad = false
+            await loadInstalledPackages()
         }
     }
 
