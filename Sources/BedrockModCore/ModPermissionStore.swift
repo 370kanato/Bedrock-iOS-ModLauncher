@@ -162,7 +162,14 @@ public final class ModPermissionStore {
     private func loadUnlocked() throws -> [String: Set<String>] {
         let manager = FileManager.default
         let parent = fileURL.deletingLastPathComponent()
-        if (try? manager.destinationOfSymbolicLink(atPath: parent.path)) != nil {
+        let ancestor = parent.deletingLastPathComponent()
+        if (try? manager.destinationOfSymbolicLink(atPath: ancestor.path)) != nil ||
+           (try? manager.destinationOfSymbolicLink(atPath: parent.path)) != nil {
+            throw ModPermissionError.unsafeStorePath
+        }
+        guard manager.fileExists(atPath: ancestor.path) else { return [:] }
+        guard let ancestorValues = try? ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
             throw ModPermissionError.unsafeStorePath
         }
         guard manager.fileExists(atPath: parent.path) else { return [:] }
