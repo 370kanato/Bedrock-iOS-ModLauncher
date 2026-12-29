@@ -13,7 +13,7 @@
 - ネイティブFrameworkの追加・更新はiOS署名済みIPAが必要。リソース/データ系はruntimeが対応した後に独立更新できるようにする。
 - API追加で既存MODを壊さない後方互換ルールを先に定義する。
 - 自動更新は署名、ハッシュ、互換性検査、staging、rollbackを通す。失敗時に現行版を失わない。
-- ビルド/テスト/Actions実行は明示的な承認を得てから行う。
+- ユーザーは「問題をすべて解決した後ならビルドしてよい」と条件付きで承認済み。未解決のソース/設計ブロッカーが残る間はビルド/テスト/Actionsを開始せず、解消後の検証に使用する。
 
 ## 直近の自動検証記録（2026-12-29）
 
@@ -323,3 +323,11 @@
 - `.bedatapack` Incoming自動取込はソース実装済み。resource/content-kind path-extension allowlist、JSON object/UTF-8 lang/PNG・TGA header/Ogg signatureの基本検査も追加した。完全なmedia decodeやMinecraft側semantic validationではない。いずれもテスト未実行・実機未確認。
 - `.bedatapack` のMinecraft適用、WASM実行エンジン、実ゲームAPI/Game Adapter、Updater trust-root/health loop、SDK/package builder等は未解決。Gate 0〜7を完了扱いにしない。
 - 条件を満たすまで、コンパイラ、テスト、Cargo build、GitHub Actions、Framework/IPA、署名、インストール、実機検証を実行しない。
+
+
+## .bemod exact-tree source hardening (2026-12-29)
+
+- `InstallableModPackageInspector` now enforces exact package roots: WASM packages contain only `mod.json` and the manifest-declared WASM module (plus its required parent directories); resource packages contain only `mod.json` and data below `Resources/`.
+- Added rejection for unlisted root entries, extra WASM modules, common script file extensions, and Mach-O/ELF/PE/shebang/WASM executable sidecars. Existing resource test fixtures using inert `.bin` data remain supported.
+- Added source regression cases for an unexpected root file, script sidecar, and unlisted WASM module. Tests have not been executed; this is not compiler evidence.
+- Found and fixed a non-exhaustive error-description switch while adding the new package-tree error cases; source review only, compile not run.
