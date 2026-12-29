@@ -1,18 +1,18 @@
 # First on-device MOD runtime test checklist
 
-最終更新: 2026-12-27
+最終更新: 2026-12-29
 
 この手順の目的は、Minecraft本体を起動できたかではなく、Minecraftプロセス内でBootstrapが初期化され、HelloModの `load` / `enable` callbackまで到達したかを分離して確認すること。
 
 ## 現在の前提
 
 - ユーザー実機では、過去の診断用IPA `Minecraft_BeMod_test4_diagnostic.ipa` のインストール後にMinecraftが起動し、内蔵Mod MenuでHello MODがactive表示になることを確認済み。別のtest5診断IPAでもHello MOD v0.2.0 ACTIVE表示を確認済み。
-- これは当時の診断用IPAに対する実機ベースラインであり、現在のPRブランチの最新ソース、ABI 1.1、更新コーディネーター統合、Mach-O JSONレポート変更、Bootstrap診断ファイルの安全性修正が実機で動作する証明ではない。
-- 最新ソースにはBootstrap Framework探索、MOD Frameworkのload/enable/disable/unload、ModMenu統合、Mach-Oのarm64 CPU subtype / `LC_UUID` 読み取りがある。ただし、最新ソースのコンパイル・IPA再生成・署名・実機検証は未実施。
+- これは当時の診断用IPAに対する実機ベースラインであり、現在のPRブランチの最新ソースが実機で動作する証明ではない。最新commit `56258dd` はGitHub Actions run [52479960806](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52479960806) でSwift全テストと3種のarm64 Framework buildを含む全17工程が成功したが、最新IPAの署名・インストール・実機callback検証は別ゲートとして未実施。
+- 最新ソースにはBootstrap Framework探索、MOD Frameworkのload/enable/disable/unload、ModMenu統合、Mach-Oのarm64 CPU subtype / `LC_UUID` 読み取りがある。CIで最新ソースのSwift testsとFramework buildは成功済み。IPA再生成・署名・実機検証は未実施。
 - `BIModAPI.h` はDRAFT ONLY。`get_game_version` はNULLであり、host appのbundle versionをMinecraftのバージョンとして扱わない。
 - HelloMod 0.2.0はログと診断ファイルを出すだけで、Minecraftのゲーム状態、描画、入力、ワールドデータを変更しない。
 - FrameworkをMinecraftへ組み込む実機検証は、署名条件とTeam IDの整合を別途確認してから行う。署名用秘密鍵、P12、プロビジョニングプロファイル、パスワードはチャットやGitHubへ置かない。
-- GitHub ActionsやIPAビルドは、ユーザーが実行を明示的に許可した後に行う。現時点ではソース監査と静的確認のみ。
+- GitHub Actions run 52479960806 はユーザーの作業継続指示のもとで実行され、全工程成功済み。今後のIPA再パッケージ・署名・実機テストは、元IPAと端末上の署名条件を確認してから別途実施する。
 
 ## 受け入れゲート
 
