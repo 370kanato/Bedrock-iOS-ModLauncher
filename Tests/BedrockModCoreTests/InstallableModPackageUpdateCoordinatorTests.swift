@@ -191,4 +191,26 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(try journalStore.load())
     }
 
+
+    func testJournalOwnershipIsConservativeUntilInstallIsConfirmed() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+        let transactionID = UUID()
+        try journal.begin(.init(
+            transactionID: transactionID,
+            installedPackage: .init(modID: "org.example.concurrent", version: "1.0.0"),
+            previousEnabledPackages: [],
+            packageExistedBeforeTransaction: true
+        ))
+
+        XCTAssertEqual(try journal.load()?.packageExistedBeforeTransaction, true)
+        try journal.recordPackageOwnership(
+            transactionID: transactionID,
+            packageExistedBeforeTransaction: false
+        )
+        let recorded = try XCTUnwrap(journal.load())
+        XCTAssertFalse(recorded.packageExistedBeforeTransaction)
+        XCTAssertTrue(recorded.packageOwnershipWasRecorded)
+    }
 }
