@@ -24,7 +24,7 @@ signature `() -> ()`. It deliberately imports no host functions.
 
 ## Mock Host
 
-Run `python3 ../../MockHost/mock_host.py --self-test` from this directory.
+Run `python3 mock-host/mock_host.py --self-test` from this directory.
 The Mock Host simulates declared imports, per-call permission checks (including
 revocation), and aggregate host-call budgets. It does not execute Wasm and is
 not connected to the iOS runtime.
