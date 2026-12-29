@@ -294,6 +294,11 @@ public final class BeModRuntimeIsolationStore {
               values.isRegularFile == true, values.isSymbolicLink != true else {
             throw BeModRuntimeIsolationError.unsafeStorePath
         }
+        let attributes = try manager.attributesOfItem(atPath: fileURL.path)
+        guard let storedSize = attributes[.size] as? NSNumber,
+              storedSize.uint64Value <= UInt64(Self.maximumFileBytes) else {
+            throw BeModRuntimeIsolationError.corruptStore
+        }
         let data = try Data(contentsOf: fileURL, options: [.mappedIfSafe])
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
