@@ -192,10 +192,12 @@ public enum BeModDataPackageInspector {
 
         // Every directory must be an ancestor of at least one declared file.
         let requiredDirectories = Set(declared.keys.flatMap { path -> [String] in
+            // Include every directory component below the package root.
+            // dropLast() removes the file name, so Resources/texts is still
+            // required for a direct child such as en_US.lang.
             let components = path.split(separator: "/").dropLast()
-            guard components.count > 1 else { return [] }
-            guard components.count > 2 else { return [] }
-            return (2..<components.count).map { components.prefix($0).joined(separator: "/") }
+            guard components.count >= 2 else { return [] }
+            return (2...components.count).map { components.prefix($0).joined(separator: "/") }
         })
         guard actualDirectories.isSubset(of: requiredDirectories) else {
             throw BeModDataPackageError.unexpectedEntry(actualDirectories.subtracting(requiredDirectories).sorted().first ?? "Resources")
