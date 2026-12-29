@@ -50,7 +50,7 @@ The draft ABI is now version 1.1 and exposes a per-instance MOD data-directory c
 ## 5. Required iOS game-adapter layer
 
 Do not add guessed offsets or copied Android addresses. Before any game hook is enabled, the adapter must be built for an exact Minecraft iOS build and must record:
-- app version/build number and executable UUID (per Mach-O slice); the read-only Mach-O inspector now exposes raw CPU subtype plus `LC_UUID` for each arm64 executable and Framework slice, preserving missing UUIDs as `nil`;
+- app version/build number and executable UUID (per Mach-O slice); the read-only Mach-O inspector exposes raw CPU subtype plus `LC_UUID` for each arm64 executable and Framework slice, preserving missing UUIDs as `nil`. The `bedrock-ipa-inspect` JSON report now includes the arm64 slice identities so the values are available to the iPhone-side inspection workflow;
 - `LC_UUID` is a build-identity input only: it does not prove signature validity, hook safety, or compatibility on its own;
 - executable cryptographic hash where obtainable;
 - arm64 architecture and Mach-O load-command layout;
