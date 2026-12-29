@@ -47,6 +47,13 @@ public final class InstallableModPackageUpdateJournalStore {
         self.fileManager = fileManager
     }
 
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        let packageRoot = try InstallableModPackageStore.defaultRootURL(fileManager: fileManager)
+        return packageRoot.deletingLastPathComponent()
+            .appendingPathComponent("State", isDirectory: true)
+            .appendingPathComponent("package-update-journal.json", isDirectory: false)
+    }
+
     public func load() throws -> InstallableModPackageUpdateJournalRecord? {
         lock.lock()
         defer { lock.unlock() }
