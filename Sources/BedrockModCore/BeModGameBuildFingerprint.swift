@@ -33,10 +33,15 @@ public struct BeModGameBuildFingerprint: Codable, Equatable, Sendable {
     /// UUID are present. Incomplete identities must never activate game APIs.
     public var isComplete: Bool {
         !bundleIdentifier.isEmpty &&
+        !(shortVersion ?? "").isEmpty &&
+        !(buildVersion ?? "").isEmpty &&
         !architectures.isEmpty &&
         architectures.contains("arm64") &&
         !arm64BuildUUIDs.isEmpty &&
-        arm64BuildUUIDs.allSatisfy { $0 != nil && UUID(uuidString: $0!) != nil } &&
+        arm64BuildUUIDs.allSatisfy { value in
+            guard let value else { return false }
+            return UUID(uuidString: value) != nil
+        } &&
         executableSHA256.count == 64 &&
         executableSHA256.allSatisfy { $0.isHexDigit }
     }
