@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "BedrockModCore",
-    platforms: [.iOS(.v15)],
+    platforms: [.iOS(.v15), .macOS(.v12)],
     products: [
         .library(name: "BedrockModCore", targets: ["BedrockModCore"]),
         .library(name: "BedrockBootstrap", type: .static, targets: ["BedrockBootstrap"]),
