@@ -96,4 +96,39 @@ final class InstallableModPackageStoreTests: XCTestCase {
         XCTAssertEqual(try store.installedPackages().count, 1)
     }
 
+    func testDiscoversBemodDroppedIntoFilesIncomingFolder() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let sharedRoot = base.appendingPathComponent("BedrockIOSMods", isDirectory: true)
+        let root = sharedRoot.appendingPathComponent("Packages", isDirectory: true)
+        let incoming = sharedRoot.appendingPathComponent("Incoming", isDirectory: true)
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: incoming, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.filesdrop",
+          "name": "Files Drop",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([4, 5, 6]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = incoming.appendingPathComponent("files-drop.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let store = InstallableModPackageStore(rootURL: root)
+        let found = try store.installedPackages()
+        XCTAssertEqual(found.map { $0.manifest.id }, ["org.example.filesdrop"])
+        XCTAssertTrue(fileManager.fileExists(atPath: root.appendingPathComponent("org.example.filesdrop/1.0.0/mod.json").path))
+        XCTAssertTrue(fileManager.fileExists(atPath: sharedRoot.appendingPathComponent("Imported/files-drop.bemod").path))
+        XCTAssertFalse(fileManager.fileExists(atPath: archive.path))
+    }
+
 }
