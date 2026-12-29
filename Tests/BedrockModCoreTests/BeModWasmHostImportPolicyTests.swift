@@ -49,6 +49,23 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
         ))
     }
 
+
+    func testPermissionFreeImportStillValidatesMODIdentityAndStore() throws {
+        let item = try BeModHostImport(name: "core.log", capabilityID: "core.logging")
+        let policy = try BeModHostImportPolicy(imports: [item])
+        let store = ModPermissionStore(
+            fileURL: FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathComponent("permissions.json")
+        )
+
+        XCTAssertThrowsError(try policy.authorizeCall(
+            importName: item.name, payloadByteCount: 0, modID: "INVALID",
+            declaredCapabilities: [item.capabilityID], declaredPermissions: [],
+            permissionStore: store
+        ))
+    }
+
     func testPayloadLimitIsEnforcedBeforeDispatch() throws {
         let item = try BeModHostImport(name: "core.log", capabilityID: "core.logging")
         let policy = try BeModHostImportPolicy(imports: [item])
