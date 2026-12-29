@@ -9,20 +9,86 @@ import Glibc
 private enum BeModPackageCLIError: Error, CustomStringConvertible {
     case usage
     case unsupportedCommand(String)
+    case templateUnavailable
+    case unsafeProjectDestination
+    case projectAlreadyExists
 
     var description: String {
         switch self {
         case .usage:
-            return "Usage: bemod-package inspect <archive.bemod|archive.bedatapack|archive.zip> | bemod-package pack <package-directory> <output.bemod>"
+            return "Usage: bemod-package init <project-directory> | bemod-package inspect <archive.bemod|archive.bedatapack|archive.zip> | bemod-package pack <package-directory> <output.bemod>"
         case .unsupportedCommand(let command):
             return "Unsupported command: \(command)"
+        case .templateUnavailable:
+            return "The bundled WASM SDK template is unavailable"
+        case .unsafeProjectDestination:
+            return "Project destination parent is missing, unsafe, or a symbolic link"
+        case .projectAlreadyExists:
+            return "Project destination already exists; refusing to overwrite it"
         }
+    }
+}
+
+private func initializeWasmProject(at destination: URL) throws {
+    let fileManager = FileManager.default
+    let target = destination.standardizedFileURL
+    let parent = target.deletingLastPathComponent()
+    guard target.lastPathComponent != ".", target.lastPathComponent != "..",
+          let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+          parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
+          (try? fileManager.destinationOfSymbolicLink(atPath: parent.path)) == nil else {
+        throw BeModPackageCLIError.unsafeProjectDestination
+    }
+    if (try? fileManager.destinationOfSymbolicLink(atPath: target.path)) != nil ||
+        fileManager.fileExists(atPath: target.path) {
+        throw BeModPackageCLIError.projectAlreadyExists
+    }
+
+    guard let resources = Bundle.module.resourceURL else {
+        throw BeModPackageCLIError.templateUnavailable
+    }
+    let template = resources.appendingPathComponent("wasm-v1", isDirectory: true)
+    guard let values = try? template.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+          values.isDirectory == true, values.isSymbolicLink != true else {
+        throw BeModPackageCLIError.templateUnavailable
+    }
+
+    let staging = parent.appendingPathComponent(".bemod-init-\(UUID().uuidString)", isDirectory: true)
+    guard !fileManager.fileExists(atPath: staging.path) else {
+        throw BeModPackageCLIError.unsafeProjectDestination
+    }
+    do {
+        try fileManager.copyItem(at: template, to: staging)
+        let buildScript = staging.appendingPathComponent("build.sh")
+        try fileManager.setAttributes([.posixPermissions: 0o700], ofItemAtPath: buildScript.path)
+        try fileManager.moveItem(at: staging, to: target)
+    } catch {
+        try? fileManager.removeItem(at: staging)
+        throw error
     }
 }
 
 private func run() throws {
     let arguments = Array(CommandLine.arguments.dropFirst())
     guard let command = arguments.first else { throw BeModPackageCLIError.usage }
+
+    if command == "init" {
+        guard arguments.count == 2 else { throw BeModPackageCLIError.usage }
+        let destination = URL(fileURLWithPath: arguments[1]).standardizedFileURL
+        try initializeWasmProject(at: destination)
+        let report: [String: Any] = [
+            "created": true,
+            "template": "wasm-v1",
+            "projectDirectory": destination.path,
+            "nextStep": "Edit mod.json, then run sh build.sh"
+        ]
+        let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+        guard let output = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        print(output)
+        return
+    }
 
     if command == "pack" {
         guard arguments.count == 3 else { throw BeModPackageCLIError.usage }
