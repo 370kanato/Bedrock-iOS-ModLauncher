@@ -579,7 +579,7 @@ The six requested tracks have moved beyond the contract-only checkpoint, but the
 ### Updater trust / health
 - Added persistent Ed25519 key rotation requiring old-key authorization and new-key proof-of-possession, key revocation by another active key, and per-channel monotonic release sequence checks. Added a feed-client overload using this store.
 - Closed the artifact downloader's public URLSession injection bypass so both feed and artifact sessions enforce same-origin HTTPS redirects.
-- Still open: app-provisioned production roots, tamper/rollback-resistant Keychain-backed trust state, configured endpoint/channel, complete feed-download-install-activate integration, transactional update health confirmation and rollback after a failed launch. No post-update health monitor is implemented.
+- Added a durable post-update health gate store with required host checks (host launch, settings/package stores, Mod Menu, runtime bridge, release trust), relaunch detection, and rollback-required state; added source tests. Still open: wire it into the update journal/installer/startup and actually restore the previous package on failure. Production roots, tamper/rollback-resistant Keychain-backed trust state, and configured endpoint/channel are also open.
 
 ### .bedatapack
 - Strengthened portable JSON validation: Bedrock resource families now require expected top-level document envelopes and a format_version where applicable; added negative fixture sources.
