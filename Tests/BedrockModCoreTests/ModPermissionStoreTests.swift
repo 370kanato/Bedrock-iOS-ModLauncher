@@ -42,6 +42,16 @@ final class ModPermissionStoreTests: XCTestCase {
         }
     }
 
+    func testAllGrantedPermissionsReturnsValidatedSnapshot() throws {
+        let store = ModPermissionStore(fileURL: temporaryDirectory.appendingPathComponent("permissions.json"))
+        try store.setGrantedPermissions([ModPermissionID.modDataRead, ModPermissionID.outboundNetwork], for: "example.mod")
+        try store.setGrantedPermissions([ModPermissionID.chatWrite], for: "another.mod")
+
+        let grants = try store.allGrantedPermissions()
+        XCTAssertEqual(grants["example.mod"], [ModPermissionID.modDataRead, ModPermissionID.outboundNetwork])
+        XCTAssertEqual(grants["another.mod"], [ModPermissionID.chatWrite])
+    }
+
     func testGrantSetCanBeReplacedAndClearedAtomically() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
