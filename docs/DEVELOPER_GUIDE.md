@@ -1,6 +1,6 @@
 # BeMod MOD Developer Guide (Draft)
 
-Status: early developer documentation. The native ABI is not frozen and no stable Minecraft game API is currently available. A CI-built HelloMod framework exists, but its full registration/lifecycle path has not yet been confirmed inside Minecraft on a device.
+Status: early developer documentation. The native ABI is not frozen and no stable Minecraft game API is currently available. The user has confirmed a test IPA launches Minecraft and the built-in Mod Menu shows Hello MOD active; this is evidence for that embedded diagnostic MOD path, not proof of general game APIs or external .bemod execution.
 
 ## What can be developed today
 
@@ -20,7 +20,7 @@ Start from [Examples/HelloMod](../Examples/HelloMod). It demonstrates:
 - lifecycle callbacks;
 - host logging and per-MOD diagnostic storage.
 
-The current CI workflow compiles an arm64 iOS Framework and includes a minimal `mod.json`. Build success is not proof that the MOD is loaded by Minecraft.
+The CI workflow can compile an arm64 iOS Framework and include a minimal `mod.json`. The previously user-verified test IPA showed Hello MOD active in the built-in menu. CI build success alone is not proof of device loading, and the current feature-branch UI/package changes have not been built or tested.
 
 ## Native Framework requirements
 
@@ -66,3 +66,18 @@ The package schema is at [schemas/ios-mod-manifest.schema.json](../schemas/ios-m
 ## Planned SDK improvements
 
 The next SDK work is to add a versioned function-table contract, capability discovery, permission requests, event and scheduler APIs, mock-host tests, a CLI for create/build/validate/package/inspect, and separate resource-only MOD support. Game APIs will be added only through verified Minecraft-build adapters.
+
+
+## Installable .bemod packages (current source behavior)
+
+The v2 .bemod format is a ZIP container with a root mod.json. The current inspector validates manifest identity, target/runtime metadata, archive paths and payload structure. WASM payloads are checked as package data; they are **not executed** because no WASM runtime has been selected or integrated.
+
+The current app storage model is Documents/BedrockIOSMods:
+- Packages: validated installed package files under <id>/<version>.
+- Incoming: place .bemod or supported .zip files here for automatic import on the next package scan.
+- Imported: successful and duplicate source archives are moved here.
+- State: desired package activation and update journal data.
+
+The Mod Menu source includes file-picker import and removal. Import installs and records desired next-launch selection; removal clears desired activation and removes the validated package. Files-folder changes are reconciled on menu load, manual refresh, and app foreground. This is not a continuous watcher. Direct Files app operations have not yet been verified on the installed device.
+
+Do not confuse desired next-launch selection with runtime-active status. The UI labels stored packages as STORED and states that execution is unavailable. For the full current state see [Engineering Status](ENGINEERING_STATUS.md).
