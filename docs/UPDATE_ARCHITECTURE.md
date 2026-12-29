@@ -1,6 +1,6 @@
 # BeMod Update Architecture
 
-Status: design contract / implementation not yet complete.
+Status: partially implemented. The pure SemVer and compatibility-planning core is present; release-feed verification, downloads, activation, rollback, and UI remain unimplemented.
 
 ## Goals
 
@@ -64,9 +64,11 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 
 ## Implementation gates
 
-1. Define and test canonical signed release-manifest format and trusted-key rotation.
-2. Implement version/compatibility comparison and update planning as pure, unit-tested code.
-3. Implement HTTPS feed and bounded artifact download into staging.
+- [x] Add a shared SemVer 2.0.0 parser/comparator, including prerelease precedence and build-metadata-insensitive equality.
+- [x] Add pure compatibility checks for host minimum/maximum, required API version, and Minecraft build fingerprint.
+- [x] Reuse the shared version engine in MOD dependency resolution.
+- [ ] Define and test canonical signed release-manifest format and trusted-key rotation.
+- [ ] Implement HTTPS feed and bounded artifact download into staging.
 4. Reuse existing archive preflight, checksum, and package inspectors.
 5. Implement atomic activation, rollback journal, and crash-safe data migration.
 6. Add ModMenu update UI: check, details, download, verify, install, restart-required state, and rollback.
