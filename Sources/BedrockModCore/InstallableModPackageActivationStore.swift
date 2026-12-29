@@ -1,0 +1,230 @@
+import Foundation
+
+public struct InstallableModPackageReference: Codable, Equatable, Hashable, Sendable {
+    public let modID: String
+    public let version: String
+
+    public init(modID: String, version: String) {
+        self.modID = modID
+        self.version = version
+    }
+}
+
+public struct InstallableModActivationConfiguration: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let enabledPackages: [InstallableModPackageReference]
+
+    public init(schemaVersion: Int = 1, enabledPackages: [InstallableModPackageReference] = []) {
+        self.schemaVersion = schemaVersion
+        self.enabledPackages = enabledPackages
+    }
+}
+
+public enum InstallableModPackageActivationStoreError: Error, Equatable, CustomStringConvertible {
+    case unsupportedSchemaVersion(Int)
+    case invalidModID(String)
+    case invalidVersion(String)
+    case duplicatePackage(String, String)
+    case tooManyEnabledPackages
+    case configurationTooLarge
+    case invalidConfiguration
+    case unsafeConfigurationPath
+
+    public var description: String {
+        switch self {
+        case .unsupportedSchemaVersion(let version): return "Unsupported package activation schema version: \(version)"
+        case .invalidModID(let id): return "Invalid MOD ID in package activation config: \(id)"
+        case .invalidVersion(let version): return "Invalid package version in activation config: \(version)"
+        case .duplicatePackage(let id, let version): return "Duplicate enabled package: \(id)@\(version)"
+        case .tooManyEnabledPackages: return "Package activation config contains too many enabled packages"
+        case .configurationTooLarge: return "Package activation config exceeds the size limit"
+        case .invalidConfiguration: return "Package activation config is malformed"
+        case .unsafeConfigurationPath: return "Package activation config path is unsafe"
+        }
+    }
+}
+
+/// Persists desired enablement for installable v2 packages. This records user intent only;
+/// it does not execute WASM or activate resource payloads in the Minecraft process.
+public final class InstallableModPackageActivationStore {
+    public static let maximumConfigurationBytes = 64 * 1024
+    public static let maximumEnabledPackages = 256
+    private static let idExpression = try! NSRegularExpression(pattern: "^[a-z0-9]+([.-][a-z0-9]+)+$")
+
+    public let fileURL: URL
+    private let fileManager: FileManager
+    private let lock = NSLock()
+
+    public init(fileURL: URL, fileManager: FileManager = .default) {
+        self.fileURL = fileURL.standardizedFileURL
+        self.fileManager = fileManager
+    }
+
+    public func load() throws -> InstallableModActivationConfiguration {
+        lock.lock()
+        defer { lock.unlock() }
+        return try loadUnlocked()
+    }
+
+    @discardableResult
+    public func setEnabled(
+        _ enabled: Bool,
+        modID: String,
+        version: String
+    ) throws -> InstallableModActivationConfiguration {
+        let reference = InstallableModPackageReference(modID: modID, version: version)
+        try Self.validate(reference)
+        lock.lock()
+        defer { lock.unlock() }
+        var packages = Set(try loadUnlocked().enabledPackages)
+        if enabled {
+            guard packages.contains(reference) || packages.count < Self.maximumEnabledPackages else {
+                throw InstallableModPackageActivationStoreError.tooManyEnabledPackages
+            }
+            packages.insert(reference)
+        } else {
+            packages.remove(reference)
+        }
+        return try saveUnlocked(InstallableModActivationConfiguration(enabledPackages: packages.sorted {
+            if $0.modID == $1.modID { return $0.version < $1.version }
+            return $0.modID < $1.modID
+        }))
+    }
+
+    @discardableResult
+    public func replaceEnabledPackages(
+        _ references: [InstallableModPackageReference]
+    ) throws -> InstallableModActivationConfiguration {
+        guard references.count <= Self.maximumEnabledPackages else {
+            throw InstallableModPackageActivationStoreError.tooManyEnabledPackages
+        }
+        var seen = Set<InstallableModPackageReference>()
+        for reference in references {
+            try Self.validate(reference)
+            guard seen.insert(reference).inserted else {
+                throw InstallableModPackageActivationStoreError.duplicatePackage(reference.modID, reference.version)
+            }
+        }
+        lock.lock()
+        defer { lock.unlock() }
+        return try saveUnlocked(InstallableModActivationConfiguration(enabledPackages: references.sorted {
+            if $0.modID == $1.modID { return $0.version < $1.version }
+            return $0.modID < $1.modID
+        }))
+    }
+
+    public func isEnabled(modID: String, version: String) throws -> Bool {
+        let reference = InstallableModPackageReference(modID: modID, version: version)
+        try Self.validate(reference)
+        return try load().enabledPackages.contains(reference)
+    }
+
+    private func loadUnlocked() throws -> InstallableModActivationConfiguration {
+        guard fileManager.fileExists(atPath: fileURL.path) else {
+            return InstallableModActivationConfiguration()
+        }
+        let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isSymbolicLink != true, values.isRegularFile == true else {
+            throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+        }
+        let attributes = try fileManager.attributesOfItem(atPath: fileURL.path)
+        guard let size = attributes[.size] as? NSNumber,
+              size.uint64Value <= UInt64(Self.maximumConfigurationBytes) else {
+            throw InstallableModPackageActivationStoreError.configurationTooLarge
+        }
+        let data = try Data(contentsOf: fileURL)
+        guard data.count <= Self.maximumConfigurationBytes else {
+            throw InstallableModPackageActivationStoreError.configurationTooLarge
+        }
+        let configuration: InstallableModActivationConfiguration
+        do {
+            configuration = try JSONDecoder().decode(InstallableModActivationConfiguration.self, from: data)
+        } catch {
+            throw InstallableModPackageActivationStoreError.invalidConfiguration
+        }
+        try Self.validate(configuration)
+        return configuration
+    }
+
+    private func saveUnlocked(
+        _ configuration: InstallableModActivationConfiguration
+    ) throws -> InstallableModActivationConfiguration {
+        try Self.validate(configuration)
+        let directory = fileURL.deletingLastPathComponent()
+        try fileManager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let directoryValues = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard directoryValues.isDirectory == true, directoryValues.isSymbolicLink != true else {
+            throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+        }
+        if fileManager.fileExists(atPath: fileURL.path) {
+            let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+            }
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        let data = try encoder.encode(configuration)
+        guard data.count <= Self.maximumConfigurationBytes else {
+            throw InstallableModPackageActivationStoreError.configurationTooLarge
+        }
+        let previousData: Data?
+        if fileManager.fileExists(atPath: fileURL.path) {
+            let old = try Data(contentsOf: fileURL)
+            guard old.count <= Self.maximumConfigurationBytes else {
+                throw InstallableModPackageActivationStoreError.configurationTooLarge
+            }
+            previousData = old
+        } else {
+            previousData = nil
+        }
+        do {
+            try data.write(to: fileURL, options: [.atomic])
+            try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+        } catch {
+            do {
+                if let previousData {
+                    try previousData.write(to: fileURL, options: [.atomic])
+                    try fileManager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
+                } else if fileManager.fileExists(atPath: fileURL.path) {
+                    try fileManager.removeItem(at: fileURL)
+                }
+            } catch {
+                throw InstallableModPackageActivationStoreError.unsafeConfigurationPath
+            }
+            throw error
+        }
+        return configuration
+    }
+
+    private static func validate(_ configuration: InstallableModActivationConfiguration) throws {
+        guard configuration.schemaVersion == 1 else {
+            throw InstallableModPackageActivationStoreError.unsupportedSchemaVersion(configuration.schemaVersion)
+        }
+        guard configuration.enabledPackages.count <= maximumEnabledPackages else {
+            throw InstallableModPackageActivationStoreError.tooManyEnabledPackages
+        }
+        var seen = Set<InstallableModPackageReference>()
+        for reference in configuration.enabledPackages {
+            try validate(reference)
+            guard seen.insert(reference).inserted else {
+                throw InstallableModPackageActivationStoreError.duplicatePackage(reference.modID, reference.version)
+            }
+        }
+    }
+
+    private static func validate(_ reference: InstallableModPackageReference) throws {
+        let range = NSRange(reference.modID.startIndex..<reference.modID.endIndex, in: reference.modID)
+        guard reference.modID.utf8.count <= 128,
+              idExpression.firstMatch(in: reference.modID, range: range)?.range == range else {
+            throw InstallableModPackageActivationStoreError.invalidModID(reference.modID)
+        }
+        guard BeModVersion(reference.version) != nil else {
+            throw InstallableModPackageActivationStoreError.invalidVersion(reference.version)
+        }
+    }
+}
