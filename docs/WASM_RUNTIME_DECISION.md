@@ -37,6 +37,14 @@ Before implementation, the engine must satisfy:
 
 ## Required runtime architecture
 
+### Source policy foundation added (2026-12-29)
+
+`BeModWasmHostImportPolicy.swift` now defines validated upper bounds for linear memory, stack, fuel, wall-clock budget, host-call payload size, and instance count. It also provides an immutable host-import allowlist and a per-call authorization function that checks import registration, manifest-declared capability, manifest-declared permission, current persisted grant, and payload size. Source-level test cases cover invalid limits, duplicate/unknown imports, grant/revoke between calls, and payload bounds. These tests are not executed.
+
+This is **not an execution engine** and does not enforce runtime limits by itself. No WASM parser, validator, compiler/interpreter, fuel meter, interrupt mechanism, linear-memory allocator cap, stack guard, module lifecycle adapter, or actual host import dispatch is connected. Until a concrete engine adapter calls this policy on every import and enforces every numeric limit, `.bemod` WASM remains inert and activation must fail closed.
+
+## Required runtime architecture
+
 - `BeModWasmRuntimeEngine`: engine adapter contract (load validated module, instantiate with bounded limits, call lifecycle exports, stop/dispose).
 - `BeModWasmHostImports`: only explicit BeMod host functions; no ambient filesystem/network access.
 - `BeModWasmExecutionPolicy`: per-MOD memory, stack, fuel, and execution-time budgets.
