@@ -192,6 +192,25 @@ public enum InstallableModPackageUpdateCoordinator {
         }
     }
 
+    /// Clears every desired package version for a MOD ID without removing its files.
+    /// Permission revocation uses this before deleting a grant so next-launch selection
+    /// cannot race an install/update transaction and retain a now-unauthorized package.
+    public static func deactivate(
+        modID: String,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        try packageStore.withExclusiveAccess {
+            let current = try activationStore.load()
+            let retained = current.enabledPackages.filter { $0.modID != modID }
+            guard retained != current.enabledPackages else { return }
+            _ = try activationStore.replaceEnabledPackages(retained)
+        }
+    }
+
     /// Removes a stored package and clears its desired activation under the same
     /// transaction lock used by install/update. This prevents an install/remove race
     /// from leaving activation enabled for a package that was just deleted.
