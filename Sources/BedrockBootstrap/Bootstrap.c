@@ -805,7 +805,7 @@ static bool bi_enter_startup_recovery_safe_mode(void) {
     return false;
 }
 
-static bool bi_write_startup_pending(const char mod_ids[][BI_BOOTSTRAP_STRING_LIMIT],
+static bool bi_write_startup_pending(char mod_ids[][BI_BOOTSTRAP_STRING_LIMIT],
                                      uint32_t count) {
     char contents[BI_STARTUP_STATE_MAX_BYTES + 1u];
     size_t used = (size_t)snprintf(contents, sizeof(contents), "BEMOD_STARTUP_PENDING_V1\n");
