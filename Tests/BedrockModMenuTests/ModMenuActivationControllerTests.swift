@@ -160,4 +160,31 @@ final class ModMenuActivationControllerTests: XCTestCase {
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         return url
     }
+
+    func testActivationOrderRejectsSymlinkedParentBeforeWriting() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let linkedParent = root.appendingPathComponent("linked-parent", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linkedParent, withDestinationURL: outside)
+
+        let manifest = ModManifest(id: "org.example.symlink", name: "Symlink", version: "1.0.0")
+        let controller = ModMenuActivationController(
+            configurationURL: root.appendingPathComponent("activation.json"),
+            embeddedModIDs: [manifest.id],
+            installedManifests: [manifest.id: manifest],
+            activationOrderURL: linkedParent.appendingPathComponent("activation-order.txt")
+        )
+
+        XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: outside.appendingPathComponent("activation-order.txt").path
+        ))
+        XCTAssertEqual(try controller.loadSelection().enabledModIDs, [])
+    }
+
 }
