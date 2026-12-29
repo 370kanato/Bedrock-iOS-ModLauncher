@@ -83,4 +83,22 @@ final class ModArchivePreflightTests: XCTestCase {
         }
         XCTAssertThrowsError(try ModArchivePreflight.validate(entries))
     }
+
+    func testCustomArchiveEntryAndByteLimitsAreApplied() {
+        let entries = [
+            ModArchiveEntryMetadata(path: "Resources/a.txt", kind: .file, compressedSize: 10, uncompressedSize: 100),
+            ModArchiveEntryMetadata(path: "Resources/b.txt", kind: .file, compressedSize: 10, uncompressedSize: 100)
+        ]
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries, maximumEntryCount: 1))
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries, maximumSingleFileBytes: 99))
+        XCTAssertThrowsError(try ModArchivePreflight.validate(entries, maximumTotalUncompressedBytes: 199))
+        XCTAssertNoThrow(try ModArchivePreflight.validate(
+            entries,
+            maximumEntryCount: 2,
+            maximumSingleFileBytes: 100,
+            maximumTotalUncompressedBytes: 200,
+            maximumCompressionRatio: 20
+        ))
+    }
+
 }
