@@ -184,17 +184,11 @@ private final class ModMenuOverlayController: NSObject {
                 // so read enablement only after discovery has completed.
                 let scan = try store.installedPackagesWithImportReport()
                 let packages = scan.packages
-                let installedReferences = Set(packages.map {
-                    InstallableModPackageReference(
-                        modID: $0.manifest.id,
-                        version: $0.manifest.version
-                    )
-                })
-                // Files may have removed, moved or changed a package since the
-                // previous launch. Keep desired activation only for packages
-                // that passed a fresh on-disk inspection.
+                // Re-read the canonical package store under the coordinator's
+                // transaction lock. A stale scan snapshot must not deactivate a
+                // package installed concurrently after discovery completed.
                 let activation = try InstallableModPackageUpdateCoordinator.reconcileActivation(
-                    installedPackages: installedReferences,
+                    packageStore: store,
                     activationStore: activationStore
                 )
                 let enabled = Set(activation.enabledPackages)
