@@ -15,7 +15,7 @@ Current LeviLauncher documentation states that Android native mods are loaded as
 Reusable design concepts:
 - stable MOD identifier and manifest metadata;
 - explicit lifecycle phases;
-- dependency-first activation and reverse-order cleanup;
+- dependency-first activation and reverse-order cleanup (the caller must currently supply the order; Bootstrap does not resolve dependency graphs yet);
 - mod-owned configuration/data directories;
 - logging and structured error results;
 - hooks/events owned by a MOD and removed on disable/unload.
@@ -33,9 +33,15 @@ Sources:
 
 Apple DTS guidance says bundled C functions/data should use bundle APIs such as CFBundle; iOS frameworks are loaded by resolving the framework bundle's executable, not by treating a loose standalone dylib as the supported package form. Apple generally prefers load-time imports, but supports runtime loading when the bundle path is discovered at runtime.
 
-This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap explicitly calls `CFBundleLoadExecutableAndReturnError` before resolving `BIModGetRegistration`, then retains the loaded bundle for the process lifetime after successful activation. Executable-load failures currently map to the generic initialization result. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
+This project therefore keeps the candidate module format as signed `.framework` bundles embedded in the host app, with an explicit C ABI entry point. The current Bootstrap explicitly calls `CFBundleLoadExecutableAndReturnError` before resolving `BIModGetRegistration`, then retains the loaded bundle for the process lifetime after successful activation. Executable-load failures currently return the generic initialization result but are recorded with the dedicated `BI_MOD_FAILURE_STAGE_EXECUTABLE_LOAD` stage; missing/invalid `BIModGetRegistration` and invalid registration metadata are recorded as `BI_MOD_FAILURE_STAGE_REGISTRATION`. Other path, capacity, and callback activation failures remain in the general load stage. The failure snapshot still exposes a result code rather than the underlying `CFError` text. This is a packaging/loading hypothesis only; it still requires an Apple SDK build and a harmless test-host runtime proof.
 
 Source: https://developer.apple.com/forums/thread/820251
+
+### Bootstrap load-order and failure-stage boundary
+
+`BIModBootstrapLoadFrameworks` is transactional for the registry records it creates: on a failure it disables and releases newly created records and restores previously disabled records to their prior inactive state. It does not parse MOD dependency declarations or sort a graph. Its input must already be dependency-first. The startup `activation-order.txt` / embedded `load-order.txt` is therefore an explicit ordered list, not proof that dependency constraints were resolved or validated. A manifest-level resolver with missing-dependency, version-range, duplicate-ID, and cycle rejection remains a separate required feature.
+
+Failure snapshots distinguish configuration (`1`), framework resolution (`2`), general load/activation (`3`), executable loading (`4`), and registration lookup/validation (`5`). The stage is diagnostic classification; the `BIModResult` remains the machine-readable result, and dyld's detailed `CFError` is currently released rather than persisted.
 
 ## 4. Current draft ABI status
 
