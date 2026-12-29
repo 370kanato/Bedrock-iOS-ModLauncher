@@ -87,6 +87,37 @@ final class ModActivationStoreTests: XCTestCase {
         }
     }
 
+
+    func testRejectsSymlinkedParentDirectoryBeforeCreatingConfig() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        let linkedParent = root.appendingPathComponent("linked-parent", isDirectory: true)
+        try FileManager.default.createSymbolicLink(at: linkedParent, withDestinationURL: outside)
+        let store = ModActivationStore(fileURL: linkedParent.appendingPathComponent("config.json"))
+
+        XCTAssertThrowsError(try store.setEnabled(true, for: "org.example.mod")) { error in
+            XCTAssertEqual(error as? ModActivationStoreError, .unsafeConfigurationFile)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: outside.appendingPathComponent("config.json").path))
+    }
+
+    func testRejectsDanglingSymlinkConfigFile() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let missingTarget = root.appendingPathComponent("missing-target.json")
+        let link = root.appendingPathComponent("config.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: missingTarget)
+        let store = ModActivationStore(fileURL: link)
+
+        XCTAssertThrowsError(try store.load()) { error in
+            XCTAssertEqual(error as? ModActivationStoreError, .unsafeConfigurationFile)
+        }
+        XCTAssertTrue(try FileManager.default.destinationOfSymbolicLink(atPath: link.path).hasSuffix(missingTarget.lastPathComponent))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingTarget.path))
+    }
+
     private func makeTemporaryDirectory() -> URL {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         try! FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
