@@ -1,6 +1,7 @@
 import Foundation
 
-public enum ZIPCentralDirectoryPreflightError: Error, Equatable, CustomStringConvertible {
+public enum ZIPCentralDirectoryPreflightError: Error, LocalizedError, Equatable, CustomStringConvertible {
+    var errorDescription: String? { description }
     case malformedEndRecord
     case archiveFileTooLarge
     case symbolicLinkArchive
