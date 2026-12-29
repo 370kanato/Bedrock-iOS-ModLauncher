@@ -281,7 +281,7 @@ public enum BeModDataPackageInspector {
             }
         case "lang":
             guard let text = try? String(contentsOf: url, encoding: .utf8),
-                  !text.contains("\\0") else {
+                  !text.contains("\0") else {
                 throw BeModDataPackageError.invalidResourcePayload(relativePath)
             }
             for line in text.components(separatedBy: .newlines) {
