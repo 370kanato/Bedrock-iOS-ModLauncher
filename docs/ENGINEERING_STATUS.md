@@ -306,3 +306,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - .bedatapack remains unimplemented as a separate data-only format. No implementation should be implied by the .bemod resource payload path.
 - Files app import/move/delete behavior, latest native lifecycle, safe-mode recovery, package transactions, and any Minecraft integration remain unverified on the user's iPhone. The earlier successful HelloMod test applies only to the earlier diagnostic IPA and does not validate this branch head.
 - This audit deliberately does not mark any foundation gate complete. No compiler, tests, CI/workflow, Framework build, IPA, signing, installation, or device validation was run. The user's explicit no-build/no-test boundary remains active.
+
+
+## WASM host-policy authorization audit fix (2026-12-29, continued)
+
+- Re-reviewed the new per-call host import authorization path and found that imports without a required permission returned early. That skipped MOD-ID validation and bypassed the common permission-store read/error path.
+- Fixed `BeModWasmHostImportPolicy.authorizeCall` so every registered import, including permission-free logging-style imports, passes through `ModPermissionStore.authorize` with an empty permission list when appropriate. Invalid MOD identities and unavailable/corrupt permission stores now fail closed; missing required grants remain explicit permission denials.
+- Added a source regression test for invalid MOD identity on a permission-free import.
+- Commits: `206755ba1232aa6a3ad00ee9a3fbac88a5fbfb0c` (policy) and `2f88752973d05f82aabcf70527d1ae0eaefb0bc1` (test).
+- Re-fetched and inspected the edited source/test after writing. Test is NOT executed; no compiler, CI, build, IPA, signing, install, or device validation was performed. This remains authorization scaffolding only; no WASM engine or runtime enforcement is integrated.
