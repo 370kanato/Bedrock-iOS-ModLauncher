@@ -45,7 +45,7 @@ public enum ModPermissionError: Error, Equatable, CustomStringConvertible {
 }
 
 /// Persistent, deny-by-default grants. Callers must obtain explicit user consent
-/// before invoking grant(); manifest declarations alone never modify this store.
+/// before invoking grant or grantConsentedPermissions; manifest declarations alone never modify this store.
 public final class ModPermissionStore {
     private struct FileFormat: Codable {
         let schemaVersion: Int
