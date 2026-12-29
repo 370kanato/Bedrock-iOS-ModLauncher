@@ -290,3 +290,17 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added source test coverage for ModMenuActivationController.replaceSelection([]), proving that the recovery action can clear all selected native MOD roots and persist an empty activation-order file.
 - Tightened the C startup marker size comparison with an explicit unsigned cast and aligned its MOD ID array parameter with the caller's actual array type.
 - Re-fetched the updated permission store, coordinator, Bootstrap C source, ModMenu view/overlay/presentation, and relevant tests. Raw brace counts remain balanced. No C/Swift compilation or test execution was performed; startup recovery durability and UI behavior still require device validation.
+
+
+## Comprehensive unfinished-work audit (2026-12-29, 21:13 JST)
+
+- Reconciled this status against the current branch head and the latest foundation checklist. Current branch comparison: 204 commits ahead, 0 behind base 07191a51d2990f1bf4d2bced51b66f6fa4cf61bc. This is a source-history count, not a readiness score.
+- Permission consent/revocation is now source-integrated: review sheet, explicit consent, atomic grant set, serialized install/activate and revoke/deactivate, rollback on failed install, Settings inventory/revoke. Incoming auto-import still cannot show an interactive consent sheet; missing-grant archives remain pending until selected via Import.
+- Native startup interruption recovery guard is source-integrated for the synchronous startup MOD batch only. It cannot identify the crashing MOD, skips all native MODs on next launch, and does not catch later runtime callback crashes or unrelated host crashes.
+- The current WASM package inspector is static-only. There is no selected or vendored engine, module parser/instantiator, execution budget, WASI denial layer, host-import registry, or per-call permission enforcement. No WASM package can currently execute.
+- Native ABI 1.1 remains a draft. The game-version callback is NULL; no Minecraft executable fingerprint, verified symbols, adapter compatibility manifest, game-thread scheduler, or player/world/entity/render API is present. Do not fabricate offsets or expose capability IDs as working APIs.
+- Update support is partial: signed-manifest verification, bounded HTTPS envelope transport, artifact downloader/hash verification, and transaction journal sources exist. Still absent: production trust-root provisioning/rotation/revocation, configured release endpoint/channel, update UI/check schedule, complete feed-to-download-to-install flow, and post-update health verification.
+- SDK/CLI is partial: bemod-package inspect|validate source exists only. Missing template/init, deterministic package builder, complete schema/API version negotiation, mock host, contract tests, migration tooling, and release documentation.
+- .bedatapack remains unimplemented as a separate data-only format. No implementation should be implied by the .bemod resource payload path.
+- Files app import/move/delete behavior, latest native lifecycle, safe-mode recovery, package transactions, and any Minecraft integration remain unverified on the user's iPhone. The earlier successful HelloMod test applies only to the earlier diagnostic IPA and does not validate this branch head.
+- This audit deliberately does not mark any foundation gate complete. No compiler, tests, CI/workflow, Framework build, IPA, signing, installation, or device validation was run. The user's explicit no-build/no-test boundary remains active.
