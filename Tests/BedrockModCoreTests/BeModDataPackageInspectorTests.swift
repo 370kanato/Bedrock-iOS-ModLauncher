@@ -289,4 +289,20 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         }
     }
 
+
+    func testRejectsNestedLocalizationPath() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(
+            under: base,
+            contentKind: "localization",
+            resourcePath: "Resources/texts/nested/en_US.lang"
+        )
+        XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
+            XCTAssertEqual(error as? BeModDataPackageError, .unsupportedResourceType("Resources/texts/nested/en_US.lang"))
+        }
+    }
+
 }
