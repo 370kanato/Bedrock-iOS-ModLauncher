@@ -11,7 +11,7 @@ use std::str;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use wasmi::{Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
+use wasmi::{CompilationMode, Config, Engine, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 
 const ABI_VERSION: u32 = 1;
 const STATUS_OK: i32 = 0;
@@ -113,6 +113,7 @@ fn make_engine() -> Engine {
     let mut config = Config::default();
     config
         .consume_fuel(true)
+        .compilation_mode(CompilationMode::Eager)
         .allow_start_fn(false)
         .wasm_multi_memory(false)
         .wasm_reference_types(false)
