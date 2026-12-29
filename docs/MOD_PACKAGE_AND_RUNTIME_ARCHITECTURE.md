@@ -18,7 +18,7 @@ Minecraft IPAにBootstrap・標準Mod Menu・共通Host API・WASM runtimeを一
 
 ZIPコンテナ `.bemod` のルートに `mod.json` を置く。v2 manifestの必須項目は `schemaVersion: 2`、`id`、`name`、`version`、`target`、`runtime`。runtimeは `kind: "wasm"` と `Modules/*.wasm`、または `kind: "resources"` と `Resources`。API要求は `apiRequirements`、権限要求は `permissions`。
 
-静的検査はmanifest・ID・semver・target・相対パス・symlink・payload・WASM magic/version headerを検査し、native payloadを拒否する。これはWASMを実行・検証するものではない。未知フィールドは拒否する。
+静的検査はmanifest・ID・semver・target・相対パス・symlink・payload・WASM magic/version headerを検査し、native/script payloadを拒否する。package treeは厳格に限定し、WASM packageはmod.jsonとmanifest記載の単一WASM moduleのみ、resource packageはmod.jsonとResources配下のdataのみを許可する。余分なroot file、未宣言のWASM module、symlink、Mach-O/ELF/PE、script payloadは拒否する。これはWASMを実行・検証するものではない。未知フィールドは拒否する。
 
 ## 4. Storage / package management
 
