@@ -215,7 +215,9 @@ private final class ModMenuOverlayController: NSObject {
                         enabledForNextLaunch: enabled.contains(reference)
                     )
                 }
-                let dataPackages = try BeModDataPackageStore(rootURL: dataPackageRootURL).installedPackages()
+                let dataStore = BeModDataPackageStore(rootURL: dataPackageRootURL)
+                let dataIncomingIssues = try dataStore.importIncomingArchivesBestEffort()
+                let dataPackages = try dataStore.installedPackages()
                 let dataMenuPackages = dataPackages.map { package in
                     InstallableModMenuEntry(
                         modID: package.manifest.id,
@@ -226,7 +228,7 @@ private final class ModMenuOverlayController: NSObject {
                         isDataPackage: true
                     )
                 }
-                return (packages: menuPackages + dataMenuPackages, incomingIssues: scan.incomingIssues)
+                return (packages: menuPackages + dataMenuPackages, incomingIssues: scan.incomingIssues + dataIncomingIssues)
             }
         } else {
             onLoadPackages = nil
