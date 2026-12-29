@@ -7,6 +7,7 @@ public enum BeModPackageBuilderError: Error, LocalizedError, Equatable {
     case outputAlreadyExists
     case outputInsideSourcePackage
     case unsafeOutputParent
+    case unsafeOutputTarget
     case verificationFailed
 
     public var errorDescription: String? {
@@ -16,6 +17,7 @@ public enum BeModPackageBuilderError: Error, LocalizedError, Equatable {
         case .outputAlreadyExists: return "Package output already exists"
         case .outputInsideSourcePackage: return "Package output cannot be created inside the source package"
         case .unsafeOutputParent: return "Package output parent is not a safe directory"
+        case .unsafeOutputTarget: return "Package output path is a symbolic link"
         case .verificationFailed: return "The generated .bemod archive did not pass package verification"
         }
     }
@@ -52,6 +54,12 @@ public enum BeModPackageBuilder {
         }
         guard parentValues.isDirectory == true else {
             throw BeModPackageBuilderError.outputParentMustExist
+        }
+        // fileExists(atPath:) follows links and returns false for a dangling
+        // symlink. Inspect the output entry itself before treating it as absent.
+        if let outputValues = try? output.resourceValues(forKeys: [.isSymbolicLinkKey]),
+           outputValues.isSymbolicLink == true {
+            throw BeModPackageBuilderError.unsafeOutputTarget
         }
         guard !fileManager.fileExists(atPath: output.path) else {
             throw BeModPackageBuilderError.outputAlreadyExists
