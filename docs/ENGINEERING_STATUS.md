@@ -549,3 +549,11 @@ The six workstreams are being advanced independently where source evidence permi
 ### Follow-up verification note (2026-12-30)
 - Tightened the CLI symlink check to use `FileManager.destinationOfSymbolicLink(atPath:)` directly, so dangling symlinks are detected from the directory entry rather than relying on URL resource-value lookup. The subsequent regular-file check still rejects directories and other non-regular inputs.
 - Commit: `7fde09c74bd327e537da460f0b604b184d6f9d52`. Re-fetched the changed CLI file and confirmed both guards are present. No CLI execution or tests were run.
+
+
+## Six-workstream implementation contract (2026-12-30)
+
+- Added docs/FOUNDATION_IMPLEMENTATION_CONTRACT.md as a concrete normative design for all six requested tracks: WASM staticlib/C ABI and host dispatch, per-MOD lifecycle/failure/quarantine, SDK/CLI authoring contract, updater trust and transactional recovery, .bedatapack validation/application separation, and evidence requirements for a Minecraft Game Adapter.
+- The contract specifies fail-closed behavior, exact stage boundaries, state/failure classes, test matrices, and cross-workstream release gates. It deliberately does not invent game offsets or imply that Wasmi, the resource adapter, update lifecycle, or runtime quarantine has been implemented.
+- Linked the contract from the architecture document and freeze checklist. Checklist marks only the design-contract work complete; implementation and validation items remain unchecked.
+- This is a design/source-document checkpoint. No Rust/Swift compilation, tests, CLI execution, Cargo build, CI, Framework/IPA build, signing, installation, or device validation was run. The conditional build authorization remains inactive because the actual implementation blockers remain open.
