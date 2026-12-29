@@ -65,8 +65,18 @@ public enum ModArchivePreflight {
             .folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    public static func validate(_ entries: [ModArchiveEntryMetadata]) throws {
-        guard entries.count <= maximumEntryCount else { throw ModArchivePreflightError.tooManyEntries }
+    public static func validate(
+        _ entries: [ModArchiveEntryMetadata],
+        maximumEntryCount: Int = ModArchivePreflight.maximumEntryCount,
+        maximumSingleFileBytes: UInt64 = ModArchivePreflight.maximumSingleFileBytes,
+        maximumTotalUncompressedBytes: UInt64 = ModArchivePreflight.maximumTotalUncompressedBytes,
+        maximumCompressionRatio: UInt64 = ModArchivePreflight.maximumCompressionRatio
+    ) throws {
+        guard maximumEntryCount > 0, maximumSingleFileBytes > 0,
+              maximumTotalUncompressedBytes > 0, maximumCompressionRatio > 0,
+              entries.count <= maximumEntryCount else {
+            throw ModArchivePreflightError.tooManyEntries
+        }
 
         var normalized: [(path: String, kind: ModArchiveEntryKind)] = []
         normalized.reserveCapacity(entries.count)
