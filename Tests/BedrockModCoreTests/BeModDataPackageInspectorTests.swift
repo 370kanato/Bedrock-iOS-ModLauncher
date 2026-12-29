@@ -159,4 +159,67 @@ final class BeModDataPackageInspectorTests: XCTestCase {
     }
 
 
+    func testIncomingDataPackageIsInstalledAndMovedToImported() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let incoming = base.appendingPathComponent("Incoming", isDirectory: true)
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+        let archive = incoming.appendingPathComponent("Language.bedatapack")
+        try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
+
+        let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
+        XCTAssertTrue(try store.importIncomingArchivesBestEffort().isEmpty)
+        XCTAssertEqual(try store.installedPackages().map { $0.manifest.id }, ["org.example.language"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archive.path))
+
+        let imported = base.appendingPathComponent("Imported", isDirectory: true)
+        let archivedFiles = try FileManager.default.contentsOfDirectory(at: imported, includingPropertiesForKeys: nil)
+        XCTAssertEqual(archivedFiles.map { $0.lastPathComponent }, ["Language.bedatapack"])
+    }
+
+    func testInvalidIncomingDataPackageRemainsAvailableForInspection() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let incoming = base.appendingPathComponent("Incoming", isDirectory: true)
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+        let archive = incoming.appendingPathComponent("broken.bedatapack")
+        try Data("not a zip archive".utf8).write(to: archive)
+
+        let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
+        let issues = try store.importIncomingArchivesBestEffort()
+        XCTAssertEqual(issues.count, 1)
+        XCTAssertEqual(issues.first?.fileName, "broken.bedatapack")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archive.path))
+        XCTAssertTrue(try store.installedPackages().isEmpty)
+    }
+
+    func testDuplicateIncomingDataPackageMovesToImportedWithoutReplacingExisting() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+
+        let package = try makePackage(under: base)
+        let originalArchive = base.appendingPathComponent("Original.bedatapack")
+        try FileManager.default.zipItem(at: package, to: originalArchive, shouldKeepParent: false)
+        let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
+        _ = try store.install(archiveAt: originalArchive)
+
+        let incoming = base.appendingPathComponent("Incoming", isDirectory: true)
+        try FileManager.default.createDirectory(at: incoming, withIntermediateDirectories: true)
+        let duplicate = incoming.appendingPathComponent("Duplicate.bedatapack")
+        try FileManager.default.copyItem(at: originalArchive, to: duplicate)
+
+        XCTAssertTrue(try store.importIncomingArchivesBestEffort().isEmpty)
+        XCTAssertEqual(try store.installedPackages().count, 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: duplicate.path))
+        let imported = base.appendingPathComponent("Imported", isDirectory: true)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(at: imported, includingPropertiesForKeys: nil).count, 1)
+    }
+
+
 }
