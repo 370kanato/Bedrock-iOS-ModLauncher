@@ -187,4 +187,28 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, [])
     }
 
+
+    func testActivationOrderRejectsDanglingSymlinkFile() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let missingTarget = root.appendingPathComponent("outside-target.txt")
+        let link = root.appendingPathComponent("activation-order.txt")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: missingTarget)
+
+        let manifest = ModManifest(id: "org.example.dangling", name: "Dangling", version: "1.0.0")
+        let controller = ModMenuActivationController(
+            configurationURL: root.appendingPathComponent("activation.json"),
+            embeddedModIDs: [manifest.id],
+            installedManifests: [manifest.id: manifest],
+            activationOrderURL: link
+        )
+
+        XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
+        }
+        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), missingTarget.lastPathComponent)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: missingTarget.path))
+    }
+
 }
