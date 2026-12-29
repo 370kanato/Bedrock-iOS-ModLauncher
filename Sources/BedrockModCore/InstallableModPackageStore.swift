@@ -216,7 +216,14 @@ public final class InstallableModPackageStore {
                 )
                 try moveImportedArchive(archiveURL, into: imported)
             } catch InstallableModPackageStoreError.duplicatePackage(_, _) {
-                try? moveImportedArchive(archiveURL, into: imported)
+                do {
+                    try moveImportedArchive(archiveURL, into: imported)
+                } catch {
+                    issues.append(IncomingModArchiveIssue(
+                        fileName: archiveURL.lastPathComponent,
+                        reason: error.localizedDescription
+                    ))
+                }
             } catch {
                 // Keep invalid/unsupported archives in Incoming for user inspection.
                 issues.append(IncomingModArchiveIssue(fileName: archiveURL.lastPathComponent, reason: error.localizedDescription))
