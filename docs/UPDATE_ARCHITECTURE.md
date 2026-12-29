@@ -98,3 +98,6 @@ No update component is considered complete until its tests and device behavior a
 
 - Artifact download cancellation is propagated as cancellation rather than reported as a generic transport failure; incomplete staging files remain covered by deferred cleanup. Source-only correction; cancellation behavior still needs automated and device validation.
 - Both repository workflows now pin their direct checkout and artifact-upload actions to full commit SHAs. A format-only audit classified all direct references as SHA-pinned; it does not validate upstream commit provenance or transitive action dependencies.
+
+
+- Signed-envelope decoding now bounds both the payload Base64 input (1 MiB decoded payload ceiling) and signature Base64 input (maximum encoding length for a 64-byte Ed25519 signature) before decoding. Oversized signature regression test source added; no test execution or compiler validation has occurred.
