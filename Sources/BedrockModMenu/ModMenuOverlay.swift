@@ -238,53 +238,30 @@ private final class ModMenuOverlayController: NSObject {
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
-                let manifest = try store.inspectArchive(at: archiveURL)
-                let requestedPermissions = Set(manifest.permissions.map(\\.id))
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
-                let previousGrants = try permissionStore.grantConsentedPermissions(
-                    consentedPermissions,
-                    for: manifest.id,
-                    requiring: requestedPermissions
+                let stateRoot = packageRootURL.deletingLastPathComponent()
+                    .appendingPathComponent("State", isDirectory: true)
+                let activationStore = InstallableModPackageActivationStore(
+                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
                 )
-                do {
-                    let stateRoot = packageRootURL.deletingLastPathComponent()
-                        .appendingPathComponent("State", isDirectory: true)
-                    let activationStore = InstallableModPackageActivationStore(
-                        fileURL: stateRoot.appendingPathComponent("package-activation.json")
-                    )
-                    let journalStore = InstallableModPackageUpdateJournalStore(
-                        fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
-                    )
-                    let update = try InstallableModPackageUpdateCoordinator.installAndActivate(
-                        archiveAt: archiveURL,
-                        packageStore: store,
-                        activationStore: activationStore,
-                        journalStore: journalStore,
-                        permissionStore: permissionStore
-                    )
-                    guard update.installed.modID == manifest.id, update.installed.version == manifest.version else {
-                        throw InstallableModPackageStoreError.invalidPackageDirectory
-                    }
-                    return InstallableModMenuEntry(
-                        modID: manifest.id,
-                        displayName: manifest.name,
-                        version: manifest.version,
-                        runtimeKind: manifest.runtime.kind.rawValue,
-                        enabledForNextLaunch: true
-                    )
-                } catch {
-                    let importError = error
-                    do {
-                        try permissionStore.setGrantedPermissions(previousGrants, for: manifest.id)
-                    } catch {
-                        throw NSError(
-                            domain: "org.bedrockios.bemod.permission-rollback",
-                            code: 1,
-                            userInfo: [NSLocalizedDescriptionKey: "Import failed (\\(importError.localizedDescription)) and previous permission grants could not be restored (\\(error.localizedDescription)). The MOD remains denied until its grants are reviewed in Settings."]
-                        )
-                    }
-                    throw importError
-                }
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
+                )
+                let outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
+                    archiveAt: archiveURL,
+                    packageStore: store,
+                    activationStore: activationStore,
+                    journalStore: journalStore,
+                    permissionStore: permissionStore,
+                    consentedPermissions: consentedPermissions
+                )
+                return InstallableModMenuEntry(
+                    modID: outcome.manifest.id,
+                    displayName: outcome.manifest.name,
+                    version: outcome.manifest.version,
+                    runtimeKind: outcome.manifest.runtime.kind.rawValue,
+                    enabledForNextLaunch: true
+                )
             }
             onLoadPermissionGrants = {
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
@@ -301,12 +278,13 @@ private final class ModMenuOverlayController: NSObject {
                 )
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                 let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
-                try InstallableModPackageUpdateCoordinator.deactivate(
-                    modID: modID,
+                try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+                    permissionID,
+                    from: modID,
                     packageStore: packageStore,
-                    activationStore: activationStore
+                    activationStore: activationStore,
+                    permissionStore: permissionStore
                 )
-                try permissionStore.revoke(permissionID, from: modID)
             }
             onRemovePackage = { package in
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
