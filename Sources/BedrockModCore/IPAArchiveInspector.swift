@@ -55,6 +55,19 @@ public struct IPAArchiveInspection: Sendable {
     public let buildVersion: String?
     public let minimumOSVersion: String?
     public let mainExecutable: MachOExecutableInspection
+    /// SHA-256 of the exact extracted main executable bytes, not a version-string proxy.
+    public let mainExecutableSHA256: String
+    public var gameBuildFingerprint: BeModGameBuildFingerprint {
+        BeModGameBuildFingerprint(
+            bundleIdentifier: bundleIdentifier,
+            shortVersion: shortVersion,
+            buildVersion: buildVersion,
+            minimumOSVersion: minimumOSVersion,
+            architectures: mainExecutable.architectures,
+            arm64BuildUUIDs: mainExecutable.arm64BuildUUIDs,
+            executableSHA256: mainExecutableSHA256
+        )
+    }
     public let codeSignature: EmbeddedCodeSignatureSummary?
     public let codeSignatureIdentifierMatchesBundleIdentifier: Bool?
     public let embeddedFrameworks: IPAEmbeddedFrameworkInspection
@@ -320,6 +333,7 @@ public enum IPAArchiveInspector {
         }
 
         let mainExecutable: MachOExecutableInspection
+        let mainExecutableSHA256 = try SHA256Hasher.hexDigest(fileAt: executableURL)
         do {
             mainExecutable = try MachOFrameworkInspector.inspectExecutable(data: executableData)
         } catch {
@@ -414,6 +428,7 @@ public enum IPAArchiveInspector {
             buildVersion: info["CFBundleVersion"] as? String,
             minimumOSVersion: info["MinimumOSVersion"] as? String,
             mainExecutable: mainExecutable,
+            mainExecutableSHA256: mainExecutableSHA256,
             codeSignature: codeSignature,
             codeSignatureIdentifierMatchesBundleIdentifier: signatureIdentifierMatches,
             embeddedFrameworks: embeddedFrameworks,
