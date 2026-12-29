@@ -1,6 +1,6 @@
 # BeMod Update Architecture
 
-Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement state, an install-then-switch coordinator, manual rollback, and a persistent single-transaction recovery journal are present. Network feed retrieval, downloader-to-store integration, runtime execution, startup health checks, crash-safe data migration, and UI integration remain unimplemented.
+Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement state, an install-then-switch coordinator, manual rollback, and a persistent single-transaction recovery journal are present as source components. Journal recovery is called during ModMenu startup. Important integration gap: the current ModMenu Import callback still calls the package store directly; it does not invoke the coordinator, so the journal is not yet protecting user-initiated imports/updates. Package enablement is not exposed in the package UI and does not activate a runtime. Network feed retrieval, downloader-to-store integration, runtime execution, startup health checks, crash-safe data migration, and end-to-end UI integration remain unimplemented.
 
 ## Goals
 
@@ -76,10 +76,10 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Stream signed artifacts into unique staging files with a hard byte cap, HTTPS final-response enforcement, exact size checks, and SHA-256 verification.
 - [ ] Connect the downloader to the package store's inspect/install pipeline.
 - [ ] Reuse existing archive preflight, checksum, and package inspectors for downloaded artifacts.
-- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version.
+- [x] Add an install-then-switch coordinator and manual rollback helper for package enablement; retain the previous package version (source component only; not yet called by the ModMenu import callback).
 - [x] Add a persistent update journal with pending-transaction rollback and committed-transaction cleanup recovery.
 - [ ] Implement runtime activation, startup health checks, and crash-safe data migration.
-- [x] Wire journal recovery into the built-in ModMenu overlay startup path before package enablement is consumed.
+- [x] Wire journal recovery into the built-in ModMenu overlay startup path before package enablement is consumed. This only recovers journal records created by callers that use the coordinator; the current UI import path does not yet create them.
 - [ ] Connect package enablement to ModMenu UI and the future runtime.
 - [ ] Add host IPA release notification separately from in-app MOD updates.
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
