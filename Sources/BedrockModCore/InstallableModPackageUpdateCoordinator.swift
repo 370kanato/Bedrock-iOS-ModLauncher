@@ -31,23 +31,39 @@ public enum InstallableModPackageUpdateCoordinator {
         defer { transactionLock.unlock() }
 
         let previous = try activationStore.load().enabledPackages
-        let installedPackage = try packageStore.install(archiveAt: archiveURL)
+        // Persist the recovery intent before touching the package store. This closes
+        // the crash window where extraction succeeded but no journal existed yet.
+        let preview = try packageStore.inspectArchive(at: archiveURL)
         let installed = InstallableModPackageReference(
-            modID: installedPackage.manifest.id,
-            version: installedPackage.manifest.version
+            modID: preview.id,
+            version: preview.version
         )
         let previousForMod = previous.filter { $0.modID == installed.modID }
         let next = previous.filter { $0.modID != installed.modID } + [installed]
         let transactionID = UUID()
+        try journalStore.begin(.init(
+            transactionID: transactionID,
+            installedPackage: installed,
+            previousEnabledPackages: previous
+        ))
 
+        let installedPackage: InstalledModPackage
         do {
-            try journalStore.begin(.init(
-                transactionID: transactionID,
-                installedPackage: installed,
-                previousEnabledPackages: previous
-            ))
+            installedPackage = try packageStore.install(archiveAt: archiveURL)
+            guard installedPackage.manifest.id == installed.modID,
+                  installedPackage.manifest.version == installed.version else {
+                throw InstallableModPackageStoreError.invalidPackageDirectory
+            }
         } catch {
-            try? packageStore.remove(modID: installed.modID, version: installed.version)
+            // If cleanup fails, leave the pending journal for startup recovery.
+            do {
+                if try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version) {
+                    try packageStore.remove(modID: installed.modID, version: installed.version)
+                }
+                try journalStore.clear()
+            } catch {
+                throw error
+            }
             throw error
         }
 
