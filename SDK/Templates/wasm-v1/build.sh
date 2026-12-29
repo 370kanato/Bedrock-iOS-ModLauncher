@@ -21,7 +21,8 @@ cleanup() {
     rm -rf "$STAGING"
   fi
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 if [ -e "$STAGING" ] || [ -L "$STAGING" ]; then
   echo "Temporary staging path already exists" >&2
   exit 3
