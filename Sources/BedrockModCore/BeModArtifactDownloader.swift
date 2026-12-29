@@ -36,29 +36,24 @@ public enum BeModArtifactDownloadError: Error, Equatable, CustomStringConvertibl
 /// Streams a signed artifact into a unique staging file, enforcing the manifest byte limit
 /// while receiving data. The returned file is not installed or activated.
 public struct BeModArtifactDownloader {
-    public let session: URLSession
+    private let session: URLSession
     public let fileManager: FileManager
-    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate?
+    // Keep the redirect delegate private and retained for the URLSession lifetime.
+    private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate
 
-    /// A supplied session must enforce the same redirect policy. The default
-    /// ephemeral session rejects cross-origin and downgrade redirects before
-    /// URLSession sends the redirected request.
-    public init(session: URLSession? = nil, fileManager: FileManager = .default) {
+    /// Always creates an ephemeral session that blocks cross-origin and HTTPS
+    /// downgrade redirects before the redirected request is sent.
+    public init(fileManager: FileManager = .default) {
         self.fileManager = fileManager
-        if let session {
-            self.session = session
-            self.redirectDelegate = nil
-        } else {
-            let delegate = BeModSameOriginHTTPSRedirectDelegate(
-                originCheck: BeModReleaseFeedClient.isSameSecureOrigin
-            )
-            self.redirectDelegate = delegate
-            self.session = URLSession(
-                configuration: .ephemeral,
-                delegate: delegate,
-                delegateQueue: nil
-            )
-        }
+        let delegate = BeModSameOriginHTTPSRedirectDelegate(
+            originCheck: BeModReleaseFeedClient.isSameSecureOrigin
+        )
+        self.redirectDelegate = delegate
+        self.session = URLSession(
+            configuration: .ephemeral,
+            delegate: delegate,
+            delegateQueue: nil
+        )
     }
 
     public func download(
