@@ -341,3 +341,5 @@
 - `.bemod` 再検査のディレクトリ列挙をstreaming方式に変更し、entry上限が単一ディレクトリの巨大配列で無効化されないようにした。enumeration errorも伝播。ソースのみ。
 - `BeModPackageBuilder` はsymlink output parentを拒否し、回帰テストソースを追加。CLI packはソースのみで未ビルド。
 - `build-hello-mod.yml` の直接 `uses:` 6件はfull commit SHA形式と確認。参照commitやtransitive dependencyの検証ではなく、CI未実行。
+
+- Persisted activation/package activation/update journal/permission storesでdangling symlinkを検出し、`fileExists`前に拒否。旧 `ModActivationStore` のrecursive directory creationも安全な一段階作成に変更。回帰テストソース追加、未実行。
