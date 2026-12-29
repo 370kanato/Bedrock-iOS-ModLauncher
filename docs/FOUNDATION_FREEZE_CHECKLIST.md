@@ -347,3 +347,5 @@
 - `ModActivationStore` / package activation / update journal / permission storeのstate pathについて、dangling symlinkを含むsymlink検査を`fileExists`より前に実施。再帰mkdirも安全な一段階作成へ変更。関連回帰テストソース追加、未実行。
 
 - Permission storeのancestor symlinkをload時にも拒否し、外部に存在する有効なgrant fileを読むケースの回帰テストを追加。`.bedatapack` localization/configのpath depthも直下に制限し、nested path拒否テストを追加。未実行。
+
+- `BeModPackageBuilder` now checks the output directory entry for a symbolic link before using `fileExists`, closing the dangling-output-symlink case where `fileExists` follows the link and reports false. Added a regression test source; not executed.
