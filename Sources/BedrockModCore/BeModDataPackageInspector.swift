@@ -298,10 +298,12 @@ public enum BeModDataPackageInspector {
             try handle.close()
             let bytes = Array(header)
             let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+            let widthIsNonzero = bytes.count == 24 && bytes[16..<20].contains(where: { $0 != 0 })
+            let heightIsNonzero = bytes.count == 24 && bytes[20..<24].contains(where: { $0 != 0 })
             guard bytes.count == 24,
                   Array(bytes.prefix(8)) == signature,
                   Array(bytes[12..<16]) == [0x49, 0x48, 0x44, 0x52],
-                  bytes[16..<24].contains(where: { $0 != 0 }) else {
+                  widthIsNonzero, heightIsNonzero else {
                 throw BeModDataPackageError.invalidResourcePayload(relativePath)
             }
         case "tga":
