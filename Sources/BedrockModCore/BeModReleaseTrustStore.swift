@@ -116,7 +116,9 @@ public final class BeModReleaseTrustStore {
     ) throws -> BeModReleaseManifest {
         try Self.lock.synchronized {
             var state = try Self.load(fileURL)
-            guard let current = state.trustedPublicKeys[envelope.keyID],
+            guard envelope.keyID.utf8.count <= 64,
+                  envelope.signatureBase64.utf8.count == 88,
+                  let current = state.trustedPublicKeys[envelope.keyID],
                   !state.revokedKeyIDs.contains(envelope.keyID) else {
                 throw BeModReleaseTrustError.unknownSigningKey
             }
@@ -186,6 +188,8 @@ public final class BeModReleaseTrustStore {
             guard payload.schemaVersion == 1,
                   state.keyEpoch < UInt64.max, payload.epoch == state.keyEpoch + 1,
                   payload.keyID != authorizingKeyID,
+                  authorizingKeyID.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil,
+                  signatureBase64.utf8.count == 88,
                   !state.revokedKeyIDs.contains(payload.keyID),
                   !state.revokedKeyIDs.contains(authorizingKeyID),
                   let authorizer = state.trustedPublicKeys[authorizingKeyID],
@@ -220,7 +224,8 @@ public final class BeModReleaseTrustStore {
     }
 
     private static func verify(signatureBase64: String, message: Data, publicKey: Data) throws {
-        guard let signature = Data(base64Encoded: signatureBase64), signature.count == 64 else {
+        guard signatureBase64.utf8.count == 88,
+              let signature = Data(base64Encoded: signatureBase64), signature.count == 64 else {
             throw BeModReleaseTrustError.invalidSignature
         }
         #if canImport(CryptoKit)
