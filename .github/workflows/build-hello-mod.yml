@@ -114,6 +114,7 @@ jobs:
             Sources/BedrockModCore/BeModUpdateCompatibility.swift \
             Sources/BedrockModCore/BeModReleaseManifestVerifier.swift \
             Sources/BedrockModCore/BeModArtifactDownloader.swift \
+            Sources/BedrockModCore/BeModPackageBuilder.swift \
             Sources/BedrockModCore/BeModReleaseFeedClient.swift \
             Sources/BedrockModCore/ModPermissionStore.swift \
             Sources/BedrockModCore/BeModWasmHostImportPolicy.swift \
