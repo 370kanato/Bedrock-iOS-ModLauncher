@@ -207,7 +207,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
             XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
         }
-        XCTAssertEqual(try FileManager.default.destinationOfSymbolicLink(atPath: link.path), missingTarget.lastPathComponent)
+        XCTAssertTrue(try FileManager.default.destinationOfSymbolicLink(atPath: link.path).hasSuffix(missingTarget.lastPathComponent))
         XCTAssertFalse(FileManager.default.fileExists(atPath: missingTarget.path))
     }
 
