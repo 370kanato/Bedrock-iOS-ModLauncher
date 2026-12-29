@@ -13,7 +13,7 @@ private enum BeModPackageCLIError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            return "Usage: bemod-package inspect <archive.bemod|archive.bedatapack|archive.zip>"
+            return "Usage: bemod-package inspect <archive.bemod|archive.bedatapack|archive.zip> | bemod-package pack <package-directory> <output.bemod>"
         case .unsupportedCommand(let command):
             return "Unsupported command: \(command)"
         }
@@ -22,10 +22,34 @@ private enum BeModPackageCLIError: Error, CustomStringConvertible {
 
 private func run() throws {
     let arguments = Array(CommandLine.arguments.dropFirst())
-    guard arguments.count == 2 else { throw BeModPackageCLIError.usage }
-    let command = arguments[0]
-    guard command == "inspect" || command == "validate" else {
-        throw BeModPackageCLIError.unsupportedCommand(command)
+    guard let command = arguments.first else { throw BeModPackageCLIError.usage }
+
+    if command == "pack" {
+        guard arguments.count == 3 else { throw BeModPackageCLIError.usage }
+        let sourceURL = URL(fileURLWithPath: arguments[1]).standardizedFileURL
+        let outputURL = URL(fileURLWithPath: arguments[2]).standardizedFileURL
+        let manifest = try BeModPackageBuilder.build(from: sourceURL, to: outputURL)
+        let report: [String: Any] = [
+            "valid": true,
+            "format": "bemod",
+            "id": manifest.id,
+            "name": manifest.name,
+            "version": manifest.version,
+            "archive": outputURL.path
+        ]
+        let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
+        guard let output = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        print(output)
+        return
+    }
+
+    guard command == "inspect" || command == "validate", arguments.count == 2 else {
+        if command != "inspect" && command != "validate" {
+            throw BeModPackageCLIError.unsupportedCommand(command)
+        }
+        throw BeModPackageCLIError.usage
     }
 
     let archiveURL = URL(fileURLWithPath: arguments[1]).standardizedFileURL
