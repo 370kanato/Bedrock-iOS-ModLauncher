@@ -369,3 +369,9 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Verified by source inspection that the manual IPA-embeddable ModMenu swiftc source list now includes the new WASM policy and all three .bedatapack core sources; the ModMenu source list includes the updated UI files. This is not compiler evidence.
 - Remaining major blockers before any production-ready build: no WASM engine/runtime integration (Wasmi only preferred candidate); no Minecraft executable fingerprint or verified Game Adapter/API; updater trust-root provisioning and complete update UI/install health loop; SDK init/package builder/mock host/contract tests; .bedatapack Incoming auto-import, asset type allowlist, activation/Bedrock adapter/device proof; runtime callback crash quarantine; all source-only tests still unexecuted.
 - User's explicit boundary remains: do not run Swift/Rust compiler, tests, CI/Actions, framework/IPA build, signing, install, or device validation until explicitly authorized.
+
+
+## Archive preflight parameter regression coverage (2026-12-29)
+
+- Added source tests for the new configurable ModArchivePreflight limits: entry count, per-file uncompressed bytes, total uncompressed bytes, and a valid explicitly bounded archive. Existing .bemod defaults remain unchanged by default arguments.
+- Tests not executed. Updated FOUNDATION_FREEZE_CHECKLIST.md to record the Wasmi 2.0.6 preferred-candidate status and .bedatapack source/UI implementation without marking any freeze gate complete.
