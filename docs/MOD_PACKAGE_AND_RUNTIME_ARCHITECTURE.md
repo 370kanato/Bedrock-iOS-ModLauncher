@@ -67,3 +67,8 @@ See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated st
 - The source UI now includes permission review/consent and Settings grant revocation, with serialized install/activate and revoke/deactivate transactions. Incoming automatic import still leaves missing-grant archives pending for explicit Import-picker consent. This is not a WASM sandbox: no engine is embedded, no host imports are exposed, and no per-call enforcement exists. Stored WASM payloads remain inert.
 - A first `bemod-package inspect|validate` host CLI target uses the same package store validation pipeline and emits a JSON manifest report. It has not been built or executed.
 - For engine selection and trade-offs, see [WASM Runtime Decision](WASM_RUNTIME_DECISION.md).
+
+ 
+## BeMod data-only package boundary
+
+The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as Java datapack or native Bedrock add-on compatibility. Source now includes bounded ZIP inspection/extraction, strict manifest/file-set validation, SHA-256 verification, and a host CLI report. There is still no managed data-package store, activation path, resource-type adapter, or verified Minecraft asset application. See [BEDATAPACK_FORMAT.md](BEDATAPACK_FORMAT.md).
