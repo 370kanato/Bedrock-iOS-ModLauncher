@@ -1,7 +1,7 @@
 # BeMod 基板完成ゲート / Foundation Freeze Checklist
 
 状態: **IPA化を保留し、基板完成を先行するための作業ゲート**
-対象ブランチ: `feature/bemod-package-import-20261228`
+対象ブランチ: `feature/bemod-settings-files-optimization-20261229`
 
 このチェックリストは、IPAを作成する前にプラットフォーム基板の契約・実装・検証を揃えるためのもの。項目を設計書に書いただけでは完了にしない。各項目はソース実装、テスト、ビルド、実機確認の証拠を分けて管理する。
 
@@ -139,3 +139,14 @@
 ## 現在の注意
 
 このチェックリスト自体は作業基準であり、機能実装や検証の完了を意味しない。既存のFoundation / API Capability / Update Architecture文書に書かれたplanned項目を、実装済みと誤認しないこと。
+
+
+## Feature branch implementation update (2026-12-29)
+
+- 作業ブランチは feature/bemod-settings-files-optimization-20261229。既存PR #9のhead/CI結果とは別の検証単位として扱う。
+- ModMenuにMods/Settings左ナビゲーションを追加。Modsはステータス概要・カード型表示・検索・import/remove/refreshを持つ。SettingsにはSystem/Light/Dark、カード密度、MOD ID表示、advanced diagnostics、remove confirmation、package rescanを実装。
+- Files共有の正確なsource contractはIPA packagerがmain app Info.plistへ UIFileSharingEnabled=true と LSSupportsOpeningDocumentsInPlace=true を設定・検査すること。canonical folderはDocuments/BedrockIOSMods/{Packages,Incoming,Imported,State}。実機Files操作は未確認。
+- package activation reconciliationを追加し、fresh inspectionに合格しないID/versionのdesired activationを削除する。
+- install/activateとremove/deactivateを同じtransaction lockで直列化するcoordinator APIを追加し、remove callbackをそのAPIへ接続。regression test sourceを追加。
+- このbranchのUI/transaction変更はsource-only。ユーザーの許可がないため、build/test/CI/IPA/sign/installは実行していない。Gate 0〜7の完了扱いにはしない。
+- 8領域ごとの実装/未実装と証拠状態は ENGINEERING_STATUS.md を参照。
