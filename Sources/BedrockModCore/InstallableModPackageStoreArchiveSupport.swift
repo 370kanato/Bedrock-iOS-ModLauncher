@@ -27,13 +27,10 @@ public extension InstallableModPackageStore {
     func install(archiveAt archiveURL: URL, progress: Progress? = nil) throws -> InstalledModPackage {
         try withExclusiveAccess {
         let fm = fileManager
-        if !fm.fileExists(atPath: rootURL.path) {
-            try fm.createDirectory(at: rootURL, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        }
-        guard let rootValues = try? rootURL.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-              rootValues.isDirectory == true, rootValues.isSymbolicLink != true else {
-            throw InstallableModPackageStoreError.unsafeStoreDirectory
-        }
+        // All public install paths must use the same parent-by-parent safety
+        // checks as discovery/removal; do not let a symlinked shared root redirect
+        // writes outside the app's managed Documents directory.
+        try prepareRoot()
 
         let incoming = rootURL.appendingPathComponent(".incoming-\(UUID().uuidString)", isDirectory: true)
         defer {
