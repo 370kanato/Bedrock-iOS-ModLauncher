@@ -187,7 +187,8 @@ public enum BeModDataPackageInspector {
         let requiredDirectories = Set(declared.keys.flatMap { path -> [String] in
             let components = path.split(separator: "/").dropLast()
             guard components.count > 1 else { return [] }
-            return (2...components.count).map { components.prefix($0).joined(separator: "/") }
+            guard components.count > 2 else { return [] }
+            return (2..<components.count).map { components.prefix($0).joined(separator: "/") }
         })
         guard actualDirectories.isSubset(of: requiredDirectories) else {
             throw BeModDataPackageError.unexpectedEntry(actualDirectories.subtracting(requiredDirectories).sorted().first ?? "Resources")
@@ -208,6 +209,7 @@ public enum BeModDataPackageInspector {
             throw BeModDataPackageError.invalidIdentity
         }
         guard manifest.target.platform == "ios", manifest.target.game == "minecraft-bedrock",
+              (manifest.target.minecraftVersions == nil || !(manifest.target.minecraftVersions ?? []).isEmpty),
               (manifest.target.minecraftVersions?.count ?? 0) <= 64,
               Set(manifest.target.minecraftVersions ?? []).count == (manifest.target.minecraftVersions ?? []).count,
               (manifest.target.minecraftVersions ?? []).allSatisfy({ !$0.isEmpty && $0.count <= 64 }) else {
@@ -235,10 +237,17 @@ public enum BeModDataPackageInspector {
                   file.size <= maximumFileBytes else {
                 throw BeModDataPackageError.invalidFilePath(path)
             }
+        }
+        // A declared file must never also be used as a directory by another path.
+        for path in exact {
             let components = path.split(separator: "/")
-            for index in 1..<components.count {
-                let ancestor = components.prefix(index).joined(separator: "/")
-                guard !exact.contains(ancestor) else { throw BeModDataPackageError.pathCollision(ancestor) }
+            if components.count > 2 {
+                for index in 2..<components.count {
+                    let ancestor = components.prefix(index).joined(separator: "/")
+                    guard !exact.contains(ancestor) else {
+                        throw BeModDataPackageError.pathCollision(ancestor)
+                    }
+                }
             }
         }
     }
@@ -284,7 +293,11 @@ public enum BeModDataPackageInspector {
             bytes == [0xFE, 0xED, 0xFA, 0xCF] || bytes == [0xCF, 0xFA, 0xED, 0xFE] ||
             bytes == [0xCA, 0xFE, 0xBA, 0xBE] || bytes == [0xBE, 0xBA, 0xFE, 0xCA]
         )
-        guard !isMachO, bytes != [0x00, 0x61, 0x73, 0x6D] else {
+        let isELF = bytes == [0x7F, 0x45, 0x4C, 0x46]
+        let isWindowsExecutable = bytes.count >= 2 && bytes[0] == 0x4D && bytes[1] == 0x5A
+        let isScript = bytes.starts(with: [0x23, 0x21])
+        guard !isMachO, !isELF, !isWindowsExecutable, !isScript,
+              bytes != [0x00, 0x61, 0x73, 0x6D] else {
             throw BeModDataPackageError.unsupportedExecutable(relativePath)
         }
     }
