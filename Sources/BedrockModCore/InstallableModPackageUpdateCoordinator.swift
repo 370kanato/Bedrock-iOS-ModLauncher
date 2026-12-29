@@ -1,5 +1,16 @@
 import Foundation
 
+public enum InstallableModPackageUpdateError: Error, Equatable, CustomStringConvertible {
+    case permissionDenied(modID: String, permissions: [String])
+
+    public var description: String {
+        switch self {
+        case .permissionDenied(let id, let permissions):
+            return "MOD \(id) is missing permission grants: \(permissions.joined(separator: ", "))"
+        }
+    }
+}
+
 public struct InstallableModPackageUpdateResult: Equatable, Sendable {
     public let installed: InstallableModPackageReference
     public let previousEnabledPackages: [InstallableModPackageReference]
@@ -25,7 +36,8 @@ public enum InstallableModPackageUpdateCoordinator {
         archiveAt archiveURL: URL,
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
-        journalStore: InstallableModPackageUpdateJournalStore
+        journalStore: InstallableModPackageUpdateJournalStore,
+        permissionStore: ModPermissionStore? = nil
     ) throws -> InstallableModPackageUpdateResult {
         transactionLock.lock()
         defer { transactionLock.unlock() }
@@ -35,7 +47,8 @@ public enum InstallableModPackageUpdateCoordinator {
                 archiveAt: archiveURL,
                 packageStore: packageStore,
                 activationStore: activationStore,
-                journalStore: journalStore
+                journalStore: journalStore,
+                permissionStore: permissionStore
             )
         }
     }
@@ -44,12 +57,33 @@ public enum InstallableModPackageUpdateCoordinator {
         archiveAt archiveURL: URL,
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
-        journalStore: InstallableModPackageUpdateJournalStore
+        journalStore: InstallableModPackageUpdateJournalStore,
+        permissionStore: ModPermissionStore?
     ) throws -> InstallableModPackageUpdateResult {
         let previous = try activationStore.load().enabledPackages
         // Persist the recovery intent before touching the package store. This closes
         // the crash window where extraction succeeded but no journal existed yet.
         let preview = try packageStore.inspectArchive(at: archiveURL)
+        let requestedPermissions = preview.manifest.permissions.map(\.id)
+        if !requestedPermissions.isEmpty {
+            guard let permissionStore else {
+                throw InstallableModPackageUpdateError.permissionDenied(
+                    modID: preview.manifest.id,
+                    permissions: requestedPermissions.sorted()
+                )
+            }
+            do {
+                try permissionStore.authorize(requestedPermissions, for: preview.manifest.id)
+            } catch let error as ModPermissionError {
+                if case .denied(_, let permissions) = error {
+                    throw InstallableModPackageUpdateError.permissionDenied(
+                        modID: preview.manifest.id,
+                        permissions: permissions
+                    )
+                }
+                throw error
+            }
+        }
         let installed = InstallableModPackageReference(
             modID: preview.id,
             version: preview.version
