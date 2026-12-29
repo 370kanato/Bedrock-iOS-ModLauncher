@@ -314,5 +314,6 @@ public final class BeModRuntimeIsolationStore {
         let data = try encoder.encode(file)
         guard data.count <= Self.maximumFileBytes else { throw BeModRuntimeIsolationError.recordLimitReached }
         try data.write(to: fileURL, options: [.atomic])
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: fileURL.path)
     }
 }
