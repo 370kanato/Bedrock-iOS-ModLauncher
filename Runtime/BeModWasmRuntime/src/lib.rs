@@ -22,6 +22,7 @@ const STATUS_RESOURCE_LIMIT: i32 = 4;
 const STATUS_INVALID_HANDLE: i32 = 5;
 const STATUS_CANCELLED: i32 = 6;
 const STATUS_EXPORT_OR_TRAP: i32 = 7;
+const STATUS_BUSY: i32 = 8;
 const STATUS_INTERNAL: i32 = 255;
 
 const MAX_MODULE_BYTES: usize = 16 * 1024 * 1024;
@@ -31,6 +32,7 @@ const MAX_FUEL: u64 = 100_000_000;
 const MAX_STACK_BYTES: usize = 1024 * 1024;
 const MAX_EXPORT_NAME_BYTES: usize = 96;
 const MAX_INSTANCES: usize = 16;
+const MAX_CONCURRENT_CALLS: usize = 4;
 const MAX_AGGREGATE_MEMORY_BYTES: usize = 512 * 1024 * 1024;
 const MAX_AGGREGATE_MODULE_BYTES: usize = 64 * 1024 * 1024;
 
@@ -84,6 +86,20 @@ impl Drop for ResourceReservation {
     }
 }
 
+struct CallPermit;
+
+impl CallPermit {
+    fn acquire() -> Option<Self> {
+        if reserve(&ACTIVE_CALLS, 1, MAX_CONCURRENT_CALLS) { Some(Self) } else { None }
+    }
+}
+
+impl Drop for CallPermit {
+    fn drop(&mut self) {
+        ACTIVE_CALLS.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 fn reserve(counter: &AtomicUsize, amount: usize, maximum: usize) -> bool {
     let mut current = counter.load(Ordering::Acquire);
     loop {
@@ -99,6 +115,7 @@ fn reserve(counter: &AtomicUsize, amount: usize, maximum: usize) -> bool {
 static NEXT_HANDLE: AtomicU64 = AtomicU64::new(1);
 static RESERVED_MEMORY_BYTES: AtomicUsize = AtomicUsize::new(0);
 static RESERVED_MODULE_BYTES: AtomicUsize = AtomicUsize::new(0);
+static ACTIVE_CALLS: AtomicUsize = AtomicUsize::new(0);
 static INSTANCES: OnceLock<Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>>> = OnceLock::new();
 
 fn instances() -> &'static Mutex<HashMap<u64, Arc<Mutex<RuntimeInstance>>>> {
@@ -265,6 +282,10 @@ pub extern "C" fn bemod_instance_call(
         if runtime.cancelled.load(Ordering::Acquire) {
             return STATUS_CANCELLED;
         }
+        let _call_permit = match CallPermit::acquire() {
+            Some(permit) => permit,
+            None => return STATUS_BUSY,
+        };
         if runtime.store.set_fuel(runtime.fuel_per_call).is_err() {
             return STATUS_INTERNAL;
         }
