@@ -109,3 +109,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - `validateExistingFile()` now validates the State directory and its immediate ancestor before file metadata checks or deletion.
 - Added an unexecuted regression test asserting that cleanup through a symlinked State directory is rejected and the external journal remains present.
 - No test/compiler/build/CI or device validation was run.
+
+
+## Continued Incoming archive diagnostics (2026-12-29)
+
+- Added a structured package scan result that carries installed packages plus per-file Incoming import issues, while preserving the existing `installedPackages()` convenience API.
+- Incoming .bemod/.zip failures now report the filename and localized reason to the Mods screen. Invalid files remain in Incoming; the UI directs users to fix/remove them in Files and rescan.
+- Also report failures when the Imported directory cannot be prepared, when an Incoming entry is not a regular non-symlink file, and when moving successful/duplicate archives into Imported fails. Previously swallowed duplicate-move errors are no longer silent.
+- Added regression assertions that an invalid Incoming archive is reported with a non-empty reason and remains available in Incoming. Test source is not executed.
+- Source-only change. No compile, test, build, CI, IPA packaging/signing, install, or device validation was performed.
