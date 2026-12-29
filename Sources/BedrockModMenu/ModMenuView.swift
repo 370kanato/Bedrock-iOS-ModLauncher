@@ -112,6 +112,7 @@ public struct ModMenuView: View {
     private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
     private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
     private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
+    private let onResolveStartupRecovery: (() throws -> Void)?
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
@@ -129,6 +130,7 @@ public struct ModMenuView: View {
     @State private var pendingPermissionPrompt: InstallableModPermissionPrompt?
     @State private var pendingPermissionArchiveURL: URL?
     @State private var permissionGrants: [InstallableModPermissionGrantMenuEntry] = []
+    @State private var startupRecoveryMessage: String?
     @State private var isWorking = false
     @State private var isLoadingPackages: Bool
     @State private var hasStartedPackageLoad = false
@@ -160,6 +162,8 @@ public struct ModMenuView: View {
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
         onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
+        startupRecoveryMessage: String? = nil,
+        onResolveStartupRecovery: (() throws -> Void)? = nil,
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
         packageRecoveryError: String? = nil,
@@ -175,7 +179,9 @@ public struct ModMenuView: View {
         self.onImportPackage = onImportPackage
         self.onLoadPermissionGrants = onLoadPermissionGrants
         self.onRevokePermission = onRevokePermission
+        self.onResolveStartupRecovery = onResolveStartupRecovery
         self.onRemovePackage = onRemovePackage
+        _startupRecoveryMessage = State(initialValue: startupRecoveryMessage)
         self.configurationError = configurationError
         self.packageRecoveryError = packageRecoveryError
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
@@ -304,6 +310,18 @@ public struct ModMenuView: View {
 
     private var modsContent: some View {
         List {
+            if let startupRecoveryMessage {
+                Section("Startup recovery") {
+                    Label("Native MODs skipped in safe mode", systemImage: "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold)).foregroundColor(.orange)
+                    Text(startupRecoveryMessage)
+                        .font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                    Button("Disable all selected native MODs and clear recovery", role: .destructive) {
+                        resolveStartupRecovery()
+                    }
+                    .disabled(isWorking || onResolveStartupRecovery == nil)
+                }
+            }
             Section {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack(alignment: .firstTextBaseline) {
@@ -846,6 +864,21 @@ public struct ModMenuView: View {
             await loadInstalledPackages()
             await loadPermissionGrants()
         }
+    }
+
+    private func resolveStartupRecovery() {
+        guard let resolver = onResolveStartupRecovery else { return }
+        isWorking = true
+        do {
+            try resolver()
+            enabledForNextLaunch = []
+            requiredDependencyIDs = []
+            startupRecoveryMessage = nil
+            actionError = nil
+        } catch {
+            actionError = error.localizedDescription
+        }
+        isWorking = false
     }
 
     private func requestRemoval(_ package: InstallableModMenuEntry) {
