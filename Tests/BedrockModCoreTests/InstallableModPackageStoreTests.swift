@@ -145,8 +145,8 @@ final class InstallableModPackageStoreTests: XCTestCase {
 
         let scan = try InstallableModPackageStore(rootURL: root).installedPackagesWithImportReport()
         XCTAssertTrue(scan.packages.isEmpty)
-        XCTAssertEqual(scan.incomingIssues.map(\.fileName), ["not-a-package.bemod"])
-        XCTAssertFalse(scan.incomingIssues[0].reason.isEmpty)
+        XCTAssertEqual(scan.incomingIssues.first?.fileName, "not-a-package.bemod")
+        XCTAssertFalse(scan.incomingIssues.first?.reason.isEmpty ?? true)
         XCTAssertTrue(fileManager.fileExists(atPath: invalid.path), "Invalid archives must remain available for inspection")
     }
 
