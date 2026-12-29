@@ -11,6 +11,16 @@
 - 現在の実機確認はModMenu統合までであり、Fly・F3・HUD・Entity・Render等のMinecraftゲームAPIが利用可能になったことを意味しない。
 - **通常の非脱獄iOSで、任意のネイティブMODを自由に追加・実行できる汎用環境はまだ完成していない。** 現行ネイティブMODは署名済みホストアプリ内のFramework同梱を前提としている。
 
+### Filesアプリからの .bemod 取り込み（実装済みソース・未実機検証）
+
+- IPAパッケージャーはMinecraft本体のInfo.plistに `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を設定し、アプリのDocumentsをFilesアプリに公開する。
+- FilesアプリでMinecraftのDocuments内にある `BedrockIOSMods/Incoming/` へ `.bemod` または `.zip` をコピーする。
+- ゲーム内ModMenuを開くとパッケージストアがIncomingを走査し、manifestとアーカイブを検証して `BedrockIOSMods/Packages/<MOD-ID>/<VERSION>/` に保存する。
+- 取り込み成功または同一ID・versionの重複ファイルは `BedrockIOSMods/Imported/` へ移動する。不正なファイルはIncomingに残す。
+- ModMenuからの直接Importと、保存済みパッケージの削除にも対応する。
+- **この経路はv2 resource/WASM packageの検証・保存まで。WASM実行やゲームプレイへの反映は未実装。** ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
+- 現在はソース変更とテスト追加まで。Swiftテスト、IPA再パッケージ、Filesアプリからの実機取り込みは未実行。
+
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
 「iOSでは絶対に不可能」と断定しているわけではありません。Decryptonite 0.8.44は購入済みIPAのiPhone上での取得・復号をうたいますが、closed-source public betaでiOS 27.2.1 / Minecraftでは未検証です。BuildBoxは.debからFramework / bundleを注入して署名する機能をうたい、Apple ID署名にも対応しますが、公開ソースがなくMinecraft向けFramework bundle形式は未検証です。FairPlayedの標準手順はMac/Xcodeを必要とします。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
