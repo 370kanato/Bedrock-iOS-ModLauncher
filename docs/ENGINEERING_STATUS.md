@@ -233,3 +233,17 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Updated Settings copy to distinguish implemented feed transport from the still-unconfigured updater, and to describe the current permission foundation accurately.
 - All added tests are source only and unexecuted. No compiler, tests, CI, build, IPA, signing, installation, or device validation was run.
 - Remaining: no WASM execution engine; no verified Minecraft Game Adapter/API; no per-call permission sandbox or user consent UI; no installable-package permission consent integration; no trusted release keys/endpoint or update UI/transaction wiring; no startup runtime health monitor/automatic crash rollback; no SDK/CLI; Files app real-device behavior still unverified.
+
+
+## Runtime foundations, permission gate, feed transport, and package CLI (2026-12-29)
+
+- Added `BeModReleaseFeedClient` with HTTPS-only endpoint checks, same-origin final response enforcement, 2 MiB streaming cap, cancellation propagation, and signed-envelope verifier integration. Added endpoint/redirect policy test source.
+- Added known permission IDs, native manifest `requestedPermissions`, installable v2 permission allowlist validation, persistent deny-by-default `ModPermissionStore`, and missing-grant gates in native activation/load-plan generation and installable package install/activation. The Incoming-folder and file-picker import paths now pass the persistent permission store.
+- Added regression test source for permission persistence/revocation, symlink rejection, manifest validation, load-plan denial, and installable package denial before writing package files. Tests are unexecuted.
+- Added `bemod-package inspect|validate <archive>` executable target. It validates through the same package-store pipeline in a private temporary directory and prints a JSON report; it does not execute or activate a package. CLI has not been built or run.
+- Added `docs/WASM_RUNTIME_DECISION.md` documenting the engine selection gate. No engine was added: Wasm3 has entered minimal-maintenance mode; current WAMR platform documentation does not list iOS; WasmKit requires Swift tools 6.3 and iOS 18, while this project currently targets Swift tools 5.9/iOS 15.
+- Permission status is still partial: no user-facing consent/revocation screen, no per-host-import authorization path, and native in-process Framework code is not sandboxed by these checks. Installable WASM remains non-executable.
+- No Minecraft Game Adapter/API was fabricated: exact executable UUID/symbol/thread evidence and a reversible adapter test are still required. No persistent runtime crash health monitor or automatic post-crash quarantine is implemented; the existing journal only recovers interrupted package transactions and Bootstrap rolls back synchronous startup load failures.
+- Files sharing flags and folder import code remain present, but actual Files app visibility and external add/move/delete behavior on the installed iPhone are not verified.
+- No SDK is frozen. The CLI is an initial package validation utility only; templates, ABI/API docs, builder/packager, and release workflow remain incomplete.
+- All added tests are source only. No compiler, tests, CI/workflow, build, IPA, signing, install, or device validation was run.
