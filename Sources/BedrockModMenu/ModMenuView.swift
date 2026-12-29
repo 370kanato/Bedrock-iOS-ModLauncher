@@ -82,6 +82,7 @@ public struct ModMenuView: View {
     @State private var enabledForNextLaunch: Set<String>
     @State private var saveError: String?
     @State private var actionError: String?
+    @State private var packageScanError: String?
     @State private var searchText = ""
     @State private var isImporterPresented = false
     @State private var isWorking = false
@@ -380,7 +381,7 @@ public struct ModMenuView: View {
             Section("Diagnostics") {
                 settingsValueRow("Native MODs", value: String(snapshot.entries.count))
                 settingsValueRow("Stored packages", value: String(installedPackages.count))
-                settingsValueRow("Package scan", value: isLoadingPackages ? "Scanning…" : (actionError == nil ? "Last scan completed" : "Scan needs attention"))
+                settingsValueRow("Package scan", value: isLoadingPackages ? "Scanning…" : (packageScanError == nil ? "Last scan completed" : "Scan needs attention"))
                 if showAdvancedDiagnostics {
                     settingsValueRow("Active native MODs", value: String(snapshot.activeCount))
                     settingsValueRow("Inactive native MODs", value: String(snapshot.inactiveCount))
@@ -536,8 +537,10 @@ public struct ModMenuView: View {
         do {
             let packages = try await Task.detached(priority: .utility) { try loader() }.value
             installedPackages = Self.sortedPackages(packages)
+            packageScanError = nil
             actionError = nil
         } catch {
+            packageScanError = error.localizedDescription
             actionError = error.localizedDescription
         }
     }
