@@ -117,3 +117,11 @@ No update component is considered complete until its tests and device behavior a
 - Added source-level tests for endpoint validation, cross-origin/downgrade/port redirect rejection, and the envelope byte cap. Tests are not executed.
 - Added the new feed client to the explicit manual BedrockModCore Framework source list.
 - Not complete: no production endpoint, trusted public-key provisioning/rotation, channel UI, scheduled checks, feed cache, update presentation, download-to-install integration, or device test. The UI now describes this as a transport foundation, not a connected updater.
+
+
+## Redirect handling hardening (2026-12-29)
+
+- Default release-feed and artifact-download clients now create an ephemeral URLSession with a redirect delegate that rejects cross-origin, port-changing, and HTTPS-downgrade redirects before the redirected request is sent.
+- The existing post-response origin check remains as defense in depth. A caller-supplied URLSession is a custom transport and must enforce the same redirect policy; the default production path is protected.
+- Artifact URLs containing embedded credentials or fragments are rejected before download. Source regression coverage was added for credential-bearing artifact URLs; tests remain unexecuted.
+- This does not complete trust-root provisioning/rotation/revocation, release channel configuration, update UI, install/activation integration, or post-update health/rollback verification.
