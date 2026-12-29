@@ -32,7 +32,7 @@ The app rescans on initial menu load, manual refresh, and app activation. It is 
 
 **Engine not implemented; policy foundation source added.** The branch now defines bounded execution-policy values and a fail-closed host-import allowlist with per-call manifest/capability/permission/grant checks. Source test cases were added but not run. No WASM engine is selected or integrated; no module parser/instantiator, fuel/interrupt enforcement, memory/stack enforcement, WASI denial, or dispatch bridge exists. WASM payloads remain inert and cannot execute. The policy object alone does not constitute a sandbox.
 
-**Not implemented.** No WASM engine has been selected or integrated. .bemod WASM payloads are inspected/stored only. No WASM entrypoint is executed. A runtime decision must include iOS arm64 support, license, memory/fuel/time budgets, interruption, threading, capability allowlists, and failure isolation. No arbitrary downloaded native Mach-O/Framework execution is supported.
+The selected engine must still satisfy iOS arm64 interpreter/no-JIT requirements, license/provenance review, enforceable memory/fuel/time budgets, interruption, threading, and failure isolation. No arbitrary downloaded native Mach-O/Framework execution is supported.
 
 ## 5. Minecraft API and SDK
 
