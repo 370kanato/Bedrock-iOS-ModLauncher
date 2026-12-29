@@ -11,6 +11,10 @@
 - 現在の実機確認はModMenu統合までであり、Fly・F3・HUD・Entity・Render等のMinecraftゲームAPIが利用可能になったことを意味しない。
 - **通常の非脱獄iOSで、任意のネイティブMODを自由に追加・実行できる汎用環境はまだ完成していない。** 現行ネイティブMODは署名済みホストアプリ内のFramework同梱を前提としている。
 
+### 更新・保守方針
+
+BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独立してversioningし、署名付き更新情報・互換性検査・SHA-256・rollbackを使う設計を追加した。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) を参照。これは現時点では設計であり、更新クライアントは未実装。resource/data MODはruntime対応後にIPA再構築なしで更新することを目指すが、ネイティブFrameworkやホスト本体の更新はiOS署名制約により新しい署名済みIPAが必要。
+
 ### Filesアプリからの .bemod 取り込み（実装済みソース・未実機検証）
 
 - IPAパッケージャーはMinecraft本体のInfo.plistに `UIFileSharingEnabled` と `LSSupportsOpeningDocumentsInPlace` を設定し、アプリのDocumentsをFilesアプリに公開する。
