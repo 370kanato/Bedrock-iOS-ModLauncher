@@ -34,14 +34,14 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 
 - `BeModDataPackageInspector.inspect(extractedPackageAt:)` validates strict manifest keys and schema v1 fields, package identity/target/content, declared path uniqueness and case-folded file/directory collisions, exact payload file-set equality, per-file and total byte limits, SHA-256 digests, symlink/non-regular-file rejection, and common executable signatures/extensions.
 - `BeModDataPackageArchiveInspector.inspect(archiveAt:extractingTo:)` performs raw ZIP central-directory checks, ZIPFoundation entry metadata checks with .bedatapack-specific limits, staged extraction, then the full extracted-directory validation before moving the validated directory to the requested destination.
-- `bemod-package inspect <archive.bedatapack>` now reports manifest identity, content kind, file count, and successful SHA-256 validation. This is inspect/extract only; it does not install into the managed package store, activate, apply assets to Minecraft, or verify game compatibility.
+- `bemod-package inspect <archive.bedatapack>` reports manifest identity, content kind, file count, and successful SHA-256 validation.\n- `BeModDataPackageStore` provides validated install/list/remove under `Documents/BedrockIOSMods/DataPackages/<id>/<version>`, rejects duplicate versions without replacing the existing package, serializes filesystem operations, and removes stale private staging directories. It does not activate packages or apply assets to Minecraft. The store API is not yet connected to Mod Menu/Files import UI.
 - Regression test source covers a valid directory package, digest mismatch, unlisted file, traversal path, file/directory prefix collision, and valid ZIP extraction. Tests have not been run.
 
 ## Required implementation gates
 
 1. ~~Strict archive preflight and manifest parser.~~ Source implemented; build/test evidence pending.
 2. ~~Per-file size and SHA-256 verification; exact archive/manifest file-set equality.~~ Source implemented; build/test evidence pending.
-3. Safe staged install, list, activate/deactivate, remove, and rollback.
+3. ~~Safe staged install, list, and remove.~~ Core store source implemented; tests pending. Activation/deactivation and rollback policy remain.
 4. Asset-type allowlist and schema validation for each supported resource class.
 5. Build-specific Bedrock resource adapter with explicit capability discovery.
 6. Offline operation after package acquisition.
