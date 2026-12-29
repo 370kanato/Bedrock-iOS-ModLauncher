@@ -112,6 +112,18 @@ public struct BeModRuntimeRecord: Codable, Equatable, Sendable {
     }
 }
 
+public struct BeModRuntimeInvocationFailure: Error, Sendable {
+    public let failureClass: BeModRuntimeFailureClass
+    public let stableCode: String
+    public let transient: Bool
+
+    public init(failureClass: BeModRuntimeFailureClass, stableCode: String, transient: Bool = false) {
+        self.failureClass = failureClass
+        self.stableCode = stableCode
+        self.transient = transient
+    }
+}
+
 /// Durable per-package failure isolation. The runtime dispatcher must call
 /// recordFailure at the host-controlled Wasm call boundary and check
 /// mayScheduleCallbacks before every invocation. This store cannot attribute
@@ -168,6 +180,44 @@ public final class BeModRuntimeIsolationStore {
             try advance(&record)
             file.records[identity.storageKey] = record
             try saveUnlocked(file)
+        }
+    }
+
+    /// Runs one host-controlled guest callback only while this exact package identity
+    /// is enabled and not quarantined. Every callback must pass through this method.
+    /// WASM traps/timeouts are attributed to this package; unknown host errors are
+    /// recorded as transient host API failures and do not trigger quarantine.
+    public func invoke<T>(
+        _ identity: BeModRuntimeIdentity,
+        callback: String,
+        operation: () throws -> T
+    ) throws -> T {
+        guard callback.range(of: "^[a-zA-Z0-9_]{1,96}$", options: .regularExpression) != nil else {
+            throw BeModRuntimeIsolationError.invalidIdentity
+        }
+        guard let current = try record(for: identity), current.mayScheduleCallbacks else {
+            throw BeModRuntimeIsolationError.quarantined
+        }
+        do {
+            return try operation()
+        } catch let failure as BeModRuntimeInvocationFailure {
+            let recorded = try BeModRuntimeFailure(
+                failureClass: failure.failureClass,
+                stableCode: failure.stableCode,
+                callback: callback,
+                transient: failure.transient
+            )
+            _ = try recordFailure(recorded, for: identity)
+            throw failure
+        } catch {
+            let recorded = try BeModRuntimeFailure(
+                failureClass: .hostAPIError,
+                stableCode: "host.callback.error",
+                callback: callback,
+                transient: true
+            )
+            _ = try recordFailure(recorded, for: identity)
+            throw error
         }
     }
 
