@@ -870,7 +870,8 @@ uint32_t BIModBootstrapRegisteredCount(void) {
 
 BIModResult BIModBootstrapGetModInfo(uint32_t index, BIModRuntimeModInfo *out_info) {
     if (pthread_main_np() != 1 || out_info == NULL ||
-        out_info->struct_size < sizeof(BIModRuntimeModInfo) ||
+        out_info->struct_size < offsetof(BIModRuntimeModInfo, is_active) +
+                                  sizeof(out_info->is_active) ||
         index >= g_record_count) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
@@ -900,7 +901,8 @@ uint32_t BIModBootstrapFailureCount(void) {
 
 BIModResult BIModBootstrapGetFailureInfo(uint32_t index, BIModRuntimeFailureInfo *out_info) {
     if (pthread_main_np() != 1 || out_info == NULL ||
-        out_info->struct_size < sizeof(BIModRuntimeFailureInfo) ||
+        out_info->struct_size < offsetof(BIModRuntimeFailureInfo, result) +
+                                  sizeof(out_info->result) ||
         index >= g_failure_count) {
         return BI_MOD_ERROR_INVALID_ARGUMENT;
     }
