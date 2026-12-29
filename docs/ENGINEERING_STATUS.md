@@ -324,3 +324,13 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Researched Wasmi 2.0.6. It documents interpreter execution, fuel metering, max stack height/recursion, Store memory/resource limits, and a Rust C API. Rust lists aarch64-apple-ios as Tier 2 with std. Wasmi 2.0.6 is the preferred integration-spike candidate, not a production-approved or integrated engine. Current upstream audit entries apply to earlier 0.31/0.36–0.38 releases, not 2.0.6.
 - Updated `docs/WASM_RUNTIME_DECISION.md` with evidence, limits, iOS build integration requirements, and fail-closed boundary; updated `docs/BEDATAPACK_FORMAT.md` with actual source status.
 - No Cargo dependency, Cargo.lock, Rust bridge, Package.swift linkage, C/Swift compile, test execution, CI, IPA, signing, install, or device validation was performed.
+
+ 
+## .bedatapack ZIP inspection and CLI source checkpoint (2026-12-29)
+
+- Added `Sources/BedrockModCore/BeModDataPackageArchiveInspector.swift`: validates source archive type/size, snapshots it, checks raw ZIP central directory (including entry-count cap), maps ZIP entries through configurable path/collision/symlink/compression/size preflight, extracts to a private staging directory, runs the strict manifest/file-set/SHA-256/executable checks, and only then moves the extracted package to the caller's destination. This is inspection/extraction, not package-store install or activation.
+- Parameterized `ModArchivePreflight.validate` limits while preserving existing defaults, allowing .bedatapack's 16 MiB per-file / 256 MiB total / 8,192 archive-entry limits without weakening .bemod defaults.
+- Updated `bemod-package inspect` to recognize `.bedatapack` and emit a JSON report with identity, content kind, file count, checksum-validation status, and explicit `appliedToMinecraft=false`.
+- Added ZIP extraction regression source and file/directory path-collision test source. No tests or compiler were run.
+- Remaining .bedatapack work: managed store layout, install/remove/rollback transactions, activation/deactivation UI, incoming Files flow, asset-type schema validation, verified Minecraft resource adapter, and device validation.
+- Static re-fetch inspection was performed on the new inspector, CLI, tests, and parameterized archive preflight. This is source inspection only, not a Swift parser/compiler result.
