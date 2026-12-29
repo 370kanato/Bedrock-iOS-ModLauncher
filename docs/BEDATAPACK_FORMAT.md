@@ -49,4 +49,4 @@ The root manifest is validated against [bedatapack-v1.schema.json](../schemas/be
 7. Tests for traversal, symlink, Unicode/case collisions, oversized entries, hash mismatch, unlisted files, and interrupted commit.
 8. Device verification before describing any asset class as active in Minecraft.
 
-Until the remaining store/activation/adapter/device gates are met, `.bedatapack` is inspectable but not an operational in-game feature.
+Until activation, a verified Bedrock resource adapter, and device validation exist, `.bedatapack` is storable and inspectable but not an operational in-game feature.
