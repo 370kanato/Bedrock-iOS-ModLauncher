@@ -243,7 +243,11 @@ private final class ModMenuOverlayController: NSObject {
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                 let previousGrants = try permissionStore.grantedPermissions(for: manifest.id)
                 guard consentedPermissions.isSubset(of: requestedPermissions) else {
-                    throw ModPermissionError.unknownPermission(consentedPermissions.subtracting(requestedPermissions).sorted().first ?? "")
+                    throw NSError(
+                        domain: "org.bedrockios.bemod.permission-consent",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "The consent response included permissions that this package did not request."]
+                    )
                 }
                 let nextGrants = previousGrants.union(consentedPermissions)
                 guard requestedPermissions.isSubset(of: nextGrants) else {
@@ -252,8 +256,10 @@ private final class ModMenuOverlayController: NSObject {
                         permissions: requestedPermissions.subtracting(nextGrants).sorted()
                     )
                 }
-                try permissionStore.setGrantedPermissions(nextGrants, for: manifest.id)
                 do {
+                    if nextGrants != previousGrants {
+                        try permissionStore.setGrantedPermissions(nextGrants, for: manifest.id)
+                    }
                     let stateRoot = packageRootURL.deletingLastPathComponent()
                         .appendingPathComponent("State", isDirectory: true)
                     let activationStore = InstallableModPackageActivationStore(
