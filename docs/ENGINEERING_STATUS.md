@@ -334,3 +334,12 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Added ZIP extraction regression source and file/directory path-collision test source. No tests or compiler were run.
 - Remaining .bedatapack work: managed store layout, install/remove/rollback transactions, activation/deactivation UI, incoming Files flow, asset-type schema validation, verified Minecraft resource adapter, and device validation.
 - Static re-fetch inspection was performed on the new inspector, CLI, tests, and parameterized archive preflight. This is source inspection only, not a Swift parser/compiler result.
+
+ 
+## .bedatapack managed store source checkpoint (2026-12-29)
+
+- Added `Sources/BedrockModCore/BeModDataPackageStore.swift` with app-owned default path `Documents/BedrockIOSMods/DataPackages/<id>/<version>`, validated archive install, list/discovery with revalidation, exact-version remove, duplicate-version rejection without replacing prior data, process-wide filesystem serialization, one-level safe directory creation, and stale private staging cleanup.
+- Added source tests for install/list/remove and duplicate install preservation. Not executed.
+- Staging is created on the same managed filesystem as the final store to avoid cross-volume move assumptions. Package store remains a storage layer only: no activation, rollback UI, Files Incoming importer, Mod Menu integration, asset adapter, or Minecraft application.
+- Updated `docs/BEDATAPACK_FORMAT.md` and `docs/MOD_PACKAGE_AND_RUNTIME_ARCHITECTURE.md`.
+- No compiler, test, CI, IPA, signing, install, or device validation was performed.
