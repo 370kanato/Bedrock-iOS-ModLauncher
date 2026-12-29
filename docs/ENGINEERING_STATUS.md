@@ -382,3 +382,11 @@ Each implemented preference is persisted with @AppStorage and is connected to th
 - Branch compare against 07191a51d2990f1bf4d2bced51b66f6fa4cf61bc: 271 commits ahead, 0 behind, 54 changed files. The count is historical delta only and does not indicate readiness.
 - Latest .bedatapack docs now include the Mod Menu Files-picker workflow, validated local store, and current test-source coverage. Freeze checklist explicitly leaves all build/test/device gates open.
 - No build, compiler, tests, CI/Actions, IPA, signing, install, or device validation has been run. This remains the required pre-build state.
+
+## Wasmi 2.0.6 tagged-source audit (2026-12-29)
+
+- Audited the upstream `v2.0.6` Cargo manifest and engine/module source without compiling it.
+- Newly confirmed integration constraints: Rust 1.86 / Edition 2024; broad default Wasm feature set; default `memory64` and `auto-dispatch`; synchronous guest calls; separate value-stack and recursion limits; per-linear-memory rather than aggregate process memory limits; pre-instantiation typed import enumeration; and the strict parser/translation limit preset.
+- Updated `docs/WASM_RUNTIME_DECISION.md` with exact source-level constraints and a stricter integration gate. Recommended build configuration is an isolated Rust staticlib with exact dependency pin, lockfile and toolchain pin; default features disabled; explicit minimal features and portable dispatch; no WASI; strict parser limits; fuel, stack, recursion, per-instance and host aggregate budgets; typed import allowlist; opaque C ABI.
+- Important safety clarification: Wasmi fuel can deterministically stop guest instruction execution, but cannot preempt an indefinitely blocked or unbounded host callback. The current 1-second wall-clock field is diagnostic/soft only. Host callbacks must be bounded and cancellation must occur between calls; never block the game/UI thread.
+- No Rust dependency, Cargo project, bridge, Package.swift linkage, compiler, tests, CI/Actions, Framework/IPA build, signing, installation, or device validation was performed. The existing host-policy file remains authorization scaffolding only; .bemod WASM remains non-executable.
