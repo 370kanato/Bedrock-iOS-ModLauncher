@@ -232,3 +232,30 @@ A deliverable means a newly assembled Minecraft IPA based on the preserved clean
 
 ### No-build rule unchanged
 No compile/test/CI/Cargo/XCFramework/IPA assembly/sign/install/device validation during this source-only phase. After Phase 4 exit, perform one consolidated validation/build pass, create a separate unsigned IPA, then proceed to authorized signing and staged device release checks. Preserve original IPA and world data throughout.
+
+
+## Additional product workstream — Bedrock voice chat interoperability (requested 2026-12-30)
+
+### Reference target
+- User supplied Modrinth artifact: Simple Voice Chat Fabric `2.6.28+26.4.1`, project `9eGKb6K1`, version `yAnufIxa`, targeting Java Edition 26.4.1 / Fabric. Modrinth marks this artifact Beta and All Rights Reserved. Reference: https://modrinth.com/project/9eGKb6K1/version/yAnufIxa
+- The project's documented feature set includes push-to-talk, voice activation, proximity audio, groups, Opus, RNNoise, 3D audio, individual volume, and AES encryption. Its normal server transport uses UDP port 24454 by default. Reference: https://github.com/MINEZ/SimpleVoiceChat and https://dev.modrepo.de/minecraft/voicechat/faq
+- Official FAQ says the existing mod does not support Bedrock Edition. Therefore this is a new Bedrock/iOS client implementation, not a Fabric JAR conversion. The supplied version is ARR; do not copy/decompile/repackage its implementation. Investigate documented interoperability/protocol surface and licensing boundaries; if protocol details are not publicly sufficient or permission is needed, use a separately designed BeMod voice service rather than claiming wire compatibility.
+
+### Intended product target (confirm with user)
+Default working assumption: a Bedrock player running BeMod on iPhone can join a Java server running Simple Voice Chat and speak with Java players using that server's voice-chat service. If the user instead wants only Bedrock-to-Bedrock voice chat, that is a different and simpler server-integration target.
+
+### Work breakdown
+1. Inspect the exact supplied artifact metadata and public docs; establish license/protocol constraints before implementation.
+2. Define a BeMod native voice subsystem boundary. Microphone capture, audio session, UDP networking, codec, encryption, and output mixing must be native host services with explicit iOS permissions/lifecycle; do not expose unrestricted audio/network primitives to arbitrary WASM packages.
+3. Design capability-gated MOD API: mic permission, push-to-talk/voice activation, mute/deafen, input/output device controls, player identity mapping, positional snapshots, proximity attenuation, groups, and per-player volume. Do not promise features before server protocol and engine identity data are proven.
+4. Investigate interoperability handshake, authentication, encryption/key exchange, packet framing, Opus settings, keepalive, player/session mapping, and server-side requirements. Default Simple Voice Chat UDP port is 24454 but server configuration can change it.
+5. Implement a minimal vertical slice first: permission + mic loopback test + bounded native audio pipeline; then server handshake and one-to-one voice; then proximity; then groups and UI.
+6. Add Settings UI for mic/network status and a dedicated voice overlay/menu integrated into built-in Mod Menu; include privacy indicators and immediate mute/stop on background, disconnect, permission revoke, or shutdown.
+7. Test cross-client compatibility only after the current BeMod release build freeze is legitimately lifted. Voice-chat development must not bypass the existing no-build/no-test rule.
+
+### Safety and acceptance requirements
+- No microphone capture before explicit OS permission and visible user activation; clear recording/transmission indicator, mute/deafen, and stop on app background or permission revocation.
+- Never log or persist raw voice packets, audio samples, encryption keys, or private group credentials.
+- Bound packet sizes, queues, jitter buffers, decode work, and network retries; reject malformed packets and rate-limit peers.
+- No raw Minecraft pointers cross into the audio/network subsystem; use copied, generation-checked player position/identity snapshots only.
+- First milestone is architecture/protocol feasibility and a native local loopback proof design; do not block the first stable BeMod IPA on an unverified Java interoperability claim. Track as a separate feature milestone unless user explicitly reprioritizes.
