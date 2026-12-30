@@ -17,8 +17,6 @@ import tempfile
 import zipfile
 from pathlib import PurePosixPath
 
-from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
-
 from disassemble_minecraft_lifecycle import arm64_slice, decode, macho_function_starts, text_section
 
 try:
