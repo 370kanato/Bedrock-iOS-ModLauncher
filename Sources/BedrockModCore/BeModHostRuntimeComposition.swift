@@ -12,16 +12,19 @@ public final class BeModHostRuntimeComposition {
     public let runtimeManager: BeModWasmModRuntimeManager
     public let wasmCoordinator: BeModInstallableWasmRuntimeCoordinator
     public let gameAdapterRegistry: BeModGameAdapterRegistry
+    public let gameFingerprint: BeModGameBuildFingerprint
 
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
 
     public enum CompositionError: Error, Equatable {
         case invalidMinecraftVersion
+        case invalidGameFingerprint
         case runtimeUnavailable(String)
     }
 
     public init(
         minecraftVersion: String,
+        gameFingerprint: BeModGameBuildFingerprint,
         restorePreviousUpdate: @escaping (BeModUpdateHealthRecord) throws -> Void,
         packageRootURL: URL? = nil,
         activationFileURL: URL? = nil,
@@ -37,6 +40,10 @@ public final class BeModHostRuntimeComposition {
             options: .regularExpression
         ) != nil else {
             throw CompositionError.invalidMinecraftVersion
+        }
+        guard gameFingerprint.isComplete,
+              gameFingerprint.bundleIdentifier == BeModHostGameFingerprintProvider.minecraftBundleIdentifier else {
+            throw CompositionError.invalidGameFingerprint
         }
 
         let packagesURL = try packageRootURL ?? InstallableModPackageStore.defaultRootURL()
@@ -78,6 +85,7 @@ public final class BeModHostRuntimeComposition {
         self.runtimeManager = runtimeManager
         self.wasmCoordinator = wasmCoordinator
         self.gameAdapterRegistry = BeModGameAdapterRegistry(evidenceVerifier: gameAdapterEvidenceVerifier)
+        self.gameFingerprint = gameFingerprint
         self.startupRecoveryGate = recoveryGate
     }
 
@@ -99,8 +107,12 @@ public final class BeModHostRuntimeComposition {
     /// Activates only an adapter registered against a complete exact-build
     /// fingerprint and externally verified evidence bundle. The default
     /// verifier denies every adapter until the host wires its reviewed evidence.
-    public func activateGameAdapter(for fingerprint: BeModGameBuildFingerprint) throws {
-        try gameAdapterRegistry.activate(for: fingerprint)
+    public func registerGameAdapter(_ adapter: any BeModGameAdapter) throws {
+        try gameAdapterRegistry.register(adapter, for: gameFingerprint)
+    }
+
+    public func activateGameAdapter() throws {
+        try gameAdapterRegistry.activate(for: gameFingerprint)
     }
 
     public func stop(modID: String) throws {
