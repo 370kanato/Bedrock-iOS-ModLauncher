@@ -93,7 +93,7 @@ public struct BeModHUDOverlayView: View {
                 metric("XYZ", String(format: "%.1f  %.1f  %.1f", position.x, position.y, position.z))
             }
             metric("Dimension", state.telemetry.dimensionIdentifier)
-            metric("Entities", state.telemetry.entityCount.map(String.init))
+            metric("Entities", state.telemetry.entityCount.map { String($0) })
             metric("Memory", state.telemetry.memoryFootprintBytes.map(Self.memoryString))
         }
         .padding(8)
@@ -139,7 +139,7 @@ public struct BeModDebugScreenView: View {
                     debugRow("Minecraft", telemetry.gameVersion)
                     debugRow("Executable", telemetry.executableFingerprint.map { String($0.prefix(16)) })
                     debugRow("Adapter", telemetry.adapterStatus)
-                    debugRow("Active MODs", telemetry.activeMODCount.map(String.init))
+                    debugRow("Active MODs", telemetry.activeMODCount.map { String($0) })
                 }
                 Section("Player") {
                     debugRow("XYZ", telemetry.playerPosition.map {
@@ -157,7 +157,7 @@ public struct BeModDebugScreenView: View {
                     debugRow("Dimension", telemetry.dimensionIdentifier)
                 }
                 Section("World") {
-                    debugRow("World time", telemetry.worldTime.map(String.init))
+                    debugRow("World time", telemetry.worldTime.map { String($0) })
                     debugRow("Biome", nil)
                     debugRow("Targeted block", nil)
                     debugRow("Targeted entity", nil)
@@ -166,7 +166,7 @@ public struct BeModDebugScreenView: View {
                     debugRow("FPS", telemetry.fps.map { String(format: "%.1f", $0) })
                     debugRow("Frame time", telemetry.frameTimeMilliseconds.map { String(format: "%.2f ms", $0) })
                     debugRow("Entities", telemetry.entityCount.map(String.init))
-                    debugRow("Visible entities", telemetry.visibleEntityCount.map(String.init))
+                    debugRow("Visible entities", telemetry.visibleEntityCount.map { String($0) })
                     debugRow("Memory", telemetry.memoryFootprintBytes.map(Self.memoryString))
                 }
                 Section("Availability") {
