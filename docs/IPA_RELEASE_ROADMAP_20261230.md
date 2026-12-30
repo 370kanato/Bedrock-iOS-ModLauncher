@@ -752,3 +752,11 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Added event-dispatcher regression coverage for permission deny + in-flight guest tick + stop barrier + no later tick delivery. It mirrors the production ordering but does not yet cover the complete package coordinator; test remains unexecuted.
 - Mod Menu native selection and startup-recovery callbacks are now backgrounded and Sendable through the view/controller boundary.
 - XAL still blocks safe coexistence: the observed client-specific callback scheme is shared by original Minecraft and would be shared by a distinct-ID BeMod unless a different authorized XAL client/redirect route or internal callback path is proven.
+
+
+## Package recovery and lifecycle follow-up — 2026-12-31
+- Package update journal recovery moved to a utility task; runtime startup waits for successful recovery and foreground state.
+- Package mutation callbacks are withheld until recovery succeeds. Permission revocation remains available.
+- Startup recovery prunes permission grants not requested by any installed package version, covering the crash window between consent persistence and journal creation. Regression test added but unexecuted.
+- Repeated app-suspension notifications are coalesced and stale completions ignored.
+- The remaining Phase 4 blockers are still the actual SideStore signed-binary fingerprint comparison, XAL callback/coexistence proof, compiler/test execution after freeze exit, and full package coordinator integration coverage.
