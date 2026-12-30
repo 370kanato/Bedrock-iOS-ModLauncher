@@ -81,7 +81,7 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "1cd09f61c1320e71550db7ddfc1f2d276acfae26/Tools/")
+                "464cc4524d6e34d3f68b953863e6189e403c35b9/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
@@ -222,7 +222,7 @@ def main():
     bundle["runs"]["indirect_branches"] = run(
         "indirect_branches",
         [sys.executable, "trace_minecraft_indirect_branches.py", str(ipa),
-         "--before", "32", "--after", "12", "--max-results", "20000"],
+         "--before", "24", "--after", "8", "--max-results", "5000"],
         tools)
 
     # Inspect import/branch veneers in __TEXT,__stubs, outside __text.
