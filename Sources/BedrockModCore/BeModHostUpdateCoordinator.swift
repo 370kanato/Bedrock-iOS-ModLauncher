@@ -35,7 +35,7 @@ public struct BeModHostUpdateCoordinator {
     public init(fileManager: FileManager = .default) {
         self.fileManager = fileManager
         self.feedClient = BeModReleaseFeedClient()
-        self.artifactDownloader = BeModArtifactDownloader(fileManager: fileManager)
+        self.artifactDownloader = BeModArtifactDownloader(fileManager: fileManager, allowGitHubArtifactRedirects: true)
     }
 
     public func downloadLatestIPA(
