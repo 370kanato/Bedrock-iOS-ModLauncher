@@ -142,6 +142,41 @@ public final class BeModWasmRuntimeSession {
         }
     }
 
+    /// Invokes an optional lifecycle callback. Missing exports are a normal
+    /// capability absence and do not count as a MOD failure or trigger quarantine.
+    @discardableResult
+    public func invokeIfPresent(_ exportName: String) throws -> UInt32? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
+        guard exportName.range(of: "^[A-Za-z0-9_]{1,96}$", options: .regularExpression) != nil else {
+            throw BeModWasmRuntimeSessionError.invalidExportName
+        }
+        do {
+            return try isolationStore.invoke(identity, callback: exportName) {
+                let result = bridge.call(handle: handle, exportName: exportName)
+                if result.status == BeModWasmRuntimeStatus.exportNotFound.rawValue {
+                    return nil
+                }
+                guard result.status == BeModWasmRuntimeStatus.success.rawValue else {
+                    let failure = Self.failure(for: result.status)
+                    throw BeModRuntimeInvocationFailure(
+                        failureClass: failure.failureClass,
+                        stableCode: failure.stableCode,
+                        transient: failure.transient
+                    )
+                }
+                return result.trapCode
+            }
+        } catch {
+            if let current = try? isolationStore.record(for: identity),
+               (current.observedState == .quarantined || current.observedState == .failed || !current.desiredEnabled) {
+                destroyHandleLocked()
+            }
+            throw error
+        }
+    }
+
     public var isDestroyed: Bool {
         lock.lock()
         defer { lock.unlock() }
