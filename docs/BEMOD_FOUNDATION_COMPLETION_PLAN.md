@@ -73,13 +73,18 @@ A foundation-complete build must provide:
 - User's build freeze remains in force: no build, test, CI, signing, packaging, installation, or device validation until source-side blockers and checks are complete. Once that condition is met, build use is authorized without asking again.
 
 ## Current facts / blockers
+- Host lifecycle composition and package execution wiring have now been added: `BeModHostRuntimeComposition`, `BeModInstallableWasmRuntimeCoordinator`, and the built-in overlay's foreground/background lifecycle. Mod Menu exposes package enable/disable; live packages are stopped before disable, permission revoke, or removal.
+- The host computes a fingerprint of the actual running Minecraft executable off the main thread (bundle ID, version/build metadata, architectures, arm64 UUIDs, SHA-256). The exact fingerprint is carried into the composition root and is the only registry key accepted for a game adapter.
+- Bootstrap exposes the explicit `BeModMinecraftVersion` Info.plist key to native MODs; the IPA packager sets it only when the caller supplies `--minecraft-version`. It never infers the value from app bundle version metadata.
+- The workflow now requires and links iOS + simulator WASM static-library slices; the Swift package has a release guard to refuse builds without the XCFramework.
+- The adapter registry now defines Tick/Render callback and read-only player/world/entity snapshot contracts. These are interfaces only: no concrete Minecraft hook/adapter is registered or advertised.
 - Added `BeModInstallableWasmRuntimeCoordinator.swift` on this branch: exact enabled package versions are re-discovered, target-checked, bounded/read, identified by manifest+module digest, registered in the isolation store, and handed to the WASM session manager. Explicit disable updates both durable package selection and runtime desired state; host `stopAll` preserves the user's next-launch selection.
 - This coordinator is a Core entry point, not yet wired into the live overlay/host composition root. It deliberately rejects permissioned packages because per-import permission dispatch is not yet connected, and it exposes no Minecraft gameplay APIs.
 - Prior diagnostic IPA proved Minecraft starts and built-in Mod Menu can show Hello MOD. It did not prove gameplay API access or WASM gameplay execution.
 - `BeModWasmRuntimeSession` and `BeModWasmModRuntimeManager` exist, but there is no confirmed app composition call path.
-- Swift bridge has a conditional native implementation, but the XCFramework is absent/not linked in the current source tree.
-- Rust Wasmi implementation currently accepts only `bemod.log`; no player/world/entity/render imports exist.
-- `BeModGameAdapterEvidenceGate` validates an evidence record but is not a live game adapter.
+- Swift bridge has a conditional native implementation and host link wiring, but the XCFramework is absent/not linked in the current source tree.
+- Rust Wasmi implementation currently accepts only `bemod.log`; no player/world/entity/render imports exist. Manifest-declared permissions are checked against durable grants before package start, and the Swift API registry defines per-API permission metadata, but a per-import permission dispatcher for game/OS APIs is still absent.
+- `BeModGameAdapterEvidenceGate` and `BeModGameAdapterRegistry` validate/activate an exact-build adapter only when an external evidence verifier approves it; there is still no concrete game adapter implementation.
 - `BeModWasmHostAPIVersionRegistry` currently supports only `bemod.logging@1.0.0`.
 - The existing Bootstrap Xcode project builds only the Bootstrap C source. The Swift Package contains Core/UI source but is not itself evidence of host app composition.
 - The IPA's Minecraft-specific callback path remains unproven. Do not make up offsets, hooks, thread assumptions, or object ownership.
