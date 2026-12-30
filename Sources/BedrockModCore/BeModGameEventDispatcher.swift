@@ -9,14 +9,14 @@ private struct BeModCapturedGameSnapshot: Sendable {
     let entities: [BeModEntitySnapshot]
 }
 
-private struct BeModGuestGameSnapshot: Encodable {
-    let schemaVersion: Int
-    let event: String
-    let tick: BeModGameTickContext?
-    let render: BeModRenderFrameContext?
-    let player: BeModPlayerSnapshot?
-    let world: BeModWorldSnapshot?
-    let entities: [BeModEntitySnapshot]
+public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
+    public let schemaVersion: Int
+    public let event: String
+    public let tick: BeModGameTickContext?
+    public let renderFrame: BeModRenderFrameContext?
+    public let player: BeModPlayerSnapshot?
+    public let world: BeModWorldSnapshot?
+    public let entities: [BeModEntitySnapshot]
 }
 
 /// Bridges verified adapter events to optional WASM lifecycle exports.
@@ -28,19 +28,26 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let adapterRegistry: BeModGameAdapterRegistry
     private let runtimeManager: BeModWasmModRuntimeManager
     private let workQueue = DispatchQueue(label: "org.bedrockios.bemod.game-events", qos: .userInitiated)
+    private let lifecycleLock = NSRecursiveLock()
     private let lock = NSLock()
+    private let snapshotHandler: (@Sendable (BeModGameSnapshotPayload) -> Void)?
     private var active = false
     private var tickRegistered = false
     private var renderRegistered = false
     private var pendingEvents = Set<String>()
+    private var pendingSnapshots: [String: BeModCapturedGameSnapshot] = [:]
     private var latestGameSnapshot: BeModCapturedGameSnapshot?
 
-    public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager) {
+    public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager,
+                onSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil) {
         self.adapterRegistry = adapterRegistry
         self.runtimeManager = runtimeManager
+        self.snapshotHandler = onSnapshot
     }
 
     public func activate() throws {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
         lock.lock()
         if active {
             lock.unlock()
@@ -106,6 +113,8 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     /// Stops accepting events and unregisters adapter callbacks. Already-running
     /// guest calls are allowed to finish their bounded fuel slice.
     public func deactivate() {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
         lock.lock()
         guard active || tickRegistered || renderRegistered else {
             lock.unlock()
@@ -117,6 +126,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         tickRegistered = false
         renderRegistered = false
         latestGameSnapshot = nil
+        pendingSnapshots.removeAll()
         lock.unlock()
 
         if removeTick { try? adapterRegistry.registerTickHandler(nil) }
@@ -134,31 +144,46 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
     private func enqueue(exportName: String, snapshot: BeModCapturedGameSnapshot) {
         lock.lock()
-        guard active, pendingEvents.insert(exportName).inserted else {
+        guard active else {
             lock.unlock()
             return
         }
+        // Replace the queued payload with the newest event. One worker per
+        // event type drains the latest snapshot, bounding backlog under load.
+        pendingSnapshots[exportName] = snapshot
+        let shouldSchedule = pendingEvents.insert(exportName).inserted
         lock.unlock()
+        guard shouldSchedule else { return }
 
         workQueue.async { [weak self] in
-            guard let self else { return }
-            defer {
-                self.lock.lock()
-                self.pendingEvents.remove(exportName)
-                self.lock.unlock()
+            self?.drain(exportName: exportName)
+        }
+    }
+
+    private func drain(exportName: String) {
+        while true {
+            lock.lock()
+            guard active, let snapshot = pendingSnapshots.removeValue(forKey: exportName) else {
+                pendingEvents.remove(exportName)
+                lock.unlock()
+                return
             }
-            guard self.isActive else { return }
+            lock.unlock()
 
-            let boundedSnapshot = encodeBoundedSnapshot(snapshot, event: exportName == "bemod_on_tick" ? "tick" : "render")
+            let boundedSnapshot = encodeBoundedSnapshot(
+                snapshot,
+                event: exportName == "bemod_on_tick" ? "tick" : "render"
+            )
 
-            // Tick/Render callbacks are delivered only to MODs that explicitly
-            // negotiated the game snapshot API and currently retain its read grant.
-            for modID in self.runtimeManager.gameSnapshotMODIDs {
-                guard self.isActive else { break }
-                guard (try? self.runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)) == true else {
-                    continue
+            // Event subscription and game-data access are separate capabilities.
+            // Event-only MODs receive callbacks without receiving a game snapshot.
+            let snapshotMODIDs = Set(runtimeManager.gameSnapshotMODIDs)
+            for modID in runtimeManager.gameEventMODIDs {
+                guard isActive else { break }
+                if snapshotMODIDs.contains(modID) {
+                    _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
                 }
-                _ = try? self.runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
+                _ = try? runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
             }
         }
     }
@@ -166,17 +191,18 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private func encodeBoundedSnapshot(_ snapshot: BeModCapturedGameSnapshot, event: String) -> Data {
         var entities = snapshot.entities
         while true {
-            let envelope = BeModGuestGameSnapshot(
+            let payload = BeModGameSnapshotPayload(
                 schemaVersion: 1,
                 event: event,
                 tick: snapshot.tick,
-                render: snapshot.render,
+                renderFrame: snapshot.render,
                 player: snapshot.player,
                 world: snapshot.world,
                 entities: entities
             )
-            if let encoded = try? JSONEncoder().encode(envelope),
+            if let encoded = try? JSONEncoder().encode(payload),
                encoded.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes {
+                snapshotHandler?(payload)
                 return encoded
             }
             guard !entities.isEmpty else { return Data() }
