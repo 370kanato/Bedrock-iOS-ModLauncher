@@ -131,6 +131,12 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         active.forEach { $0.stop() }
     }
 
+    public var gameSnapshotMODIDs: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return sessions.values.filter { !$0.isDestroyed && $0.requiresGameSnapshotAPI }.map { $0.identity.id }.sorted()
+    }
+
     public var activeMODIDs: [String] {
         lock.lock()
         defer { lock.unlock() }
