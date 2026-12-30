@@ -291,3 +291,10 @@ Apple reference: https://developer.apple.com/help/glossary/bundle-id/ — a bund
 ### Updated phase disposition
 
 Phase 4 cannot exit while this P0 identity conflict is unresolved. No signing, install, or device validation is authorized. Preserve the original Minecraft app and IPA.
+
+
+### Test-discovery path correction
+
+- Moved the new identity-summary tests from `Tools/tests` into the repository's existing `tools/tests` directory so the existing Python unittest discovery command will include them. The test imports the helper from the case-sensitive `Tools/` directory.
+- No test or syntax check was run.
+- Commits: remove misplaced test `0da9a56d1c0e05461b88b83957f0444e399a7c6f`; add test at discovered path `7c5b51a083334c7f9930503fd158e1d99ca12ec7`.
