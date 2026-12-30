@@ -178,6 +178,49 @@ final class MachOFrameworkInspectorTests: XCTestCase {
         }
     }
 
+
+    func testReadsMainExecutableExportedSymbolsFromSymbolTable() throws {
+        let data = makeMachO(
+            cpu: 0x0100000c, fileType: 2, installName: nil,
+            dependencies: [], exportsModEntry: true
+        )
+        let symbols = try MachOFrameworkInspector.inspectExecutableExports(data: data)
+        XCTAssertTrue(symbols.contains("_BIModGetRegistration"))
+    }
+
+    func testReadsMainExecutableExportedSymbolsFromDyldTrie() throws {
+        let data = makeMachO(
+            cpu: 0x0100000c, fileType: 2, installName: nil,
+            dependencies: [], exportsModEntryViaTrie: true
+        )
+        let symbols = try MachOFrameworkInspector.inspectExecutableExports(data: data)
+        XCTAssertTrue(symbols.contains("_BIModGetRegistration"))
+    }
+
+    func testExecutableExportsAreIntersectedAcrossArm64Subtypes() throws {
+        let first = makeMachO(
+            cpu: 0x0100000c, cpuSubtype: 0, fileType: 2, installName: nil,
+            dependencies: [], exportsModEntry: true
+        )
+        let second = makeMachO(
+            cpu: 0x0100000c, cpuSubtype: 2, fileType: 2, installName: nil,
+            dependencies: []
+        )
+        let fat = makeFat(slices: [(first, 0x0100000c, 0), (second, 0x0100000c, 2)], is64: false)
+        let symbols = try MachOFrameworkInspector.inspectExecutableExports(data: fat)
+        XCTAssertFalse(symbols.contains("_BIModGetRegistration"))
+    }
+
+    func testExecutableExportInspectorRejectsDylibInput() {
+        let data = makeMachO(
+            cpu: 0x0100000c, fileType: 6,
+            installName: "@rpath/X.framework/X", dependencies: []
+        )
+        XCTAssertThrowsError(try MachOFrameworkInspector.inspectExecutableExports(data: data)) { error in
+            XCTAssertEqual(error as? MachOInspectionError, .notExecutable)
+        }
+    }
+
     func testInspectsArm64MainExecutable() throws {
         let result = try MachOFrameworkInspector.inspectExecutable(data: makeExecutable(cpu: 0x0100000c))
         XCTAssertEqual(result.architectures, ["arm64"])
