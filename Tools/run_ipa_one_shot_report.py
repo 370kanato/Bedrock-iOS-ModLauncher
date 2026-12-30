@@ -60,6 +60,9 @@ def main():
     ap.add_argument("--bl-target-va", default="0x10fbc1418",
                     help="Known stub VA for direct BL xref scan")
     ap.add_argument("--output-dir", default="BeMod_IPA_OneShot_Report")
+    ap.add_argument("--selectors",
+                    default="startApp,shutdownApp,getMinecraftGame,.cxx_construct,.cxx_destruct",
+                    help="Comma-separated Objective-C selectors for lifecycle disassembly")
     a = ap.parse_args()
     ipa = Path(a.ipa).expanduser().resolve()
     if not ipa.is_file():
@@ -111,7 +114,7 @@ def main():
                             "--target-va", a.bl_target_va], tools)
     bundle["runs"]["lifecycle_disassembly"] = run(
         "lifecycle_disassembly", [sys.executable, "disassemble_minecraft_lifecycle.py",
-                                  str(ipa), str(evfile)], tools)
+                                  str(ipa), str(evfile), "--selectors", a.selectors], tools)
 
     bundle["known_unresolved_candidate"] = {
         "adrp_va": "0x105bb78b0",
@@ -123,7 +126,7 @@ def main():
     bundle["limitations"] = [
         "This bundle aggregates bounded analyzers; it is not a complete ARM64 disassembler or symbolic executor.",
         "No indirect BLR/BR dataflow, full register propagation, complete CFG, or all non-text references are resolved.",
-        "Objective-C method end boundaries remain heuristic; C++ factory/store semantics and runtime thread/lifetime are not proven.",
+        "Lifecycle disassembly uses LC_FUNCTION_STARTS when present; function-start metadata is not a complete CFG and does not prove C++ factory/store semantics or runtime thread/lifetime.",
         "A chained-fixup import proves a slot binding, not that a specific code path calls it.",
         "No safe Minecraft gameplay API or hook is established by this report."
     ]
