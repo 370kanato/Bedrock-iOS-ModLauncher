@@ -116,6 +116,73 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertTrue(bridge.destroyedHandles.contains(1))
     }
 
+    func testStopAllSerializesNewStartsUntilInFlightExportAndTeardownFinish() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let oldIdentity = try BeModRuntimeIdentity(
+            id: "org.example.stop-all-old", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "a", count: 64), runtimeABI: 3
+        )
+        let newIdentity = try BeModRuntimeIdentity(
+            id: "org.example.stop-all-new", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: oldIdentity)
+        try store.setDesiredEnabled(true, for: newIdentity)
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: oldIdentity)
+        bridge.blockNextCall = true
+
+        let invokeFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? manager.invoke(modID: oldIdentity.id, exportName: "on_tick")
+            invokeFinished.signal()
+        }
+        XCTAssertEqual(bridge.callEntered.wait(timeout: .now() + 2), .success)
+
+        let stopStarted = DispatchSemaphore(value: 0)
+        let stopFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            stopStarted.signal()
+            manager.stopAll()
+            stopFinished.signal()
+        }
+        XCTAssertEqual(stopStarted.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(stopFinished.wait(timeout: .now() + .milliseconds(100)), .timedOut)
+
+        let startStarted = DispatchSemaphore(value: 0)
+        let startFinished = DispatchSemaphore(value: 0)
+        let startError = LockedErrorBox()
+        DispatchQueue.global(qos: .userInitiated).async {
+            startStarted.signal()
+            do {
+                _ = try manager.start(module: Data([0, 97, 115, 109]), identity: newIdentity)
+            } catch {
+                startError.set(error)
+            }
+            startFinished.signal()
+        }
+        XCTAssertEqual(startStarted.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(
+            startFinished.wait(timeout: .now() + .milliseconds(100)),
+            .timedOut,
+            "A new session must not start while stopAll is waiting for an in-flight export and destroying old sessions."
+        )
+
+        bridge.releaseCall.signal()
+        XCTAssertEqual(invokeFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(startFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertNil(startError.value)
+        XCTAssertEqual(manager.activeMODIDs, [newIdentity.id])
+        XCTAssertTrue(bridge.destroyedHandles.contains(1))
+        manager.stopAll()
+    }
+
     func testReplacementStartWaitsUntilPreviousSessionIsDestroyed() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
