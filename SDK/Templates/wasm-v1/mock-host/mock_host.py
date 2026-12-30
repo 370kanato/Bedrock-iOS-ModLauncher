@@ -23,8 +23,6 @@ class MockHost:
 
     IMPORT_PERMISSIONS = {
         "bemod.log": None,
-        "bemod.storage.read": "permission.files.mod-data.read",
-        "bemod.storage.write": "permission.files.mod-data.write",
         "bemod.game_snapshot": "permission.game.snapshot.read",
     }
 
@@ -68,13 +66,12 @@ class MockHost:
 
 def self_test():
     host = MockHost(
-        declared_imports={"bemod.log", "bemod.storage.read"},
-        declared_permissions={"permission.files.mod-data.read"},
-        granted_permissions={"permission.files.mod-data.read"},
-        maximum_calls=3,
+        declared_imports={"bemod.log", "bemod.game_snapshot"},
+        declared_permissions={"permission.game.snapshot.read"},
+        granted_permissions={"permission.game.snapshot.read"},
+        maximum_calls=2,
     )
     host.call("bemod.log", b"hello")
-    host.call("bemod.storage.read", b"key")
     host.call("bemod.game_snapshot", b'{"event":"tick"}')
     assert host.log_messages == ["hello"]
     host.granted_permissions.clear()
