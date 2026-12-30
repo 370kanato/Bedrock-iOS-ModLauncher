@@ -281,22 +281,22 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
     }
 
     private func makeResourcePackageArchive(in base: URL, modID: String, version: String) throws -> URL {
-        let source = base.appendingPathComponent("Source-\\(UUID().uuidString)", isDirectory: true)
+        let source = base.appendingPathComponent("Source-\(UUID().uuidString)", isDirectory: true)
         let resources = source.appendingPathComponent("Resources", isDirectory: true)
         try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
         let manifest = """
         {
           "schemaVersion": 2,
-          "id": "\\(modID)",
+          "id": "\(modID)",
           "name": "Journal Recovery",
-          "version": "\\(version)",
+          "version": "\(version)",
           "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
           "runtime": { "kind": "resources", "entry": "Resources" }
         }
         """
         try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
         try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
-        let archive = base.appendingPathComponent("Package-\\(UUID().uuidString).bemod")
+        let archive = base.appendingPathComponent("Package-\(UUID().uuidString).bemod")
         try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
         return archive
     }
