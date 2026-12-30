@@ -45,4 +45,16 @@ final class BeModWasmHostAPIRegistryTests: XCTestCase {
         let logging = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
         XCTAssertThrowsError(try BeModWasmHostAPIVersionRegistry.validate([logging, logging]))
     }
+    func testAllBuiltInHostAPIsProduceTheNativeABIV3Mask() throws {
+        let requirements = [
+            try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0"),
+            try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0"),
+            try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
+        ]
+        let available = try BeModWasmHostAPIVersionRegistry.validate(requirements)
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.mask(for: available), 7)
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: available),
+                       [ModPermissionID.gameSnapshotRead])
+    }
+
 }
