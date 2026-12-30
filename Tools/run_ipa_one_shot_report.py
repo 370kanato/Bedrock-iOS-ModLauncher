@@ -69,7 +69,7 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "fc048cde40228d24411307fe5e5146620ce10966/Tools/")
+                "994bbb22138b55728ba5eeba59201f7382e2ace8/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
@@ -77,6 +77,7 @@ def main():
         "find_macho_arm64_bl_xrefs.py",
         "find_macho_arm64_ivar_offset_refs.py",
         "disassemble_macho_functions.py",
+        "inspect_macho_stubs.py",
     ]
     # Always refresh: existing a-Shell copies may predate decoder fixes.
     dependency_versions = {
@@ -177,6 +178,17 @@ def main():
         deep_args.extend(["--address", address])
     bundle["runs"]["deep_function_windows"] = run(
         "deep_function_windows", deep_args, tools)
+
+    # Inspect import/branch veneers in __TEXT,__stubs, outside __text.
+    stub_addresses = [
+        "0x10fbbee2c", "0x10fbc0c8c", "0x10fbc1418", "0x10fbc1eb0",
+        "0x10fbc1ebc", "0x10fbc4960", "0x10fbc4e40", "0x10fbc70c0",
+        "0x10fbc71c0"
+    ]
+    stub_args = [sys.executable, "inspect_macho_stubs.py", str(ipa)]
+    for address in stub_addresses:
+        stub_args.extend(["--address", address])
+    bundle["runs"]["stub_windows"] = run("stub_windows", stub_args, tools)
     bundle["known_unresolved_candidate"] = {
         "adrp_va": "0x105bb78b0",
         "intervening_instruction": "0xf943f508 at 0x105bb78b4 writes x8",
