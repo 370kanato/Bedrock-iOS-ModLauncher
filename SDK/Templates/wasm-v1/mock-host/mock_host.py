@@ -25,6 +25,7 @@ class MockHost:
         "bemod.log": None,
         "bemod.storage.read": "permission.files.mod-data.read",
         "bemod.storage.write": "permission.files.mod-data.write",
+        "bemod.game_snapshot": "permission.game.snapshot.read",
     }
 
     def call(self, import_name: str, payload: bytes = b"", work_units: int = 1):
@@ -70,18 +71,19 @@ def self_test():
         declared_imports={"bemod.log", "bemod.storage.read"},
         declared_permissions={"permission.files.mod-data.read"},
         granted_permissions={"permission.files.mod-data.read"},
-        maximum_calls=2,
+        maximum_calls=3,
     )
     host.call("bemod.log", b"hello")
     host.call("bemod.storage.read", b"key")
+    host.call("bemod.game_snapshot", b'{"event":"tick"}')
     assert host.log_messages == ["hello"]
     host.granted_permissions.clear()
     try:
-        host.call("bemod.storage.read", b"key")
+        host.call("bemod.game_snapshot", b"{}")
     except HostError as error:
         assert str(error) == "permission_denied"
     else:
-        raise AssertionError("revoked permission was incorrectly accepted")
+        raise AssertionError("revoked game snapshot permission was incorrectly accepted")
     try:
         host.call("bemod.log", b"third")
     except HostError as error:
