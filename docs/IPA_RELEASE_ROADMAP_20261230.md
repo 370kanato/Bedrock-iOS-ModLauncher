@@ -259,3 +259,167 @@ Default working assumption: a Bedrock player running BeMod on iPhone can join a 
 - Bound packet sizes, queues, jitter buffers, decode work, and network retries; reject malformed packets and rate-limit peers.
 - No raw Minecraft pointers cross into the audio/network subsystem; use copied, generation-checked player position/identity snapshots only.
 - First milestone is architecture/protocol feasibility and a native local loopback proof design; do not block the first stable BeMod IPA on an unverified Java interoperability claim. Track as a separate feature milestone unless user explicitly reprioritizes.
+
+
+# BeMod master product roadmap — user-confirmed north star (2026-12-30)
+
+This section is the controlling product-level direction for all subsequent work. It resolves prioritization and prevents analysis from becoming an end in itself.
+
+## 1. Unchanging end goal
+
+Deliver a real, independently installable BeMod IPA for Minecraft Bedrock on the user's iPhone 16e / iOS 27, based on the exact supported Minecraft build, that launches the game safely and provides a usable MOD platform. The deliverable is not a report, source commit, diagnostic app, framework archive, sample-only proof, or an unsigned packaging input.
+
+The product is intended to grow beyond the user's personal setup: other players should eventually be able to install BeMod, discover/import/manage compatible MODs, and creators should be able to build and distribute MODs through a documented SDK/API. Beginner-friendly setup and honest compatibility information are product requirements.
+
+## 2. Product priorities (strict order)
+
+**P0 — Protect the user's game and data**
+- Keep the original Minecraft IPA and app/data intact.
+- Never overwrite the original IPA or silently replace the App Store Minecraft installation.
+- Before any potentially destructive app replacement, export important worlds and prove a restore path. If this cannot be demonstrated, stop before destructive steps.
+- Keep a separate BeMod IPA and separate diagnostic/test artifacts.
+
+**P1 — Ship the first real BeMod IPA**
+- Bootstrap loads reliably into the target Minecraft build.
+- Built-in Mod Menu is always included; it is not an optional download.
+- The menu has left navigation for Mods and Settings.
+- The actual embedded composition includes the intended BedrockModCore and Wasmi runtime, not merely framework ZIPs that happen to exist.
+- The exact executable fingerprint is checked and unknown/mismatched builds fail closed.
+- The app reports truthful capability/runtime status; no feature is advertised as active unless the implementation is actually connected.
+- A supported minimal MOD can be imported, inspected, enabled/disabled, and safely recovered/uninstalled. If execution is not yet enabled, UI must state this plainly rather than simulate success.
+
+**P2 — Make the MOD platform genuinely useful**
+- Complete secure package lifecycle: import, manifest/schema validation, digest/integrity checks, compatibility checks, enable/disable, next-launch activation where appropriate, update, rollback, uninstall, quarantine, and crash recovery.
+- Provide a stable, versioned MOD SDK/API and a minimal working sample.
+- Use capability grants and bounded resources. No arbitrary raw process memory, unrestricted filesystem/network, or unbounded guest execution.
+- Settings should expose build fingerprint, loader/adapter/runtime status, permissions, resource budgets, logs/diagnostics, and recovery controls.
+
+**P3 — Enable verified in-game capabilities**
+- Add game APIs only after the exact binary evidence and lifecycle/thread safety contracts are proven.
+- Prioritize read-only telemetry and safe callbacks before mutation APIs.
+- Desired features include a Java Edition-style F3/debug overlay, entity culling, FPS/performance improvements, and broader MOD functionality.
+- Each feature is independently gated, measured, reversible, and documented. No guessed Tick/Render hooks or unsupported claims.
+
+**P4 — Add Java Simple Voice Chat interoperability**
+- Confirmed user target: an iPhone Bedrock player using BeMod joins a Java server running Simple Voice Chat and speaks directly with Java Edition players.
+- This is a separate Bedrock/iOS implementation. Do not run, convert, copy, decompile, or repackage the Fabric JAR.
+- First establish whether the public protocol and licensing permit genuine wire interoperability. If not, clearly offer a separate BeMod voice service rather than falsely claiming Simple Voice Chat compatibility.
+- Voice is a separate workstream and must not delay P1 first-IPA delivery unless the user explicitly changes priorities.
+
+## 3. First-IPA scope and explicit non-goals
+
+First IPA includes: safe bootstrap, built-in Mods/Settings UI, accurate runtime and compatibility status, package-management foundation, exact-build fail-closed behavior, and only those MOD execution capabilities that have been source-audited and then validated.
+
+First IPA does not automatically promise: live Tick/Render callbacks, player/world/entity APIs, F3 telemetry, entity draw suppression, FPS hooks, gameplay writes, Java MOD binary compatibility, or Simple Voice Chat interoperability. These are follow-on deliverables with their own evidence and acceptance gates.
+
+## 4. Execution phases and exit gates
+
+### Phase A — Establish one source of truth
+- Keep the active implementation branch and this roadmap aligned with the project memo.
+- Inventory source, workflows, scripts, framework products, dependencies, tests, and device-confirmed results.
+- Label every claim: source-present, static-evidence-confirmed, test-authored-not-run, test-passed, device-confirmed, or blocked.
+- Eliminate duplicate investigations and retain exact evidence references.
+
+Exit: every first-IPA component has an owner, source path, dependency path, acceptance criterion, and status.
+
+### Phase B — Prove exact-build integration evidence
+- Work only against the recorded Minecraft 1.26.71.01 arm64 executable fingerprint.
+- Trace pthread_create callsites and the actual start-routine argument to its function body and callers.
+- Prove update/onTick and frame function implementations/callers, thread identity, ordering, and safe callback boundaries.
+- Trace game-object publication, ownership, shutdown invalidation, callback quiescence, and rollback.
+- Maintain a machine-readable evidence ledger distinguishing facts from hypotheses.
+- Use bounded analysis output; do not repeat the full-JSON a-Shell workflow that previously crashed.
+
+Exit: each enabled game capability has exact function evidence, thread/lifetime contract, and rollback strategy. Otherwise leave that capability disabled; do not hold the loader-only IPA hostage to speculative hooks.
+
+### Phase C — Close native host/runtime safety
+- Audit bootstrap idempotence across launch, foreground/background, disconnect, failure, and shutdown.
+- Specify adapter registry transition/reentrancy rules, lock ordering, in-flight leases, callback drain, and partial registration rollback.
+- Verify dispatcher generation invalidation, queue bounds/order, cancellation, and guest stop semantics.
+- Confirm WASM target/dependency/link configuration and native ABI contract from source.
+- Keep raw engine pointers inside the native adapter; expose only copied, bounded, generation-checked snapshots to guest code.
+- Ensure all failure paths release resources and cannot leave a MOD running after disable, revoke, crash, or shutdown.
+
+Exit: no unresolved source-level ownership, reentrancy, teardown, or resource-lifetime blocker.
+
+### Phase D — Complete product and package flows
+- Trace every Mods/Settings control to a real host action and persistent state transition.
+- Validate manifest schema, package identity/version, digest, supported ABI/build, path traversal, symlinks, archive expansion limits, duplicate entries, and malformed input handling.
+- Define import preview, permission prompts, enable/disable semantics, update/rollback, uninstall, quarantine, and recovery behavior.
+- Ensure UI communicates unsupported build, missing runtime, denied permission, invalid package, and execution failure honestly.
+- Document SDK/API, compatibility policy, permissions, limits, and sample MOD.
+
+Exit: every visible action is implemented or explicitly disabled; no decorative/nonfunctional controls are presented as working.
+
+### Phase E — Release engineering and static audit (the build freeze gate)
+- Audit every workflow artifact and provenance chain; distinguish diagnostic IPA, framework ZIPs, packaging-input bundle, unsigned Minecraft IPA, and final signed/device-verified IPA.
+- Audit all framework identifiers, install names, load commands, rpaths, architecture slices, minimum OS, dependency order, and actual embedded link graph.
+- Audit packager input/output separation, archive safety, metadata/fingerprint checks, signature assumptions, and output verification.
+- Review source for races, unsafe pointers, unbounded work, hidden network/filesystem access, privacy leaks, and missing rollback.
+- Review tests for meaningful coverage and list gaps without executing them during the freeze.
+- Reconcile A–D findings into a signed-off static audit report.
+
+**Hard freeze:** Until Phase E exit criteria are genuinely met, do not compile, run tests, run CI/GitHub Actions, run Cargo, generate XCFrameworks, assemble/patch/sign an IPA, install it, or validate on device. Source inspection, source edits, documentation, and read-only analysis are allowed. The user's previous authorization is conditional on the audit exit, not a general permission to build early.
+
+Exit: a written audit identifies no known source-side blocker. Only then proceed automatically to Phase F; do not ask for redundant permission.
+
+### Phase F — One consolidated validation and build pass
+- Run the relevant source tests and static checks in a deliberate dependency order.
+- Build the pinned Rust/WASM runtime for required iOS device and simulator targets; inspect slices and ABI.
+- Build the Bootstrap and actual IPA-embeddable ModMenu/Core composition.
+- Assemble a separate unsigned Minecraft IPA from a preserved clean source IPA.
+- Inspect archive integrity, executable/framework placement, architecture, load commands/rpaths, exact fingerprint, metadata, signing/entitlements assumptions, and load order.
+- If a defect appears, return to source work, document and fix it, then rerun only affected checks before a final consolidated pass.
+- Do not confuse a successful diagnostic build with a Minecraft IPA.
+
+Exit: a structurally verified separate Minecraft IPA exists and its exact contents and limitations are recorded.
+
+### Phase G — Signing, installation, and real device acceptance
+- Preserve original IPA, original app data, and all existing test artifacts.
+- Prove world backup and restore before any destructive action.
+- Verify bundle/application identifiers, Team ID, entitlements, signing, SideStore compatibility, and data-container behavior.
+- Sign a separate artifact; never replace the source IPA.
+- Stage verification: launch; bootstrap; built-in menu; Mods/Settings; runtime; minimal supported MOD; import/disable/recovery; stability and resource use.
+- Confirm account sign-in separately; do not infer it from IPA structure.
+- Mark a feature device-confirmed only after observing it on the actual device.
+
+Exit: the user has a working, installable BeMod IPA, a documented recovery path, and an honest feature matrix.
+
+### Phase H — Grow the MOD ecosystem
+- Add verified Tick and read-only player/world/entity APIs one at a time.
+- Implement F3-like diagnostics using proven telemetry.
+- Implement entity culling only with safe render-thread integration and reversible draw suppression.
+- Measure FPS, memory, startup, battery, and I/O before/after each optimization.
+- Expand SDK, examples, package distribution, compatibility metadata, and beginner-friendly onboarding.
+- Add write/gameplay APIs only after permission, multiplayer, and safety implications are understood.
+
+Exit: third-party creators can build and distribute supported MODs against a stable documented API.
+
+### Separate voice-chat track (runs as architecture/source research only until build freeze lifts)
+1. Confirm Java-server cross-play target and inspect public protocol documentation, server requirements, and licensing boundaries.
+2. Specify native iOS audio session, microphone permission, UDP transport, codec, encryption, jitter buffer, mixing, and lifecycle.
+3. Expose narrowly scoped capability-gated voice APIs; never give arbitrary WASM MODs unrestricted microphone or network access.
+4. Implement permission + local loopback design first, then protocol handshake and one-to-one audio, then proximity, groups, per-player volume, push-to-talk/voice activation, and UI.
+5. Require clear recording/transmission indicators, mute/deafen, stop on background/disconnect/permission revoke/shutdown, bounded packet/queue/CPU budgets, and no audio/key logging.
+6. Run cross-client interoperability tests only after the global build freeze is lifted and protocol feasibility/licensing is resolved.
+
+## 5. Work-management rules that prevent drift
+- Every work session starts by reading this roadmap and the latest memo, checking the current branch tip, and selecting the next task that removes a release blocker.
+- Work in parallel only where tasks are genuinely independent (binary evidence, lifecycle, release engineering, product surface); reconcile dependencies before Phase E.
+- Prefer one narrow question and one bounded analysis output over broad disassembly or repeated commands.
+- Never ask the user to repeat evidence already present in the project record. Do not ask them to run commands that have already failed; simplify and verify the alternative first.
+- Keep a durable record of what changed, what was only inspected, what was not run, what remains blocked, and the exact next action.
+- Do not claim a feature, test, build, IPA, or device result that has not actually been demonstrated.
+- At every decision point ask: “Does this move us closer to a safe, usable, separately installable BeMod IPA?” If not, defer it.
+
+## 6. Current baseline and next concrete actions (2026-12-30 close)
+- Confirmed Minecraft target: Bedrock iOS 1.26.71.01, arm64; UUID `2420A368-8C38-342D-BB29-73DDDF3B0D73`; SHA-256 `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`.
+- Confirmed: shutdown clears game owner fields; drawFrame drains the main queue; neither proves Tick/Render thread safety.
+- Confirmed: diagnostic workflow IPA is not the final Minecraft IPA; framework ZIPs and packaging inputs are not the final IPA; a separate packager exists.
+- Confirmed: Mods/Settings UI exists in source, but relevant runtime/game API/package execution status is explicitly unavailable in current source paths.
+- Not confirmed: pthread start routine, Tick/Render implementation/callers, game pointer publication, final link/load graph, complete package execution path.
+- No final Minecraft IPA has been produced. No tests/build/CI/Cargo/XCFramework/package/sign/install/device validation has been run in the current frozen source-only phase.
+- Next session: begin with release-engineering dependency/artifact trace, then lifecycle contracts and product-action wiring; verify compact pthread helper statically and use only a bounded summary if user-side analysis is essential. Continue to reconcile all workstreams toward Phase E, not broad exploratory analysis.
+
+## 7. User-confirmed Simple Voice Chat target
+The user explicitly confirmed: “Java版のSimple Voice Chatを導入しているJavaサーバーに、BeModを導入したiPhoneのBedrock版Minecraftから参加して、Java版プレイヤーと直接ボイスチャットできるようにする.” Treat this as confirmed scope, not an open assumption. Keep protocol/licensing feasibility as a technical gate, and keep this feature behind first-IPA delivery in priority.
