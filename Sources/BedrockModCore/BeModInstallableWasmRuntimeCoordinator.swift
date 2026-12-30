@@ -70,14 +70,19 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// re-discovered and revalidated from disk immediately before its bytes are read.
     /// A failed package does not prevent later selected packages from being attempted.
     @discardableResult
-    public func startEnabledPackages() throws -> [String: String] {
+    public func startEnabledPackages(
+        shouldContinue: @escaping @Sendable () -> Bool = { true }
+    ) throws -> [String: String] {
         // Incoming import must finish before taking the shared activation lock:
         // import itself enters the package transaction coordinator. After that,
         // keep one activation transaction open through reconciliation AND session
         // creation so a concurrent disable/revoke/remove cannot be overwritten by
         // a stale startup snapshot.
+        guard shouldContinue() else { return [:] }
         _ = try packageStore.installedPackages()
+        guard shouldContinue() else { return [:] }
         return try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            guard shouldContinue() else { return [:] }
             let snapshot = try InstallableModPackageUpdateCoordinator.reconcileActivationAndLoadPackages(
                 packageStore: packageStore,
                 activationStore: activationStore
@@ -91,6 +96,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             var failures: [String: String] = [:]
             let alreadyRunning = Set(runtimeManager.activeMODIDs)
             for reference in activation.enabledPackages {
+                guard shouldContinue() else { break }
                 // Repeated host/window activation must not attempt to create a second
                 // instance for a package that is already live.
                 if alreadyRunning.contains(reference.modID) { continue }
