@@ -4,6 +4,11 @@ import PackageDescription
 
 let wasmRuntimeXCFrameworkPath = "Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework"
 let hasWasmRuntimeXCFramework = FileManager.default.fileExists(atPath: wasmRuntimeXCFrameworkPath)
+let requireWasmRuntime = ProcessInfo.processInfo.environment["BEMOD_REQUIRE_WASM_RUNTIME"] == "1"
+
+if requireWasmRuntime && !hasWasmRuntimeXCFramework {
+    fatalError("BEMOD_REQUIRE_WASM_RUNTIME=1 but Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework is missing. Refusing to produce a host build without the WASM engine.")
+}
 
 var coreDependencies: [Target.Dependency] = [
     .product(name: "ZIPFoundation", package: "ZIPFoundation")
