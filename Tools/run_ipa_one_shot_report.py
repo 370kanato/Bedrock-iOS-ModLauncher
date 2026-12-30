@@ -69,13 +69,14 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "b0216e2af16ffbbabbd59c55041937a0dc28461f/Tools/")
+                "fc048cde40228d24411307fe5e5146620ce10966/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
         "resolve_macho_chained_slot.py",
         "find_macho_arm64_bl_xrefs.py",
         "find_macho_arm64_ivar_offset_refs.py",
+        "disassemble_macho_functions.py",
     ]
     # Always refresh: existing a-Shell copies may predate decoder fixes.
     dependency_versions = {
@@ -137,6 +138,30 @@ def main():
         bundle["runs"]["ivar_offset_refs"] = {
             "status": "skipped", "reason": "requested ivar offset storage addresses not found"}
 
+    # Expand the function context around factory, queue, and lifecycle helper targets.
+    # These direct-call destinations were observed in the supplied 1.26.71 evidence.
+    deep_addresses = [
+        "0x107c22014",
+        "0x107c21ed0",
+        "0x107c21f08",
+        "0x107c12b20",
+        "0x107c12b40",
+        "0x107c21f70",
+        "0x107c126d0",
+        "0x107c12634",
+        "0x107c21ebc",
+        "0x10002082c",
+        "0x100020754",
+        "0x10001e628",
+        "0x10001e668",
+        "0x103465c28",
+    ]
+    deep_args = [sys.executable, "disassemble_macho_functions.py", str(ipa),
+                 "--max-instructions", "256"]
+    for address in deep_addresses:
+        deep_args.extend(["--address", address])
+    bundle["runs"]["deep_function_windows"] = run(
+        "deep_function_windows", deep_args, tools)
     bundle["known_unresolved_candidate"] = {
         "adrp_va": "0x105bb78b0",
         "intervening_instruction": "0xf943f508 at 0x105bb78b4 writes x8",
