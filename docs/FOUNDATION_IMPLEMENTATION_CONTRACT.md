@@ -276,3 +276,13 @@ This checkpoint does not authorize builds. No Swift/Rust compilation, tests, Car
 - .bedatapack now has a trusted build-specific adapter protocol, exact fingerprint gate, durable phase receipts, and rollback orchestration. No concrete Minecraft resource adapter exists; data packages remain DATA ONLY.
 - A prior static-analysis report supplies the 1.26.71 IPA archive hash and main executable Mach-O UUID, but not the original IPA bytes or executable SHA-256. The evidence ledger records these facts without treating the archive hash as the executable hash. Symbol/layout/thread/lifetime/reversibility proof remains open.
 - No builds, tests, CLI, Cargo, CI, IPA packaging, signing, install, or device validation have been run. Cargo.lock, transitive licenses, XCFramework linkage, full permission-bearing Host API, app startup/update wiring, concrete .bedatapack adapter, and exact Minecraft binary evidence remain release gates.
+
+
+## 11. ABI v2 and release/application wiring update (2026-12-30)
+
+- ABI v2 adds an explicit host API mask to instance creation. The Rust interpreter rejects unknown bits and admits `bemod.log` only when the Swift host has validated the exact required `bemod.logging@1.0.0` API version. This remains a single permission-free diagnostic import, not the complete Host API.
+- Swift runtime session validates the host API requirement before creating the Wasmi instance, checks the exact MOD is enabled and in a ready/starting state, marks it running, and sends every guest callback through the persistent quarantine store.
+- Package.swift conditionally links the generated XCFramework and enables the native bridge compile condition only after the artifact exists. Cargo.lock and the actual XCFramework are still absent.
+- Signed MOD updates now have a source coordinator for feed verification, bounded download, compatibility/package/permission preflight, deferred sequence commit, health checks and rollback. App IPA/host framework installation still requires a separate authorized signing/install backend and mandatory startup recovery callsite.
+- .bedatapack application receipts preserve adapter evidence and phase transitions; adapter registration requires exact fingerprint and complete evidence metadata. The concrete Minecraft resource adapter is still absent.
+- The 1.26.71 target is partially identified by a prior static report, but the original IPA bytes and executable SHA-256 are missing. The evidence ledger records this gap; no symbols, offsets, layouts or thread contracts are fabricated.
