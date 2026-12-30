@@ -718,6 +718,19 @@ public struct ModMenuView: View {
         isCheckingForUpdates = false
     }
 
+    @MainActor
+    private func downloadHostUpdate() async {
+        guard let downloader = onDownloadHostUpdate, !isDownloadingHostUpdate else { return }
+        isDownloadingHostUpdate = true
+        hostUpdateMessage = "Downloading and verifying the signed host IPA…"
+        defer { isDownloadingHostUpdate = false }
+        do {
+            hostUpdateMessage = try await downloader()
+        } catch {
+            hostUpdateMessage = "Host IPA download failed: \(error.localizedDescription)"
+        }
+    }
+
     private var settingsContent: some View {
         List {
             Section("Runtime status") {
@@ -800,7 +813,20 @@ public struct ModMenuView: View {
                     }
                 }
                 .disabled(onApplyMODUpdate == nil || isApplyingMODUpdate || isCheckingForUpdates)
-                Text("Only signed releases from the host-pinned key ring are accepted. MOD updates can be staged and rolled back; updating BeMod itself requires installing a newly signed IPA through SideStore or another supported installer.")
+                Button {
+                    Task { @MainActor in await downloadHostUpdate() }
+                } label: {
+                    HStack {
+                        Label("Download signed BeMod IPA update", systemImage: "square.and.arrow.down")
+                        Spacer()
+                        if isDownloadingHostUpdate { ProgressView() }
+                    }
+                }
+                .disabled(onDownloadHostUpdate == nil || isDownloadingHostUpdate || isCheckingForUpdates || isApplyingMODUpdate)
+                if let hostUpdateMessage {
+                    Text(hostUpdateMessage).font(.caption).foregroundColor(.secondary).textSelection(.enabled)
+                }
+                Text("MOD updates install inside BeMod. Host updates download a signed IPA to Files; install that IPA explicitly with SideStore or another authorized installer. BeMod never overwrites its running app bundle.")
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Permissions") {
