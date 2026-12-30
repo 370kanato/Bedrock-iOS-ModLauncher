@@ -99,6 +99,13 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
         do {
             if capabilities.contains(.gameTick) {
+                // Mark the slot for cleanup before calling adapter-owned code.
+                // A setter may install its callback and then throw; treating the
+                // operation as registered ensures the catch path still attempts
+                // an explicit nil-handler rollback.
+                lock.lock()
+                tickRegistered = true
+                lock.unlock()
                 try adapterRegistry.registerTickHandler { [weak self] context in
                     guard let self, self.isActive(generation: activationGeneration) else { return }
                     let needsSnapshot = self.snapshotHandler != nil || !self.runtimeManager.gameSnapshotMODIDs.isEmpty
@@ -123,11 +130,13 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                     self.lock.unlock()
                     self.enqueue(exportName: "bemod_on_tick", snapshot: snapshot)
                 }
-                lock.lock()
-                tickRegistered = true
-                lock.unlock()
             }
             if capabilities.contains(.renderFrame) {
+                // See the tick registration above: setters are allowed to fail
+                // after partial installation, so rollback must include this slot.
+                lock.lock()
+                renderRegistered = true
+                lock.unlock()
                 try adapterRegistry.registerRenderFrameHandler { [weak self] context in
                     guard let self, self.isActive(generation: activationGeneration) else { return }
                     let now = ProcessInfo.processInfo.systemUptime
@@ -150,9 +159,6 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                     )
                     self.enqueue(exportName: "bemod_on_render", snapshot: snapshot)
                 }
-                lock.lock()
-                renderRegistered = true
-                lock.unlock()
             }
         } catch {
             deactivate()
