@@ -129,6 +129,46 @@ static const char *bi_host_app_version(void *user_data) {
     return g_host_app_version;
 }
 
+static char g_minecraft_game_version[BI_BOOTSTRAP_STRING_LIMIT];
+static pthread_once_t g_minecraft_game_version_once = PTHREAD_ONCE_INIT;
+
+static void bi_initialize_minecraft_game_version(void) {
+    CFBundleRef main_bundle = CFBundleGetMainBundle();
+    if (main_bundle == NULL) return;
+    CFTypeRef value = CFBundleGetValueForInfoDictionaryKey(
+        main_bundle, CFSTR("BeModMinecraftVersion")
+    );
+    if (value == NULL || CFGetTypeID(value) != CFStringGetTypeID()) return;
+    char candidate[BI_BOOTSTRAP_STRING_LIMIT];
+    if (!CFStringGetCString((CFStringRef)value, candidate, sizeof(candidate), kCFStringEncodingUTF8)) return;
+    size_t length = strnlen(candidate, sizeof(candidate));
+    if (length < 5 || length >= sizeof(candidate) || candidate[0] == '.' || candidate[length - 1] == '.') return;
+    unsigned separators = 0;
+    bool previous_dot = false;
+    for (size_t index = 0; index < length; index++) {
+        if (candidate[index] == '.') {
+            if (previous_dot) return;
+            previous_dot = true;
+            separators++;
+        } else if (candidate[index] >= '0' && candidate[index] <= '9') {
+            previous_dot = false;
+        } else {
+            return;
+        }
+    }
+    if (separators < 2) return;
+    memcpy(g_minecraft_game_version, candidate, length + 1);
+}
+
+static const char *bi_host_game_version(void *user_data) {
+    (void)user_data;
+    if (pthread_once(&g_minecraft_game_version_once, bi_initialize_minecraft_game_version) != 0 ||
+        g_minecraft_game_version[0] == '\0') {
+        return NULL;
+    }
+    return g_minecraft_game_version;
+}
+
 static char g_mod_data_root_path[PATH_MAX];
 static bool g_mod_data_root_ready = false;
 static pthread_once_t g_mod_data_root_once = PTHREAD_ONCE_INIT;
@@ -206,7 +246,7 @@ static const BIModHostAPI g_host_api = {
     .abi_minor = BI_MOD_ABI_MINOR,
     .user_data = &g_host_context,
     .log = bi_host_log,
-    .get_game_version = NULL,
+    .get_game_version = bi_host_game_version,
     .get_host_app_version = bi_host_app_version,
     .get_mod_data_directory = bi_host_mod_data_directory
 };
