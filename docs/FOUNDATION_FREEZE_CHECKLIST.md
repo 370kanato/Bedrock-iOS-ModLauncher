@@ -497,3 +497,13 @@
 - [ ] Keep unresolved/authenticated/unsupported pointer formats explicitly unresolved; do not guess file offsets.
 
 Inspector source commit: `2062f39fa92fa738ca8fc05a75224ed772af51d6`. This adds section/fixup inventory only, not Objective-C graph resolution or callable API proof. No build/test validation was performed.
+
+
+## Chained-fixups format discovery checkpoint (2026-12-30)
+
+- [ ] Capture parsed fixups version, segment pointer formats, page sizes, and page-start entries from the target IPA.
+- [ ] Confirm pointer-format semantics and image/segment address mapping before decoding any pointer chain.
+- [ ] Decode only supported pointer formats with strict bounds; explicitly report authenticated, bind, multi-start, and unsupported entries without guessing.
+- [ ] Use resolved pointers to associate Objective-C class, method, selector, and type records; require reproducible ownership/signature evidence before any candidate is considered.
+
+Inspector commit `6272908bc11001169c96d4c310a52362f5d5fb5a` parses chained-fixups header and segment-start metadata only. Pointer chains remain undecoded; no game API is approved.
