@@ -164,3 +164,26 @@ Continue Phase 1, in this order: (a) pthread_create callsite + start-routine dat
 - `docs/MINECRAFT_1_26_71_BINARY_EVIDENCE.md`
 - `Docs/analysis/2026-12-30-parallel-runtime-game-integration-audit.md`
 - `docs/ON_DEVICE_IPA_PIPELINE.md`
+
+
+## Parallel execution policy and first hardening fix (2026-12-30)
+
+To reduce idle time, phases 0–4 are executed as independent source-only workstreams wherever dependencies permit:
+- **A — Exact IPA evidence:** pthread/start routine, Tick/Render call graph, game pointer publication and shutdown lifetime.
+- **B — Host lifecycle:** registry transition contract, dispatcher shutdown ordering, bootstrap/menu activation and foreground/background recovery.
+- **C — Release engineering:** XCFramework inputs, framework composition, IPA packager invariants, signing/load-order assumptions.
+- **D — Product surface:** Mods/Settings, package import/update/recovery, runtime availability and capability honesty.
+
+Each workstream reports only concrete findings and blockers; fixes are made in the same workstream when their contract is sufficiently established. Cross-cutting changes are then reconciled before Phase 4. No workstream may trigger build/test/CI/Cargo/XCFramework/IPA/device validation while the freeze remains active.
+
+### Version identity hardening completed in source
+- The IPA packager now rejects an explicit `--minecraft-version` unless it exactly matches either `CFBundleShortVersionString` or `CFBundleVersion` in the source Minecraft IPA.
+- `BeModHostRuntimeComposition` now rejects a game version that does not match either version field in the independently computed executable fingerprint. This prevents a caller-supplied version from labelling a different executable for MOD compatibility checks.
+- Added Python unit coverage for accepted short/build versions, mismatched version rejection, and omitted version; added a Swift composition mismatch test; added the Python unit-test command to the existing source validation workflow.
+- These tests are authored but intentionally not executed under the user's build/test freeze.
+
+### Parallel-work status
+- A: still blocked on IPA static evidence for pthread start routine and Tick/Render implementation.
+- B: registry state lock is released around adapter calls; remaining contract review is lifecycle-method reentrancy and native callback quiescence.
+- C: an actual separate-output IPA packager exists at `tools/prepare_minecraft_ipa_dual.py`; `one-shot-ipa-validation.yml` creates a diagnostic-only IPA, while `build-hello-mod.yml` produces framework ZIPs and packaging inputs. Do not confuse either workflow artifact with the final Minecraft IPA. The packager runs separately against the user's clean IPA and produces an unsigned IPA for authorized signing.
+- D: the embedded menu is loaded by Bootstrap on the main queue; runtime startup is gated on linked WASM and explicit game version metadata; no exact-build game adapter is currently enabled.
