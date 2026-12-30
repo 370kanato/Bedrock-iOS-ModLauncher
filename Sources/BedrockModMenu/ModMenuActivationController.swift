@@ -215,7 +215,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
             throw ModMenuActivationError.unsafeActivationOrderFile
         }
         let marker = try Data(contentsOf: markerURL)
-        guard marker == Data("BEMOD_SELECTION_PENDING_V1\\n".utf8) else {
+        guard marker == Data("BEMOD_SELECTION_PENDING_V1\n".utf8) else {
             throw ModMenuActivationError.unsafeActivationOrderFile
         }
 
@@ -239,7 +239,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
                 throw ModMenuActivationError.unsafeActivationOrderFile
             }
         }
-        try Data("BEMOD_SELECTION_PENDING_V1\\n".utf8).write(to: markerURL, options: [.atomic])
+        try Data("BEMOD_SELECTION_PENDING_V1\n".utf8).write(to: markerURL, options: [.atomic])
         try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: markerURL.path)
     }
 
