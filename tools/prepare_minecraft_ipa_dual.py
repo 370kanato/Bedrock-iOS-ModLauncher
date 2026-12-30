@@ -271,14 +271,22 @@ def main():
                         help="optional native MOD framework ZIP; repeat for each MOD")
     parser.add_argument("--output", required=True, help="new output IPA path")
     parser.add_argument("--minecraft-version", help="explicit Minecraft version to expose as BeModMinecraftVersion; omit to keep gameplay/runtime target identity unavailable")
+    parser.add_argument("--bemod-version", help="SemVer release version of the embedded BeMod host; required when configuring updates")
+    parser.add_argument("--bemod-api-version", help="SemVer host API compatibility version; required when configuring updates")
     parser.add_argument("--release-feed-url", help="HTTPS signed BeMod release feed URL; requires at least one --release-public-key")
     parser.add_argument("--release-public-key", action="append", default=[],
                         help="host-pinned Ed25519 public key as KEY_ID=BASE64 (repeat for key rotation overlap)")
     args = parser.parse_args()
     if args.minecraft_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.minecraft_version):
         raise PrepareError("--minecraft-version must be an exact dotted numeric version")
+    if args.bemod_version and not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", args.bemod_version):
+        raise PrepareError("--bemod-version must be MAJOR.MINOR.PATCH")
+    if args.bemod_api_version and not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", args.bemod_api_version):
+        raise PrepareError("--bemod-api-version must be MAJOR.MINOR.PATCH")
     if bool(args.release_feed_url) != bool(args.release_public_key):
         raise PrepareError("--release-feed-url and --release-public-key must be supplied together")
+    if args.release_feed_url and (not args.bemod_version or not args.bemod_api_version):
+        raise PrepareError("signed update configuration also requires --bemod-version and --bemod-api-version")
     pinned_release_keys = {}
     if args.release_feed_url:
         parsed_feed = urlparse(args.release_feed_url)
@@ -361,9 +369,13 @@ def main():
                 plist["BeModMinecraftVersion"] = args.minecraft_version
             plist.pop("BeModReleaseFeedURL", None)
             plist.pop("BeModReleasePublicKeys", None)
+            plist.pop("BeModHostVersion", None)
+            plist.pop("BeModHostAPIVersion", None)
             if args.release_feed_url:
                 plist["BeModReleaseFeedURL"] = args.release_feed_url
                 plist["BeModReleasePublicKeys"] = pinned_release_keys
+                plist["BeModHostVersion"] = args.bemod_version
+                plist["BeModHostAPIVersion"] = args.bemod_api_version
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
@@ -418,7 +430,9 @@ def main():
             if args.release_feed_url:
                 if output_plist.get("BeModReleaseFeedURL") != args.release_feed_url or output_plist.get("BeModReleasePublicKeys") != pinned_release_keys:
                     raise PrepareError("output app signed update configuration does not match the explicit packager arguments")
-            elif "BeModReleaseFeedURL" in output_plist or "BeModReleasePublicKeys" in output_plist:
+                if output_plist.get("BeModHostVersion") != args.bemod_version or output_plist.get("BeModHostAPIVersion") != args.bemod_api_version:
+                    raise PrepareError("output app BeMod host/API version metadata does not match the explicit packager arguments")
+            elif any(key in output_plist for key in ("BeModReleaseFeedURL", "BeModReleasePublicKeys", "BeModHostVersion", "BeModHostAPIVersion")):
                 raise PrepareError("output app unexpectedly retained stale signed update configuration")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
