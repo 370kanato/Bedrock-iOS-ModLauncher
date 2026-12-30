@@ -181,6 +181,7 @@ public final class BeModWasmRuntimeSession {
         _ = bridge.cancel(handle: handle)
         _ = bridge.destroy(handle: handle)
         destroyed = true
+        try? isolationStore.markStopped(identity)
     }
 
     deinit {
