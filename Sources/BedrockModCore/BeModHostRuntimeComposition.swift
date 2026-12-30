@@ -20,6 +20,7 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
     public enum CompositionError: Error, Equatable {
         case invalidMinecraftVersion
         case invalidGameFingerprint
+        case minecraftVersionFingerprintMismatch
         case runtimeUnavailable(String)
     }
 
@@ -46,6 +47,13 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         guard gameFingerprint.isComplete,
               gameFingerprint.bundleIdentifier == BeModHostGameFingerprintProvider.minecraftBundleIdentifier else {
             throw CompositionError.invalidGameFingerprint
+        }
+        // The package compatibility version must come from this exact running
+        // executable's own bundle metadata. Never let caller-supplied metadata
+        // label a different binary as the target Minecraft release.
+        guard minecraftVersion == gameFingerprint.shortVersion ||
+              minecraftVersion == gameFingerprint.buildVersion else {
+            throw CompositionError.minecraftVersionFingerprintMismatch
         }
 
         let packagesURL = try packageRootURL ?? InstallableModPackageStore.defaultRootURL()
