@@ -139,10 +139,11 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             startupRecoveryGate: recoveryGate
         )
         let snapshotAPI = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        let eventsAPI = try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
         _ = try manager.start(
             module: Data([0, 97, 115, 109]),
             identity: identity,
-            apiRequirements: [snapshotAPI]
+            apiRequirements: [snapshotAPI, eventsAPI]
         )
 
         let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
