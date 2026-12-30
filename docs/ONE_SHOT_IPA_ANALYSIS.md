@@ -9,7 +9,7 @@ curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/fea
 python3 run_ipa_one_shot_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"
 ```
 
-The runner expects the repository's existing analyzer scripts to be in the same `Tools` directory as the runner. Download the complete Tools directory once (or use a checked-out repository); do not download only the runner.
+The runner automatically downloads its four required analyzer dependencies from the same branch when they are missing. You only need to download this one script.
 
 It runs:
 - `inspect_minecraft_ipa.py` (IPA identity, hashes, Mach-O metadata, exports, Objective-C metadata, chained-fixups header)
