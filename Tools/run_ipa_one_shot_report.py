@@ -112,6 +112,29 @@ def main():
     else:
         bundle["runs"]["chained_slot"] = {
             "status": "skipped", "reason": "slot VA is not inside a segment in current IPA evidence"}
+
+    # Resolve every pointer slot referenced by the decoded import stubs.
+    # Slot VAs are computed from each stub's ADRP page plus its LDR byte offset.
+    stub_slot_vas = [
+        0x111996770,  # 0x10fbbee2c
+        0x1119963a8,  # 0x10fbc0c8c
+        0x111996960,  # 0x10fbc1418; known _dispatch_async slot
+        0x111994610,  # 0x10fbc1eb0
+        0x111994618,  # 0x10fbc1ebc
+    ]
+    bundle["runs"]["chained_stub_slots"] = {}
+    for stub_slot in stub_slot_vas:
+        slot_segment = next((s for s in segments
+            if int(s.get("vm_address", "0"), 0) <= stub_slot <
+               int(s.get("vm_address", "0"), 0) + int(s.get("vm_size", 0))), None)
+        if slot_segment:
+            bundle["runs"]["chained_stub_slots"][hex(stub_slot)] = run(
+                "chained_stub_slot",
+                [sys.executable, "resolve_macho_chained_slot.py", str(ipa),
+                 "--segment-name", slot_segment["name"], "--slot-va", hex(stub_slot)], tools)
+        else:
+            bundle["runs"]["chained_stub_slots"][hex(stub_slot)] = {
+                "status": "skipped", "reason": "slot VA is not inside a segment"}
     bundle["runs"]["direct_bl_xrefs"] = run(
         "direct_bl_xrefs", [sys.executable, "find_macho_arm64_bl_xrefs.py", str(ipa),
                             "--target-va", a.bl_target_va], tools)
