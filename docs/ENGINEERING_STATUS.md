@@ -147,3 +147,19 @@ Updated conclusion:
 - Before a gameplay-capable build can be authorized, the exact IPA fingerprint gate, lifecycle-safe adapter contract, and at least one justified reversible game integration point must be implemented or explicitly scoped out of the initial build. No raw game pointer or C++ object may cross the MOD/WASM boundary.
 
 No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed during this source audit. The build/test freeze remains active.
+
+
+## Factory-window evidence refinement and expanded helper pass (2026-12-30)
+
+The Library copy of `minecraft-factory-window.json` and the follow-up binary analysis PDF provide a more complete window than the compact `report(4)` summary. The raw words and function-start metadata support these conclusions:
+- `0x10001e410` is an independent function with range `[0x10001e410, 0x10001e628)`.
+- `0x10001e468` is `blr x11`. Its target is loaded from the runtime `mCreateGame` erased-callable target's internal +0x10 slot; it is not a fixed VA, Objective-C method, or `IMinecraftGame` vtable slot.
+- The logical callable type is `std::move_only_function<std::unique_ptr<IMinecraftGame> ()>`. The concrete erased target, hidden-result ABI details, and lambda/factory implementation are not resolved.
+- The nearby exclusive atomic loops and cleanup calls indicate nontrivial callable/temporary ownership handling. They are not a safe hook point.
+- This confirms the factory invocation inside the separate `0x10001e410` function, not inside `startApp`. The `startApp` function still ends at `0x10001e410` and separately dispatches the game object's vtable byte offset `+0xf8` at `0x10001e3fc`.
+
+A new read-only analyzer, `Tools/disassemble_macho_functions.py`, was added to emit complete bounded `LC_FUNCTION_STARTS` windows for selected VAs, including raw instruction words and direct-BL targets. The one-shot report now invokes it for the previously observed factory/cleanup helpers, `mMainQueue` constructor/destructor helpers, `enqueueForMainThread:`, `getMainThreadQueue`, and the shutdown cleanup helper. Analyzer source commit: `fc048cde40228d24411307fe5e5146620ce10966`. One-shot orchestrator commit: `47141a4bc846818d219ab6bdbf8af0d6626352dc`.
+
+This expanded pass has not yet been run against the IPA. Its output is needed to classify helper functions and their callsites. It still cannot by itself prove the exact hidden C++ ABI, callable target identity, queue consumer thread, or safe hook contract. The earlier source-audit paragraph saying the factory invocation was unresolved is superseded by this section; the invocation is confirmed, while its concrete target and ABI remain unresolved.
+
+No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed. Build/test freeze remains active.
