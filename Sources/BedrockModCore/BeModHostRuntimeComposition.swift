@@ -11,6 +11,7 @@ public final class BeModHostRuntimeComposition {
     public let isolationStore: BeModRuntimeIsolationStore
     public let runtimeManager: BeModWasmModRuntimeManager
     public let wasmCoordinator: BeModInstallableWasmRuntimeCoordinator
+    public let gameAdapterRegistry: BeModGameAdapterRegistry
 
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
 
@@ -28,6 +29,7 @@ public final class BeModHostRuntimeComposition {
         isolationFileURL: URL? = nil,
         updateHealthFileURL: URL? = nil,
         bridge: (any BeModWasmRuntimeBridge)? = nil,
+        gameAdapterEvidenceVerifier: @escaping BeModGameAdapterRegistry.EvidenceVerifier = { _ in false },
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) throws {
         guard minecraftVersion.range(
@@ -75,6 +77,7 @@ public final class BeModHostRuntimeComposition {
         self.isolationStore = isolationStore
         self.runtimeManager = runtimeManager
         self.wasmCoordinator = wasmCoordinator
+        self.gameAdapterRegistry = BeModGameAdapterRegistry(evidenceVerifier: gameAdapterEvidenceVerifier)
         self.startupRecoveryGate = recoveryGate
     }
 
@@ -90,6 +93,14 @@ public final class BeModHostRuntimeComposition {
     /// selections while cancelling and releasing all current WASM instances.
     public func stopForHostSuspension() {
         wasmCoordinator.stopAll()
+        gameAdapterRegistry.deactivate()
+    }
+
+    /// Activates only an adapter registered against a complete exact-build
+    /// fingerprint and externally verified evidence bundle. The default
+    /// verifier denies every adapter until the host wires its reviewed evidence.
+    public func activateGameAdapter(for fingerprint: BeModGameBuildFingerprint) throws {
+        try gameAdapterRegistry.activate(for: fingerprint)
     }
 
     public func stop(modID: String) throws {
