@@ -26,9 +26,7 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
               fuelPerInvocation > 0,
               fuelPerInvocation <= 100_000_000,
               wallClockLimitMilliseconds <= 10_000,
-              wallClockLimitMilliseconds <= 10_000,
-              maximumHostCallPayloadBytes > 0,
-              maximumHostCallPayloadBytes <= 4 * 1024,
+              maximumHostCallPayloadBytes == 4 * 1024,
               maximumInstances > 0,
               maximumInstances <= 16 else {
             throw BeModWasmPolicyError.invalidLimits
