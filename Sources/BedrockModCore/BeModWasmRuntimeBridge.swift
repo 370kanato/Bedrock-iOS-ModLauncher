@@ -12,6 +12,7 @@ public enum BeModWasmRuntimeStatus: Int32, Sendable {
     case busy = 8
     case noLog = 9
     case bufferTooSmall = 10
+    case exportNotFound = 11
     case internalFailure = 255
 }
 
@@ -153,7 +154,7 @@ public final class BeModWasmRuntimeSession {
             return try! BeModRuntimeFailure(failureClass: .resourceLimit, stableCode: "runtime.resource.limit")
         case .exportOrTrap:
             return try! BeModRuntimeFailure(failureClass: .wasmTrap, stableCode: "wasm.callback.trap")
-        case .invalidModule, .importRejected:
+        case .invalidModule, .importRejected, .exportNotFound:
             return try! BeModRuntimeFailure(failureClass: .packageRejected, stableCode: "wasm.package.rejected")
         case .internalFailure:
             return try! BeModRuntimeFailure(failureClass: .hostIntegrityFailure, stableCode: "runtime.internal.failure")
