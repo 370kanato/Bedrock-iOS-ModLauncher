@@ -758,6 +758,16 @@ public struct ModMenuView: View {
 
     private var settingsContent: some View {
         List {
+            Section("Community MODs") {
+                Button {
+                    searchText = ""
+                    selectedSection = .store
+                } label: {
+                    Label("Open MOD Store", systemImage: "bag")
+                }
+                Text("Browse signed community listings, or import a .bemod downloaded from a creator's GitHub Releases page.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             Section("Runtime status") {
                 Toggle("Show BeMod HUD overlay", isOn: $showHUD)
                     .onChange(of: showHUD) { enabled in onSetHUDVisible?(enabled) }
