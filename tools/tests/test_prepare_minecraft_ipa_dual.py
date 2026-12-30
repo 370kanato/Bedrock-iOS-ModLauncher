@@ -14,6 +14,24 @@ import prepare_minecraft_ipa_dual as packager
 
 
 
+class MinecraftXALIdentityTests(unittest.TestCase):
+    def test_requires_exact_minecraft_xal_callback_scheme(self):
+        plist = {
+            "CFBundleURLTypes": [
+                {"CFBundleURLSchemes": ["minecraft", "ms-xal-000000004c17c01a"]}
+            ]
+        }
+        packager.validate_minecraft_xal_redirect(plist)
+
+    def test_rejects_missing_or_different_xal_client_scheme(self):
+        for scheme in ("ms-xal-000000004c17c01b", "msauth.com.mojang.minecraftpe"):
+            with self.subTest(scheme=scheme):
+                with self.assertRaisesRegex(packager.PrepareError, "exact-build XAL callback scheme"):
+                    packager.validate_minecraft_xal_redirect({
+                        "CFBundleURLTypes": [{"CFBundleURLSchemes": [scheme]}]
+                    })
+
+
 class CanonicalExecutableFingerprintTests(unittest.TestCase):
     @staticmethod
     def make_signed_executable(signature_size=32, mutate_code=False, mutate_load_command=False, linkedit_vm_size=0x4000, signature_byte=0xAA):
