@@ -194,6 +194,7 @@ public final class BeModDataPackageApplicationCoordinator {
         }
         guard !token.isEmpty, token.utf8.count <= 128,
               token.range(of: "^[A-Za-z0-9._:-]+$", options: .regularExpression) != nil else {
+            try? adapter.rollback(stagingToken: token)
             receipt.status = .failed
             receipt.failureCode = "adapter.token.invalid"
             try receiptStore.save(receipt)
