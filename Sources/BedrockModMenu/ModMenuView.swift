@@ -152,7 +152,7 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
-    private let onSelectionChange: ((String, Bool) throws -> Set<String>)?
+    private let onSelectionChange: (@Sendable (String, Bool) throws -> Set<String>)?
     private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
     private let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
     private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
@@ -1082,7 +1082,7 @@ public struct ModMenuView: View {
                 get: { enabledForNextLaunch.contains(entry.modID) },
                 set: { saveSelection($0, for: entry.modID) }
             ))
-            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID))
+            .disabled(onSelectionChange == nil || requiredDependencyIDs.contains(entry.modID) || isWorking)
             .font(.subheadline)
             if let detail = entry.detail, !detail.isEmpty {
                 Text(detail).font(.caption).foregroundColor(.secondary).lineLimit(3)
@@ -1394,13 +1394,23 @@ public struct ModMenuView: View {
     }
 
     private func saveSelection(_ enabled: Bool, for modID: String) {
-        guard let onSelectionChange else { return }
-        do {
-            requiredDependencyIDs = try onSelectionChange(modID, enabled)
-            if enabled { enabledForNextLaunch.insert(modID) }
-            else { enabledForNextLaunch.remove(modID) }
-            saveError = nil
-        } catch { saveError = String(describing: error) }
+        guard let onSelectionChange, !isWorking else { return }
+        isWorking = true
+        saveError = nil
+        Task {
+            do {
+                let dependencies = try await Task.detached(priority: .userInitiated) {
+                    try onSelectionChange(modID, enabled)
+                }.value
+                requiredDependencyIDs = dependencies
+                if enabled { enabledForNextLaunch.insert(modID) }
+                else { enabledForNextLaunch.remove(modID) }
+                saveError = nil
+            } catch {
+                saveError = String(describing: error)
+            }
+            isWorking = false
+        }
     }
 
     private var selectedColorScheme: ColorScheme? {
