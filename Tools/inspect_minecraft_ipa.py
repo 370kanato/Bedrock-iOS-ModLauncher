@@ -574,6 +574,103 @@ def parse_macho(data) -> dict:
         )
     objc_class_metadata = decode_objc_class_metadata(data, segments)
 
+    # Extract a bounded instruction window for getMinecraftGame and recognize
+    # only the specific ADRP/LDRSW/indexed-LDR/RET accessor pattern.
+    def code_va_to_file(address):
+        for seg in segments:
+            vm = int(seg["vm_address"], 16)
+            if vm <= address < vm + seg["file_size"]:
+                off = seg["file_offset"] + address - vm
+                if 0 <= off and off + 4 <= len(data):
+                    return off
+        return None
+
+    code_windows = []
+    for cls in objc_class_metadata.get("classes", []):
+        if cls.get("name") != "minecraftpeViewControllerBase":
+            continue
+        for method in cls.get("methods", []):
+            if method.get("selector") != "getMinecraftGame":
+                continue
+            impl = method.get("implementation_address")
+            try:
+                impl_va = int(impl, 16) if isinstance(impl, str) else int(impl)
+            except (TypeError, ValueError):
+                continue
+            impl_off = code_va_to_file(impl_va)
+            if impl_off is None:
+                code_windows.append({"selector": "getMinecraftGame", "implementation_address": impl,
+                                     "status": "implementation_not_in_file_backed_segment"})
+                continue
+            start = max(0, impl_off - 32)
+            start += (impl_off - start) % 4
+            end = min(len(data), impl_off + 128)
+            end -= (end - start) % 4
+            words = []
+            for off in range(start, end, 4):
+                word = struct.unpack_from("<I", data, off)[0]
+                pc = impl_va + (off - impl_off)
+                op = word & 0xFC000000
+                branch = None
+                if op in (0x14000000, 0x94000000):
+                    imm26 = word & 0x03FFFFFF
+                    if imm26 & (1 << 25):
+                        imm26 -= 1 << 26
+                    branch = {"kind": "BL" if op == 0x94000000 else "B",
+                              "target": hex(pc + (imm26 << 2))}
+                words.append({"address": hex(pc), "word": hex(word), "direct_branch": branch})
+
+            decoded_accessor = None
+            for i in range(len(words) - 3):
+                w0, w1, w2, w3 = (int(words[i + j]["word"], 16) for j in range(4))
+                pc = int(words[i]["address"], 16)
+                if (w0 & 0x9F000000) != 0x90000000:
+                    continue
+                rd = w0 & 31
+                imm21 = (((w0 >> 5) & 0x7FFFF) << 2) | ((w0 >> 29) & 3)
+                if imm21 & (1 << 20):
+                    imm21 -= 1 << 21
+                page_va = (pc & ~0xFFF) + (imm21 << 12)
+                if ((w1 & 0xFFC00000) != 0xB9800000
+                        or ((w1 >> 5) & 31) != rd or (w1 & 31) != rd):
+                    continue
+                slot_va = page_va + (((w1 >> 10) & 0xFFF) * 4)
+                slot_off = code_va_to_file(slot_va)
+                slot_value = (struct.unpack_from("<i", data, slot_off)[0]
+                              if slot_off is not None and slot_off + 4 <= len(data) else None)
+                indexed_load = (w2 & 0xFFE00C00) == 0xF8600800
+                if not (indexed_load and w3 == 0xD65F03C0):
+                    continue
+                rn, rm, rt = (w2 >> 5) & 31, (w2 >> 16) & 31, w2 & 31
+                containing_section = None
+                for seg in segments:
+                    for section in seg.get("sections", []):
+                        sec_va = int(section["address"], 16)
+                        if sec_va <= slot_va < sec_va + section["size"]:
+                            containing_section = {
+                                "name": section["name"],
+                                "section_offset": slot_va - sec_va,
+                                "file_offset": section["file_offset"] + slot_va - sec_va,
+                            }
+                            break
+                    if containing_section:
+                        break
+                decoded_accessor = {
+                    "pattern": "ADRP + LDRSW unsigned-immediate + indexed LDR X + RET",
+                    "ivar_offset_storage_va": hex(slot_va),
+                    "ivar_offset_storage_section": containing_section,
+                    "ivar_offset_storage_value_signed": slot_value,
+                    "field_load_registers": {"base": "x" + str(rn), "index": "x" + str(rm), "destination": "x" + str(rt)},
+                    "matches_self_plus_runtime_ivar_offset_getter": rn == 0 and rm == rd and rt == 0 and slot_value is not None,
+                    "interpretation_limit": "Instruction-pattern recognition and on-disk value only; runtime relocation, symbol identity and object lifetime are not proven."
+                }
+                break
+            code_windows.append({"selector": "getMinecraftGame", "implementation_address": hex(impl_va),
+                                 "file_offset": impl_off, "window_start": hex(impl_va + start - impl_off),
+                                 "window_end": hex(impl_va + end - impl_off), "instructions": words,
+                                 "decoded_accessor_pattern": decoded_accessor,
+                                 "interpretation_limit": "Bounded ARM64 subset only; not full disassembly or semantic proof."})
+
     symbols = set()
     if symtab:
         symoff, nsyms, stroff, strsize = symtab
@@ -647,6 +744,7 @@ def parse_macho(data) -> dict:
         "objc_metadata": objc_metadata,
         "objc_sections": objc_sections,
         "objc_class_metadata": objc_class_metadata,
+        "code_windows": code_windows,
         "dyld_chained_fixups": chained_fixups,
     }
 
