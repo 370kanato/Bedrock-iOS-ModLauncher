@@ -36,6 +36,8 @@ const MAX_HOST_CALLS_PER_INSTANCE: u32 = 128;
 const MAX_HOST_BYTES_PER_INSTANCE: usize = 64 * 1024;
 const MAX_LOG_ENTRY_BYTES: usize = 4 * 1024;
 const MAX_GAME_SNAPSHOT_BYTES: usize = 64 * 1024;
+const MAX_GAME_SNAPSHOT_READS_PER_INVOCATION: u32 = 16;
+const MAX_GAME_SNAPSHOT_BYTES_PER_INVOCATION: usize = 64 * 1024;
 const MAX_LOG_QUEUE_BYTES: usize = 16 * 1024;
 const MAX_LOG_QUEUE_ENTRIES: usize = 32;
 
@@ -58,6 +60,8 @@ struct HostState {
     log_bytes: usize,
     logs: VecDeque<Vec<u8>>,
     game_snapshot: Vec<u8>,
+    snapshot_reads_this_call: u32,
+    snapshot_bytes_this_call: usize,
 }
 
 struct RuntimeInstance {
@@ -260,6 +264,8 @@ fn create_inner(
         log_bytes: 0,
         logs: VecDeque::new(),
         game_snapshot: Vec::new(),
+        snapshot_reads_this_call: 0,
+        snapshot_bytes_this_call: 0,
     });
     store.limiter(|state| &mut state.limits);
     let mut linker = Linker::<HostState>::new(&engine);
@@ -313,12 +319,12 @@ fn create_inner(
         if snapshot.len() > capacity as usize {
             return -4;
         }
-        let (calls, bytes) = {
+        let (reads, bytes) = {
             let state = caller.data();
-            (state.host_calls, state.host_bytes)
+            (state.snapshot_reads_this_call, state.snapshot_bytes_this_call)
         };
-        if calls >= MAX_HOST_CALLS_PER_INSTANCE ||
-           bytes.checked_add(snapshot.len()).map_or(true, |next| next > MAX_HOST_BYTES_PER_INSTANCE) {
+        if reads >= MAX_GAME_SNAPSHOT_READS_PER_INVOCATION ||
+           bytes.checked_add(snapshot.len()).map_or(true, |next| next > MAX_GAME_SNAPSHOT_BYTES_PER_INVOCATION) {
             return -3;
         }
         let memory = match caller.get_export("memory").and_then(Extern::into_memory) {
@@ -329,8 +335,8 @@ fn create_inner(
             return -2;
         }
         let state = caller.data_mut();
-        state.host_calls += 1;
-        state.host_bytes += snapshot.len();
+        state.snapshot_reads_this_call += 1;
+        state.snapshot_bytes_this_call += snapshot.len();
         snapshot.len() as i32
     }).is_err() {
         return STATUS_INTERNAL;
@@ -426,6 +432,11 @@ pub extern "C" fn bemod_instance_call(
             Ok(function) => function,
             Err(_) => return STATUS_EXPORT_NOT_FOUND,
         };
+        {
+            let state = runtime.store.data_mut();
+            state.snapshot_reads_this_call = 0;
+            state.snapshot_bytes_this_call = 0;
+        }
         match function.call(&mut runtime.store, ()) {
             Ok(()) => STATUS_OK,
             Err(_) => {
