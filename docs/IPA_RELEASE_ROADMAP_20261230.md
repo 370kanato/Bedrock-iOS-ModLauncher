@@ -14,13 +14,13 @@ This is a dependency-ordered plan, not a promise that every desired gameplay fea
 
 ## Hard stop rule
 
-The user has explicitly frozen all builds and validation until every identified source-side blocker is resolved and source review is complete. Until the release gate in Phase 6 is met, do not run:
+The user has explicitly frozen all builds and validation until every identified source-side blocker is resolved and source review is complete. Until the **Phase 4 static-audit exit criteria** are met and documented, do not run:
 - Swift/C/C++/Rust compilation, `swift test`, `cargo build/test`, Xcode builds, or local build scripts;
 - GitHub Actions/CI;
 - XCFramework generation;
 - IPA assembly, patching, signing, installation, or on-device validation.
 
-Static source inspection, documentation, repository edits, and read-only analysis are allowed. Once Phase 6 is demonstrably complete, build/test/CI use is authorized without another approval request. Do not interpret this as permission to delete/overwrite the App Store Minecraft app or its data.
+Static source inspection, documentation, repository edits, and read-only analysis are allowed. Once Phase 4 is demonstrably complete, Phase 5 validation/build is authorized without another approval request. Phase 6 device release follows Phase 5. This authorization does not permit deleting/overwriting the App Store Minecraft app or its data.
 
 ## Phase 0 — Freeze scope and inventory
 
@@ -144,7 +144,7 @@ After the first stable IPA:
 
 ## Current next action
 
-Continue Phase 1, in this order: (a) pthread_create callsite + start-routine dataflow; (b) start routine to update/onTick; (c) frame-function implementation/callers; (d) game-pointer publication and shutdown lifetime. Use existing Mach-O analysis scripts and the known IPA fingerprint. Keep outputs narrow (function ranges, 20–40 instruction windows, caller/callee, register dataflow, confidence labels); avoid broad disassembly dumps.
+Continue source-only release-blocker removal in this order: (a) C — verify the integrated WASM XCFramework workflow, framework dependency/load graph, packager output checks, and signing assumptions; (b) B — close registry, dispatcher, Bootstrap, foreground/background, and callback-quiescence contracts; (c) D — trace every Mods/Settings action through package storage and runtime lifecycle; (d) A — continue the exact-build pthread/start-routine, Tick/Render, and game-pointer publication evidence using bounded analysis. Reconcile all workstreams into Phase 4. Keep outputs narrow (function ranges, 20–40 instruction windows, caller/callee, register dataflow, confidence labels); avoid broad disassembly dumps. Do not execute validation/build work until Phase 4 exits.
 
 ## Progress ledger
 
