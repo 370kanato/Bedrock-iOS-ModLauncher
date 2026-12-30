@@ -58,6 +58,7 @@ private final class ModMenuOverlayController: NSObject {
     private var didRegisterObservers = false
     private var didAttemptPackageRecovery = false
     private var isRecoveringPackageUpdates = false
+    private var isPreparingMenu = false
     private var packageRecoveryError: String?
     private var runtimeComposition: BeModHostRuntimeComposition?
     private let runtimeCompositionReference = RuntimeCompositionReference()
@@ -393,7 +394,8 @@ private final class ModMenuOverlayController: NSObject {
             packageRecoveryReady ? nil : "Package transaction recovery has not completed. Close and reopen the menu after recovery succeeds."
         )
         let presenter = topViewController(from: root)
-        guard presenter.presentedViewController == nil else { return }
+        guard presenter.presentedViewController == nil, !isPreparingMenu else { return }
+        isPreparingMenu = true
 
         // Bootstrap's C registry exposes borrowed pointers, so snapshot copying
         // stays on the main thread. Framework discovery and activation-file reads
@@ -401,7 +403,9 @@ private final class ModMenuOverlayController: NSObject {
         let runtimeSnapshot = BootstrapSnapshotBridge.readSnapshot()
         let frameworksDirectory = Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
         Task { @MainActor [weak self, weak presenter] in
-            guard let self, let presenter else { return }
+            guard let self else { return }
+            defer { self.isPreparingMenu = false }
+            guard let presenter else { return }
             let prepared = await Task.detached(priority: .utility) {
                 let catalog = EmbeddedModCatalog.load(frameworksDirectory: frameworksDirectory)
                 var activationController: ModMenuActivationController?
