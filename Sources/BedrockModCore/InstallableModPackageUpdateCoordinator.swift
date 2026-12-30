@@ -443,7 +443,7 @@ public enum InstallableModPackageUpdateCoordinator {
             var requestedByMOD: [String: Set<String>] = [:]
             for package in installed {
                 requestedByMOD[package.manifest.id, default: []]
-                    .formUnion(package.manifest.permissions.map(\\.id))
+                    .formUnion(package.manifest.permissions.map(\.id))
             }
             for (modID, grants) in try permissionStore.allGrantedPermissions() {
                 let retained = grants.intersection(requestedByMOD[modID] ?? [])
