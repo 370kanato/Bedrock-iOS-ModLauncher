@@ -982,3 +982,14 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Static review only. The updated analyzer has not yet been executed against the IPA; no syntax/test/build/CI/runtime validation is claimed. Next required evidence is a user-run refreshed one-shot report so the new analyzer's function-start match and boundaries can be inspected.
 - The chained-fixup slot `0x111996960` remains confirmed as an import binding to `_dispatch_async`, but no code reference or invocation is established. The previous false GOT candidate remains rejected.
 - No build, compile, test, CI, Cargo, XCFramework, IPA package/sign, install, or device validation was performed. Build/test freeze remains active.
+
+
+## Objective-C ivar metadata and getter coverage (2026-12-30)
+
+- The uploaded IPA report's Objective-C class metadata contains the `minecraftpeViewControllerBase` ivar-list pointer, but the inspector previously did not decode `ivar_list_t` entries. This prevented matching compiler-emitted ivar-offset globals used by `startApp` and `getMinecraftGame` to their declared field names.
+- Updated `Tools/inspect_minecraft_ipa.py` to decode bounded standard `ivar_t` records independently of method-list availability. It reports each ivar's name, type encoding, 32-bit offset value, offset-storage address, size and alignment, with bounds checks and explicit unresolved status.
+- Updated `Tools/disassemble_minecraft_lifecycle.py` default selector list to include `getMinecraftGame`.
+- Updated `Tools/run_ipa_one_shot_report.py` to expose `--selectors`, include `getMinecraftGame` by default, and replace the obsolete claim that method boundaries remain ObjC-order heuristics with the new `LC_FUNCTION_STARTS` limitation wording.
+- Commits: `5492d65d888e5828e9687e03d8cd561bea3132d2` (getter selector), `a195c1b40dfeb068cad27cbb40c433dbbc5c7688` (runner selector/limitations), `9c93dff55ff7f4d1841e631541d1941096458fed` (ivar metadata).
+- These changes are source-only and have not yet been executed against the IPA. The next user-run refreshed one-shot report should expose ivar names/offsets and exact function-start metadata. Do not infer any field identity from the old global-offset loads until the new report resolves matching offsets.
+- No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed. Build/test freeze remains active.
