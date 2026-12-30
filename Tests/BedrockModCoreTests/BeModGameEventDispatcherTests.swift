@@ -151,7 +151,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
     func testEventOnlyMODSkipsSnapshotEncodingAndMemorySampling() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModEventOnly-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModEventOnly-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let fingerprint = BeModGameBuildFingerprint(
