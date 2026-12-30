@@ -560,3 +560,15 @@ Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unva
 - [ ] Rerun the corrected inspector on the same IPA and verify readable selectors and resolved pointer targets.
 - [ ] Cross-check selector names and method signatures before considering any API evidence.
 - [ ] Keep all build/test/CI/package/sign/install/device actions frozen until all project blockers are resolved.
+
+
+## Objective-C selector indirection correction — user validation (2026-12-30)
+
+- [x] Run corrected inspector commit `28676a419731ebd09aa8440e560fb5a491568b6f` against the exact Minecraft 1.26.71 IPA.
+- [x] Confirm readable selectors and decoded method lists for `DocumentManager_iOS`, `GameControllerHandler_apple`, and `minecraftpeViewController`; supplied parser error list is empty.
+- [x] Confirm sample selector targets inside `__DATA,__objc_selrefs` are dereferenced to readable selector strings.
+- [ ] Generate a compact summary for all 174 class records, including method-list status/count and relevant selector/type-encoding pairs; classify app/Bedrock classes separately from UIKit and embedded SDK classes.
+- [ ] Inspect protocol and ivar metadata only after validating their pointer encodings and class ownership; retain unresolved entries explicitly.
+- [ ] Establish exact callable game API contracts, ABI, thread affinity, lifetime, and reversible behavior before any Game Adapter integration.
+
+This closes the selector-string decoding checkpoint for the three sampled classes only. It does not establish a gameplay API or satisfy the conditional build authorization. Build/test/CI/Cargo/XCFramework/IPA package/sign/install/device actions remain frozen.
