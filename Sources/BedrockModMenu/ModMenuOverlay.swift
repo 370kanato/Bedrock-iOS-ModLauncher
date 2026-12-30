@@ -530,10 +530,6 @@ private final class ModMenuOverlayController: NSObject {
             }
             onRevokePermission = { modID, permissionID in
                 try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-                    if let currentComposition = runtimeCompositionReference.get(),
-                       currentComposition.activeMODIDs.contains(modID) {
-                        try currentComposition.stop(modID: modID)
-                    }
                     let stateRoot = packageRootURL.deletingLastPathComponent()
                         .appendingPathComponent("State", isDirectory: true)
                     let activationStore = InstallableModPackageActivationStore(
@@ -541,6 +537,9 @@ private final class ModMenuOverlayController: NSObject {
                     )
                     let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                     let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
+                    // Persist revocation and disable next-launch selection first.
+                    // Even if a guest stop hook fails, subsequent host API calls
+                    // must already observe the revoked grant.
                     try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
                         permissionID,
                         from: modID,
@@ -548,6 +547,10 @@ private final class ModMenuOverlayController: NSObject {
                         activationStore: activationStore,
                         permissionStore: permissionStore
                     )
+                    if let currentComposition = runtimeCompositionReference.get(),
+                       currentComposition.activeMODIDs.contains(modID) {
+                        try currentComposition.stop(modID: modID)
+                    }
                 }
             }
             onRemovePackage = { package in
