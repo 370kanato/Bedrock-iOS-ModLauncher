@@ -261,7 +261,6 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
     """Resolve bounded Objective-C class metadata through validated Mach-O mappings."""
     if pointer_format != 2:
         return {"status": "unsupported_pointer_format", "classes": []}
-    image_base = min(int(seg["vm_address"], 16) for seg in segments if seg["name"] == "__TEXT")
 
     def va_to_file(address):
         for seg in segments:
@@ -278,7 +277,7 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
         word = struct.unpack_from("<Q", data, off)[0]
         if (word >> 63) & 1:
             return {"kind": "bind", "ordinal": word & 0xFFFFFF, "address": None}
-        target = image_base + (word & ((1 << 36) - 1)) + (((word >> 36) & 0xFF) << 56)
+        target = (word & ((1 << 36) - 1)) + (((word >> 36) & 0xFF) << 56)
         return {"kind": "rebase", "address": target}
 
     def string_at(address):
