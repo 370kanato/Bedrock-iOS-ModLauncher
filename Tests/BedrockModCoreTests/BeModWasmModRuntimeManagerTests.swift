@@ -450,4 +450,68 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertEqual(bridge.destroyedHandles, [1])
         XCTAssertEqual(try store.record(for: identity)?.observedState, .quarantined)
     }
+
+    func testPermissionRevocationWaitsForInFlightGuestEventBeforeDestroyingSession() throws {
+        let (isolation, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.revoke-event-race", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 3
+        )
+        try isolation.setDesiredEnabled(true, for: identity)
+        let permissionURL = root.appendingPathComponent("permissions.json")
+        let permissions = ModPermissionStore(fileURL: permissionURL)
+        try permissions.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: isolation, permissionStore: permissions,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        let snapshotAPI = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        _ = try manager.start(
+            module: Data([0, 97, 115, 109]), identity: identity,
+            apiRequirements: [snapshotAPI]
+        )
+        let packageStore = InstallableModPackageStore(
+            rootURL: root.appendingPathComponent("Packages", isDirectory: true)
+        )
+        let activationStore = InstallableModPackageActivationStore(
+            fileURL: root.appendingPathComponent("activation.json")
+        )
+        _ = try activationStore.replaceEnabledPackages([
+            InstallableModPackageReference(modID: identity.id, version: identity.packageVersion)
+        ])
+        let coordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore, activationStore: activationStore,
+            isolationStore: isolation, runtimeManager: manager,
+            permissionStore: permissions, minecraftVersion: "1.26.71"
+        )
+
+        bridge.blockNextCall = true
+        let eventFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? manager.invoke(modID: identity.id, exportName: "on_tick")
+            eventFinished.signal()
+        }
+        XCTAssertEqual(bridge.callEntered.wait(timeout: .now() + 2), .success)
+
+        let revokeFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? coordinator.revokePermission(ModPermissionID.gameSnapshotRead, from: identity.id)
+            revokeFinished.signal()
+        }
+        XCTAssertEqual(
+            revokeFinished.wait(timeout: .now() + .milliseconds(100)),
+            .timedOut,
+            "Revocation must wait for the in-flight guest event before reporting completion."
+        )
+        bridge.releaseCall.signal()
+        XCTAssertEqual(eventFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(revokeFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertTrue(bridge.destroyedHandles.contains(1))
+        XCTAssertThrowsError(try permissions.authorize([ModPermissionID.gameSnapshotRead], for: identity.id))
+        XCTAssertFalse(try activationStore.isEnabled(modID: identity.id, version: identity.packageVersion))
+    }
+
 }
