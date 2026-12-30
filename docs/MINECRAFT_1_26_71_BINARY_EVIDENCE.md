@@ -64,3 +64,16 @@ The user supplied `minecraft-factory-window.json` and a 13-page follow-up analys
 - Keep `getMinecraftGame` as a borrowed-pointer candidate only. The initial adapter experiment remains limited to exact-build fingerprint plus NULL/non-NULL observation at a proven lifecycle point; no persistent pointer, vtable invocation, hook, or guest pointer exposure.
 
 No build, compiler, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation was performed.
+
+
+## Shutdown and queue lifecycle cross-check (2026-12-30; user-supplied static report)
+
+The earlier 15-page static analysis report adds these details for the same exact IPA. Provenance remains user-supplied analysis; original executable bytes have not been independently re-read in this chat.
+
+- `getMinecraftGame` has Objective-C type encoding `^v16@0:8` and implementation body at `0x10001d5dc`; it loads the ivar offset `0x10), returns the pointer stored at `self+0x10), and does not transfer `unique_ptr` ownership. It is a borrowed pointer only.
+- `shutdownApp` selector IMP is reported at `0x10001e2c0`, with the normal body beginning at `0x10001e2c8`. The report's instruction analysis says it first saves the `_platform` and `_minecraftGame` pointer values, clears the instance fields at `+0x18` and `+0x10`, then destroys the saved game object and platform, tears down `mCreateGame`, and releases associated shared/queue temporaries. This supports invalidating any BeMod snapshot before teardown begins; never wait for a post-destruction NULL read to invalidate a cached pointer.
+- `.cxx_destruct` IMP is reported at `0x10001e780); it destroys callback/queue state and then platform/game ownership. Treat it as object destruction, not a safe callback for using the game object.
+- `enqueueForMainThread:` is reported at `0x10001e628`, with `getMainThreadQueue` at `0x10001e668). The selector and queue-related field support a scheduling-candidate hypothesis only. The actual consumer thread, execution ordering relative to game tick/render, reentrancy, and object-lifetime guarantees remain unproven. Do not call it a verified game-thread scheduler.
+- `drawFrame` is not a first hook candidate: its body includes global-state checks and virtual calls, and rendering context/thread/reentrancy safety are not established.
+
+Implementation implication: the earliest viable diagnostic adapter remains exact-build fingerprinting plus a bounded read-only observation after `startApp` and before shutdown, with immediate invalidation at `shutdownApp` entry. Do not invoke the `+0xf8` virtual slot or use the main-thread queue as a game-thread contract until its target/consumer semantics are independently established.
