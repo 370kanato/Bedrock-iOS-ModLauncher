@@ -66,11 +66,11 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let first = try BeModRuntimeIdentity(
             id: "org.example.first", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "d", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "d", count: 64), runtimeABI: 3
         )
         let second = try BeModRuntimeIdentity(
             id: "org.example.second", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "e", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "e", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: first)
         try store.setDesiredEnabled(true, for: second)
@@ -105,7 +105,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         let identity = try BeModRuntimeIdentity(
             id: "org.example.manager", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
@@ -125,7 +125,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let identity = try BeModRuntimeIdentity(
             id: "org.example.optional", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "f", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "f", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
@@ -147,7 +147,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let identity = try BeModRuntimeIdentity(
             id: "org.example.manager", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "b", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
