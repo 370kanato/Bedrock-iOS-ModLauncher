@@ -276,7 +276,10 @@ public final class ModMenuActivationController: @unchecked Sendable {
         }
         if manager.fileExists(atPath: directory.path) {
             let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
-            guard values.isDirectory == true, values.isSymbolicLink != true else {
+            let attributes = try manager.attributesOfItem(atPath: directory.path)
+            guard values.isDirectory == true, values.isSymbolicLink != true,
+                  let permissions = attributes[.posixPermissions] as? NSNumber,
+                  permissions.uint16Value & 0o077 == 0 else {
                 throw ModMenuActivationError.unsafeActivationOrderFile
             }
             return true
