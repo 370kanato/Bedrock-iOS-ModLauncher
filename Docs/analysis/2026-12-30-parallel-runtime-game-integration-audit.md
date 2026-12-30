@@ -194,3 +194,50 @@ To avoid repeating a full IPA report and sending huge instruction dumps, added a
 - Output intentionally labels x2 provenance as a candidate and states limitations: direct BL only, no wrappers/tail branches, no proof of runtime thread or hook safety.
 
 This replaces a large manual search loop with one targeted command. The analyzer was reviewed statically only; no script, test, build, CI, Cargo, XCFramework, IPA, signing, install, or device validation was executed.
+
+
+## 12. Continued source-only audit — lifecycle and release hardening (2026-12-31)
+
+### Lifecycle changes
+
+- The ModMenu now begins WASM suspension on `UIApplication.willResignActiveNotification`, rather than waiting until `didEnterBackgroundNotification`. This starts guest teardown earlier in the app transition. This remains a source-only change; iOS scheduling and completion behavior are not device-verified.
+- The adapter registry's transition gate now uses nonblocking `NSRecursiveLock.try()` acquisition. Cross-thread lifecycle reentry during adapter-owned `activate/deactivate` can no longer wait indefinitely on a transition lock held by the adapter call it is waiting for.
+- `deactivate()` now reports whether it completed. Host suspension retries adapter teardown asynchronously when another transition is in progress, and only queues WASM stop after adapter teardown succeeds. The dispatcher invalidates its event generation immediately before this retry path, so late callback deliveries are rejected.
+- Added a cross-thread activation-reentry regression test. Tests are authored only; none were executed.
+
+### Packager archive and Mach-O hardening
+
+- Added a 50,000-entry limit for each source IPA/framework ZIP.
+- Source IPA, Bootstrap/ModMenu framework ZIPs, and native MOD framework ZIPs now reject exact duplicates, case-insensitive path collisions, special file types, and file/directory prefix conflicts. Framework destination checks also reject case-folded collisions and parent-file blockers.
+- The packager now parses `LC_ID_DYLIB` and requires the expected `@rpath/<Framework>/<Executable>` install name for Bootstrap, ModMenu, and each native MOD framework. ModMenu still must link to the exact Bootstrap install name and include `@loader_path/..`.
+- Native MOD framework validation now uses the same archive path checks and rejects encrypted Mach-O images before embedding.
+- Added Python regression cases for ZIP entry limits, path collisions, special file types, file-as-parent paths, and Mach-O install-name parsing. These tests have not been run.
+
+### Static cross-checks completed
+
+- The Bootstrap Xcode target statically declares `LD_DYLIB_INSTALL_NAME = @rpath/$(PRODUCT_NAME).framework/$(EXECUTABLE_NAME)`, arm64-capable iOS framework output, and iOS 15 minimum deployment target.
+- The framework workflow statically sets the ModMenu install name, `@loader_path/..` run path, and links the device-arm64 WASM static library into the IPA-embeddable ModMenu binary. The workflow builds the Rust XCFramework before the Swift package/manual framework composition.
+- Mods/Settings source paths were traced: package import previews permissions and requires explicit consent; package enablement is persisted for next launch; disabling an active package stops it; permission revocation persists the revoked grant and disablement before guest teardown; package removal/update use the shared transaction coordinator; data packages are stored but explicitly not applied to Minecraft. Settings reports runtime status and keeps Minecraft Game API unavailable without a verified adapter.
+- The source packager preserves the source IPA, writes to a same-filesystem temporary archive, verifies the output ZIP and embedded framework presence/linkage, then publishes with a no-overwrite hard link. It prints that signing is required; it does not sign or install.
+
+### Remaining blockers and validation state
+
+- The exact-build pthread start routine, Tick/Render implementation/callers, game-pointer publication, and engine callback thread/lifetime are still unproven. No adapter is registered; game APIs remain fail-closed.
+- The new cross-thread registry behavior and asynchronous host-suspension retry have not been executed. The app lifecycle and real adapter callback-drain behavior still require later runtime/device validation.
+- Framework load-command and packaging checks are stronger, but the actual XCFramework, final dynamic loader behavior, code signatures, Team ID, SideStore install, and world-preservation workflow remain unverified.
+- No tests, syntax checks, build, CI, Cargo, XCFramework generation, IPA packaging/signing, install, or device validation were run. Phase 4 remains open; no final Minecraft IPA exists.
+
+Engineering commits on `feature/bemod-foundation-integration-20261230`:
+- Early app-suspension notification: `714bb97b89446f17284e4194a8830fce49a1b3a4`
+- Nonblocking adapter transition gate: `05261ee9be8f4f26ba780278e4c22f78c6154afe`
+- Cross-thread lifecycle regression test: `1ae9aef74125cee4f8aad3420fb4064dda0d5f7f`
+- Test error-capture correction: `6e6ad92c33d6c34a4825b2992592ff88d1d0eb01`
+- Explicit deactivation completion result: `f8cb64925b30abe1bd21e19b33e3964957dc6979`
+- Retry host teardown after concurrent transitions: `dba966d081fdad6cd42fa15955f74f0a6553ec5e`
+- ZIP path/entry hardening: `1d69b2703dbeb5aeb1c365ae99f587f47d1fb962`
+- ZIP regression tests: `94bdc5ede75a7a27ff008c40296dfd7d2bfc99b7`
+- unittest.mock import: `2f1a8511ba4b1db313a69033ce0ed6c3a0f40d96`
+- Framework Mach-O install-name validation: `4c78efc55db1055eac6436e9a1c995f538cb94ed`
+- Mach-O NUL-terminator correction: `429c01e17f781c43e080e4479cb625be222f6d9d`
+- Mach-O parser tests: `cd0a63718355b2b9c956c87fa8c2f9529e82d167`
+- Test fixture correction: `fb9cdd39aafcd75bd9b5382ad307a026fc69c9d3`
