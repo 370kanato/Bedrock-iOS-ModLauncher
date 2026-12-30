@@ -9,6 +9,7 @@ public struct BeModGameBuildFingerprint: Codable, Hashable, Sendable {
     public let minimumOSVersion: String?
     public let architectures: [String]
     public let arm64BuildUUIDs: [String?]
+    /// Signature-independent canonical SHA-256 of the exact patched executable (BeMod fingerprint v1).
     public let executableSHA256: String
 
     public init(
