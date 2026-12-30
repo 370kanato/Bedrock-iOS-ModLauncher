@@ -835,3 +835,11 @@ Static review of the active feature branch confirms the following additional bui
 - **SDK/CLI and validation remain partial.** The CLI's package inspection/build surfaces and templates are not equivalent to a frozen public SDK or executed Mock Host. Source regression tests exist but remain unexecuted. No compiler, tests, workflow, CI, build, Cargo, XCFramework, IPA, signing, install, or device validation was run.
 
 Next parallel static tasks: (1) map the exact WASM policy fields to a deliberately narrow C ABI and mark unsupported fields unavailable rather than implying enforcement; (2) trace all call sites for runtime manager and health-gate construction; (3) inspect updater trust-store provisioning and update journal recovery integration; (4) finish SDK/CLI contract inventory; (5) continue bounded Minecraft lifecycle/caller analysis. Build/test freeze remains active.
+
+
+## WASM normal-disable lifecycle correction (2026-12-30; source + regression tests)
+
+- Static call-path review found that `setDesiredEnabled(false)` moves a running identity to `stopping`, but the generic callback gate required `desiredEnabled && observedState == running`. As a result, the session's `bemod_on_stop` callback was rejected after the normal disable request, and `stop()` silently proceeded to destroy the instance. The ready-but-never-started case also retained an inconsistent `ready` observed state after being disabled.
+- Corrected the isolation gate so only the exact `bemod_on_stop` callback is admitted during a non-quarantined `stopping` transition. All ordinary callbacks remain blocked after disable. Disabling a merely `ready` identity now moves it to `discovered`.
+- Added regression-test source for (a) rejecting ordinary callbacks while stopping but allowing the stop hook, (b) returning the record to discovered after stop, (c) disabling a ready MOD, and (d) the full WASM session start → disable request → stop-hook → destroy sequence.
+- These changes are source-only. Tests have **not** been executed, and no compiler, build, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
