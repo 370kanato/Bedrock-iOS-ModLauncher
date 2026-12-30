@@ -250,6 +250,15 @@ def patch_main_executable(data):
     return bytes(b), True
 
 
+def validate_minimum_os_version(plist, kind):
+    value = plist.get("MinimumOSVersion")
+    if not isinstance(value, str) or re.fullmatch(r"\\d+(?:\\.\\d+)*", value) is None:
+        raise PrepareError(f"invalid {kind} MinimumOSVersion")
+    minimum = tuple(int(component) for component in value.split("."))
+    if minimum > (27, 2, 1):
+        raise PrepareError(f"{kind} minimum OS is newer than target device")
+
+
 def extract_framework(zip_path, temp_root, expected, kind):
     bundle_name, executable_name, bundle_id = expected
     target = Path(temp_root) / bundle_name
@@ -288,12 +297,7 @@ def extract_framework(zip_path, temp_root, expected, kind):
         raise PrepareError(f"unexpected {kind} bundle identifier")
     if plist.get("CFBundleExecutable") != executable_name:
         raise PrepareError(f"unexpected {kind} executable name")
-    try:
-        minimum = tuple(int(x) for x in str(plist.get("MinimumOSVersion", "99")).split("."))
-    except ValueError:
-        raise PrepareError(f"invalid {kind} MinimumOSVersion")
-    if minimum > (27, 2, 1):
-        raise PrepareError(f"{kind} minimum OS is newer than target device")
+    validate_minimum_os_version(plist, kind)
     binary_info = macho_info(binary_path.read_bytes())
     if binary_info["filetype"] != 6:
         raise PrepareError(f"{kind} executable is not MH_DYLIB")
@@ -345,6 +349,7 @@ def validate_mod_framework(zip_path, temp_root):
         raise PrepareError(f"{root_name} has invalid CFBundleExecutable")
     if not isinstance(bundle_id, str) or not bundle_id:
         raise PrepareError(f"{root_name} has invalid CFBundleIdentifier")
+    validate_minimum_os_version(plist, root_name)
     binary_path = target / executable
     if not binary_path.is_file():
         raise PrepareError(f"{root_name} executable missing")
