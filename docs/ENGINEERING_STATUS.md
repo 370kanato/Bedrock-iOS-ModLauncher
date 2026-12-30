@@ -30,9 +30,16 @@ The app rescans on initial menu load, manual refresh, and app activation. It is 
 
 ## 4. External runtime and sandbox
 
-**Engine not implemented; policy foundation source added.** The branch now defines bounded execution-policy values and a fail-closed host-import allowlist with per-call manifest/capability/permission/grant checks. Source test cases were added but not run. No WASM engine is selected or integrated; no module parser/instantiator, fuel/interrupt enforcement, memory/stack enforcement, WASI denial, or dispatch bridge exists. WASM payloads remain inert and cannot execute. The policy object alone does not constitute a sandbox.
+**Wasmi source runtime exists; native integration is incomplete and unvalidated.** The branch now contains a Wasmi 2.0.6 interpreter crate, ABI v2 C boundary, bounded module/memory/fuel/stack/instance/call policies, no-WASI configuration, and a negotiated `bemod.log` import. A source audit found and corrected an unreachable logging-import admission guard in commit `d9ee284b526e57d3aeb1857f7341e682f6242268`. This correction is source-only and has not been compiled or tested.
 
-The selected engine must still satisfy iOS arm64 interpreter/no-JIT requirements, license/provenance review, enforceable memory/fuel/time budgets, interruption, threading, and failure isolation. No arbitrary downloaded native Mach-O/Framework execution is supported.
+The current Rust dispatcher still implements **logging only**. Permission-bearing Host API dispatch, guest buffer read/write protocol, game-state/render/input APIs, and actual Game Adapter calls are not implemented. The Swift bridge and manager are source seams; the XCFramework has not been generated, linked, or called by the app. No downloaded MOD execution is enabled.
+
+## 4a. Runtime build and license gates
+
+- `Cargo.lock` is not present yet. The exact Wasmi crate version is pinned in Cargo.toml, but this is not a complete transitive dependency lock.
+- The full transitive license inventory has not been generated or reviewed. Do not infer it from Wasmi's dual MIT/Apache-2.0 license alone.
+- Rust iOS device/simulator targets, XCFramework generation, Swift C-module linking, and ABI smoke tests remain unperformed.
+- The build script deliberately refuses to package without Cargo.lock.
 
 ## 5. Minecraft API and SDK
 
@@ -45,6 +52,10 @@ The selected engine must still satisfy iOS arm64 interpreter/no-JIT requirements
 ## 7. Updates and compatibility
 
 **Partial source implementation.** The repository contains signed release-manifest verification, bounded HTTPS artifact download with SHA-256 verification, compatibility models, package update journaling, install/activate coordination, and recovery/rollback components. The complete trusted feed client, trusted-key lifecycle provisioning/rotation, update UI, startup health checks, Minecraft build fingerprint adapter, and end-to-end update/device validation are not complete. Host IPA/native Framework updates still require a newly signed IPA.
+
+## 7a. Target IPA evidence workflow
+
+A read-only Python inspector was added at `Tools/inspect_minecraft_ipa.py`, with a-Shell instructions in `docs/A_SHELL_IPA_INSPECTION.md`. It streams the IPA archive hash and reports the executable/arm64 hashes, Mach-O UUID, __TEXT hash, load commands, and exported names without requiring the IPA upload. The inspector has not yet been run on the exact target IPA. Static exports do not establish safe hook contracts.
 
 ## 8. Developer experience, distribution, and optimization
 
