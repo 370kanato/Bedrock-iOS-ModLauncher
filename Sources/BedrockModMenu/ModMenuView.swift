@@ -718,8 +718,10 @@ public struct ModMenuView: View {
                 downloadingStoreMODID = nil
                 guard prompt.modID == entry.modID, prompt.version == entry.version,
                       entry.minecraftVersions.allSatisfy(prompt.minecraftVersions.contains) else {
-                    try? FileManager.default.removeItem(at: archiveURL)
                     downloadedArchiveURLs.remove(archiveURL)
+                    Task.detached(priority: .utility) {
+                        try? FileManager.default.removeItem(at: archiveURL)
+                    }
                     throw NSError(domain: "BeModCommunityStore", code: 2,
                         userInfo: [NSLocalizedDescriptionKey: "The downloaded package identity or Minecraft compatibility does not match the signed catalogue entry."])
                 }
