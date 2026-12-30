@@ -785,3 +785,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - This strongly identifies the app-side ownership/factory relationship around the opaque `IMinecraftGame` interface and makes it the primary Game Adapter research lead. It does **not** prove that direct ivar access is ABI-safe, that the object is initialized at a particular callback, that it can be retained across lifecycle transitions, or that any IMinecraftGame method is safe/callable. The reported offsets are Objective-C runtime ivar offsets for this exact binary, not a stable cross-version ABI.
 - Next read-only work: inspect the exact implementation of `getMinecraftGame` at the already decoded implementation VA and enumerate code references/callers to that implementation and the selector. Resolve VA-to-file mapping from Mach-O segment metadata; do not guess offsets. Determine nullability/lifecycle/thread behavior from surrounding call paths before designing any adapter.
 - No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
+
+
+## Bounded ARM64 implementation-window extraction (2026-12-30)
+
+- Extended the read-only IPA inspector to locate the Objective-C implementation address for `minecraftpeViewControllerBase.getMinecraftGame` and emit a bounded instruction window (32 bytes before, up to 128 bytes from the implementation), with raw ARM64 words and decoded direct B/BL destinations.
+- VM-to-file mapping is derived from parsed file-backed Mach-O segment ranges. If the implementation cannot be mapped, the report records an explicit unresolved status.
+- Source commits: `7ed34a37032463ba0a2aa05bcb052a8d03c343c2`, completed JSON output wiring `8a1af304ec2907bc42eb9372956de5ae07aacb69`.
+- This is not a full disassembler: it does not decode register dataflow, indirect branches, Objective-C dispatch, function boundaries, or callers. The new report has not yet been run against the target IPA.
+- Next: user reruns the inspector and shares the compact `code_windows` output. Use it to determine whether `getMinecraftGame` is a simple ownership-pointer accessor or contains additional lifecycle logic, then inspect relevant callers before defining a Game Adapter contract.
+- No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
