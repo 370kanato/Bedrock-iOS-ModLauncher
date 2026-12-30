@@ -307,3 +307,10 @@ Phase 4 cannot exit while this P0 identity conflict is unresolved. No signing, i
 - `BeModHostGameFingerprintProvider` currently hashes the complete running executable. `BeModHostRuntimeComposition` records that runtime fingerprint; it does not currently prove equivalence to the pristine source binary. The adapter registry's default evidence verifier remains deny-all and no game adapter is registered, so Tick/Render/game APIs remain unavailable.
 - Before enabling any game adapter, define and test a signature-independent identity that binds the original Minecraft build to the exact BeMod patch transformation (e.g. original source hash + UUID/version + normalized executable/load-command identity). Do not weaken the exact-build gate or accept version-only matching.
 - This does not block WASM-only package execution, but it is a Phase 1/2 blocker for game APIs and must be included in final release documentation.
+
+
+### Install-risk warning added to packaging surfaces
+
+- The generated packaging-input README now warns that the current output retains `com.mojang.minecraftpe`, must not be signed/installed while original-app preservation is required, and lacks a verified separate-ID/authentication/data-migration path.
+- The packager's final output now prints `SOURCE_IPA=UNCHANGED`, the preserved bundle ID, and an explicit `INSTALL_WARNING` that the output cannot coexist with the original and may replace/update it.
+- Commits: workflow README `280b5a5bc2fc22c6839693600c9bbe3fb676caed`; packager warning `9e5691b7d458da9ce1a3223dc70c1971dc700a82`.
