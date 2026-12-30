@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Read-only, low-storage IPA evidence extractor for a-Shell / Python 3.
 
-It streams the IPA member to memory (not to disk), selects the arm64 Mach-O
-slice, and reports hashes, UUID, load commands, and exported symbol names.
-It does not infer private function semantics, layouts, or safe hook contracts.
+It streams the IPA member to a temporary file, memory-maps it, selects the arm64
+Mach-O slice, and reports hashes, UUID, load commands, dylib dependencies, rpaths,
+build-version metadata, segments/sections, and exported symbol names. It does not
+infer private function semantics, layouts, or safe hook contracts.
 """
 from __future__ import annotations
 
