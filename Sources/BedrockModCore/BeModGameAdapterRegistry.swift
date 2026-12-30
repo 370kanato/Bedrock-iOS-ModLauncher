@@ -126,9 +126,15 @@ public protocol BeModGameAdapter: AnyObject, Sendable {
 public final class BeModGameAdapterRegistry: @unchecked Sendable {
     public typealias EvidenceVerifier = @Sendable (BeModGameAdapterEvidence) -> Bool
     private let verifier: EvidenceVerifier
-    private let lock = NSRecursiveLock()
+    // State locks are never held while invoking adapter-owned code. The
+    // transition lock serializes lifecycle changes; the condition tracks
+    // in-flight adapter leases so teardown cannot invalidate borrowed state.
+    private let condition = NSCondition()
+    private let transitionLock = NSRecursiveLock()
     private var adapters: [BeModGameBuildFingerprint: any BeModGameAdapter] = [:]
     private var activeFingerprint: BeModGameBuildFingerprint?
+    private var inFlightAdapterOperations = 0
+    private var isTransitioning = false
 
     public init(evidenceVerifier: @escaping EvidenceVerifier) { self.verifier = evidenceVerifier }
 
@@ -137,44 +143,85 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         guard adapter.evidence.fingerprint == candidate, candidate.isComplete else { throw BeModGameAdapterRegistryError.fingerprintMismatch }
         guard verifier(adapter.evidence) else { throw BeModGameAdapterRegistryError.evidenceNotVerified }
         guard adapter.contract.isSafeForMODCallbacks else { throw BeModGameAdapterRegistryError.unsafeCallbackContract }
-        lock.lock()
-        defer { lock.unlock() }
+        transitionLock.lock()
+        defer { transitionLock.unlock() }
+        condition.lock()
+        defer { condition.unlock() }
         guard adapters[candidate] == nil else { throw BeModGameAdapterRegistryError.duplicateAdapter }
         adapters[candidate] = adapter
     }
 
     public func activate(for candidate: BeModGameBuildFingerprint) throws {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let adapter = adapters[candidate] else { throw BeModGameAdapterRegistryError.adapterUnavailable }
-        if activeFingerprint == candidate { return }
+        transitionLock.lock()
+        defer { transitionLock.unlock() }
+
+        condition.lock()
+        guard let adapter = adapters[candidate] else {
+            condition.unlock()
+            throw BeModGameAdapterRegistryError.adapterUnavailable
+        }
+        if activeFingerprint == candidate {
+            condition.unlock()
+            return
+        }
         let previousFingerprint = activeFingerprint
         let previousAdapter = previousFingerprint.flatMap { adapters[$0] }
-        previousAdapter?.deactivate()
         activeFingerprint = nil
+        isTransitioning = true
+        while inFlightAdapterOperations > 0 {
+            condition.wait()
+        }
+        condition.unlock()
+
+        // Never call adapter-owned code while holding the registry state lock.
+        previousAdapter?.deactivate()
         do {
             try adapter.activate()
+            condition.lock()
             activeFingerprint = candidate
+            isTransitioning = false
+            condition.broadcast()
+            condition.unlock()
         } catch {
-            // Keep registry state truthful if candidate activation fails.
+            var restoredFingerprint: BeModGameBuildFingerprint?
             if let previousAdapter, let previousFingerprint {
                 do {
                     try previousAdapter.activate()
-                    activeFingerprint = previousFingerprint
+                    restoredFingerprint = previousFingerprint
                 } catch {
-                    activeFingerprint = nil
+                    restoredFingerprint = nil
                 }
             }
+            condition.lock()
+            activeFingerprint = restoredFingerprint
+            isTransitioning = false
+            condition.broadcast()
+            condition.unlock()
             throw error
         }
     }
 
     public func deactivate() {
-        lock.lock()
+        transitionLock.lock()
+        defer { transitionLock.unlock() }
+
+        condition.lock()
         let current = activeFingerprint.flatMap { adapters[$0] }
         activeFingerprint = nil
-        lock.unlock()
+        isTransitioning = true
+        while inFlightAdapterOperations > 0 {
+            condition.wait()
+        }
+        condition.unlock()
+
+        // Adapter teardown may wait for its own callback drain. The registry
+        // lock is free so callbacks can finish any already-started read lease.
         current?.deactivate()
+
+        condition.lock()
+        isTransitioning = false
+        condition.broadcast()
+        condition.unlock()
     }
 
     public func registerTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
@@ -257,17 +304,40 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     }
 
     public var activeCapabilities: Set<BeModGameAdapterCapability> {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let fingerprint = activeFingerprint, let adapter = adapters[fingerprint] else { return [] }
+        condition.lock()
+        defer { condition.unlock() }
+        guard !isTransitioning,
+              let fingerprint = activeFingerprint,
+              let adapter = adapters[fingerprint] else { return [] }
         return adapter.capabilities
     }
 
-    private func withActiveAdapter<T>(required capability: BeModGameAdapterCapability, operation: (any BeModGameAdapter) throws -> T) throws -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        guard let fingerprint = activeFingerprint, let adapter = adapters[fingerprint] else { throw BeModGameAdapterRegistryError.adapterUnavailable }
-        guard adapter.capabilities.contains(capability) else { throw BeModGameAdapterRegistryError.capabilityUnavailable(capability) }
+    private func withActiveAdapter<T>(
+        required capability: BeModGameAdapterCapability,
+        operation: (any BeModGameAdapter) throws -> T
+    ) throws -> T {
+        condition.lock()
+        guard !isTransitioning,
+              let fingerprint = activeFingerprint,
+              let adapter = adapters[fingerprint] else {
+            condition.unlock()
+            throw BeModGameAdapterRegistryError.adapterUnavailable
+        }
+        guard adapter.capabilities.contains(capability) else {
+            condition.unlock()
+            throw BeModGameAdapterRegistryError.capabilityUnavailable(capability)
+        }
+        inFlightAdapterOperations += 1
+        condition.unlock()
+
+        defer {
+            condition.lock()
+            inFlightAdapterOperations -= 1
+            if inFlightAdapterOperations == 0 {
+                condition.broadcast()
+            }
+            condition.unlock()
+        }
         return try operation(adapter)
     }
 }
