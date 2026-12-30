@@ -143,3 +143,14 @@ See [COMMUNITY_MOD_ECOSYSTEM.md](COMMUNITY_MOD_ECOSYSTEM.md) for the full API fa
 6. Render-integrated Entity Culling, initially observation-only and then opt-in after correctness/performance evidence.
 7. Community SDK/CLI/docs/examples/Mock Host and compatibility tooling.
 8. Signed host IPA update feed/artifact handoff, migration and recovery.
+
+
+## Community Store and host IPA updater implementation checkpoint (2026-12-30)
+
+The source now includes a signed GitHub community catalogue client and a MOD Store UI in the BeMod left navigation, with an entry point inside Settings. Store artifacts are size/SHA-256 checked and their ID/version/Minecraft targets are matched against signed listing metadata before they are sent through the normal permission-review importer. GitHub Releases → Files → Mods/Import and the Store use the same installed package manager. The Store requires a real catalogue URL and host-pinned public key to be embedded by the packager; none is configured by default.
+
+A separate signed host IPA coordinator now validates component ID, IPA format, version progression, host/API/Minecraft compatibility, artifact hash/size, and exports the IPA to Files/BedrockIOSMods/HostUpdates for explicit SideStore installation. It does not self-replace the app. The packager supports a separate host release feed and anti-replay trust state. IPA artifact size ceiling is 2 GiB; ordinary MOD artifacts remain capped at 512 MiB.
+
+The desktop package CLI now has build/test/doctor commands, and the Settings screen has an expanded Java-style F3 Debug page. Both are source additions only; Mock Host remains a contract simulator, and F3 data remains unavailable until the live adapter exists.
+
+Updated next steps: provision a dedicated MOD catalogue repository and Ed25519 key; package a host IPA with store URL/public key/version metadata; implement exact-build Tick/Render/Game Adapter; feed live data into F3; verify Cargo.lock and generate/link XCFramework only after the existing source-completion freeze gate is satisfied.
