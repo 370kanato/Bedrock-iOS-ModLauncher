@@ -1,0 +1,49 @@
+name: Build iOS WASM XCFramework
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bemod-wasm-xcframework-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-ios-runtime:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install pinned Rust toolchain and Apple targets
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.86.0 --profile minimal \
+            --target aarch64-apple-ios \
+            --target aarch64-apple-ios-sim
+          rustup override set 1.86.0 --path Runtime/BeModWasmRuntime
+          rustc --version
+          cargo --version
+          xcodebuild -version
+
+      - name: Build and verify XCFramework
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s Runtime/BeModWasmRuntime/Cargo.lock
+          sh Runtime/BeModWasmRuntime/build-xcframework.sh
+          plutil -lint Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework/Info.plist
+          test -s Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework/ios-arm64/libbemod_wasm_runtime.a
+          test -s Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework/ios-arm64-simulator/libbemod_wasm_runtime.a
+
+      - name: Upload unsigned runtime XCFramework
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: BeModWasmRuntime-ios-xcframework
+          path: Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework
+          if-no-files-found: error
+          retention-days: 14
