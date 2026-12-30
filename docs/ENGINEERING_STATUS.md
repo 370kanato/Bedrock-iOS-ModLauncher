@@ -709,3 +709,10 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Added bounded parsing of the chained-fixups header and starts-in-image / starts-in-segment metadata: version, import/symbol offsets and formats, segment records, page size, pointer format, segment offset, max-valid-pointer, page count, and page-start entries. Bounds and record-size checks are enforced.
 - Parser explicitly stops before decoding individual pointer chains; it does not resolve class/method pointers or treat encoded values as raw addresses. Source commit: `6272908bc11001169c96d4c310a52362f5d5fb5a` (blob `e9fe32c9e423b8b1449eec751742c0ac25fe24d7`). User must rerun the read-only inspector to provide the pointer-format/page metadata.
 - No BeMod build, test, CI, Cargo compile, XCFramework, IPA packaging/signing, install, or device validation was run. All freeze gates remain open.
+
+## Raw chained-pointer decoding added (2026-12-30)
+
+- User supplied the target IPA fixups metadata: version 0; imports_count 5,484; segment records 2 and 3 present; both use pointer format 2 with 16 KiB pages (481 and 107 pages respectively). This identifies `DYLD_CHAINED_PTR_64` as the first format to support; it does not by itself identify Objective-C object pointers or callable game APIs.
+- Updated `Tools/inspect_minecraft_ipa.py` to walk format-2 pointer chains using the `next` field (4-byte stride), handle page multi-start overflow entries, distinguish bind/rebase raw fields, cap traversal and samples, and report unsupported formats or bounds/cycle errors. It deliberately does not resolve runtime addresses or infer callable APIs.
+- Source commit: `0a2df1f6481ab6ec03426281950643abf02e7595`. This is a source-only change; it has not yet been run against the IPA. User should fetch this exact commit and share compact decode counts/status/errors and a few samples.
+- No BeMod build, tests, CI, Cargo compile, XCFramework, IPA packaging/signing, installation, or device validation was performed. All freeze gates remain open.
