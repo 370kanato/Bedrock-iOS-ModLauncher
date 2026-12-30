@@ -14,7 +14,7 @@ Target: Minecraft Bedrock iOS 1.26.71, arm64 executable.
 
 ## New read-only cross-reference helper
 
-`Tools/scan_arm64_selector_xrefs.py` accepts the same IPA plus the exact selector-slot and implementation VAs. It extracts the arm64 slice and `__TEXT,__text` from Mach-O metadata, then performs a deliberately narrow scan:
+`Tools/scan_arm64_selector_xrefs.py` accepts the same IPA plus the exact selector-slot and implementation VAs. It streams the executable from the IPA to a temporary file, memory-maps it, and iterates ARM64 instructions without constructing a giant Python tuple. This reduces peak RAM use substantially compared with the initial implementation; it still needs temporary storage roughly equal to the executable size and may take time on-device. Then it performs a deliberately narrow scan:
 - direct B/BL destinations equal to the implementation VA;
 - simple ADRP -> ADD-immediate / MOV address provenance followed by an unsigned 64-bit LDR whose effective address equals the selector-reference slot.
 
@@ -29,6 +29,8 @@ python3 scan_arm64_selector_xrefs.py './Minecraft_ Play with Friends!_1.26.71_14
 Output fields of interest:
 - `exact_selector_slot_loads`
 - `direct_implementation_branches`
+
+The memory-use improvement was committed after the initial version caused concern about repeated a-Shell crashes. The earlier implementation read the full executable into a Python bytes object and expanded the entire text section into a large tuple; the current version avoids both allocations. This is a mitigation, not proof that the iOS process cannot be terminated under memory or storage pressure.
 
 ## Interpretation and safety limits
 
