@@ -665,6 +665,11 @@ def main():
                 raise PrepareError(f"output ZIP CRC check failed: {corrupt}")
             patched = read_member(check, executable_path)
             output_plist = plistlib.loads(read_member(check, app_root + "Info.plist", 4 * 1024 * 1024))
+            expected_canonical_digest = output_plist.get("BeModCanonicalExecutableSHA256")
+            if not isinstance(expected_canonical_digest, str) or re.fullmatch(r"[0-9a-f]{64}", expected_canonical_digest) is None:
+                raise PrepareError("output app is missing a valid canonical executable fingerprint")
+            if canonical_executable_sha256(patched) != expected_canonical_digest:
+                raise PrepareError("output app canonical executable fingerprint does not match its patched Mach-O")
             if output_plist.get("UIFileSharingEnabled") is not True or output_plist.get("LSSupportsOpeningDocumentsInPlace") is not True:
                 raise PrepareError("output app Info.plist does not expose Documents to the iOS Files app")
             if output_plist.get("BeModMinecraftVersion") != args.minecraft_version:
