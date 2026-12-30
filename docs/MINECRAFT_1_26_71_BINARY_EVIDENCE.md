@@ -102,3 +102,19 @@ The new resolver supports arm64 `DYLD_CHAINED_PTR_64` (format 2), resolves the r
 The current stub is a system dispatch trampoline candidate, not evidence of a Minecraft gameplay function or safe MOD hook. This path must not be promoted as a game API.
 
 No build, compiler, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation was performed.
+
+
+## Exact chained-fixup slot resolution confirmed (2026-12-30; user-run resolver output)
+
+The user ran `Tools/resolve_macho_chained_slot.py` against the target IPA and supplied the complete JSON result. This closes the prior slot-to-import uncertainty:
+
+- Segment: `__DATA_CONST`, VM address `0x111994000`, file offset `0x11994000`, file size `0x784000`.
+- Starts-in-image segment index: 2; segment offset `0x11994000`.
+- Pointer format: 2 (`DYLD_CHAINED_PTR_64`); page size: 16384; page index: 0; page start: `0x0`.
+- Chain traversal visited 1325 pointers and encountered the exact requested slot VA `0x111996960`.
+- The exact slot has raw word `0x801000000000052b`, `bind=true`, `next=2`, import ordinal 1323 (0x52b), pointer addend 0.
+- Import ordinal 1323 resolves to `_dispatch_async`, library ordinal 33 resolves to `/usr/lib/libSystem.B.dylib`, weak import false, import addend 0.
+
+**Conclusion:** the `__TEXT,__stubs` trampoline at `0x10fbc1418` reaches a GOT slot that is definitively bound to `_dispatch_async` in `/usr/lib/libSystem.B.dylib`. The previous provisional qualification is superseded by this exact-chain result. This is a system dispatch import, not a Minecraft game API and not a safe MOD hook target. It may help trace dispatch callsites and queue usage, but does not alone establish which queue is used or its consumer thread.
+
+The resolver is now user-executed on the target IPA; this validates this specific reported path. It does not substitute for independent automated test coverage of every malformed Mach-O edge case.
