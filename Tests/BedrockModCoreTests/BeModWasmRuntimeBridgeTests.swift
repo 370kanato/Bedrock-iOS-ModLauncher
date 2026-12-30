@@ -2,7 +2,7 @@ import Foundation
 import XCTest
 @testable import BedrockModCore
 
-private final class FakeWasmBridge: BeModWasmRuntimeBridge {
+private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     var callStatus: Int32 = BeModWasmRuntimeStatus.success.rawValue
     var calls = 0
     var destroyed = false
