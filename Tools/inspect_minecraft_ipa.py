@@ -78,7 +78,7 @@ def extract_cstrings(data, offset: int, size: int, limit: int = 20000) -> list[s
     """Extract bounded NUL-terminated strings from a validated Mach-O section."""
     if offset < 0 or size < 0 or offset + size > len(data):
         raise ValueError("Objective-C metadata section exceeds Mach-O slice")
-    raw = data[offset:offset + size]
+    raw = bytes(data[offset:offset + size])
     values = []
     start = 0
     while start < len(raw) and len(values) < limit:
