@@ -34,7 +34,7 @@ public enum InstallableModPackageUpdateCoordinator {
     /// Runs host startup/session activation under the same lock as package
     /// enable, disable, update, permission-revocation, and removal transactions.
     /// Incoming archive import must finish before entering this critical section.
-    static func withActivationTransaction<T>(_ operation: () throws -> T) rethrows -> T {
+    public static func withActivationTransaction<T>(_ operation: () throws -> T) rethrows -> T {
         transactionLock.lock()
         defer { transactionLock.unlock() }
         return try operation()
