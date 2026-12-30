@@ -47,6 +47,7 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
 
     private let adapterRegistry: BeModGameAdapterRegistry
     private let runtimeManager: BeModWasmModRuntimeManager
+    private let snapshotHandler: (@Sendable (BeModGameSnapshotPayload) -> Void)?
     private let workerQueue = DispatchQueue(label: "org.bedrockios.bemod.game-events", qos: .userInitiated)
     private let lifecycleLock = NSRecursiveLock()
     private let lock = NSLock()
@@ -57,9 +58,11 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
     private var pendingRender: RenderWork?
     private var latestTickWork: TickWork?
 
-    public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager) {
+    public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager,
+                onSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil) {
         self.adapterRegistry = adapterRegistry
         self.runtimeManager = runtimeManager
+        self.snapshotHandler = onSnapshot
     }
 
     /// Requires an activated exact-build adapter with a verified game Tick hook.
@@ -197,8 +200,10 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
         latestTickWork = work
         lock.unlock()
 
-        if let snapshot = encodeSnapshot(tick: work.context, renderFrame: nil,
-                                          world: work.world, player: work.player, entities: work.entities) {
+        let payload = boundedSnapshot(tick: work.context, renderFrame: nil,
+                                       world: work.world, player: work.player, entities: work.entities)
+        if let payload, let snapshot = encodeSnapshot(payload) {
+            snapshotHandler?(payload)
             for modID in runtimeManager.gameSnapshotMODIDs {
                 guard isCurrent(work.generation) else { return }
                 _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: snapshot)
@@ -217,8 +222,10 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
         let latest = latestTickWork
         lock.unlock()
         if let latest,
-           let snapshot = encodeSnapshot(tick: latest.context, renderFrame: work.context,
-                                         world: latest.world, player: latest.player, entities: latest.entities) {
+           let payload = boundedSnapshot(tick: latest.context, renderFrame: work.context,
+                                          world: latest.world, player: latest.player, entities: latest.entities),
+           let snapshot = encodeSnapshot(payload) {
+            snapshotHandler?(payload)
             for modID in runtimeManager.gameSnapshotMODIDs {
                 guard isCurrent(work.generation) else { return }
                 _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: snapshot)
@@ -236,9 +243,9 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
         return isActive && generation == expectedGeneration
     }
 
-    private func encodeSnapshot(tick: BeModGameTickContext?, renderFrame: BeModRenderFrameContext?,
-                                world: BeModWorldSnapshot?, player: BeModPlayerSnapshot?,
-                                entities: [BeModEntitySnapshot]?) -> Data? {
+    private func boundedSnapshot(tick: BeModGameTickContext?, renderFrame: BeModRenderFrameContext?,
+                                 world: BeModWorldSnapshot?, player: BeModPlayerSnapshot?,
+                                 entities: [BeModEntitySnapshot]?) -> BeModGameSnapshotPayload? {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         var boundedEntities = entities
@@ -248,10 +255,18 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
                 entities: boundedEntities
             )
             guard let data = try? encoder.encode(payload) else { return nil }
-            if data.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes { return data }
+            if data.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes { return payload }
             guard let current = boundedEntities, !current.isEmpty else { return nil }
             boundedEntities = Array(current.prefix(max(0, current.count - max(1, current.count / 4))))
         }
+    }
+
+    private func encodeSnapshot(_ payload: BeModGameSnapshotPayload) -> Data? {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard let data = try? encoder.encode(payload),
+              data.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes else { return nil }
+        return data
     }
 
     deinit {
