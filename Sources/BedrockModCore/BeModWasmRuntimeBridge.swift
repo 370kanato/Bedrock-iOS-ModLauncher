@@ -50,7 +50,8 @@ public final class BeModWasmRuntimeSession {
     private let lock = NSLock()
     private var destroyed = false
 
-    public init(
+    /// Internal construction keeps the manager as the single owner of the global instance cap.
+    init(
         module: Data,
         identity: BeModRuntimeIdentity,
         bridge: any BeModWasmRuntimeBridge,
