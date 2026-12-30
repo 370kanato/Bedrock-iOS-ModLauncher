@@ -408,11 +408,56 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
         row["method_list_status"] = "decoded"
         row["method_list_header"] = {"entsize_flags": hex(entsize_flags), "entry_size": entry_size, "count": method_count, "small": is_small}
 
+    # Decode standard Objective-C ivar_list_t / ivar_t records independently
+    # of method-list availability. Each ivar_t contains pointers to its
+    # 32-bit offset storage, name and type encoding, followed by alignment/size.
+    for row in classes:
+        row["ivars"] = []
+        ivar_ptr = row.get("ivar_list")
+        ivar_va = ivar_ptr.get("address") if ivar_ptr and ivar_ptr.get("kind") == "rebase" else None
+        ivar_off = va_to_file(ivar_va) if ivar_va is not None else None
+        if ivar_off is None:
+            row["ivar_list_status"] = "absent_or_unresolved"
+            continue
+        if ivar_off + 8 > len(data):
+            row["ivar_list_status"] = "header_truncated"
+            continue
+        ivar_entry_size, ivar_count = struct.unpack_from("<II", data, ivar_off)
+        if (ivar_entry_size < 32 or ivar_count > 8192 or
+                ivar_off + 8 + ivar_entry_size * ivar_count > len(data)):
+            row["ivar_list_status"] = "invalid_or_out_of_bounds"
+            row["ivar_list_header"] = {
+                "entry_size": ivar_entry_size, "count": ivar_count
+            }
+            continue
+        for ivar_index in range(ivar_count):
+            entry_off = ivar_off + 8 + ivar_index * ivar_entry_size
+            offset_ptr = ptr_at(entry_off)
+            name_ptr = ptr_at(entry_off + 8)
+            type_ptr = ptr_at(entry_off + 16)
+            offset_va = offset_ptr.get("address") if offset_ptr and offset_ptr.get("kind") == "rebase" else None
+            name_va = name_ptr.get("address") if name_ptr and name_ptr.get("kind") == "rebase" else None
+            type_va = type_ptr.get("address") if type_ptr and type_ptr.get("kind") == "rebase" else None
+            offset_off = va_to_file(offset_va) if offset_va is not None else None
+            offset_value = struct.unpack_from("<i", data, offset_off)[0] if offset_off is not None and offset_off + 4 <= len(data) else None
+            alignment, ivar_size = struct.unpack_from("<II", data, entry_off + 24)
+            row["ivars"].append({
+                "index": ivar_index,
+                "name": string_at(name_va),
+                "type_encoding": string_at(type_va),
+                "offset": offset_value,
+                "offset_storage_address": hex(offset_va) if offset_va is not None else None,
+                "size": ivar_size,
+                "alignment": alignment,
+            })
+        row["ivar_list_status"] = "decoded"
+        row["ivar_list_header"] = {"entry_size": ivar_entry_size, "count": ivar_count}
+
     named = [c for c in classes if c.get("name")]
     return {"status": "class_ro_names_extracted" if named else "no_class_names_resolved",
             "classlist_entries": count, "class_records": len(classes), "named_class_count": len(named),
             "errors": errors[:256], "classes": classes,
-            "interpretation_limit": "Static Objective-C metadata only; method implementations, ABI, ownership, thread/lifetime safety and hook reversibility are not established."}
+            "interpretation_limit": "Static Objective-C metadata only; ivar offsets describe declared layout but do not establish C++ object semantics, ownership, thread/lifetime safety or hook reversibility."}
 
 
 def parse_macho(data) -> dict:
