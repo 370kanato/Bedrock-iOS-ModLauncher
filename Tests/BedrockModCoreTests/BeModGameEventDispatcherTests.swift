@@ -228,7 +228,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
     func testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModRevokeEventRace-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModRevokeEventRace-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
 
