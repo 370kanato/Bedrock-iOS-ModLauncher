@@ -18,14 +18,16 @@ public enum BeModGameThreadAffinity: String, Codable, Sendable {
 }
 
 public struct BeModGameAdapterContract: Codable, Equatable, Sendable {
-    public let callbackThread: BeModGameThreadAffinity
+    public let tickCallbackThread: BeModGameThreadAffinity
+    public let renderCallbackThread: BeModGameThreadAffinity?
     public let callbacksMayReenter: Bool
     public let callbacksMayBlock: Bool
     public let teardownWaitsForCallbacks: Bool
     public let objectHandlesAreGenerationChecked: Bool
 
-    public init(callbackThread: BeModGameThreadAffinity, callbacksMayReenter: Bool, callbacksMayBlock: Bool, teardownWaitsForCallbacks: Bool, objectHandlesAreGenerationChecked: Bool) {
-        self.callbackThread = callbackThread
+    public init(tickCallbackThread: BeModGameThreadAffinity, renderCallbackThread: BeModGameThreadAffinity? = nil, callbacksMayReenter: Bool, callbacksMayBlock: Bool, teardownWaitsForCallbacks: Bool, objectHandlesAreGenerationChecked: Bool) {
+        self.tickCallbackThread = tickCallbackThread
+        self.renderCallbackThread = renderCallbackThread
         self.callbacksMayReenter = callbacksMayReenter
         self.callbacksMayBlock = callbacksMayBlock
         self.teardownWaitsForCallbacks = teardownWaitsForCallbacks
@@ -172,11 +174,21 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     }
 
     public func registerTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
-        try withActiveAdapter(required: .gameTick) { try $0.setTickHandler(handler) }
+        try withActiveAdapter(required: .gameTick) {
+            guard $0.contract.tickCallbackThread == .game else {
+                throw BeModGameAdapterRegistryError.invalidThreadContract
+            }
+            try $0.setTickHandler(handler)
+        }
     }
 
     public func registerRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws {
-        try withActiveAdapter(required: .renderFrame) { try $0.setRenderFrameHandler(handler) }
+        try withActiveAdapter(required: .renderFrame) {
+            guard $0.contract.renderCallbackThread == .render else {
+                throw BeModGameAdapterRegistryError.invalidThreadContract
+            }
+            try $0.setRenderFrameHandler(handler)
+        }
     }
 
     public func playerSnapshot() throws -> BeModPlayerSnapshot? {
@@ -221,4 +233,5 @@ public enum BeModGameAdapterRegistryError: Error, Equatable {
     case adapterUnavailable
     case capabilityUnavailable(BeModGameAdapterCapability)
     case invalidEntityLimit
+    case invalidThreadContract
 }
