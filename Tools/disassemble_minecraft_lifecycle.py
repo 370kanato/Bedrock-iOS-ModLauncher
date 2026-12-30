@@ -93,6 +93,14 @@ def decode(w, pc):
         imm = (w >> 10) & 0xfff
         if (w >> 22) & 1: imm <<= 12
         return f"{'sub' if sub else 'add'} {reg(w&31,64 if sf else 32,True)}, {reg((w>>5)&31,64 if sf else 32,True)}, #{imm}"
+    # Exclusive acquire/release operations used by atomic reference counts.
+    if (w & 0xFFFFFC00) in (0x885FFC00, 0xC85FFC00):
+        width = 64 if (w >> 30) & 1 else 32
+        return f"ldaxr {reg(w & 31, width)}, [{reg((w >> 5) & 31, 64, True)}]"
+    if (w & 0xFFE0FC00) in (0x8800FC00, 0xC800FC00):
+        width = 64 if (w >> 30) & 1 else 32
+        status = reg((w >> 16) & 31, 32)
+        return f"stlxr {status}, {reg(w & 31, width)}, [{reg((w >> 5) & 31, 64, True)}]"
     # LDRSW must precede the generic unsigned-immediate load/store class.
     if (w & 0xFFC00000) == 0xB9800000:
         return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31,64,True)}, #{((w>>10)&0xfff)*4}]"
