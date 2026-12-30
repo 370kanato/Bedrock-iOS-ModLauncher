@@ -62,6 +62,59 @@ def sx(v, bits):
     return v - (1 << bits) if v & (1 << (bits - 1)) else v
 
 
+def decode_uleb(data, offset, end):
+    value = shift = 0
+    while offset < end and shift < 64:
+        byte = data[offset]
+        offset += 1
+        value |= (byte & 0x7f) << shift
+        if not byte & 0x80:
+            return value, offset
+        shift += 7
+    raise ValueError("invalid or truncated ULEB128")
+
+
+def macho_function_starts(m):
+    """Return LC_FUNCTION_STARTS addresses using the __TEXT vmaddr as base."""
+    if len(m) < 32:
+        raise ValueError("truncated Mach-O header")
+    magic, _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from("<IiiIIIII", m, 0)
+    if magic != 0xFEEDFACF or ncmds > 100000 or 32 + sizeofcmds > len(m):
+        raise ValueError("invalid Mach-O header/load-command bounds")
+    p, text_vmaddr, payload = 32, None, None
+    for _ in range(ncmds):
+        if p + 8 > 32 + sizeofcmds:
+            raise ValueError("truncated load command")
+        cmd, cmdsize = struct.unpack_from("<II", m, p)
+        if cmdsize < 8 or p + cmdsize > 32 + sizeofcmds:
+            raise ValueError("invalid load command size")
+        if cmd == 0x19 and cmdsize >= 72:
+            name = bytes(m[p+8:p+24]).split(bytes([0]), 1)[0]
+            if name == b"__TEXT":
+                text_vmaddr = struct.unpack_from("<Q", m, p+24)[0]
+        elif cmd == 0x26 and cmdsize >= 16:
+            dataoff, datasize = struct.unpack_from("<II", m, p+8)
+            payload = (dataoff, datasize)
+        p += cmdsize
+    if text_vmaddr is None:
+        raise ValueError("__TEXT segment missing")
+    if payload is None:
+        return {"status": "missing_lc_function_starts", "text_vmaddr": hex(text_vmaddr), "starts": []}
+    dataoff, datasize = payload
+    if dataoff + datasize > len(m):
+        raise ValueError("LC_FUNCTION_STARTS payload exceeds Mach-O bounds")
+    end, cursor, address, starts = dataoff + datasize, dataoff, text_vmaddr, []
+    while cursor < end:
+        delta, cursor = decode_uleb(m, cursor, end)
+        if delta == 0:
+            break
+        address += delta
+        starts.append(address)
+        if len(starts) > 2_000_000:
+            raise ValueError("LC_FUNCTION_STARTS entry limit exceeded")
+    return {"status": "ok", "text_vmaddr": hex(text_vmaddr), "starts": starts}
+
+
 def reg(n, width=64, sp=False):
     if n == 31:
         return "sp" if sp else ("xzr" if width == 64 else "wzr")
@@ -132,6 +185,18 @@ def decode(w, pc):
         shift=(w>>22)&3; amount=(w>>10)&0x3f
         op = 'sub' if sub else 'add'
         return '{} {}, {}, {}, shift={} amount={}'.format(op, reg(rd,64 if sf else 32), reg(rn,64 if sf else 32), reg(rm,64 if sf else 32), shift, amount)
+    # Move-wide immediate instructions.
+    if (w & 0x1F800000) == 0x12800000:
+        sf, opc = (w >> 31) & 1, (w >> 29) & 3
+        rd, imm, hw = w & 31, (w >> 5) & 0xffff, (w >> 21) & 3
+        width = 64 if sf else 32
+        if not sf and hw > 1:
+            return f".word 0x{w:08x}"
+        op = {0: "movn", 2: "movz", 3: "movk"}.get(opc)
+        if op:
+            shift = hw * 16
+            suffix = f", lsl #{shift}" if shift else ""
+            return f"{op} {reg(rd,width)}, #{imm}{suffix}"
     # MOV register alias
     if (w & 0xFFE0FFE0) == 0xAA0003E0:
         return f"mov {reg(w&31)}, {reg((w>>16)&31)}"
@@ -195,8 +260,16 @@ def main():
                 try:
                     textva,textoff,textsize=text_section(m)
                     out=[]
+                    function_info = macho_function_starts(m)
+                    function_starts = function_info.get("starts", [])
                     for va,cls,sel in selected:
-                        nxt=next((x[0] for x in methods if x[0]>va), va+a.max_instructions*4)
+                        next_function = next((x for x in function_starts if x > va), None)
+                        if next_function is None:
+                            nxt = va + a.max_instructions * 4
+                            boundary_basis = "LC_FUNCTION_STARTS has no later entry; instruction cap used"
+                        else:
+                            nxt = next_function
+                            boundary_basis = "next LC_FUNCTION_STARTS entry"
                         end=min(nxt,va+a.max_instructions*4,textva+textsize)
                         if va<textva or va>=textva+textsize:
                             out.append({"selector":sel,"implementation":hex(va),"status":"outside __text"})
@@ -210,11 +283,16 @@ def main():
                             w=struct.unpack_from("<I",m,off)[0]
                             rows.append({"va":hex(cur),"word":f"0x{w:08x}","asm":decode(w,cur)})
                         out.append({"class":cls,"selector":sel,"implementation":hex(va),
-                                    "estimated_end":hex(end),"boundary_basis":"next higher ObjC method implementation (heuristic)",
+                                    "estimated_end":hex(end),"boundary_basis":boundary_basis,
                                     "instructions":rows})
-                    print(json.dumps({"results":out,"limitations":[
+                    print(json.dumps({"function_starts": {
+                        "status": function_info["status"],
+                        "text_vmaddr": function_info["text_vmaddr"],
+                        "count": len(function_starts)
+                    }, "results":out,"limitations":[
+                        "LC_FUNCTION_STARTS provides function-start metadata, not a complete control-flow graph or proof of function semantics.",
                         "Lightweight partial ARM64 decoder; unknown instructions remain .word.",
-                        "Method end is estimated from the next higher ObjC implementation address, not recovered CFG/function metadata.",
+                        "Instruction output is capped and may truncate a function.",
                         "Indirect calls and C++ ABI semantics are not resolved.",
                         "Static disassembly does not prove runtime initialization, lifetime, thread safety, or a safe hook/API."
                     ]},indent=2))
