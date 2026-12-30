@@ -11,6 +11,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
     public let dimensionIdentifier: String?
     public let worldTime: UInt64?
     public let entityCount: Int?
+    public let entitySnapshotCount: Int?
     public let visibleEntityCount: Int?
     public let memoryFootprintBytes: UInt64?
     public let gameVersion: String?
@@ -26,6 +27,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
         dimensionIdentifier: String? = nil,
         worldTime: UInt64? = nil,
         entityCount: Int? = nil,
+        entitySnapshotCount: Int? = nil,
         visibleEntityCount: Int? = nil,
         memoryFootprintBytes: UInt64? = nil,
         gameVersion: String? = nil,
@@ -40,12 +42,29 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
         self.dimensionIdentifier = dimensionIdentifier
         self.worldTime = worldTime
         self.entityCount = entityCount
+        self.entitySnapshotCount = entitySnapshotCount
         self.visibleEntityCount = visibleEntityCount
         self.memoryFootprintBytes = memoryFootprintBytes
         self.gameVersion = gameVersion
         self.executableFingerprint = executableFingerprint
         self.activeMODCount = activeMODCount
         self.adapterStatus = adapterStatus
+    }
+
+    public init(snapshot: BeModGameSnapshotPayload) {
+        self.init(
+            fps: snapshot.fps,
+            frameTimeMilliseconds: snapshot.frameTimeMilliseconds,
+            playerPosition: snapshot.player?.position,
+            playerRotation: snapshot.player?.rotation,
+            dimensionIdentifier: snapshot.world?.dimensionIdentifier,
+            worldTime: snapshot.world?.gameTime,
+            entitySnapshotCount: snapshot.entitySnapshotCount,
+            gameVersion: snapshot.gameVersion,
+            executableFingerprint: snapshot.executableFingerprint,
+            activeMODCount: snapshot.activeMODCount,
+            adapterStatus: snapshot.adapterStatus
+        )
     }
 }
 
@@ -94,6 +113,7 @@ public struct BeModHUDOverlayView: View {
             }
             metric("Dimension", state.telemetry.dimensionIdentifier)
             metric("Entities", state.telemetry.entityCount.map { String($0) })
+            metric("Entity sample", state.telemetry.entitySnapshotCount.map { String($0) })
             metric("Memory", state.telemetry.memoryFootprintBytes.map(Self.memoryString))
         }
         .padding(8)
@@ -166,6 +186,7 @@ public struct BeModDebugScreenView: View {
                     debugRow("FPS", telemetry.fps.map { String(format: "%.1f", $0) })
                     debugRow("Frame time", telemetry.frameTimeMilliseconds.map { String(format: "%.2f ms", $0) })
                     debugRow("Entities", telemetry.entityCount.map { String($0) })
+                    debugRow("Entity snapshots", telemetry.entitySnapshotCount.map { String($0) })
                     debugRow("Visible entities", telemetry.visibleEntityCount.map { String($0) })
                     debugRow("Memory", telemetry.memoryFootprintBytes.map(Self.memoryString))
                 }
