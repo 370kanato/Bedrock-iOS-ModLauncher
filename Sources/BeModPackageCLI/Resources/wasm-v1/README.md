@@ -10,7 +10,7 @@ This starter follows the installable v2 .bemod package layout and uses Wasmi run
 
 ## Build and package
 
-1. Edit mod.json and replace REPLACE_WITH_MINECRAFT_VERSION with the exact Minecraft version you are targeting.
+1. Edit mod.json and replace REPLACE_WITH_MINECRAFT_VERSION with the Minecraft `CFBundleShortVersionString` used by MOD compatibility matching (for this target, `1.26.71`). Do not use `CFBundleVersion` such as `1.26.71.01` in `target.minecraftVersions`.
 2. Run bemod-package doctor to check desktop prerequisites.
 3. Run bemod-package build . (or sh build.sh). It creates dist/package/mod.json and dist/package/Modules/mod.wasm.
 4. Run bemod-package test . to execute the deterministic Mock Host contract self-test.
