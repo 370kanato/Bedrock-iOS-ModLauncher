@@ -35,7 +35,7 @@ not connected to the iOS runtime.
 
 - ABI v3 admits bounded `bemod.log` and a read-only `bemod.game_snapshot(ptr, capacity) -> i32` import. The latter requires `bemod.game.snapshot@1.0.0` and the explicit `permission.game.snapshot.read` grant.
 - The host copies player/world/entity snapshots into a bounded JSON buffer before optional Tick/Render exports. No raw engine pointers or mutation APIs are exposed.
-- The Swift host composition, Mod Menu lifecycle, package activation, and runtime link flags are implemented. The iOS/simulator XCFramework and Cargo.lock are still missing, so the actual native binary link has not been produced or validated.
+- The Swift host composition, Mod Menu lifecycle, package activation, and runtime link flags are implemented. A Wasmi 2.0.6 Cargo.lock seed is checked in but still needs `cargo build --locked` verification. The iOS/simulator XCFramework is not generated, so the native binary link has not been produced or validated.
 - No concrete Minecraft adapter is registered. The snapshot API returns empty/missing fields until exact-build Tick/Render and player/world/entity read hooks are implemented and evidence-verified.
 - .bedatapack files remain data-only and are not applied to Minecraft.
 - The Game Adapter remains disabled until exact Minecraft binary, symbol,
