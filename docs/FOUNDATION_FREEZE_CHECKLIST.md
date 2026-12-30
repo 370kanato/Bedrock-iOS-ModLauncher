@@ -407,3 +407,21 @@
 - [ ] Obtain the exact target Minecraft IPA, validate binary provenance, prove symbols/layout/thread/lifetime safety, and implement the adapter for that exact build.
 - [ ] Re-fetch and statically review all changed files; resolve the remaining integration/security issues before the conditional build authorization can become active.
 - No Swift/Rust build, tests, CLI, Mock Host, Cargo, CI, IPA, signing, install, or device validation was run in this checkpoint.
+
+
+## Parallel integration pass (2026-12-30, latest)
+
+- [x] Add bounded `bemod.log` guest-to-host diagnostic import, C ABI log polling, and reject every other import. This is only the first permission-free Host API function, not the full Host API.
+- [x] Add Swift runtime bridge/session source with ABI version check, create/call/read-log/cancel/destroy operations, explicit start/stop, and per-MOD callback gate integration.
+- [ ] Generate Cargo.lock and transitive license inventory; compile Rust for arm64 iOS/simulator; link XCFramework into the actual app target; enable the native bridge compile condition; implement permission-bearing host imports and general guest buffers.
+- [x] Route host-controlled callback invocations through persistent per-MOD identity/state checks and record attributable failures; add source regression tests.
+- [ ] Run the actual app-linked runtime; add UI recovery; prove per-MOD quarantine and restart behavior on the target device.
+- [x] Add health coordinator for candidate activation, required health checks, failure rollback and pre-startup interrupted-update recovery.
+- [x] Connect health checks to MOD package install/activate and restore previous MOD activation/package state on failure.
+- [ ] Connect the health coordinator to the concrete host/app updater and mandatory startup recovery entry point; secure-anchor trust and anti-rollback state; complete endpoint/channel and UI integration.
+- [x] Add build-gated .bedatapack adapter contract, application phase receipts and rollback orchestration with source tests.
+- [ ] Implement a concrete adapter against an exact supported Minecraft build; keep DATA ONLY until that adapter is proven on device.
+- [x] Record prior 1.26.71 IPA archive identity and Mach-O UUID in `docs/MINECRAFT_1_26_71_BINARY_EVIDENCE.md`; preserve the distinction between IPA archive hash and executable hash.
+- [ ] Obtain exact IPA bytes; calculate executable and __TEXT hashes; prove symbols, layouts, lifetimes, thread scheduling and reversible adapter behavior. Do not infer offsets.
+- [ ] Re-fetch and statically review all touched sources/tests/docs; resolve build/link/security issues before conditional build authorization can activate.
+- No Swift/Rust compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. All checkmarks above mean source additions only, not test/build passes.
