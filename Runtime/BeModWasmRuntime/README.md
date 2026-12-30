@@ -23,8 +23,7 @@ package or IPA.
 ## C ABI
 
 See include/bemod_wasm_runtime.h. ABI v1 intentionally exposes only no-argument,
-no-result lifecycle exports. The complete host API ABI and guest input/output
-buffer protocol are not implemented. Do not enable downloaded MOD execution
+no-result lifecycle exports. The permission-bearing game/OS host API and general guest input/output buffer protocol are not implemented. The only guest-to-host function is the bounded diagnostic log import. Do not enable downloaded MOD execution
 from this crate until the Swift dispatcher, host import registry, aggregate
 resource accounting, quarantine integration, ABI tests and iOS arm64 linking
 are complete.
