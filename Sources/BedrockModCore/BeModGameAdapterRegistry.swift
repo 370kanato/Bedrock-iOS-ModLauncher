@@ -22,20 +22,22 @@ public struct BeModGameAdapterContract: Codable, Equatable, Sendable {
     public let renderCallbackThread: BeModGameThreadAffinity?
     public let callbacksMayReenter: Bool
     public let callbacksMayBlock: Bool
+    public let snapshotReadsAreBounded: Bool
     public let teardownWaitsForCallbacks: Bool
     public let objectHandlesAreGenerationChecked: Bool
 
-    public init(tickCallbackThread: BeModGameThreadAffinity, renderCallbackThread: BeModGameThreadAffinity? = nil, callbacksMayReenter: Bool, callbacksMayBlock: Bool, teardownWaitsForCallbacks: Bool, objectHandlesAreGenerationChecked: Bool) {
+    public init(tickCallbackThread: BeModGameThreadAffinity, renderCallbackThread: BeModGameThreadAffinity? = nil, callbacksMayReenter: Bool, callbacksMayBlock: Bool, snapshotReadsAreBounded: Bool, teardownWaitsForCallbacks: Bool, objectHandlesAreGenerationChecked: Bool) {
         self.tickCallbackThread = tickCallbackThread
         self.renderCallbackThread = renderCallbackThread
         self.callbacksMayReenter = callbacksMayReenter
         self.callbacksMayBlock = callbacksMayBlock
+        self.snapshotReadsAreBounded = snapshotReadsAreBounded
         self.teardownWaitsForCallbacks = teardownWaitsForCallbacks
         self.objectHandlesAreGenerationChecked = objectHandlesAreGenerationChecked
     }
 
     public var isSafeForMODCallbacks: Bool {
-        !callbacksMayBlock && !callbacksMayReenter && teardownWaitsForCallbacks && objectHandlesAreGenerationChecked
+        !callbacksMayBlock && !callbacksMayReenter && snapshotReadsAreBounded && teardownWaitsForCallbacks && objectHandlesAreGenerationChecked
     }
 }
 
