@@ -17,7 +17,7 @@ public struct BeModDataPackageApplicationReceipt: Codable, Equatable, Sendable {
     public var status: BeModDataPackageApplicationStatus
     public var adapterToken: String?
     public var failureCode: String?
-    public let updatedAt: Date
+    public var updatedAt: Date
 }
 
 public enum BeModDataPackageApplicationError: Error, Equatable {
@@ -57,7 +57,7 @@ public final class BeModDataPackageApplicationReceiptStore {
     }
 
     public func receipt(packageID: String, version: String) throws -> BeModDataPackageApplicationReceipt? {
-        try Self.lock.synchronized { try loadUnlocked().receipts[Self.key(packageID, version)] }
+        try Self.lock.withDataPackageReceiptLock { try loadUnlocked().receipts[Self.key(packageID, version)] }
     }
 
     fileprivate func save(_ receipt: BeModDataPackageApplicationReceipt) throws {
@@ -209,7 +209,7 @@ public final class BeModDataPackageApplicationCoordinator {
 }
 
 private extension NSLock {
-    func synchronized<T>(_ body: () throws -> T) rethrows -> T {
+    func withDataPackageReceiptLock<T>(_ body: () throws -> T) rethrows -> T {
         lock()
         defer { unlock() }
         return try body()
