@@ -26,6 +26,7 @@ const STATUS_EXPORT_OR_TRAP: i32 = 7;
 const STATUS_BUSY: i32 = 8;
 const STATUS_NO_LOG: i32 = 9;
 const STATUS_BUFFER_TOO_SMALL: i32 = 10;
+const STATUS_EXPORT_NOT_FOUND: i32 = 11;
 const STATUS_INTERNAL: i32 = 255;
 
 const MAX_HOST_CALLS_PER_INSTANCE: u32 = 128;
@@ -375,7 +376,7 @@ pub extern "C" fn bemod_instance_call(
         }
         let function = match runtime.instance.get_typed_func::<(), ()>(&runtime.store, name) {
             Ok(function) => function,
-            Err(_) => return STATUS_EXPORT_OR_TRAP,
+            Err(_) => return STATUS_EXPORT_NOT_FOUND,
         };
         match function.call(&mut runtime.store, ()) {
             Ok(()) => STATUS_OK,
