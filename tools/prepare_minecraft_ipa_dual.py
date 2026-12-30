@@ -30,6 +30,7 @@ MODMENU = ("BedrockModMenu.framework", "BedrockModMenu", "org.bedrockios.Bedrock
 BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
 MODMENU_BOOTSTRAP_RPATH = "@loader_path/.."
 LC_LOAD_DYLIB = 0x0C
+LC_ID_DYLIB = 0x0D
 LC_RPATH = 0x8000001C
 LC_ENCRYPTION_INFO_64 = 0x2C
 
@@ -137,20 +138,27 @@ def macho_info(data):
     if ncmds > 100_000 or end > len(data):
         raise PrepareError("malformed Mach-O load-command table")
     cursor, dylibs, rpaths, cryptids = 32, [], [], []
+    install_name = None
     for _ in range(ncmds):
         if cursor + 8 > end:
             raise PrepareError("truncated load command")
         cmd, size = le32(data, cursor), le32(data, cursor + 4)
         if size < 8 or size % 8 or cursor + size > end:
             raise PrepareError("invalid load-command size")
-        if cmd in (LC_LOAD_DYLIB, 0x80000018, 0x8000001F):
+        if cmd in (LC_LOAD_DYLIB, 0x80000018, 0x8000001F, LC_ID_DYLIB):
             if size < 24:
                 raise PrepareError("malformed dylib load command")
             name_offset = le32(data, cursor + 8)
             if name_offset < 24 or name_offset >= size:
                 raise PrepareError("invalid dylib name offset")
-            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
-            dylibs.append(raw.decode("utf-8", "strict"))
+            raw = data[cursor + name_offset:cursor + size].split(b"\\0", 1)[0]
+            decoded_name = raw.decode("utf-8", "strict")
+            if cmd == LC_ID_DYLIB:
+                if install_name is not None:
+                    raise PrepareError("duplicate LC_ID_DYLIB install name")
+                install_name = decoded_name
+            else:
+                dylibs.append(decoded_name)
         elif cmd == LC_RPATH:
             if size < 12:
                 raise PrepareError("malformed LC_RPATH")
@@ -167,7 +175,7 @@ def macho_info(data):
     if cursor != end:
         raise PrepareError("load-command byte count mismatch")
     return {"filetype": filetype, "ncmds": ncmds, "sizeofcmds": sizeofcmds,
-            "dylibs": dylibs, "rpaths": rpaths, "cryptids": cryptids,
+            "dylibs": dylibs, "install_name": install_name, "rpaths": rpaths, "cryptids": cryptids,
             "command_end": end}
 
 
@@ -269,18 +277,20 @@ def extract_framework(zip_path, temp_root, expected, kind):
         raise PrepareError(f"{kind} executable is not MH_DYLIB")
     if binary_info["cryptids"] and any(x != 0 for x in binary_info["cryptids"]):
         raise PrepareError(f"{kind} framework binary is encrypted")
+    expected_install_name = f"@rpath/{bundle_name}/{executable_name}"
+    if binary_info["install_name"] != expected_install_name:
+        raise PrepareError(f"{kind} framework install name mismatch: expected {expected_install_name}")
     os.chmod(binary_path, 0o755)
     return target, binary_info
 
 
 def validate_mod_framework(zip_path, temp_root):
     with zipfile.ZipFile(zip_path, "r") as zf:
-        roots, total, seen = set(), 0, set()
-        for entry in zf.infolist():
-            name = safe_member(entry)
-            if name in seen:
-                raise PrepareError(f"duplicate MOD framework ZIP entry: {name}")
-            seen.add(name)
+        entries = zf.infolist()
+        validate_zip_member_set(entries, f"MOD framework archive {zip_path}")
+        roots, total = set(), 0
+        for entry in entries:
+            name = entry.filename
             total += entry.file_size
             if total > MAX_FRAMEWORK_UNCOMPRESSED:
                 raise PrepareError("MOD framework ZIP expands beyond 256 MiB")
@@ -315,8 +325,14 @@ def validate_mod_framework(zip_path, temp_root):
     binary_path = target / executable
     if not binary_path.is_file():
         raise PrepareError(f"{root_name} executable missing")
-    if macho_info(binary_path.read_bytes())["filetype"] != 6:
+    binary_info = macho_info(binary_path.read_bytes())
+    if binary_info["filetype"] != 6:
         raise PrepareError(f"{root_name} executable is not MH_DYLIB")
+    if binary_info["cryptids"] and any(x != 0 for x in binary_info["cryptids"]):
+        raise PrepareError(f"{root_name} framework binary is encrypted")
+    expected_install_name = f"@rpath/{root_name}/{executable}"
+    if binary_info["install_name"] != expected_install_name:
+        raise PrepareError(f"{root_name} framework install name mismatch: expected {expected_install_name}")
     manifest = None
     for manifest_path in (target / "mod.json", target / "Resources" / "mod.json"):
         if manifest_path.is_file() and not manifest_path.is_symlink():
