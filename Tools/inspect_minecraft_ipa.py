@@ -74,6 +74,25 @@ def arm64_slice(data):
     raise ValueError("no arm64 slice found")
 
 
+def extract_cstrings(data, offset: int, size: int, limit: int = 20000) -> list[str]:
+    """Extract bounded NUL-terminated strings from a validated Mach-O section."""
+    if offset < 0 or size < 0 or offset + size > len(data):
+        raise ValueError("Objective-C metadata section exceeds Mach-O slice")
+    raw = data[offset:offset + size]
+    values = []
+    start = 0
+    while start < len(raw) and len(values) < limit:
+        end = raw.find(bytes([0]), start)
+        if end < 0:
+            end = len(raw)
+        if end > start:
+            value = bytes(raw[start:end]).decode("utf-8", "replace")
+            if value and len(value) <= 512:
+                values.append(value)
+        start = end + 1
+    return values
+
+
 def parse_macho(data) -> dict:
     if len(data) < 32:
         raise ValueError("Mach-O header truncated")
@@ -91,6 +110,7 @@ def parse_macho(data) -> dict:
     dylibs = []
     rpaths = []
     segments = []
+    objc_metadata = []
     build_version = None
     pos = 32
     for _ in range(ncmds):
@@ -141,6 +161,13 @@ def parse_macho(data) -> dict:
                     "file_offset": section_offset, "alignment": section_align,
                     "relocation_count": section_nreloc, "flags": hex(section_flags)
                 })
+                if segname in ("__TEXT", "__DATA", "__DATA_CONST") and sectname in ("__objc_classname", "__objc_methname", "__objc_methtype"):
+                    strings = extract_cstrings(data, section_offset, section_size)
+                    objc_metadata.append({
+                        "section": section_segname + "," + sectname,
+                        "string_count": len(strings),
+                        "strings": strings,
+                    })
             segments.append({
                 "name": segname, "vm_address": hex(vmaddr), "vm_size": vmsize,
                 "file_offset": fileoff, "file_size": filesize,
@@ -229,6 +256,7 @@ def parse_macho(data) -> dict:
         "rpaths": rpaths,
         "build_version": build_version,
         "segments": segments,
+        "objc_metadata": objc_metadata,
     }
 
 
