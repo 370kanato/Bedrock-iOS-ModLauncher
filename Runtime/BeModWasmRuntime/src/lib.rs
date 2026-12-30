@@ -651,6 +651,43 @@ mod tests {
 
 
     #[test]
+    fn game_snapshot_import_requires_capability_and_accepts_bounded_snapshot() {
+        // (import "bemod" "game_snapshot" (func (param i32 i32) (result i32)))
+        // plus one memory and an on_start export that calls the import into guest memory.
+        let wasm: Vec<u8> = [
+            &[0, 97, 115, 109, 1, 0, 0, 0][..],
+            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[2, 23, 1, 5, 98, 101, 109, 111, 100, 13, 103, 97, 109, 101, 95, 115, 110, 97, 112, 115, 104, 111, 116, 0, 0][..],
+            &[3, 2, 1, 0][..],
+            &[5, 3, 1, 0, 1][..],
+            &[7, 21, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
+            &[10, 11, 1, 9, 0, 65, 0, 65, 64, 16, 0, 26, 11][..],
+        ].concat();
+
+        let mut rejected_handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, 0, 64 * 1024 * 1024, &mut rejected_handle),
+            STATUS_IMPORT_REJECTED
+        );
+        assert_eq!(rejected_handle, 0);
+
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, HOST_API_GAME_SNAPSHOT, 64 * 1024 * 1024, &mut handle),
+            STATUS_OK
+        );
+        let snapshot = br#"{"tick":7,"player":{"x":1.0}}"#;
+        assert_eq!(
+            bemod_instance_set_game_snapshot(handle, snapshot.as_ptr(), snapshot.len()),
+            STATUS_OK
+        );
+        let export = b"on_start";
+        let mut trap = 0;
+        assert_eq!(bemod_instance_call(handle, export.as_ptr(), export.len(), &mut trap), STATUS_OK);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
+    }
+
+    #[test]
     fn bounded_logging_host_import_is_callable_and_pollable() {
         // Module imports bemod.log(i32, i32) -> i32, exports memory and on_start,
         // and places the four bytes "test" at linear-memory offset zero.
