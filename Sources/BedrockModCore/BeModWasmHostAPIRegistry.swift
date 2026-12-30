@@ -44,6 +44,24 @@ public enum BeModWasmHostAPIVersionRegistry {
         "bemod.logging": 1
     ]
 
+    /// Permissions required by each admitted API. Logging is deliberately
+    /// permission-free because it has no access to files, network, or game state.
+    /// Future APIs must be added here and to the native import dispatcher together.
+    private static let apiPermissions: [String: Set<String>] = [
+        "bemod.logging": []
+    ]
+
+    public static func requiredPermissions(for availableAPIs: Set<String>) throws -> Set<String> {
+        var result = Set<String>()
+        for api in availableAPIs {
+            guard supportedVersions[api] != nil, let permissions = apiPermissions[api] else {
+                throw BeModWasmHostAPIError.unsupportedRequiredAPI(api, "no permission policy")
+            }
+            result.formUnion(permissions)
+        }
+        return result
+    }
+
     @discardableResult
     public static func validate(_ requirements: [BeModWasmAPIRequirement]) throws -> Set<String> {
         guard requirements.count <= 128 else { throw BeModWasmHostAPIError.invalidRequirement }
