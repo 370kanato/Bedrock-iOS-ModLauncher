@@ -684,3 +684,12 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Candidate selector/ivar strings include `getMinecraftGame`, `_minecraftGame`, `mCreateGame`, `queueToGameThread:`, `setLevel:`, and `resourcePath`. These are global metadata strings only. No declaring-class association, complete method signature, access guarantee, ABI contract, thread behavior, lifetime, or rollback safety has been proven.
 - Next evidence step: inspect complete `__objc_methtype` inventory and parse Objective-C class/ro/protocol/method-list references to associate candidate selectors with concrete declaring classes and ivar types. Prioritize whether `getMinecraftGame` and `queueToGameThread:` are owned by app/Bedrock classes, but do not call them or enable hooks from names alone.
 - This is read-only IPA evidence. No BeMod build/test/CI, Cargo/XCFramework, IPA packaging/signing/install, or device validation was performed.
+
+
+## Objective-C method-type output review (2026-12-30)
+
+- User supplied all 246 extracted `__objc_classname` strings and 15 extracted `__objc_methtype` strings from the exact target IPA. App/Bedrock-looking names include `minecraftpeViewControllerImpl`, `minecraftpeAppDelegate`, `minecraftpeViewController`, `BedrockExtensions`, `ApplicationInit_Apple`, `DocumentManager_iOS`, and Apple game-controller/keyboard handler classes. The list also contains UIKit protocols and third-party Braze/ABK SDK classes; ownership must be resolved, not guessed.
+- Method-type strings include generic encodings such as `v16@0:8`, `v24@0:8@16`, `v32@0:8@16@24`, `B16@0:8`, and block/pointer variants. These are global type strings and currently have no proven association with a declaring class or selector.
+- Prior candidate names `getMinecraftGame`, `_minecraftGame`, `mCreateGame`, `queueToGameThread:`, and `setLevel:` remain leads only. No method signature, class ownership, visibility, object lifetime, thread contract, or rollback-safe call point is established.
+- Next static-only work: extend the inspector to parse Objective-C class/protocol/method/ivar metadata and associate selectors/types with owning classes, while handling arm64 pointer fixups/relative method-list encodings safely. Do not infer raw pointers as file offsets or invoke candidates. Keep game-dependent capabilities fail-closed.
+- This output is a read-only IPA inspection result, not BeMod runtime validation. No build, tests, CI, Cargo compile, XCFramework, IPA packaging/signing, install, or device validation was run.
