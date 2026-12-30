@@ -478,3 +478,13 @@
 - [ ] Resolve Objective-C class/ro/protocol/method-list references and map candidate selectors to declaring classes and exact method types.
 - [ ] Verify ownership, ABI, thread affinity, lifetime, and reversible behavior before any Game Adapter integration.
 - Names are investigation leads only; they do not authorize invocation or hook activation.
+
+
+## Objective-C class/method-type review checkpoint (2026-12-30)
+
+- [ ] Resolve class/protocol ownership for candidate selectors such as `getMinecraftGame`, `queueToGameThread:`, and `setLevel:`.
+- [ ] Parse class_ro/class_rw, method lists, ivar lists, and protocol metadata with safe handling of chained fixups, pointer authentication, and relative method entries; reject unresolved pointers rather than guessing.
+- [ ] Associate each candidate selector with its exact declaring class, type encoding, implementation address (if resolvable), and any documented access/thread/lifetime contract.
+- [ ] Establish an independent, reproducible safe-call/rollback contract before any game hook or game-dependent capability can be enabled.
+
+**Evidence received:** 246 class-name strings and 15 method-type strings from the target IPA. These are unassociated global strings only; no candidate is approved as callable. This checkpoint is open and source/evidence-only. No build or test authorization condition is satisfied by this output.
