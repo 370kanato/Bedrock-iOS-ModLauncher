@@ -122,6 +122,7 @@ public struct ModMenuView: View {
     private let configurationError: String?
     private let packageRecoveryError: String?
     private let runtimeStatusMessage: String?
+    private let onCheckForUpdates: ((String) async throws -> String)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -144,12 +145,16 @@ public struct ModMenuView: View {
     @State private var selectedSection: ModMenuSection = .mods
     @State private var isPackageLoadInFlight = false
     @State private var packageReloadRequested = false
+    @State private var updateCheckMessage: String?
+    @State private var isCheckingForUpdates = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
     @AppStorage("org.bedrockios.bemod.settings.compactModRows") private var compactModRows = false
     @AppStorage("org.bedrockios.bemod.settings.showModIdentifiers") private var showModIdentifiers = true
     @AppStorage("org.bedrockios.bemod.settings.appearance") private var appearance = "system"
+    @AppStorage("org.bedrockios.bemod.updates.channel") private var updateChannel = "stable"
+    @AppStorage("org.bedrockios.bemod.updates.automaticCheck") private var automaticUpdateCheck = true
 
     private enum ModMenuSection: String, CaseIterable {
         case mods = "Mods"
@@ -175,6 +180,7 @@ public struct ModMenuView: View {
         configurationError: String? = nil,
         packageRecoveryError: String? = nil,
         runtimeStatusMessage: String? = nil,
+        onCheckForUpdates: ((String) async throws -> String)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -195,6 +201,7 @@ public struct ModMenuView: View {
         self.configurationError = configurationError
         self.packageRecoveryError = packageRecoveryError
         self.runtimeStatusMessage = runtimeStatusMessage
+        self.onCheckForUpdates = onCheckForUpdates
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
@@ -522,8 +529,37 @@ public struct ModMenuView: View {
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Updates") {
-                Label("Signed feed transport is implemented; not configured", systemImage: "network")
-                Text("The client accepts an HTTPS endpoint, limits response size, rejects cross-origin redirects, and verifies the signed envelope. A trusted release-key ring, endpoint configuration, update UI, and download-to-install flow are still required.")
+                Picker("Release channel", selection: $updateChannel) {
+                    Text("Stable").tag("stable")
+                    Text("Beta").tag("beta")
+                }
+                Toggle("Check when opening Mod Menu", isOn: $automaticUpdateCheck)
+                Button {
+                    guard let onCheckForUpdates, !isCheckingForUpdates else { return }
+                    isCheckingForUpdates = true
+                    updateCheckMessage = "Checking the signed release feed…"
+                    Task { @MainActor in
+                        do {
+                            updateCheckMessage = try await onCheckForUpdates(updateChannel)
+                        } catch {
+                            updateCheckMessage = "Update check failed: \\(error.localizedDescription)"
+                        }
+                        isCheckingForUpdates = false
+                    }
+                } label: {
+                    HStack {
+                        Label("Check for updates", systemImage: "arrow.clockwise")
+                        Spacer()
+                        if isCheckingForUpdates { ProgressView() }
+                    }
+                }
+                .disabled(onCheckForUpdates == nil || isCheckingForUpdates)
+                if let updateCheckMessage {
+                    Text(updateCheckMessage)
+                        .font(.caption).foregroundColor(.secondary)
+                        .textSelection(.enabled)
+                }
+                Text("Only signed releases from the host-pinned key ring are accepted. MOD updates can be staged and rolled back; updating BeMod itself requires installing a newly signed IPA through SideStore or another supported installer.")
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Permissions") {
