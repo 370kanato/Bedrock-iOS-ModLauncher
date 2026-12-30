@@ -68,7 +68,7 @@ public final class BeModUpdateHealthCoordinator {
     /// A process death before health confirmation forces restoration of the previous version.
     @discardableResult
     public func recoverBeforeHostStartup(
-        restorePrevious: (_ previousVersion: String) throws -> Void
+        restorePrevious: (_ record: BeModUpdateHealthRecord) throws -> Void
     ) throws -> BeModUpdateHealthRecord? {
         lock.lock()
         defer { lock.unlock() }
@@ -77,7 +77,7 @@ public final class BeModUpdateHealthCoordinator {
             return try store.current()
         }
         do {
-            try restorePrevious(record.previousVersion)
+            try restorePrevious(record)
             return try store.markRollbackCompleted(transactionID: record.transactionID)
         } catch {
             throw BeModUpdateHealthCoordinatorError.rollbackFailed
