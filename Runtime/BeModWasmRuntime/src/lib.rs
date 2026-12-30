@@ -228,11 +228,9 @@ fn create_inner(
         Err(_) => return STATUS_INVALID_MODULE,
     };
 
-    // Until a complete typed import registry exists, reject every import.
-    if module.imports().next().is_some() {
-        return STATUS_IMPORT_REJECTED;
-    }
-
+    // ABI v2 currently exposes exactly one typed host import. The linker below
+    // supplies its signature; unknown namespaces/names or an unnegotiated API
+    // are rejected here before instantiation.
     if module.imports().any(|item| {
         item.module() != "bemod" || item.name() != "log" || host_api_mask & HOST_API_LOGGING == 0
     }) {
