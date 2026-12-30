@@ -279,7 +279,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
             let attributes = try manager.attributesOfItem(atPath: directory.path)
             guard values.isDirectory == true, values.isSymbolicLink != true,
                   let permissions = attributes[.posixPermissions] as? NSNumber,
-                  permissions.uint16Value & 0o077 == 0 else {
+                  (permissions.uint16Value & 0o077) == 0 else {
                 throw ModMenuActivationError.unsafeActivationOrderFile
             }
             return true
