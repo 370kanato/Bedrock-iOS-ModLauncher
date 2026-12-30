@@ -70,7 +70,10 @@ def parse_mach_tables(mach):
                 sect = bytes(mach[off:off + 16]).split(b"\\0", 1)[0].decode("ascii", "replace")
                 seg = bytes(mach[off + 16:off + 32]).split(b"\\0", 1)[0].decode("ascii", "replace")
                 addr, size = struct.unpack_from("<QQ", mach, off + 32)
-                fileoff, flags, reserved1, reserved2 = struct.unpack_from("<I4xII", mach, off + 48)
+                fileoff = struct.unpack_from("<I", mach, off + 48)[0]
+                flags = struct.unpack_from("<I", mach, off + 64)[0]
+                reserved1 = struct.unpack_from("<I", mach, off + 68)[0]
+                reserved2 = struct.unpack_from("<I", mach, off + 72)[0]
                 if flags & 0xFF == S_SYMBOL_STUBS:
                     if reserved2 == 0 or size % reserved2:
                         raise ValueError(f"invalid symbol stub stride in {seg},{sect}")
