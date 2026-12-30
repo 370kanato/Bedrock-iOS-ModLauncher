@@ -902,3 +902,12 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
   7. Only after all identified architecture/source blockers are resolved, perform the authorized build/test/CI/IPA/sign/install/device-validation sequence and record actual results. Do not pre-build or package merely to discover known blockers.
 - Current status remains pre-build: WASM dispatch is not yet a complete game API; no safe game-thread or gameplay API contract is established; dependency lock/license review and native runtime integration are open; and source/test/device validation for the current candidate remains outstanding.
 - Next static-analysis action: work only on the bounded `0x10001e410..0x10001e610` region and the referenced ivar-offset cells. Identify the internal routine boundary, decode register dataflow at `0x10001e468`, trace the factory target and return path, and map the post-start `+0xf8` call. Avoid another full-executable scan unless bounded evidence shows it is necessary.
+
+## Bounded internal-routine disassembly helper (2026-12-30)
+
+- Added `Tools/disassemble_minecraft_address_range.py` in commit `0ce739566bb28a822da78865a38b902cb449b368`.
+- The helper reuses the existing partial ARM64 decoder, maps a user-specified VA range through the parsed `__TEXT,__text` section, and prints only that bounded instruction window. Default range is `0x10001e3e0..0x10001e640`, covering the internal factory-candidate routine and the neighboring Objective-C method boundary.
+- This is read-only tooling and does not perform a full `__text` scan. It still streams the executable from the IPA into a temporary file to map the requested range; it does not infer function boundaries or resolve indirect calls.
+- Next user-side command (from the `Tools` directory, with the same target IPA and existing decoder file):
+  `python3 disassemble_minecraft_address_range.py './Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa' > minecraft-factory-window.json`
+- Use the resulting bounded instructions to trace the `0x10001e468` indirect call, the return/move into `_minecraftGame`, and the unresolved post-start `+0xf8` virtual call. No build, test, CI, Cargo compile, XCFramework, IPA packaging/signing, installation, or device validation is authorized or performed by this source-only addition.
