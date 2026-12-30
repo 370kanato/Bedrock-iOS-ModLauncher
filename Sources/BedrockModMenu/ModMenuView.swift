@@ -320,7 +320,13 @@ public struct ModMenuView: View {
             .sheet(
                 isPresented: Binding(
                     get: { pendingPermissionPrompt != nil },
-                    set: { if !$0 { pendingPermissionPrompt = nil; pendingPermissionArchiveURL = nil } }
+                    set: {
+                        if !$0 {
+                            if let url = pendingPermissionArchiveURL { cleanupDownloadedArchive(url) }
+                            pendingPermissionPrompt = nil
+                            pendingPermissionArchiveURL = nil
+                        }
+                    }
                 )
             ) {
                 permissionConsentSheet
@@ -903,6 +909,7 @@ public struct ModMenuView: View {
                 }
                 HStack {
                     Button("Cancel", role: .cancel) {
+                        if let url = pendingPermissionArchiveURL { cleanupDownloadedArchive(url) }
                         pendingPermissionPrompt = nil
                         pendingPermissionArchiveURL = nil
                     }
@@ -1156,7 +1163,9 @@ public struct ModMenuView: View {
                     try importer(url, consentedPermissions)
                 }.value
                 installedPackages = Self.sortedPackages(installedPackages.filter { $0.id != package.id } + [package])
+                cleanupDownloadedArchive(url)
             } catch {
+                cleanupDownloadedArchive(url)
                 actionError = error.localizedDescription
             }
             isWorking = false
@@ -1165,6 +1174,11 @@ public struct ModMenuView: View {
             await loadInstalledPackages()
             await loadPermissionGrants()
         }
+    }
+
+    private func cleanupDownloadedArchive(_ url: URL) {
+        guard downloadedArchiveURLs.remove(url) != nil else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     private func loadPermissionGrants() async {
