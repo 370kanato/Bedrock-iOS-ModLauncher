@@ -55,7 +55,7 @@ Host API capabilityはplanned/unverifiedとして管理する。core lifecycle/l
 
 ## 8. Current implementation evidence (2026-12-29)
 
-The branch adds a persistent Mods/Settings navigation. Settings controls that currently have real effects are appearance (system/light/dark), compact MOD cards, MOD identifier visibility, advanced diagnostics visibility, package-removal confirmation, and manual package rescan. Update feed, WASM runtime, and game API are shown as unavailable rather than represented by nonfunctional controls. These changes are source-only until the user authorizes validation.
+The branch adds persistent Mods/Settings navigation, package enable/disable selection, host lifecycle startup/suspension for enabled WASM packages, a native-runtime availability status, and exact-build adapter API contracts. The native WASM XCFramework is still absent until generated and linked; no live Minecraft game adapter is registered. These changes are source-only and have not been compiled or executed.
 
 See [ENGINEERING_STATUS.md](ENGINEERING_STATUS.md) for the evidence-separated status of all eight workstreams.
 
@@ -87,3 +87,17 @@ The draft `.bedatapack` v1 format is BeMod-specific and must not be presented as
 ## Six-workstream foundation implementation contract (2026-12-30)
 
 The concrete runtime/host ABI, per-MOD state and quarantine rules, SDK/CLI contract, updater trust and recovery transaction, .bedatapack adapter boundary, and Minecraft Game Adapter evidence gate are specified in [FOUNDATION_IMPLEMENTATION_CONTRACT.md](FOUNDATION_IMPLEMENTATION_CONTRACT.md). This contract is normative design work, not implementation evidence. All currently missing engine/adapter/health/SDK gates remain open.
+
+
+## Host/runtime integration checkpoint (2026-12-30)
+
+- `BeModHostRuntimeComposition` is the composition root for package store, activation store, permission store, isolation store, startup recovery gate, WASM manager/coordinator, and exact-build game-adapter registry.
+- The built-in overlay starts enabled WASM packages after package recovery when (and only when) the native runtime is linked and the host IPA explicitly contains `BeModMinecraftVersion`. It stops sessions on background and starts them again on foreground. It does not infer the Minecraft version from `CFBundleShortVersionString`.
+- Mod Menu now exposes installable-package next-launch enablement. Disabling a currently active package, revoking its permissions, or removing it first stops its live runtime session.
+- The package coordinator validates exact target version, package payload path/type/size, manifest and module digest, supported API versions, declared permissions, and durable user grants before runtime creation. Unknown APIs fail closed.
+- The Swift API registry maps every admitted API to a permission policy. Currently only `bemod.logging@1.0.0` is admitted and it requires no permission; Rust admits only the matching `bemod.log` import. There are no file/network/gameplay imports yet.
+- Bootstrap's native host API now returns the explicitly packaged `BeModMinecraftVersion` key through `get_game_version`; absent/invalid metadata returns NULL.
+- The IPA packager accepts optional `--minecraft-version X.Y.Z[.W]`. Without it, the packager removes the key and runtime target matching fails closed.
+- `Package.swift` has `BEMOD_REQUIRE_WASM_RUNTIME=1` release guard, which refuses a host package build if the XCFramework is missing. The XCFramework is not currently generated; `Cargo.lock` and iOS/simulator linkage remain outstanding.
+- `BeModGameAdapterRegistry` now defines exact-build evidence-verified activation, Tick/Render callback contracts, and copied read-only player/world/entity snapshot interfaces with generation-checked opaque handles. It contains no concrete Minecraft adapter and exposes no game capability by default. A real adapter remains blocked on verified callsites, ABI, object lifetime, and thread evidence.
+- No build, test, CI, XCFramework generation, IPA packaging, signing, installation, or device validation was performed due to the user's standing freeze.
