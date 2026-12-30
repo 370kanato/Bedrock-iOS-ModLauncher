@@ -148,13 +148,13 @@ def main():
                 + item["caller_end_exclusive"] + "; x2 "
                 + provenance.get("status", "unknown") + " -> " + target
             )
-        (outdir / "README_REPORT.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+        (outdir / "README_REPORT.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
         archive_path = outdir.with_suffix(".zip")
         with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for item in sorted(outdir.iterdir()):
                 if item.is_file():
                     archive.write(item, arcname=outdir.name + "/" + item.name)
-        print("\\n".join(lines))
+        print("\n".join(lines))
         print(json.dumps({"status": "complete", "output_dir": str(outdir),
                           "archive": str(archive_path),
                           "files": ["pthread_create_callers.json", "report.json", "README_REPORT.md"]},
