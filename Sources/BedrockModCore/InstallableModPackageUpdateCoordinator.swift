@@ -31,6 +31,15 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
 public enum InstallableModPackageUpdateCoordinator {
     private static let transactionLock = NSRecursiveLock()
 
+    /// Runs host startup/session activation under the same lock as package
+    /// enable, disable, update, permission-revocation, and removal transactions.
+    /// Incoming archive import must finish before entering this critical section.
+    static func withActivationTransaction<T>(_ operation: () throws -> T) rethrows -> T {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        return try operation()
+    }
+
     /// Persists a user's enable/disable choice under the same transaction lock
     /// used by install, update, remove, and startup reconciliation.
     public static func setEnabled(
