@@ -19,6 +19,7 @@ private final class ModMenuOverlayController: NSObject {
     private var runtimeStatusMessage = "WASM runtime startup has not been attempted."
     private var didAttemptRuntimeStartup = false
     private var isCheckingRuntimeStartup = false
+    private var isStoppingRuntime = false
 
     func installWhenReady() {
         registerForWindowAvailability()
@@ -112,12 +113,22 @@ private final class ModMenuOverlayController: NSObject {
     @objc private func appDidBecomeActive() { installWhenReady() }
     @objc private func windowDidBecomeVisible() { installWhenReady() }
     @objc private func appWillResignActive() {
-        runtimeComposition?.stopForHostSuspension()
         didAttemptRuntimeStartup = false
+        guard let runtimeComposition else { return }
+        isStoppingRuntime = true
+        runtimeComposition.stopForHostSuspension { [weak self] in
+            Task { @MainActor in
+                guard let self else { return }
+                self.isStoppingRuntime = false
+                if UIApplication.shared.applicationState == .active {
+                    self.startInstallableWasmRuntimeIfPossible()
+                }
+            }
+        }
     }
 
     private func startInstallableWasmRuntimeIfPossible() {
-        guard !didAttemptRuntimeStartup, !isCheckingRuntimeStartup else { return }
+        guard !didAttemptRuntimeStartup, !isCheckingRuntimeStartup, !isStoppingRuntime else { return }
         switch BeModWasmRuntimeBridgeFactory.availability {
         case .unavailable(let reason):
             runtimeStatusMessage = reason
