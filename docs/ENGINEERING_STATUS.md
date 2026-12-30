@@ -936,3 +936,12 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Existing lifecycle evidence still does not locate the final transfer of the erased `mCreateGame` result into `_minecraftGame`, prove the game-thread consumer of `enqueueForMainThread:`, or establish the vtable `+0xf8` target. Game API integration remains blocked.
 - Runtime source review confirms the Rust engine currently implements only the bounded `bemod.log` host import. The Swift authorization policy/registry and host-call budget primitives are not yet wired to a general Rust-to-Swift host dispatcher. No game-state/render/input API is exposed. The XCFramework and Cargo.lock are still absent; no runtime is app-linked.
 - All changes in this continuation are source/tool/documentation only. Build/test/CI/Cargo/XCFramework/IPA/device validation freeze remains active.
+
+
+## Exact chained-fixup slot result (2026-12-30; user-run on target IPA)
+
+- The user executed `Tools/resolve_macho_chained_slot.py` for `__DATA_CONST` slot VA `0x111996960`. The actual page chain was traversed (1325 pointers visited) and the exact slot was encountered as a bind node.
+- Confirmed: pointer format 2, raw pointer `0x801000000000052b`, bind=true, import ordinal 1323, pointer addend 0; import resolves to `_dispatch_async` from `/usr/lib/libSystem.B.dylib` (non-weak, import addend 0).
+- This conclusively resolves the prior uncertainty about the slot's import. The stub at `0x10fbc1418` is a system dispatch trampoline. It is not a Minecraft gameplay API or a safe MOD hook. It can be used as one clue when tracing queue dispatch callsites, but queue semantics and consumer thread remain unproven.
+- The Rust runtime source currently admits only `bemod.log(i32,i32)->i32`; unknown imports are rejected. The Swift registry/permission primitives do not yet dispatch typed host calls into Rust. No game APIs are exposed.
+- No build, compile, tests, CI, Cargo, XCFramework, IPA package/sign, install, or device validation was run. Build freeze remains active.
