@@ -202,6 +202,11 @@ private final class ModMenuOverlayController: NSObject {
                 let composition = try BeModHostRuntimeComposition(
                     minecraftVersion: minecraftVersion,
                     gameFingerprint: fingerprint,
+                    onGameSnapshot: { payload in
+                        Task { @MainActor in
+                            BeModHUDState.shared.update(BeModHUDTelemetry(snapshot: payload))
+                        }
+                    },
                     restorePreviousUpdate: { record in
                         // Crash recovery supports only the MOD package transaction domain.
                         // Host IPA/framework rollback remains a user-installed signed IPA.
