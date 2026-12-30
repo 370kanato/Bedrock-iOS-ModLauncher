@@ -62,7 +62,7 @@ class MinimumOSVersionTests(unittest.TestCase):
         packager.validate_minimum_os_version({"MinimumOSVersion": "15.0"}, "Example")
 
     def test_rejects_missing_or_malformed_minimum(self):
-        for plist in ({}, {"MinimumOSVersion": ""}, {"MinimumOSVersion": "15..0"}):
+        for plist in ({}, {"MinimumOSVersion": ""}, {"MinimumOSVersion": "15..0"}, {"MinimumOSVersion": "27.2.1.0"}):
             with self.subTest(plist=plist):
                 with self.assertRaisesRegex(packager.PrepareError, "invalid .* MinimumOSVersion"):
                     packager.validate_minimum_os_version(plist, "Example")
