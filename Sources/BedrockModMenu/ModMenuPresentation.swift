@@ -26,6 +26,8 @@ public enum ModMenuPresentation {
         onCheckForUpdates: ((String) async throws -> String)? = nil,
         onApplyMODUpdate: ((String) async throws -> String)? = nil,
         onSetHUDVisible: ((Bool) -> Void)? = nil,
+        onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
+        onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) -> UIViewController {
@@ -51,6 +53,8 @@ public enum ModMenuPresentation {
                 onCheckForUpdates: onCheckForUpdates,
                 onApplyMODUpdate: onApplyMODUpdate,
                 onSetHUDVisible: onSetHUDVisible,
+                onLoadCommunityStore: onLoadCommunityStore,
+                onDownloadCommunityMOD: onDownloadCommunityMOD,
                 requiredDependencyIDs: requiredDependencyIDs,
                 onClose: onClose
             )
