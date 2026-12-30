@@ -198,3 +198,11 @@ The first static-analysis pass no longer needs the full one-shot report. `Tools/
 - Added `--summary-only` to `Tools/find_macho_import_callers.py` (commit `71f0db2fe236cbae1572cf474b1980e1320979e4`). It emits only import stub metadata, callsite/caller ranges, and conservative x2 provenance; it omits instruction windows to reduce output volume.
 - Next targeted pass should invoke this helper directly against the IPA, capped to 12 callsites and a small instruction context. Do not rerun the full one-shot report or rebuild the giant report JSON.
 - This is a source/tooling change only; no tests, build, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was run.
+
+
+### Daily close — 2026-12-30
+- User's a-Shell crashed again after the same large-JSON post-processing command was pasted/executed. Exact cause is unknown; full-file json.load and expanded output are plausible resource risks, not confirmed root cause.
+- Nine reported BLR sites in three functions are retained in the project memo. They are indirect dispatch sites only and do not prove pthread start routine, Tick/Render, or safe hook points.
+- The compact --summary-only helper was committed, but there is no evidence the user ran it. Do not mark the focused pthread pass complete.
+- No IPA deliverable was produced today. No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run.
+- Next session: statically verify compact helper and dependency path; provide one clearly differentiated low-output command only if needed; continue independent source audits of lifecycle/reentrancy, packaging, and Mods/Settings. Maintain explicit no-build/no-test freeze until all known blockers and source audit exit criteria are resolved.
