@@ -797,32 +797,33 @@ private final class ModMenuOverlayController: NSObject {
             return try await client.download(entry.coreEntry, to: destination)
         }
 
-        let onDownloadHostUpdate: (() async throws -> String)? = {
-            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModReleaseFeedURL") as? String,
+        let onDownloadHostUpdate: ((String) async throws -> String)? = { channel in
+            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModHostReleaseFeedURL") as? String,
                   let endpoint = URL(string: endpointText),
-                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModReleasePublicKeys") as? [String: String],
+                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModHostReleasePublicKeys") as? [String: String],
                   !encodedKeys.isEmpty,
                   let hostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String,
                   let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String,
                   let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String else {
                 throw NSError(domain: "BeModHostUpdateConfiguration", code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "Signed host updates require the HTTPS release feed, pinned Ed25519 keys, BeModHostVersion, BeModHostAPIVersion, and BeModMinecraftVersion in the host IPA."])
+                    userInfo: [NSLocalizedDescriptionKey: "Signed host updates require BeModHostReleaseFeedURL, BeModHostReleasePublicKeys, BeModHostVersion, BeModHostAPIVersion, and BeModMinecraftVersion in the host IPA."])
             }
             var keys: [String: Data] = [:]
             for (keyID, encoded) in encodedKeys {
                 guard let key = Data(base64Encoded: encoded), key.count == 32 else {
                     throw NSError(domain: "BeModHostUpdateConfiguration", code: 2,
-                        userInfo: [NSLocalizedDescriptionKey: "Invalid pinned release key: \(keyID)"])
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid pinned host release key: \(keyID)"])
                 }
                 keys[keyID] = key
             }
-            let trustStore = try BeModReleaseTrustStore(
-                fileURL: BeModReleaseTrustStore.defaultFileURL(),
-                pinnedPublicKeys: keys
-            )
+            let defaultTrustURL = try BeModReleaseTrustStore.defaultFileURL()
+            let hostTrustURL = defaultTrustURL.deletingLastPathComponent()
+                .appendingPathComponent("host-release-trust.json", isDirectory: false)
+            let trustStore = try BeModReleaseTrustStore(fileURL: hostTrustURL, pinnedPublicKeys: keys)
             let result = try await BeModHostUpdateCoordinator().downloadLatestIPA(
                 from: endpoint,
                 trustStore: trustStore,
+                allowedChannels: [channel],
                 currentHostVersion: hostVersion,
                 currentHostAPIVersion: hostAPIVersion,
                 currentMinecraftBuild: minecraftBuild
