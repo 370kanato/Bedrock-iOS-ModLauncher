@@ -98,6 +98,22 @@ jobs:
           MODULES="$ROOT/Modules"
           mkdir -p "$ROOT" "$MODULES/BedrockModMenu.swiftmodule" "$MODULES/BedrockModCore.swiftmodule"
 
+          WASM_XCFRAMEWORK="$GITHUB_WORKSPACE/Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework"
+          WASM_SLICE="$WASM_XCFRAMEWORK/ios-arm64"
+          WASM_CORE_FLAGS=()
+          WASM_LINK_FLAGS=()
+          if [ -e "$WASM_XCFRAMEWORK" ]; then
+            test -d "$WASM_SLICE"
+            test -f "$GITHUB_WORKSPACE/Runtime/BeModWasmRuntime/Cargo.lock"
+            test -s "$WASM_SLICE/libbemod_wasm_runtime.a"
+            test -f "$WASM_SLICE/Headers/bemod_wasm_runtime.h"
+            WASM_CORE_FLAGS=(-D BEMOD_WASM_RUNTIME_LINKED)
+            WASM_LINK_FLAGS=(-L "$WASM_SLICE" -lbemod_wasm_runtime)
+            echo "WASM_RUNTIME=LINKED"
+          else
+            echo "WASM_RUNTIME=DIAGNOSTIC_ONLY (XCFramework absent)"
+          fi
+
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
             -sdk "$SDK" \
@@ -106,6 +122,7 @@ jobs:
             -emit-library -static \
             -emit-module \
             -module-name BedrockModCore \
+            "${WASM_CORE_FLAGS[@]}" \
             -I "$RUNNER_TEMP" \
             -emit-module-path "$RUNNER_TEMP/BedrockModCore.swiftmodule" \
             -o "$RUNNER_TEMP/libBedrockModCore.a" \
@@ -136,6 +153,7 @@ jobs:
             -o "$ROOT/BedrockModMenu" \
             "$RUNNER_TEMP/libBedrockModCore.a" \
             "$RUNNER_TEMP/libZIPFoundation.a" \
+            "${WASM_LINK_FLAGS[@]}" \
             Sources/BedrockModMenu/ModMenuView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
