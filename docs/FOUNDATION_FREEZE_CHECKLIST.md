@@ -488,3 +488,12 @@
 - [ ] Establish an independent, reproducible safe-call/rollback contract before any game hook or game-dependent capability can be enabled.
 
 **Evidence received:** 246 class-name strings and 15 method-type strings from the target IPA. These are unassociated global strings only; no candidate is approved as callable. This checkpoint is open and source/evidence-only. No build or test authorization condition is satisfied by this output.
+
+
+## Objective-C section-map tooling checkpoint (2026-12-30)
+
+- [ ] Run the updated read-only inspector and capture `objc_sections` and `dyld_chained_fixups` output.
+- [ ] Determine pointer format and image-relative mapping from actual fixup metadata before resolving Objective-C class/method references.
+- [ ] Keep unresolved/authenticated/unsupported pointer formats explicitly unresolved; do not guess file offsets.
+
+Inspector source commit: `2062f39fa92fa738ca8fc05a75224ed772af51d6`. This adds section/fixup inventory only, not Objective-C graph resolution or callable API proof. No build/test validation was performed.
