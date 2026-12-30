@@ -120,3 +120,26 @@ Report each area as implemented, partially implemented, or blocked. Never call t
 - Anti-replay sequence commit now happens at the final release-trust health check rather than before installation, so failed package/runtime health checks do not consume the release sequence.
 - Crash recovery for pending `mod.<id>` update records restores the previous enabled package version when it is still installed; if no previous version existed, it removes the candidate from desired enablement. Unsupported component rollback remains fail-closed.
 - HUD Settings toggle mounts/removes a transparent screen-space SwiftUI HUD over the Minecraft host controller. The HUD state remains empty by default and says it is waiting for a verified adapter. No fabricated FPS/player/entity values are shown.
+
+
+## Community MOD ecosystem and Java-like Debug requirements (2026-12-30)
+
+The product target is a community platform, not a fixed set of bundled MODs. Normal MODs must be independently installable `.bemod` packages: add, enable/disable, update, rollback, and remove without rebuilding the BeMod host IPA. Preserve per-MOD settings/data, dependency constraints, permission review, package signatures, crash isolation, and offline operation. The host IPA carries the trusted loader/runtime; arbitrary downloaded native code is not part of the normal MOD path.
+
+The built-in Debug experience is a first-class Java-like F3 screen and reference consumer of the public API. It should expose game/build identity, XYZ and block/chunk coordinates, rotation, dimension/world data, targeted block/entity, FPS/frame-time percentiles, memory/performance, entity/render counters, active MODs, capability state, and diagnostics as the adapter can genuinely supply them. All fields need provenance/availability; unsupported values must remain unavailable rather than fabricated. Support compact HUD and expanded debug page, configurable groups/lines, placement, scale, opacity, refresh budget, and report export.
+
+Community authoring is a product requirement. The SDK/CLI should provide `init/build/pack/inspect/validate/test/sign/publish/doctor/docs`, a reproducible project template, generated API reference, sample MODs, Mock Host, manifest/capability/permission linting, dependency lockfile, compatibility checks, and actionable diagnostics. MOD authors use stable copied snapshots and host-owned UI/render APIs, never raw Minecraft pointers or private C++ layouts.
+
+BeMod host updates are distinct from MOD updates. MODs use signed package artifacts and transactional rollback. Host updates use a signed release manifest and full signed IPA artifact, then hand off to SideStore or another supported install flow; iOS does not permit silently replacing the running app executable or embedded frameworks from Documents. Host upgrades must preserve installed MODs, settings, data, and activation preferences and run explicit migrations/recovery.
+
+See [COMMUNITY_MOD_ECOSYSTEM.md](COMMUNITY_MOD_ECOSYSTEM.md) for the full API families, F3 requirements, adapter evidence gates, SDK workflow, performance rules, and release boundaries.
+
+### Updated priority sequence
+1. Cargo lock verification and real XCFramework generation/linking (still blocked by build freeze).
+2. Target-build static evidence to identify safe reversible Tick and Render hook contracts.
+3. Concrete Minecraft 1.26.71.01 adapter with copied player/world/entity snapshots and strict lifetime/thread handling.
+4. Live telemetry pipeline and Java-like F3 Debug screen.
+5. Wire verified Tick/Render events into MOD lifecycle and provide a functioning SDK sample.
+6. Render-integrated Entity Culling, initially observation-only and then opt-in after correctness/performance evidence.
+7. Community SDK/CLI/docs/examples/Mock Host and compatibility tooling.
+8. Signed host IPA update feed/artifact handoff, migration and recovery.
