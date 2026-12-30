@@ -1,7 +1,7 @@
 # Hello BeMod — WASM SDK template
 
 This starter follows the installable v2 .bemod package layout and uses the
-Wasmi runtime ABI v2.
+Wasmi runtime ABI v3.
 
 ## Requirements
 
@@ -20,8 +20,9 @@ Wasmi runtime ABI v2.
    `bemod-package inspect "dist/hello.bemod"`.
 
 The C starter exports `bemod_on_start` and `bemod_on_stop`, each with
-signature `() -> ()`. Its manifest declares the exact `bemod.logging` API
-version `1.0.0`; the guest uses only the bounded `bemod.log(ptr, len) -> i32` import.
+signature `() -> ()`. Its default manifest declares only `bemod.logging@1.0.0`.
+The optional `bemod_on_tick` and `bemod_on_render` exports are invoked only when
+a verified game adapter supplies those events; missing exports are harmless.
 
 ## Mock Host
 
@@ -32,11 +33,48 @@ not connected to the iOS runtime.
 
 ## Runtime and packaging limitations
 
-- The current Rust runtime ABI v2 admits only the bounded `bemod.log` diagnostic import when `bemod.logging@1.0.0` is declared and negotiated. All permission-bearing host APIs remain disabled. The Mock Host simulates a broader permission-aware contract; it does not imply those imports are available in the app.
-- The Rust static library is not yet linked into the iOS app.
-- The SDK package CLI can validate and pack v2 WASM packages, but the app does
-  not yet execute them.
-- No Minecraft player/world/entity/render APIs are exposed.
+- ABI v3 admits bounded `bemod.log` and a read-only `bemod.game_snapshot(ptr, capacity) -> i32` import. The latter requires `bemod.game.snapshot@1.0.0` and the explicit `permission.game.snapshot.read` grant.
+- The host copies player/world/entity snapshots into a bounded JSON buffer before optional Tick/Render exports. No raw engine pointers or mutation APIs are exposed.
+- The Swift host composition, Mod Menu lifecycle, package activation, and runtime link flags are implemented. The iOS/simulator XCFramework and Cargo.lock are still missing, so the actual native binary link has not been produced or validated.
+- No concrete Minecraft adapter is registered. The snapshot API returns empty/missing fields until exact-build Tick/Render and player/world/entity read hooks are implemented and evidence-verified.
 - .bedatapack files remain data-only and are not applied to Minecraft.
 - The Game Adapter remains disabled until exact Minecraft binary, symbol,
   layout, and thread-safety evidence is supplied and reviewed.
+
+
+## Optional read-only game snapshot API
+
+A MOD that needs game state must add this API and permission to its manifest (and the user must grant it):
+
+```json
+{
+  "apiRequirements": [
+    { "id": "bemod.logging", "version": "1.0.0", "optional": true },
+    { "id": "bemod.game.snapshot", "version": "1.0.0", "optional": false }
+  ],
+  "permissions": [
+    {
+      "id": "permission.game.snapshot.read",
+      "reason": "Read copied player, world, and nearby entity state for an in-game debug overlay."
+    }
+  ]
+}
+```
+
+C import declaration:
+
+```c
+__attribute__((import_module("bemod"), import_name("game_snapshot")))
+extern int32_t bemod_game_snapshot(uint8_t *destination, int32_t capacity);
+
+__attribute__((export_name("bemod_on_tick")))
+void bemod_on_tick(void) {
+    uint8_t snapshot[65536];
+    int32_t length = bemod_game_snapshot(snapshot, (int32_t)sizeof(snapshot));
+    if (length > 0) {
+        /* Parse the UTF-8 JSON snapshot; do not retain pointers into guest memory. */
+    }
+}
+```
+
+The JSON envelope contains `schemaVersion`, `event`, optional `tick`/`render` contexts, optional copied `player`/`world` snapshots, and a bounded `entities` array. The exact fields available depend on the active adapter capabilities. This API is defined in ABI v3, but real Minecraft values remain unavailable until the adapter hooks are implemented.
