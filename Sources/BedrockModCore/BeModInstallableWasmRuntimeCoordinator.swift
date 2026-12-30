@@ -71,73 +71,80 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// A failed package does not prevent later selected packages from being attempted.
     @discardableResult
     public func startEnabledPackages() throws -> [String: String] {
-        // Import Files-dropped archives first, outside the transaction lock:
-        // Incoming import itself enters the package transaction coordinator.
-        // Then reconcile against a fresh canonical package-store snapshot while
-        // holding that same transaction lock, and do a non-importing scan for
-        // package resolution. This avoids both stale activation writes and lock-order
-        // inversion between Incoming import and package transactions.
+        // Incoming import must finish before taking the shared activation lock:
+        // import itself enters the package transaction coordinator. After that,
+        // keep one activation transaction open through reconciliation AND session
+        // creation so a concurrent disable/revoke/remove cannot be overwritten by
+        // a stale startup snapshot.
         _ = try packageStore.installedPackages()
-        let snapshot = try InstallableModPackageUpdateCoordinator.reconcileActivationAndLoadPackages(
-            packageStore: packageStore,
-            activationStore: activationStore
-        )
-        let activation = snapshot.activation
-        let installed = snapshot.installedPackages
-        let byReference = Dictionary(uniqueKeysWithValues: installed.map {
-            (InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version), $0)
-        })
+        return try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            let snapshot = try InstallableModPackageUpdateCoordinator.reconcileActivationAndLoadPackages(
+                packageStore: packageStore,
+                activationStore: activationStore
+            )
+            let activation = snapshot.activation
+            let installed = snapshot.installedPackages
+            let byReference = Dictionary(uniqueKeysWithValues: installed.map {
+                (InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version), $0)
+            })
 
-        var failures: [String: String] = [:]
-        let alreadyRunning = Set(runtimeManager.activeMODIDs)
-        for reference in activation.enabledPackages {
-            // Repeated host/window activation must not attempt to create a second
-            // instance for a package that is already live.
-            if alreadyRunning.contains(reference.modID) { continue }
-            do {
-                guard let package = byReference[reference] else {
-                    throw CoordinatorError.packageNotInstalled(reference.modID, reference.version)
+            var failures: [String: String] = [:]
+            let alreadyRunning = Set(runtimeManager.activeMODIDs)
+            for reference in activation.enabledPackages {
+                // Repeated host/window activation must not attempt to create a second
+                // instance for a package that is already live.
+                if alreadyRunning.contains(reference.modID) { continue }
+                do {
+                    guard let package = byReference[reference] else {
+                        throw CoordinatorError.packageNotInstalled(reference.modID, reference.version)
+                    }
+                    try start(package: package)
+                } catch {
+                    failures[reference.modID] = String(describing: error)
                 }
-                try start(package: package)
-            } catch {
-                failures[reference.modID] = String(describing: error)
             }
+            return failures
         }
-        return failures
     }
 
     @discardableResult
     public func start(modID: String, version: String) throws -> BeModWasmRuntimeSession {
-        let packages = try packageStore.installedPackages()
-        guard let package = packages.first(where: {
-            $0.manifest.id == modID && $0.manifest.version == version
-        }) else {
-            throw CoordinatorError.packageNotInstalled(modID, version)
+        // Import before entering the activation transaction to preserve lock order.
+        _ = try packageStore.installedPackages()
+        return try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            let packages = try packageStore.installedPackagesWithoutIncomingImport()
+            guard let package = packages.first(where: {
+                $0.manifest.id == modID && $0.manifest.version == version
+            }) else {
+                throw CoordinatorError.packageNotInstalled(modID, version)
+            }
+            guard try activationStore.isEnabled(modID: modID, version: version) else {
+                throw CoordinatorError.packageNotEnabled(modID, version)
+            }
+            return try start(package: package)
         }
-        guard try activationStore.isEnabled(modID: modID, version: version) else {
-            throw CoordinatorError.packageNotEnabled(modID, version)
-        }
-        return try start(package: package)
     }
 
     public func stop(modID: String) throws {
-        // Move the durable identity into stopping before invoking the guest stop hook.
-        let records = try isolationStore.allRecords().filter {
-            $0.identity.id == modID && $0.desiredEnabled &&
-            ($0.observedState == .running || $0.observedState == .starting)
+        try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            // Read desired runtime state only after excluding concurrent startup.
+            let records = try isolationStore.allRecords().filter {
+                $0.identity.id == modID && $0.desiredEnabled &&
+                ($0.observedState == .running || $0.observedState == .starting)
+            }
+            // Clear durable activation before invoking the guest stop hook.
+            // The recursive transaction lock keeps this and session teardown
+            // atomic relative to startup, update, revoke, and removal.
+            try InstallableModPackageUpdateCoordinator.deactivate(
+                modID: modID,
+                packageStore: packageStore,
+                activationStore: activationStore
+            )
+            for record in records {
+                try isolationStore.setDesiredEnabled(false, for: record.identity)
+            }
+            try runtimeManager.stop(modID: modID)
         }
-        // Clear the durable activation selection under the package transaction
-        // lock before stopping the in-memory runtime. This prevents an overlapping
-        // install/update from restoring a stale enabled selection.
-        try InstallableModPackageUpdateCoordinator.deactivate(
-            modID: modID,
-            packageStore: packageStore,
-            activationStore: activationStore
-        )
-        for record in records {
-            try isolationStore.setDesiredEnabled(false, for: record.identity)
-        }
-        try runtimeManager.stop(modID: modID)
     }
 
     /// Process teardown/background suspension stops live instances but preserves
