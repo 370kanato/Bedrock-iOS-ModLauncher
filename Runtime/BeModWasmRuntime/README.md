@@ -7,8 +7,7 @@ package or IPA.
 ## Deliberate v1 admission policy
 
 - No WASI and no ambient filesystem/network APIs.
-- All module imports are rejected until the typed, versioned host import
-  registry and per-call permission/budget dispatcher are connected.
+- Only the built-in `bemod.log(ptr, len) -> i32` import is admitted. It reads at most 4 KiB from the guest's exported `memory`, validates bounds before copying, caps each instance at 128 calls / 64 KiB total log input, and retains at most 32 records / 16 KiB for Swift polling. Every other import is rejected. This diagnostic import grants no filesystem, network, game-state or other ambient access.
 - Module bytes are copied at the FFI boundary and capped at 16 MiB; aggregate admitted module bytes are capped at 64 MiB.
 - One memory per instance, capped at the caller-supplied value (maximum 256 MiB); aggregate reserved memory is capped at 512 MiB.
 - At most 16 instances, 2 simultaneous module compilations and 4 simultaneous guest calls are admitted process-wide.
