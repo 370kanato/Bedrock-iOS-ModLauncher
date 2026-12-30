@@ -16,6 +16,12 @@ final class BeModWasmHostAPIRegistryTests: XCTestCase {
         XCTAssertThrowsError(try BeModWasmHostAPIVersionRegistry.validate([mismatch]))
     }
 
+    func testLoggingAPIHasNoFilesystemNetworkOrGameplayPermissions() throws {
+        let logging = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
+        let available = try BeModWasmHostAPIVersionRegistry.validate([logging])
+        XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: available).isEmpty)
+    }
+
     func testUnknownOptionalAPIIsIgnoredButDuplicatesAreRejected() throws {
         let optional = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0", optional: true)
         XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.validate([optional]).isEmpty)
