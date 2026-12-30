@@ -369,3 +369,19 @@ Analyzed full function windows for 0x100022418 and 0x1000227e4 from the user's e
 - Next: disassemble a representative spread of 0x23a7c callsites (sampled across the 0x1052b...–0x10530... address range, plus known caller 0x10001e644), resolve their containing function boundaries, and compare argument setup and post-call use. Only then classify the manager's role.
 - Direct-BL xref scan remains incomplete for indirect calls, tail branches, data pointers, and runtime thread identity. No safe Tick/Render hook is established.
 - Static analysis only; build/test freeze remains active.
+
+
+## 2026-12-30 — Adapter decision after Manus exact-IPA report
+
+The new user-supplied static report corrects a critical prior misclassification and narrows the next work:
+
+- `0x10001e3fc` is `_platform` vtable byte offset `+0xf8`, because the ivar offset cell resolves to `self+0x18`. It is not an `IMinecraftGame` call. This is a hard exclusion from Tick/Render hook candidates.
+- `getMinecraftGame` at `0x10001d5dc` is a borrowed read of `self+0x10`; `shutdownApp` clears that field before object destruction. No pointer may survive the callback/lifecycle scope or be exposed to WASM.
+- `drawFrame` at `0x10001d05c` drains `mMainQueue` via `0x100023524` and invokes queued callbacks at `0x10001d104`. This is useful frame-side call-chain evidence, but neither main-thread identity nor game-thread/Tick/Render safety is proven. Do not install a hook or run MOD code there yet.
+- `enqueueForMainThread:` / MPMC queue is not a verified game-thread scheduler. The strings for `MinecraftGame::onTick/update/startFrame/updateGraphics/endFrame` are not implementation VAs.
+
+**Implementation status remains blocked:** no concrete 1.26.71.01 adapter, Tick callback, Render callback, game-data snapshot source, or verified scheduler is registered. Existing generic dispatcher contracts must remain fail-closed; do not add a fake adapter or advertise capabilities. A diagnostic borrowed-pointer observation is also deferred until its owning thread and lifecycle interception point are proven.
+
+**Next investigation is deliberately narrow:** identify actual `pthread_create` callsites and start routine; trace that routine to `MinecraftGame::update/onTick`; resolve C++ frame-function callers for `startFrame/updateGraphics/endFrame`; and trace publication of `self+0x10` plus shutdown invalidation. Do not resume broad BLR counting or unrelated queue analysis. Use Manus for full IPA cross-reference/disassembly work and apply only the specific missing evidence to the adapter contract.
+
+No build/test/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was performed. The user's build/test freeze remains active.
