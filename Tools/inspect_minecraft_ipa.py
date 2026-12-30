@@ -347,24 +347,39 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
             row["method_list_status"] = "invalid_or_out_of_bounds"
             row["method_list_header"] = {"entsize_flags": hex(entsize_flags), "entry_size": entry_size, "count": method_count}
             continue
+        objc_selrefs = next((sec for seg in segments for sec in seg.get("sections", [])
+                             if sec["name"] == "__DATA,__objc_selrefs"
+                             or sec["name"] == "__DATA_CONST,__objc_selrefs"), None)
+
         def relative_target(field_va, field_off, indirect=False):
             rel = struct.unpack_from("<i", data, field_off)[0]
             target_va = field_va + rel
             indirect_flag = bool(rel & 1)
-            slot_off = va_to_file(target_va & ~1) if indirect and indirect_flag else None
+            # In this binary, selector relative targets can land inside __objc_selrefs
+            # even when the low-bit marker is clear. Those entries are pointer slots,
+            # not NUL-terminated selector strings.
+            selref_slot = False
+            if objc_selrefs is not None:
+                selref_start = int(objc_selrefs["address"], 16)
+                selref_end = selref_start + objc_selrefs["size"]
+                selref_slot = selref_start <= (target_va & ~1) < selref_end
+            use_indirection = bool(indirect and indirect_flag) or selref_slot
+            slot_off = va_to_file(target_va & ~1) if use_indirection else None
             slot_word = struct.unpack_from("<Q", data, slot_off)[0] if slot_off is not None and slot_off + 8 <= len(data) else None
-            if indirect and indirect_flag:
+            if use_indirection:
                 p = ptr_at(slot_off) if slot_off is not None else None
                 resolved = p.get("address") if p and p.get("kind") == "rebase" else None
                 return resolved, {
                     "relative_offset": rel, "field_address": hex(field_va),
                     "computed_target": hex(target_va), "indirect": True,
+                    "indirect_reason": "relative_low_bit" if indirect_flag else "objc_selrefs_section",
                     "slot_file_offset": slot_off, "slot_raw_word": hex(slot_word) if slot_word is not None else None,
                     "slot_pointer": p, "resolved_address": hex(resolved) if resolved is not None else None,
                 }
             return target_va, {
                 "relative_offset": rel, "field_address": hex(field_va),
                 "computed_target": hex(target_va), "indirect": False,
+                "indirect_reason": "direct_relative_pointer",
                 "slot_file_offset": None, "slot_raw_word": None,
                 "slot_pointer": None, "resolved_address": hex(target_va),
             }
