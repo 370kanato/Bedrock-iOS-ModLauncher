@@ -22,11 +22,7 @@ package or IPA.
 
 ## C ABI
 
-See include/bemod_wasm_runtime.h. ABI v1 intentionally exposes only no-argument,
-no-result lifecycle exports. The permission-bearing game/OS host API and general guest input/output buffer protocol are not implemented. The only guest-to-host function is the bounded diagnostic log import. Do not enable downloaded MOD execution
-from this crate until the Swift dispatcher, host import registry, aggregate
-resource accounting, quarantine integration, ABI tests and iOS arm64 linking
-are complete.
+See include/bemod_wasm_runtime.h. ABI v2 carries an explicit host API mask at instance creation. The only admitted import is `bemod.log(ptr,len)->i32`, and only when the manifest's exact `bemod.logging@1.0.0` requirement is accepted by the Swift registry and translated to the logging bit. The permission-bearing game/OS Host API and general guest input/output buffer protocol are not implemented. Do not enable downloaded MOD execution from this crate until the native library is linked, all permission-bearing imports are dispatched through per-call policy, quarantine is active in the app, and iOS arm64 linking/ABI tests pass.
 
 ## Toolchain and license
 
