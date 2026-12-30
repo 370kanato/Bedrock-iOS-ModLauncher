@@ -18,6 +18,7 @@ private final class ModMenuOverlayController: NSObject {
     private var runtimeComposition: BeModHostRuntimeComposition?
     private var runtimeStatusMessage = "WASM runtime startup has not been attempted."
     private var didAttemptRuntimeStartup = false
+    private var isCheckingRuntimeStartup = false
 
     func installWhenReady() {
         registerForWindowAvailability()
@@ -116,7 +117,7 @@ private final class ModMenuOverlayController: NSObject {
     }
 
     private func startInstallableWasmRuntimeIfPossible() {
-        guard !didAttemptRuntimeStartup else { return }
+        guard !didAttemptRuntimeStartup, !isCheckingRuntimeStartup else { return }
         switch BeModWasmRuntimeBridgeFactory.availability {
         case .unavailable(let reason):
             runtimeStatusMessage = reason
@@ -136,25 +137,36 @@ private final class ModMenuOverlayController: NSObject {
             return
         }
 
-        do {
-            let composition = try BeModHostRuntimeComposition(
-                minecraftVersion: minecraftVersion,
-                restorePreviousUpdate: { _ in
-                    // No generic rollback implementation is safe to invent here.
-                    // If a health journal requires rollback, keep runtime startup closed.
-                    throw NSError(domain: "BeModHostRuntimeComposition", code: 1)
+        isCheckingRuntimeStartup = true
+        runtimeStatusMessage = "Checking the running Minecraft executable fingerprint…"
+        Task { @MainActor in
+            do {
+                // Hashing the full executable is intentionally off the main thread;
+                // Minecraft's binary can be hundreds of megabytes.
+                let fingerprint = try await Task.detached(priority: .utility) {
+                    try BeModHostGameFingerprintProvider.currentHostFingerprint()
+                }.value
+                let composition = try BeModHostRuntimeComposition(
+                    minecraftVersion: minecraftVersion,
+                    restorePreviousUpdate: { _ in
+                        // No generic rollback implementation is safe to invent here.
+                        // If a health journal requires rollback, keep runtime startup closed.
+                        throw NSError(domain: "BeModHostRuntimeComposition", code: 1)
+                    }
+                )
+                let failures = try composition.startEnabledPackages()
+                runtimeComposition = composition
+                didAttemptRuntimeStartup = true
+                let active = composition.activeMODIDs
+                let shortHash = String(fingerprint.executableSHA256.prefix(12))
+                runtimeStatusMessage = "WASM ABI \(BeModWasmRuntimeSession.supportedABIVersion) linked. Minecraft \(fingerprint.shortVersion ?? minecraftVersion), executable \(shortHash)… verified. Active diagnostic MODs: \(active.count). Failed packages: \(failures.count). Gameplay APIs remain unavailable until an exact-build adapter is verified and registered."
+                if !failures.isEmpty {
+                    runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? "unknown")" }.joined(separator: "; ")
                 }
-            )
-            let failures = try composition.startEnabledPackages()
-            runtimeComposition = composition
-            didAttemptRuntimeStartup = true
-            let active = composition.activeMODIDs
-            runtimeStatusMessage = "WASM ABI \(abiVersion) linked. Active diagnostic MODs: \(active.count). Failed packages: \(failures.count). Minecraft gameplay APIs remain unavailable until a verified exact-build adapter is installed."
-            if !failures.isEmpty {
-                runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? "unknown")" }.joined(separator: "; ")
+            } catch {
+                runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
             }
-        } catch {
-            runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
+            isCheckingRuntimeStartup = false
         }
     }
 
