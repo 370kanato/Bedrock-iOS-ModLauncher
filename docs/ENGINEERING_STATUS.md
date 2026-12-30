@@ -19,3 +19,34 @@ Remaining constraints:
 - Do not hook the indirect vtable call at `0x10001e3fc` based only on this evidence. Resolve the exact target and call contract first.
 - The report is static and bounded, not a complete disassembler, CFG, symbolic executor, or runtime proof. Indirect dispatch, ownership, thread affinity, and safe hook semantics remain unresolved.
 - No build, compile, tests, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed. Build/test freeze remains active.
+
+
+## Full lifecycle ivar-offset cross-reference (2026-12-30)
+
+A second pass over the refreshed report cross-referenced every compiler-emitted ivar-offset global touched by the selected lifecycle methods against the decoded `minecraftpeViewControllerBase` ivar table. All matches below are exact offset-storage-address matches (page base `0x11212d000`), not inferred by proximity:
+
+| Global displacement | Ivar | Object offset | Size |
+|---:|---|---:|---:|
+| 2720 | `suspended` | 820 | 1 |
+| 2760 | `mPickingCallback` | 800 | 16 |
+| 2764 | `mMainQueue` | 184 | 616 |
+| 2780 | `_platform` | 24 | 8 |
+| 2792 | `_touchMap` | 96 | 8 |
+| 2796 | `_minecraftGame` | 16 | 8 |
+| 2804 | `_pointerView` | 176 | 8 |
+| 2808 | `_keyboardView` | 168 | 8 |
+| 2812 | `viewScale` | 816 | 4 |
+| 2816 | `_dialogResultStatus` | 128 | 4 |
+| 2820 | `_dialogResultStrings` | 136 | 24 |
+| 2824 | `mCreateGame` | 32 | 64 |
+| 2828 | `context` | 8 | 8 |
+| 2832 | `displayLink` | 120 | 8 |
+| 2836 | `_gameControllerHandler` | 824 | 8 |
+| 2840 | `_keyboardAndMouseHandler` | 832 | 8 |
+
+Lifecycle implications from the actual instruction windows:
+- `startApp` writes `viewScale` (a 32-bit value formed by `MOVZ w9, #16256, LSL #16`) and sets `suspended` to 1 before it reads `_platform` and dispatches an indirect call. Do not assume the meaning of the viewScale constant or suspended transition beyond these writes.
+- `shutdownApp` loads and zeroes `_platform` and `_minecraftGame`, then passes the two extracted pointers through a helper at `0x103465c28` and invokes indirect cleanup entries. This is consistent with moving the two unique_ptr-owned values out before destruction, but exact helper semantics remain to be resolved.
+- `.cxx_construct` zero-initializes `_minecraftGame`, `_platform`, `mCreateGame`, and several other fields; calls `0x10002082c` with a size argument of 1024 for the `mMainQueue` subobject; and initializes additional fields. The exact helper contract is not yet named.
+- `.cxx_destruct` includes atomic reference-count operations for `mPickingCallback`, calls cleanup helpers for `mMainQueue` and `_dialogResultStrings`, then clears/destroys `_platform` and `_minecraftGame`. Some ARM64 instructions in the vector cleanup path remain undecoded, so do not overstate exact destructor semantics.
+- This identifies useful candidate subsystems—game factory, main-thread queue, picking callback, input handlers, display link—but does not yet establish a safe callable interface or thread contract. Treat these as static-analysis leads, not exposed MOD APIs.
