@@ -131,6 +131,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     // in-flight adapter leases so teardown cannot invalidate borrowed state.
     private let condition = NSCondition()
     private let transitionLock = NSRecursiveLock()
+    private static let adapterOperationThreadKey = "org.bedrockios.bemod.adapter-operation"
     private var adapters: [BeModGameBuildFingerprint: any BeModGameAdapter] = [:]
     private var activeFingerprint: BeModGameBuildFingerprint?
     private var inFlightAdapterOperations = 0
@@ -147,7 +148,9 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         defer { transitionLock.unlock() }
         condition.lock()
         defer { condition.unlock() }
-        guard !isTransitioning else { throw BeModGameAdapterRegistryError.transitionInProgress }
+        guard !isTransitioning, !isInsideAdapterOperationOnCurrentThread else {
+            throw BeModGameAdapterRegistryError.transitionInProgress
+        }
         guard adapters[candidate] == nil else { throw BeModGameAdapterRegistryError.duplicateAdapter }
         adapters[candidate] = adapter
     }
@@ -159,7 +162,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         condition.lock()
         // The recursive transition lock lets same-thread reentrancy be rejected
         // explicitly instead of deadlocking or allowing nested adapter activation.
-        guard !isTransitioning else {
+        guard !isTransitioning, !isInsideAdapterOperationOnCurrentThread else {
             condition.unlock()
             throw BeModGameAdapterRegistryError.transitionInProgress
         }
@@ -215,7 +218,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         condition.lock()
         // A lifecycle method must not recursively transition the registry while
         // another adapter-owned activate/deactivate call is in progress.
-        guard !isTransitioning else {
+        guard !isTransitioning, !isInsideAdapterOperationOnCurrentThread else {
             condition.unlock()
             return
         }
@@ -327,7 +330,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         inFlightAdapterOperations += 1
         condition.unlock()
 
-        let capabilities = adapter.capabilities
+        let capabilities = withAdapterOperationContext { adapter.capabilities }
         condition.lock()
         inFlightAdapterOperations -= 1
         if inFlightAdapterOperations == 0 {
@@ -363,7 +366,27 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             }
             condition.unlock()
         }
-        return try operation(adapter)
+        return try withAdapterOperationContext {
+            try operation(adapter)
+        }
+    }
+
+    private var isInsideAdapterOperationOnCurrentThread: Bool {
+        Thread.current.threadDictionary[Self.adapterOperationThreadKey] as? Bool == true
+    }
+
+    private func withAdapterOperationContext<T>(_ operation: () throws -> T) rethrows -> T {
+        let dictionary = Thread.current.threadDictionary
+        let previous = dictionary[Self.adapterOperationThreadKey]
+        dictionary[Self.adapterOperationThreadKey] = true
+        defer {
+            if let previous {
+                dictionary[Self.adapterOperationThreadKey] = previous
+            } else {
+                dictionary.removeObject(forKey: Self.adapterOperationThreadKey)
+            }
+        }
+        return try operation()
     }
 }
 
