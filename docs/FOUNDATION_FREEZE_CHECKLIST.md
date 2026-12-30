@@ -507,3 +507,15 @@ Inspector source commit: `2062f39fa92fa738ca8fc05a75224ed772af51d6`. This adds s
 - [ ] Use resolved pointers to associate Objective-C class, method, selector, and type records; require reproducible ownership/signature evidence before any candidate is considered.
 
 Inspector commit `6272908bc11001169c96d4c310a52362f5d5fb5a` parses chained-fixups header and segment-start metadata only. Pointer chains remain undecoded; no game API is approved.
+
+
+
+## Raw chained-pointer decoder checkpoint (2026-12-30)
+
+- [x] Record target pointer format 2 and 16 KiB page metadata for present segments 2 and 3.
+- [x] Add bounded format-2 raw chain traversal, including multi-start page entries and explicit unsupported/error reporting.
+- [ ] Run the updated read-only inspector on the exact IPA and review decode totals, errors, bind/rebase samples, and segment mapping.
+- [ ] Resolve Objective-C class/method/ivar records from validated pointers; preserve unresolved entries rather than guessing.
+- [ ] Establish class ownership, exact ABI, thread/lifetime guarantees, and reversible call contracts before Game Adapter integration.
+
+Source-only decoder commit: `0a2df1f6481ab6ec03426281950643abf02e7595`. No build/test authorization condition is satisfied.
