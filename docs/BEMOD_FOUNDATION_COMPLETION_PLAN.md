@@ -154,3 +154,10 @@ A separate signed host IPA coordinator now validates component ID, IPA format, v
 The desktop package CLI now has build/test/doctor commands, and the Settings screen has an expanded Java-style F3 Debug page. Both are source additions only; Mock Host remains a contract simulator, and F3 data remains unavailable until the live adapter exists.
 
 Updated next steps: provision a dedicated MOD catalogue repository and Ed25519 key; package a host IPA with store URL/public key/version metadata; implement exact-build Tick/Render/Game Adapter; feed live data into F3; verify Cargo.lock and generate/link XCFramework only after the existing source-completion freeze gate is satisfied.
+
+
+## WASM game event and HUD telemetry bridge (2026-12-30)
+
+Added `bemod.game.events@1.0.0` as a distinct manifest capability and ABI-mask bit. It opts a MOD into host-invoked Tick and render-frame observer exports without granting game-data access. `bemod.game.snapshot@1.0.0` remains a separate permission-gated API. The existing host `BeModGameEventDispatcher` now routes opted-in events on a bounded/coalescing serial worker, refreshes copied snapshots only for authorized snapshot MODs, and publishes a bounded telemetry payload to the built-in HUD/F3 state through host runtime composition. The F3 screen can now receive verified game/build identity, player/world data, entity sample count, active MOD count, and render-derived FPS/frame time when the adapter supplies them. A sample MOD project demonstrates the two API declarations.
+
+This is runtime/event plumbing, not proof of a Minecraft hook. The concrete 1.26.71.01 adapter is still absent; no live game values or callbacks are delivered. Render events are worker-side frame notifications and there is still no guest drawing API or renderer interception. The next actual integration gate remains evidence-backed, reversible Tick/Render hooks and a concrete adapter implementation.
