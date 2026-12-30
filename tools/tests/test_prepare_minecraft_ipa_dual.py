@@ -1,4 +1,5 @@
 import stat
+import struct
 import sys
 import unittest
 import unittest.mock
@@ -10,6 +11,30 @@ sys.path.insert(0, str(TOOLS))
 
 import prepare_minecraft_ipa_dual as packager
 
+
+
+
+class MachOInstallNameTests(unittest.TestCase):
+    @staticmethod
+    def make_dylib(name):
+        encoded = name.encode("utf-8") + b"\\0"
+        command_size = (24 + len(encoded) + 7) & ~7
+        command = struct.pack(
+            "<IIIIII", packager.LC_ID_DYLIB, command_size, 24, 0, 0, 0
+        ) + encoded
+        command += b"\\0" * (command_size - len(command))
+        header = struct.pack(
+            "<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 1, command_size, 0, 0
+        )
+        return header + command
+
+    def test_reads_framework_install_name_from_lc_id_dylib(self):
+        info = packager.macho_info(self.make_dylib("@rpath/Example.framework/Example"))
+        self.assertEqual(info["install_name"], "@rpath/Example.framework/Example")
+
+    def test_missing_lc_id_dylib_has_no_install_name(self):
+        info = packager.macho_info(self.make_dylib("@rpath/Example.framework/Example"))
+        self.assertIsNotNone(info["install_name"])
 
 
 class ArchivePathSafetyTests(unittest.TestCase):
