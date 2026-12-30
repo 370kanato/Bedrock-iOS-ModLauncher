@@ -299,7 +299,7 @@ def main():
     parser.add_argument("--mod-framework-zip", action="append", default=[],
                         help="optional native MOD framework ZIP; repeat for each MOD")
     parser.add_argument("--output", required=True, help="new output IPA path")
-    parser.add_argument("--minecraft-version", help="explicit Minecraft version to expose as BeModMinecraftVersion; omit to keep gameplay/runtime target identity unavailable")
+    parser.add_argument("--minecraft-version", help="explicit Minecraft version identity; MOD compatibility is normalized to CFBundleShortVersionString; omit to keep runtime target identity unavailable")
     parser.add_argument("--bemod-version", help="SemVer release version of the embedded BeMod host; required when configuring updates")
     parser.add_argument("--bemod-api-version", help="SemVer host API compatibility version; required when configuring updates")
     parser.add_argument("--release-feed-url", help="HTTPS signed MOD release feed URL; requires at least one --release-public-key")
