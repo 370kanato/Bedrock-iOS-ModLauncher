@@ -20,6 +20,12 @@ class PairLoadStoreDecoderTests(unittest.TestCase):
             "ldp x29, x30, [sp, #16] (mode=1)",
         )
 
+    def test_ldaxr_decodes_atomic_acquire_load(self):
+        self.assertEqual(decode(0xC85FFD09, 0x1000), "ldaxr x9, [x8]")
+
+    def test_stlxr_decodes_atomic_release_store(self):
+        self.assertEqual(decode(0xC80BFD0A, 0x1000), "stlxr w11, x10, [x8]")
+
 
 if __name__ == "__main__":
     unittest.main()
