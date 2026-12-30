@@ -893,3 +893,9 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 
 - The 152-instruction `minecraft-factory-window.json` contains 14 LDP/STP rows whose base register was rendered as `xzr`; the raw ARM64 register-31 base semantics are `sp`. The six words at `0x10001e4c8/4d0`, `0x10001e578/580`, and `0x10001e5b4/5bc` are three repeated LDAXR/STLXR loops that the old decoder emitted as `.word`. The feature-branch decoder now handles both classes, with unexecuted regression tests.
 - The JSON requested range extends beyond the `LC_FUNCTION_STARTS` boundary at `0x10001e628`; instructions at and after that address belong to the next function and must not be folded into the `0x10001e410` analysis.
+
+## WASM runtime build-pipeline follow-up (2026-12-30)
+
+- The SwiftPM manifest knows how to consume `Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework` and defines `BEMOD_WASM_RUNTIME_LINKED` when that artifact exists. The manual `build-hello-mod.yml` swiftc pipeline currently does not mirror that conditional: it does not pass the define or link the iOS static-library slice.
+- Therefore the workflow source-list fix makes the diagnostic Core/ModMenu compilation complete, but it does **not** yet produce a WASM-enabled ModMenu. Before a production runtime build, the pipeline must either use the SwiftPM binary target or conditionally pass the iOS XCFramework slice include/library paths and `BEMOD_WASM_RUNTIME_LINKED` to the Core compile and ModMenu link.
+- This remains blocked by the missing `Cargo.lock` and absent XCFramework. No Cargo command or build was run.
