@@ -16,13 +16,13 @@ class XALCallbackStringReportTests(unittest.TestCase):
             b"callbackURLScheme suffix"
         )
         matches = report.matching_strings(data)
-        rendered = [item["string"] for item in matches]
+        rendered = [item["string"] for item in matches["items"]]
         self.assertTrue(any("ASWebAuthenticationSession" in item for item in rendered))
         self.assertTrue(any("ms-xal-000000004c17c01a" in item for item in rendered))
         self.assertTrue(any("callbackURLScheme" in item for item in rendered))
 
     def test_ignores_unrelated_printable_strings(self):
-        self.assertEqual(report.matching_strings(b"hello world unrelated text"), [])
+        self.assertEqual(report.matching_strings(b"hello world unrelated text")["items"], [])
 
 
 if __name__ == "__main__":
