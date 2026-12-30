@@ -48,3 +48,19 @@
 The identity values and lifecycle interpretations above are based on user-supplied a-Shell extraction output and the user's supplied bounded ARM64 analysis report for this exact IPA. They have not been independently recomputed from the original IPA bytes in this chat. Do not claim independent verification. Static metadata and disassembly do not prove runtime behavior, ABI correctness, thread affinity, safe object lifetime, or reversible hooks.
 
 No BeMod build, compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed during this evidence-ledger update.
+
+
+## Bounded factory-window follow-up (2026-12-30; user-supplied report cross-check)
+
+The user supplied `minecraft-factory-window.json` and a 13-page follow-up analysis report that re-decodes the raw instruction words against the exact IPA using Capstone 5.0.7. This is user-provided analysis evidence; it has not been independently recomputed from the original IPA bytes in this chat.
+
+- The `LC_FUNCTION_STARTS` sequence places an independent function at `0x10001e410`, ending at the next start `0x10001e628`: `[0x10001e410, 0x10001e628)`.
+- The JSON decoder's stack-base rendering is incorrect for several `LDP/STP` instructions: e.g. raw words at `0x10001e400`, `0x10001e404`, and `0x10001e414` use `sp`, not `xzr`. Raw instruction words plus the report's independent Capstone decode take precedence over the partial decoder's textual rendering.
+- In the function at `0x10001e410`, `x0` is the incoming view-controller pointer and `[x0+0x20]` is the `mCreateGame` storage. The function first checks the callable's internal target state. On the empty-target path it loads an internal target pointer, then loads `x11 = [target+0x10]` and calls `blr x11` at `0x10001e468`. This is an erased-callable invoke path, not a fixed VA, Objective-C dispatch, or `IMinecraftGame` vtable call.
+- Immediately before that call, `x8 = sp+0x18` is set as a local result area, while `x0) is set to the callable target/storage address. This strongly indicates an indirect result buffer for the logical `std::unique_ptr<IMinecraftGame>()` result under the platform C++ ABI. The exact erased wrapper ABI and object ownership transfer still must not be exposed as a public C ABI.
+- After the invoke, the function moves the result through the callable's target/local state and destroys a previous owned value if present. It does **not** contain a direct store to `self+0x10` in the reviewed window. Correct the earlier overstatement: do not say this function itself directly writes `_minecraftGame`.
+- Separately, `startApp` at `0x10001e374) reads `self+0x10` and calls the object's vtable slot at byte offset `+0xf8` (`0x10001e3f8` load, `0x10001e3fc` indirect call). The slot's semantic name, concrete class, preconditions, thread and reversibility remain unknown.
+- `0x11212daec = 0x10` is the compiler-generated ivar offset for `_minecraftGame`; `0x11212db08 = 0x20` is a separate compiler-generated offset-table entry used to access the callable's internal target, not the `mCreateGame` ivar offset itself.
+- Keep `getMinecraftGame` as a borrowed-pointer candidate only. The initial adapter experiment remains limited to exact-build fingerprint plus NULL/non-NULL observation at a proven lifecycle point; no persistent pointer, vtable invocation, hook, or guest pointer exposure.
+
+No build, compiler, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation was performed.
