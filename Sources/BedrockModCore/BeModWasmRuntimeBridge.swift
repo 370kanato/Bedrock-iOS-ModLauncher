@@ -21,7 +21,7 @@ public enum BeModWasmRuntimeStatus: Int32, Sendable {
 /// Runtime/BeModWasmRuntime/BeModWasmRuntime.xcframework.
 public protocol BeModWasmRuntimeBridge: Sendable {
     func abiVersion() -> UInt32
-    func create(module: Data, fuelPerCall: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64)
+    func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64)
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32)
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data)
     func cancel(handle: UInt64) -> Int32
@@ -38,7 +38,7 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
 }
 
 public final class BeModWasmRuntimeSession {
-    public static let supportedABIVersion: UInt32 = 1
+    public static let supportedABIVersion: UInt32 = 2
     public static let maximumModuleBytes = 16 * 1024 * 1024
     public static let maximumLogBytes = 4 * 1024
 
@@ -60,8 +60,10 @@ public final class BeModWasmRuntimeSession {
         guard module.isEmpty == false, module.count <= Self.maximumModuleBytes else {
             throw BeModWasmRuntimeSessionError.runtime(status: BeModWasmRuntimeStatus.invalidArgument.rawValue)
         }
+        let hostAPIMask: UInt64
         do {
-            _ = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
+            let availableAPIs = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
+            hostAPIMask = try BeModWasmHostAPIVersionRegistry.mask(for: availableAPIs)
         } catch {
             throw BeModWasmRuntimeSessionError.unsupportedHostAPI
         }
@@ -75,6 +77,7 @@ public final class BeModWasmRuntimeSession {
         let created = bridge.create(
             module: module,
             fuelPerCall: policy.fuelPerInvocation,
+            hostAPIMask: hostAPIMask,
             memoryLimitBytes: Int(policy.maximumLinearMemoryBytes)
         )
         guard created.status == BeModWasmRuntimeStatus.success.rawValue, created.handle != 0 else {
@@ -190,7 +193,7 @@ private func bemod_runtime_abi_version() -> UInt32
 @_silgen_name("bemod_instance_create")
 private func bemod_instance_create(
     _ wasm: UnsafePointer<UInt8>?, _ wasmLength: Int, _ fuel: UInt64,
-    _ memoryLimit: Int, _ outHandle: UnsafeMutablePointer<UInt64>?
+    _ hostAPIMask: UInt64, _ memoryLimit: Int, _ outHandle: UnsafeMutablePointer<UInt64>?
 ) -> Int32
 @_silgen_name("bemod_instance_call")
 private func bemod_instance_call(
@@ -211,11 +214,11 @@ public struct BeModWasmRuntimeNativeBridge: BeModWasmRuntimeBridge {
     public init() {}
     public func abiVersion() -> UInt32 { bemod_runtime_abi_version() }
 
-    public func create(module: Data, fuelPerCall: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
+    public func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         var handle: UInt64 = 0
         let status = module.withUnsafeBytes { bytes in
             bemod_instance_create(bytes.bindMemory(to: UInt8.self).baseAddress, module.count,
-                                  fuelPerCall, memoryLimitBytes, &handle)
+                                  fuelPerCall, hostAPIMask, memoryLimitBytes, &handle)
         }
         return (status, handle)
     }
