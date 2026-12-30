@@ -667,3 +667,11 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Export-name keyword review did not reveal clear gameplay APIs: Player matches are PlayerMessaging; Actor/Block/Item/Render matches are predominantly V8, WebM, FMOD, WebRTC, Renoir/Cohtml symbols; LocalPlayer, World, Dimension, GameMode, ClientInstance, Camera, Mob and Inventory had no matches in the inspected export set.
 - This is exact-binary identity/structure evidence, not a Game Adapter. It does not establish private symbols, function semantics/signatures, object layouts, thread affinity, object lifetime, or reversible hooks. Keep game hooks and resource activation fail-closed.
 - Next read-only evidence work: bounded Objective-C class/protocol/selector metadata and string/reference analysis, while separating Minecraft-owned surfaces from UIKit/SDK/UI framework surfaces. No BeMod build/test/CI, Cargo, XCFramework, packaging/signing/install, or device validation was performed.
+
+
+### Objective-C metadata extraction tool (source-only)
+
+- `Tools/inspect_minecraft_ipa.py` now extracts bounded NUL-terminated strings from `__objc_classname`, `__objc_methname`, and `__objc_methtype` into `mach_o.objc_metadata`.
+- Section bounds are checked; extraction is capped at 20,000 strings per section and 512 bytes per string. The arm64 slice is a memoryview, so the section is copied to bytes before NUL searching.
+- Commits: `ddd04a4a46d65fe863a6b6c95e6d094ef747f946`, followed by memoryview compatibility correction `fbb93764e47497afad30f86198474750eac32eba`.
+- This parser change has not yet been executed against the target IPA. It extracts names/types only and does not resolve Objective-C pointer metadata or prove a game API contract. User-side report generation and classification remain pending.
