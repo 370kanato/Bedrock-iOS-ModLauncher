@@ -296,8 +296,8 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 ## XAL primary-source confirmation — 2026-12-31
 
 - Microsoft's official Xbox Live mobile sign-in example explicitly builds redirectUri as "ms-xal-" + clientId + "://auth" and requires a game Client ID/Title ID/Sandbox configured in Partner Center. The article identifies its audience as Managed Partners. This confirms the redirect is coupled to the authorized XAL client identity; inventing a new scheme without a registered/authorized client is not a valid fix. Source: https://github.com/MicrosoftDocs/xbox-live-docs/blob/docs/xbox-live-docs-pr/get-started/add-signin-code/live-getting-xsapi-to-sign-in.md (lines 616–676).
-- Apple's current custom URL scheme guidance states that if multiple apps register the same scheme, the target app is undefined. Source: https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app.
-- Therefore XAL coexistence cannot be solved safely by merely changing Bundle ID or editing CFBundleURLTypes. Required evidence is either an authorized alternate XAL client/redirect for BeMod or a trace proving the exact Minecraft build captures the callback internally without OS scheme routing. Neither is presently available.
+- Apple's custom URL scheme guidance says ordinary app-level routing is undefined when multiple apps register the same scheme. However, ASWebAuthenticationSession is an important exception: Apple explicitly guarantees that only the calling app's session receives its callback even when multiple apps register the same callback scheme. Sources: https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app and https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession.
+- Therefore the duplicate-scheme risk depends on the exact XAL iOS callback implementation. If Xal.framework uses ASWebAuthenticationSession, the duplicate scheme may be safe; if it hands the redirect to UIApplication/scene URL handlers, it is ambiguous. Current IPA static report does not establish which path Minecraft 1.26.71 uses. Do not decide app identity until this is evidenced.
 
 
 ## 2026-12-31 08:42 JST — native activation-order crash-consistency fix
@@ -359,3 +359,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Package-recovery readiness/message is now sampled after asynchronous catalog preparation completes, preventing a stale “recovery incomplete” warning if the recovery task finished while the menu was loading. Commit: 281870d9604088552b0f01b3af3a049050481e8b.
 - Source-only; UI behavior remains untested.
+
+
+## 2026-12-31 08:56 JST — XAL callback path investigation refined
+
+- Corrected the coexistence analysis: Apple's ordinary custom-URL-scheme routing can be ambiguous, but ASWebAuthenticationSession explicitly isolates a callback to the initiating app's session even if other apps register the same scheme. Therefore the XAL collision is conditional, not proven. The exact Minecraft 1.26.71 Xal.framework path (ASWebAuthenticationSession callback vs app-level openURL dispatch) is the decisive missing fact.
+- Added read-only Tools/ipa_xal_callback_report.py and tests. It scans the IPA's minecraftpe and Xal.framework binaries for AuthenticationServices/WebKit/XAL callback strings and lists linked frameworks. It is only a triage report; strings alone do not prove runtime control flow. Commits: 505fc80c8bf6e0580adda07b00842503c82d865a, 7719e86c1cb774df7d25d68e551f1b0047f39f64.
+- User can run in a-Shell: python3 Tools/ipa_xal_callback_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa". The output can guide the next static disassembly step; no IPA changes are made.
