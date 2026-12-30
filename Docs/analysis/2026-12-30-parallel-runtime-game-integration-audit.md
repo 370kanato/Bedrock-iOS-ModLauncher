@@ -144,3 +144,19 @@ Engineering commits:
 - `c8ba229b0920c825ea950e2bb558dc5351fb25c2`: add the cross-thread callback lock-inversion regression test.
 
 This removes the registry's state-lock inversion risk; it does not prove the Minecraft adapter's callback ordering or teardown behavior. A concrete adapter must still implement `deactivate` so no callback can use destroyed game state after it returns, and its evidence bundle must establish that behavior.
+
+
+## 9. Source follow-up: registry lock audit correction (2026-12-30)
+
+A direct read of the current `BeModGameAdapterRegistry.swift` supersedes the concern in section 7 that adapter methods are called while holding the registry state lock:
+
+- `condition` protects registry state and in-flight lease accounting. It is released before `adapter.activate()`, `adapter.deactivate()`, `adapter.setTickHandler`, `adapter.setRenderFrameHandler`, snapshot reads, and `adapter.capabilities` access.
+- `withActiveAdapter` increments `inFlightAdapterOperations`, releases `condition`, calls the adapter, then decrements and broadcasts in a defer. Lifecycle transitions set `isTransitioning`, stop admitting new leases, and wait for existing leases to drain before adapter teardown.
+- `transitionLock` is held across lifecycle transitions and the adapter's `activate/deactivate` calls. This is distinct from holding the state lock; it serializes lifecycle changes. Do not describe this as the prior state-lock defect.
+- `BeModGameAdapterRegistryTests.testHandlerRegistrationDoesNotHoldRegistryLockAcrossAdapterCallbackWait` specifically exercises a cross-queue registry read while a handler setter is active. The test exists but remains unexecuted under the build/test freeze.
+
+The remaining review item is narrower: the adapter contract explicitly forbids blocking/reentrant game callbacks and requires teardown to wait for callbacks, but it does not separately document whether adapter lifecycle methods (`activate/deactivate`) may synchronously wait for callbacks that attempt registry lifecycle transitions. Before admitting a real adapter, document and verify that lifecycle-method rule, or redesign lifecycle transitions around a nonblocking state machine. No concrete adapter is currently admitted, and the exact-build Tick/Render/thread/lifetime evidence remains unresolved.
+
+Dispatcher source review also confirms: callbacks copy bounded snapshots; guest WASM calls are serialized on the dedicated worker queue; deactivation invalidates the generation, clears pending snapshots, and unregisters handlers; `stopAllAfterPendingEvents` queues runtime teardown behind prior worker work. This is source-level ordering only, not proof of the future native adapter's callback-drain implementation.
+
+No source code, tests, build scripts, or workflows were changed in this follow-up. No tests/build/CI/Cargo/XCFramework/IPA/device validation was run.
