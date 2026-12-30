@@ -31,6 +31,14 @@ def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
+def sha_file(path: str) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def arm64_slice(data: bytes) -> bytes:
     if len(data) < 4:
         raise ValueError("executable is too small")
@@ -188,7 +196,7 @@ def main() -> int:
         executable = archive.read(executable_path)
         arm = arm64_slice(executable)
         report = {
-            "ipa_sha256": sha(open(ipa_path, "rb").read()),
+            "ipa_sha256": sha_file(ipa_path),
             "ipa_member": executable_path,
             "bundle_id": plist.get("CFBundleIdentifier"),
             "bundle_version": plist.get("CFBundleShortVersionString"),
