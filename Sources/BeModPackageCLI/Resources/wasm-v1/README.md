@@ -1,7 +1,7 @@
 # Hello BeMod — WASM SDK template
 
 This starter follows the installable v2 .bemod package layout and uses the
-Wasmi runtime ABI v2.
+Wasmi runtime ABI v3.
 
 ## Requirements
 
@@ -32,11 +32,11 @@ not connected to the iOS runtime.
 
 ## Runtime and packaging limitations
 
-- The current Rust runtime ABI v2 admits only the bounded `bemod.log` diagnostic import when `bemod.logging@1.0.0` is declared and negotiated. All permission-bearing host APIs remain disabled. The Mock Host simulates a broader permission-aware contract; it does not imply those imports are available in the app.
-- The Rust static library is not yet linked into the iOS app.
+- The Rust runtime ABI v3 admits bounded `bemod.log` and a permission-gated `bemod.game_snapshot` read import. The latter requires `bemod.game.snapshot@1.0.0` and `permission.game.snapshot.read`. The Mock Host simulates permission checks and revocation; it does not imply that a concrete Minecraft adapter is registered.
+- The Wasmi static library has a pinned Cargo.lock seed and a manual XCFramework workflow, but the XCFramework has not been generated or linked into an IPA.
 - The SDK package CLI can validate and pack v2 WASM packages, but the app does
   not yet execute them.
-- No Minecraft player/world/entity/render APIs are exposed.
+- The Swift guest snapshot schema includes copied player/world/entity data and optional Tick/Render contexts, but no live values are supplied until an exact-build adapter is verified and registered.
 - .bedatapack files remain data-only and are not applied to Minecraft.
 - The Game Adapter remains disabled until exact Minecraft binary, symbol,
   layout, and thread-safety evidence is supplied and reviewed.
