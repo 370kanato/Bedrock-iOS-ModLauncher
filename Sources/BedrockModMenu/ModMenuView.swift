@@ -155,6 +155,7 @@ public struct ModMenuView: View {
     private let onSetHUDVisible: ((Bool) -> Void)?
     private let onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])?
     private let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)?
+    private let onDownloadHostUpdate: (() async throws -> String)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -187,6 +188,8 @@ public struct ModMenuView: View {
     @State private var communityStoreMessage: String?
     @State private var downloadingStoreMODID: String?
     @State private var downloadedArchiveURLs: Set<URL> = []
+    @State private var hostUpdateMessage: String?
+    @State private var isDownloadingHostUpdate = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
@@ -233,6 +236,7 @@ public struct ModMenuView: View {
         onSetHUDVisible: ((Bool) -> Void)? = nil,
         onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
         onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
+        onDownloadHostUpdate: (() async throws -> String)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -258,6 +262,7 @@ public struct ModMenuView: View {
         self.onSetHUDVisible = onSetHUDVisible
         self.onLoadCommunityStore = onLoadCommunityStore
         self.onDownloadCommunityMOD = onDownloadCommunityMOD
+        self.onDownloadHostUpdate = onDownloadHostUpdate
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
