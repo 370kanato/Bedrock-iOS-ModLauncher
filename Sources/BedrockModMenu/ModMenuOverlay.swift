@@ -245,7 +245,7 @@ private final class ModMenuOverlayController: NSObject {
         runtimeStatusMessage = "Checking the running Minecraft executable fingerprint…"
         Task { @MainActor in
             do {
-                // Hashing the full executable is intentionally off the main thread;
+                // Canonical hashing of the patched executable is intentionally off the main thread;
                 // Minecraft's binary can be hundreds of megabytes.
                 let fingerprint = try await Task.detached(priority: .utility) {
                     try BeModHostGameFingerprintProvider.currentHostFingerprint()
