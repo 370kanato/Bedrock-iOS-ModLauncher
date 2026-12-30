@@ -791,3 +791,21 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Minecraft IPA uses `ms-xal-000000004c17c01a`; public Minecraft iOS XAL configuration maps client ID `000000004c17c01a` to that redirect URI. Apple warns duplicate custom schemes have undefined target selection.
 - Separate Bundle ID alone does not eliminate scheme collision; same Bundle ID cannot coexist with the original.
 - Do not change identity or install over original until callback delivery is proven or an authorized distinct XAL client/redirect is available. This is currently an external blocker to a safe coexistence claim.
+
+
+## Updated execution schedule to noon — 08:25 JST
+
+| JST window | Work | Exit condition |
+|---|---|---|
+| 08:25–09:15 | Finish static audit of revoke/stop/start, callback setter failure, package update, and journal recovery changes | No unreviewed source path; tests documented but not run |
+| 09:15–10:00 | Fingerprint/tamper review: packager/runtime parity, load-command checks, metadata integrity, threat model | Canonical v1 source design reviewed; signed-sample dependency explicitly recorded |
+| 10:00–10:45 | XAL callback/coexistence decision gate | Actual callback path proven, or explicitly marked external blocker; no speculative identity change |
+| 10:45–11:25 | Final Mod Menu/package/recovery audit and roadmap/memo reconciliation | No remaining known source-side UI/package blocker |
+| 11:25–11:45 | Phase 4 static-audit exit review | Exit only if all source-side blockers are closed and audit is documented |
+| 11:45–12:00 | Release gate and post-freeze execution order | If Phase 4 exits, build/test authorization begins; otherwise freeze remains |
+
+### Noon forecast (realistic)
+- **Likely by noon:** source-level concurrency/revocation hardening, package-update/recovery hardening, bounded-memory canonical fingerprint implementation, regression-test definitions, audit and roadmap documentation.
+- **Not honestly promiseable by noon under the current freeze:** a tested, SideStore-signed final IPA. No build/test/sign/install/device validation is permitted until Phase 4 exits, and the actual post-SideStore fingerprint pair is not yet available.
+- **External release blocker:** XAL's exact iOS callback delivery route is not proven. The observed ms-xal-000000004c17c01a scheme is shared with original Minecraft; Apple documents duplicate custom-scheme routing as undefined. A safe coexistence claim needs a real callback trace or an authorized distinct XAL client/redirect. Do not replace the original app or alter its identity/scheme on assumption.
+- If XAL remains unproven at 10:45, finish the source audit and document the release blocker rather than ship an IPA that may break Xbox sign-in or conflict with the original app.
