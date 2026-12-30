@@ -566,4 +566,68 @@ mod tests {
     }
 
 
+
+    #[test]
+    fn bounded_logging_host_import_is_callable_and_pollable() {
+        // Module imports bemod.log(i32, i32) -> i32, exports memory and on_start,
+        // and places the four bytes "test" at linear-memory offset zero.
+        let wasm: Vec<u8> = [
+            &[0, 97, 115, 109, 1, 0, 0, 0][..],
+            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[2, 13, 1, 5, 98, 101, 109, 111, 100, 3, 108, 111, 103, 0, 0][..],
+            &[3, 2, 1, 0][..],
+            &[5, 3, 1, 0, 1][..],
+            &[7, 22, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
+            &[10, 11, 1, 9, 0, 65, 0, 65, 4, 16, 0, 26, 11][..],
+            &[11, 10, 1, 0, 65, 0, 11, 4, 116, 101, 115, 116][..],
+        ].concat();
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_OK
+        );
+        let export = b"on_start";
+        let mut trap = 0;
+        assert_eq!(bemod_instance_call(handle, export.as_ptr(), export.len(), &mut trap), STATUS_OK);
+
+        let mut output = [0u8; 8];
+        let mut length = 0usize;
+        assert_eq!(
+            bemod_instance_read_log(handle, output.as_mut_ptr(), output.len(), &mut length),
+            STATUS_OK
+        );
+        assert_eq!(&output[..length], b"test");
+        assert_eq!(bemod_instance_read_log(handle, output.as_mut_ptr(), output.len(), &mut length), STATUS_NO_LOG);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
+    }
+
+    #[test]
+    fn log_import_rejects_out_of_bounds_guest_memory() {
+        // The same tiny logging module is admitted, but on_start calls bemod.log
+        // with an offset beyond its single-page linear memory. The host returns
+        // an error code without reading outside guest memory.
+        let wasm: Vec<u8> = [
+            &[0, 97, 115, 109, 1, 0, 0, 0][..],
+            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[2, 13, 1, 5, 98, 101, 109, 111, 100, 3, 108, 111, 103, 0, 0][..],
+            &[3, 2, 1, 0][..],
+            &[5, 3, 1, 0, 1][..],
+            &[7, 22, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
+            &[10, 11, 1, 9, 0, 65, 127, 65, 4, 16, 0, 26, 11][..],
+        ].concat();
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_OK
+        );
+        let export = b"on_start";
+        let mut trap = 0;
+        assert_eq!(bemod_instance_call(handle, export.as_ptr(), export.len(), &mut trap), STATUS_OK);
+        let mut length = 0usize;
+        assert_eq!(bemod_instance_read_log(handle, std::ptr::null_mut(), 0, &mut length), STATUS_NO_LOG);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
+    }
+
 }
