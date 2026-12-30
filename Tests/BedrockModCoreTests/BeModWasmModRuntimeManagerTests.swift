@@ -1,0 +1,65 @@
+import Foundation
+import XCTest
+@testable import BedrockModCore
+
+private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
+    var trapTick = false
+    var destroyedHandles = Set<UInt64>()
+
+    func abiVersion() -> UInt32 { 2 }
+    func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
+        (0, 1)
+    }
+    func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
+        if trapTick && exportName == "on_tick" { return (7, 1) }
+        return (0, 0)
+    }
+    func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) { (9, Data()) }
+    func cancel(handle: UInt64) -> Int32 { 0 }
+    func destroy(handle: UInt64) -> Int32 { destroyedHandles.insert(handle); return 0 }
+}
+
+final class BeModWasmModRuntimeManagerTests: XCTestCase {
+    private func makeStore() throws -> (BeModRuntimeIsolationStore, URL) {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModRuntimeManager-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        return (BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json")), root)
+    }
+
+    func testManagerOwnsOneSessionPerMODAndStopsCleanly() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.manager", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "a", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store)
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        XCTAssertEqual(manager.activeMODIDs, [identity.id])
+        XCTAssertThrowsError(try manager.start(module: Data([0, 97, 115, 109]), identity: identity))
+        try manager.stop(modID: identity.id)
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
+    }
+
+    func testManagerPrunesAndDestroysAQuarantinedSession() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.manager", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        bridge.trapTick = true
+        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store)
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        for _ in 0..<3 { XCTAssertThrowsError(try manager.invoke(modID: identity.id, exportName: "on_tick")) }
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertEqual(bridge.destroyedHandles, [1])
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .quarantined)
+    }
+}
