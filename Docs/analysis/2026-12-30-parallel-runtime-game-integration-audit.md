@@ -68,3 +68,12 @@ The user's source-first build freeze remains active. No Cargo command, compilati
 - `0248c29cab6997a6cb651f348b1e5dd552776944`: map measured process footprint into HUD/F3 telemetry.
 - `94dde9825807ee0870bd195a09e3abfcdc66b0ae`: injectable footprint provider for deterministic source regression coverage.
 - `6ac18df36d595f599a6eb24613426f54d069f1c4`: assert memory telemetry serialization in dispatcher regression test.
+
+
+## HUD process-memory refresh follow-up
+
+- The HUD/F3 state now refreshes the host process physical footprint once per second independently of Minecraft game hooks. This means the measured process memory remains available even while the game adapter is correctly blocked/unavailable.
+- Game-derived values (player/world/entity and render-callback FPS) still require the verified adapter; the timer updates only the memory field and preserves every other telemetry field.
+- Added a UI-model regression test verifying that a memory-only update preserves game telemetry.
+- Engineering commits: `95c9222b84d599421ac4826b6c2c22448022edc2` (preserve HUD state while replacing memory), `2bb4e0b728dcc760518a90e50cb3995a7cf4a016` (one-second process memory refresh), `2e4cf5aba85815a1a39809a3306388b4fe9fc3c2` (state-preservation regression test).
+- Test remains unexecuted under the source-first build/test freeze.
