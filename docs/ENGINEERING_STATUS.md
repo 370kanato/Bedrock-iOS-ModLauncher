@@ -882,3 +882,9 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Therefore the current source does not show an unconditional loop that would explain repeated HelloMod load/enable logs during one ordinary startup. The repeated logs remain unresolved: distinguish separate process launches from same-process duplicate framework loading using PID + monotonic callback sequence in the next permitted diagnostic build. No such diagnostic build was made.
 - Bootstrap loader entrypoints require the main thread and guard registry mutation/reentrancy. This is a UI/main-thread contract only; it does not establish Minecraft's game thread. `BIModHostAPI.get_game_version` is explicitly NULL, and `get_host_app_version` is bundle metadata only.
 - The native C ABI header remains a draft. Native Framework MODs are signed code bundled inside the host IPA and must be treated as fully trusted in-process code; the permission store cannot sandbox them. Third-party distributable MOD execution should use the WASM route once its host APIs and isolation are actually integrated.
+
+## ARM64 decoder coverage extension (2026-12-30)
+
+- The bounded decoder now also recognizes 64-bit/32-bit `LDAXR` and `STLXR` instructions, with source regression checks for the exact words observed in the factory window. This exposes the atomic decrement/retry loops that the previous partial decoder emitted as raw `.word` values.
+- Static interpretation of the factory function is now: callable target invocation plus result movement and multiple atomic-reference/cleanup paths. The counters are consistent with internal callable/temporary state; exact C++ types and ownership graph remain unknown. This is not a game-object hook point.
+- Regression tests remain unexecuted under the build/test freeze.
