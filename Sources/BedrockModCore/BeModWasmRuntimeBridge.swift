@@ -51,6 +51,7 @@ public final class BeModWasmRuntimeSession {
     private let isolationStore: BeModRuntimeIsolationStore
     private let permissionStore: ModPermissionStore?
     private let requiredHostPermissions: Set<String>
+    private let requiredHostAPIs: Set<String>
     private let handle: UInt64
     private let lock = NSLock()
     private var destroyed = false
@@ -120,6 +121,7 @@ public final class BeModWasmRuntimeSession {
         self.isolationStore = isolationStore
         self.permissionStore = permissionStore
         self.requiredHostPermissions = requiredHostPermissions
+        self.requiredHostAPIs = availableAPIs
         self.handle = created.handle
         do {
             try isolationStore.markRunning(identity)
@@ -198,7 +200,11 @@ public final class BeModWasmRuntimeSession {
     }
 
     public var requiresGameSnapshotAPI: Bool {
-        requiredHostPermissions.contains(ModPermissionID.gameSnapshotRead)
+        requiredHostAPIs.contains("bemod.game.snapshot")
+    }
+
+    public var requiresGameEventsAPI: Bool {
+        requiredHostAPIs.contains("bemod.game.events")
     }
 
     public var isDestroyed: Bool {
