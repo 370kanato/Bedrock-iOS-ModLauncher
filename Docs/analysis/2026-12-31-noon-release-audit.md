@@ -291,3 +291,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - 10:00–10:40: final XAL redirect/coexistence evidence review; if no authorized alternate redirect or exact-build callback trace is found, keep the blocker explicit and preserve original app identity.
 - 10:40–11:30: finish remaining Mod Menu, package transaction, startup recovery and lifecycle source review; record any remaining source-side blockers.
 - 11:30–12:00: reconcile branch, roadmap and memo; Phase 4 exit only if all source-side blockers are closed. The external SideStore-pair and XAL callback gates remain release blockers unless new evidence arrives.
+
+
+## XAL primary-source confirmation — 2026-12-31
+
+- Microsoft's official Xbox Live mobile sign-in example explicitly builds redirectUri as "ms-xal-" + clientId + "://auth" and requires a game Client ID/Title ID/Sandbox configured in Partner Center. The article identifies its audience as Managed Partners. This confirms the redirect is coupled to the authorized XAL client identity; inventing a new scheme without a registered/authorized client is not a valid fix. Source: https://github.com/MicrosoftDocs/xbox-live-docs/blob/docs/xbox-live-docs-pr/get-started/add-signin-code/live-getting-xsapi-to-sign-in.md (lines 616–676).
+- Apple's current custom URL scheme guidance states that if multiple apps register the same scheme, the target app is undefined. Source: https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app.
+- Therefore XAL coexistence cannot be solved safely by merely changing Bundle ID or editing CFBundleURLTypes. Required evidence is either an authorized alternate XAL client/redirect for BeMod or a trace proving the exact Minecraft build captures the callback internally without OS scheme routing. Neither is presently available.
