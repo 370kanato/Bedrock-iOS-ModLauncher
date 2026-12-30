@@ -262,3 +262,12 @@ This checkpoint consolidates the six requested workstreams. It records verified 
 6. After all source blockers are resolved, perform the previously frozen build/test/CI/Cargo/XCFramework and host integration validation as a distinct milestone.
 
 No build, compile, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed for this checkpoint.
+
+
+## Follow-up source changes and command-level audit (2026-12-30)
+
+- Dispatcher performance: event-only MODs no longer trigger game-snapshot JSON encoding, entity-array trimming, or process-memory sampling. Snapshot serialization now runs only when the built-in HUD callback or at least one permissioned snapshot MOD is present.
+- Regression coverage added for (a) a Tick setter that installs a handler and then throws, (b) a Render setter that installs a handler and then throws after Tick registration, and (c) event-only MOD delivery without snapshot serialization/memory sampling. These tests are source-only and remain unexecuted under the build/test freeze.
+- CLI command audit: the current BeModPackageCLI implements init, build, test, doctor, pack, inspect, and validate. The project test command invokes the template's Python Mock Host self-test; it is not an integration test against Minecraft. doctor currently checks for clang and python3 and prints a reminder to confirm wasm32 target support. No sign, publish, or docs subcommand is implemented in this CLI source; signing/publishing support exists in separate catalogue tooling and must not be described as CLI-complete.
+- Store/Mod Menu audit: the signed catalogue client pins trust roots supplied by the host, checks Ed25519 signatures, catalogue sequence/schema, artifact size/hash, and same-origin/allowlisted redirect behavior. The UI explicitly explains that the Store is unavailable until the host IPA supplies its catalogue URL and pinned key. GitHub/Files manual .bemod import remains the available route. Settings reports gameplay APIs/runtime availability honestly rather than implying native gameplay access.
+- Performance claims remain limited to static controls: one pending snapshot per event type, coalescing worker, 32-entity dispatcher sample cap, 64 KiB snapshot ceiling, and 10 Hz HUD telemetry publication. No measured FPS, startup, thermal, memory-growth, or latency result exists yet.
