@@ -16,7 +16,7 @@ import prepare_minecraft_ipa_dual as packager
 
 class CanonicalExecutableFingerprintTests(unittest.TestCase):
     @staticmethod
-    def make_signed_executable(signature_size=32, mutate_code=False, linkedit_vm_size=0x4000, signature_byte=0xAA):
+    def make_signed_executable(signature_size=32, mutate_code=False, mutate_load_command=False, linkedit_vm_size=0x4000, signature_byte=0xAA):
         signature_offset = 0x180
         data = bytearray(signature_offset + signature_size)
         struct.pack_into(
@@ -36,6 +36,8 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
         data[signature_offset:] = bytes([signature_byte]) * signature_size
         if mutate_code:
             data[0x140] ^= 0x01
+        if mutate_load_command:
+            data[56] ^= 0x01  # __LINKEDIT vmaddr field inside LC_SEGMENT_64
         return bytes(data)
 
     def test_signature_payload_and_signing_size_fields_do_not_change_identity(self):
@@ -61,6 +63,22 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
             packager.canonical_executable_sha256(original),
             packager.canonical_executable_sha256(tampered)
         )
+
+    def test_load_command_tampering_changes_identity(self):
+        original = self.make_signed_executable()
+        tampered = self.make_signed_executable(mutate_load_command=True)
+        self.assertNotEqual(
+            packager.canonical_executable_sha256(original),
+            packager.canonical_executable_sha256(tampered)
+        )
+
+    def test_rejects_duplicate_code_signature_command(self):
+        image = bytearray(self.make_signed_executable())
+        struct.pack_into("<I", image, 16, 3)
+        struct.pack_into("<I", image, 20, 104)
+        struct.pack_into("<IIII", image, 120, packager.LC_CODE_SIGNATURE, 16, 0x180, 32)
+        with self.assertRaisesRegex(packager.PrepareError, "duplicate/malformed LC_CODE_SIGNATURE"):
+            packager.canonical_executable_sha256(bytes(image))
 
     def test_linkedit_virtual_size_remains_covered_by_identity(self):
         original = self.make_signed_executable(linkedit_vm_size=0x4000)
