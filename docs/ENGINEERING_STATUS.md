@@ -888,3 +888,8 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - The bounded decoder now also recognizes 64-bit/32-bit `LDAXR` and `STLXR` instructions, with source regression checks for the exact words observed in the factory window. This exposes the atomic decrement/retry loops that the previous partial decoder emitted as raw `.word` values.
 - Static interpretation of the factory function is now: callable target invocation plus result movement and multiple atomic-reference/cleanup paths. The counters are consistent with internal callable/temporary state; exact C++ types and ownership graph remain unknown. This is not a game-object hook point.
 - Regression tests remain unexecuted under the build/test freeze.
+
+### Quantified decoder discrepancy in the supplied window
+
+- The 152-instruction `minecraft-factory-window.json` contains 14 LDP/STP rows whose base register was rendered as `xzr`; the raw ARM64 register-31 base semantics are `sp`. The six words at `0x10001e4c8/4d0`, `0x10001e578/580`, and `0x10001e5b4/5bc` are three repeated LDAXR/STLXR loops that the old decoder emitted as `.word`. The feature-branch decoder now handles both classes, with unexecuted regression tests.
+- The JSON requested range extends beyond the `LC_FUNCTION_STARTS` boundary at `0x10001e628`; instructions at and after that address belong to the next function and must not be folded into the `0x10001e410` analysis.
