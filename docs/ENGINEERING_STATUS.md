@@ -914,3 +914,10 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 
 - Tightened `BeModWasmExecutionPolicy.maximumHostCallPayloadBytes` to a 4 KiB default and maximum, matching the only current Rust host import (`bemod.log`) limit. Added a source regression assertion for the default.
 - This does not imply a general host dispatcher exists: `authorizeCall` and `BeModWasmHostCallBudget` are still not wired into Rust imports. The wall-clock field remains unenforced, while stack and instance ceilings are fixed in Rust rather than configurable through the C ABI; these remain production-readiness blockers.
+
+## WASM engine-policy enforcement alignment (2026-12-30)
+
+- Restricted the current-engine policy to the actual fixed Wasmi ceilings: stack exactly 1 MiB, per-import payload exactly 4 KiB, and at most 16 instances. The runtime manager now enforces the configured instance count and prunes destroyed sessions before counting capacity.
+- The current Wasmi adapter has no interruptible wall-clock deadline. The conservative policy now explicitly uses `wallClockLimitMilliseconds = 0`; any nonzero requested deadline is rejected by `BeModWasmRuntimeSession` before native instance creation. This removes the previous false 1-second promise.
+- Added unexecuted regression-test source for engine-ceiling validation, pre-creation rejection of unsupported wall-clock policy, and manager instance-cap enforcement/reuse after stop.
+- Fuel remains the only per-call execution bound. Because guest calls are synchronous and cannot be interrupted mid-call, production integration must keep calls off the game/render thread or implement a real deadline/cancellation mechanism. No host dispatcher currently exists.
