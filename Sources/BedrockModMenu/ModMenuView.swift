@@ -553,7 +553,7 @@ public struct ModMenuView: View {
             if let packageRecoveryError {
                 Section("Package transaction recovery") {
                     Text(packageRecoveryError).foregroundColor(.red)
-                    Text("Executable MOD import, activation, and removal remain disabled until transaction recovery completes successfully. Resource-only data packages remain independent.")
+                    Text("Package import, activation, and removal remain disabled until transaction recovery completes successfully.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
