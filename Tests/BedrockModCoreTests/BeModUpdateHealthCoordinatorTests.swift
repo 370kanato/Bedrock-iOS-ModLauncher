@@ -53,7 +53,7 @@ final class BeModUpdateHealthCoordinatorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         _ = try store.begin(componentID: "bemod.host", previousVersion: "1.0.0", candidateVersion: "1.1.0")
         var restored: String?
-        let recovered = try coordinator.recoverBeforeHostStartup { restored = $0 }
+        let recovered = try coordinator.recoverBeforeHostStartup { restored = $0.previousVersion }
         XCTAssertEqual(restored, "1.0.0")
         XCTAssertEqual(recovered?.status, .rolledBack)
     }
