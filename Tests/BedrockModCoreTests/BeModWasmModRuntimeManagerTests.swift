@@ -154,6 +154,18 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertEqual(stopStarted.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(stopFinished.wait(timeout: .now() + .milliseconds(100)), .timedOut)
 
+        // Probe a manager API that also needs the lifecycle lock. Its blocking
+        // confirms stopAll has entered teardown while retaining that lock.
+        let probeStarted = DispatchSemaphore(value: 0)
+        let probeFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            probeStarted.signal()
+            _ = manager.activeMODIDs
+            probeFinished.signal()
+        }
+        XCTAssertEqual(probeStarted.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(probeFinished.wait(timeout: .now() + .milliseconds(100)), .timedOut)
+
         let startStarted = DispatchSemaphore(value: 0)
         let startFinished = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async {
@@ -171,6 +183,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         bridge.releaseCall.signal()
         XCTAssertEqual(invokeFinished.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(probeFinished.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(startFinished.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(manager.activeMODIDs, [newIdentity.id])
         XCTAssertTrue(bridge.destroyedHandles.contains(1))
