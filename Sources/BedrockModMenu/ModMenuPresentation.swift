@@ -24,6 +24,7 @@ public enum ModMenuPresentation {
         packageRecoveryError: String? = nil,
         runtimeStatusMessage: String? = nil,
         onCheckForUpdates: ((String) async throws -> String)? = nil,
+        onSetHUDVisible: ((Bool) -> Void)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) -> UIViewController {
@@ -47,6 +48,7 @@ public enum ModMenuPresentation {
                 packageRecoveryError: packageRecoveryError,
                 runtimeStatusMessage: runtimeStatusMessage,
                 onCheckForUpdates: onCheckForUpdates,
+                onSetHUDVisible: onSetHUDVisible,
                 requiredDependencyIDs: requiredDependencyIDs,
                 onClose: onClose
             )
