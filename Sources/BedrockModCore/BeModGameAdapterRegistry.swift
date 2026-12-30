@@ -221,7 +221,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard snapshot.generation > 0,
                   !snapshot.dimensionIdentifier.isEmpty,
                   snapshot.dimensionIdentifier.utf8.count <= 128,
-                  snapshot.dimensionIdentifier.unicodeScalars.allSatisfy({ !$0.properties.isControl }) else {
+                  snapshot.dimensionIdentifier.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) }) else {
                 throw BeModGameAdapterRegistryError.invalidSnapshot
             }
         }
@@ -236,7 +236,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard values.allSatisfy({
                 $0.handle.isValid && $0.position.isFinite &&
                 !$0.typeIdentifier.isEmpty && $0.typeIdentifier.utf8.count <= 256 &&
-                $0.typeIdentifier.unicodeScalars.allSatisfy({ !$0.properties.isControl })
+                $0.typeIdentifier.unicodeScalars.allSatisfy({ !CharacterSet.controlCharacters.contains($0) })
             }) else { throw BeModGameAdapterRegistryError.invalidSnapshot }
             return values
         }
