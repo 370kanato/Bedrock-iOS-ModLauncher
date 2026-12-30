@@ -55,6 +55,61 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
 
 
 
+    func testHealthCheckedUpdateRestoresPreviousMODVersionWhenHostCheckFails() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        func makeArchive(version: String, name: String) throws -> URL {
+            let source = base.appendingPathComponent(name, isDirectory: true)
+            let resources = source.appendingPathComponent("Resources", isDirectory: true)
+            try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+            let manifest = """
+            {
+              "schemaVersion": 2,
+              "id": "org.example.healthmod",
+              "name": "Health MOD",
+              "version": "\(version)",
+              "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+              "runtime": { "kind": "resources", "entry": "Resources" }
+            }
+            """
+            try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+            try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+            let archive = base.appendingPathComponent("\(name).bemod")
+            try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+            return archive
+        }
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+        let previousArchive = try makeArchive(version: "1.0.0", name: "Previous")
+        let candidateArchive = try makeArchive(version: "2.0.0", name: "Candidate")
+        _ = try packageStore.install(archiveAt: previousArchive)
+        let previous = InstallableModPackageReference(modID: "org.example.healthmod", version: "1.0.0")
+        _ = try activationStore.replaceEnabledPackages([previous])
+        let healthStore = BeModUpdateHealthStore(fileURL: base.appendingPathComponent("State/health.json"))
+        let healthCoordinator = BeModUpdateHealthCoordinator(store: healthStore)
+
+        XCTAssertThrowsError(try InstallableModPackageUpdateCoordinator.installAndActivateWithHealth(
+            archiveAt: candidateArchive,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            journalStore: journalStore,
+            healthCoordinator: healthCoordinator,
+            runHealthCheck: { check in
+                if check == .modMenuReady { throw NSError(domain: "test.health", code: 1) }
+            }
+        ))
+
+        XCTAssertEqual(try activationStore.load().enabledPackages, [previous])
+        XCTAssertTrue(try packageStore.containsInstalledPackage(modID: previous.modID, version: previous.version))
+        XCTAssertFalse(try packageStore.containsInstalledPackage(modID: previous.modID, version: "2.0.0"))
+        XCTAssertEqual(try healthStore.current()?.status, .rolledBack)
+        XCTAssertNil(try journalStore.load())
+    }
+
     func testPackageActivationRequiresExplicitPermissionGrant() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
