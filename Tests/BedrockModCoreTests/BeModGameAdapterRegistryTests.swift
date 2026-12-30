@@ -90,6 +90,26 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
         registry.deactivate()
     }
 
+    func testAdapterOperationCannotReenterRegistryLifecycle() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        adapter.onSetTickHandler = {
+            // A lifecycle request from inside an adapter lease must not wait
+            // for the lease that is currently executing on this same thread.
+            registry.deactivate()
+        }
+        try registry.registerTickHandler(nil)
+
+        XCTAssertTrue(adapter.isActive)
+        XCTAssertEqual(registry.activeCapabilities, [.gameTick, .playerRead])
+        registry.deactivate()
+        XCTAssertFalse(adapter.isActive)
+    }
+
     func testNestedActivationDuringAdapterLifecycleIsRejected() throws {
         let firstFingerprint = makeFingerprint()
         let secondFingerprint = BeModGameBuildFingerprint(
