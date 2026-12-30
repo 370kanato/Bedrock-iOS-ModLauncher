@@ -9,7 +9,7 @@ private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendab
     var nextHandle: UInt64 = 1
     var destroyedHandles = Set<UInt64>()
 
-    func abiVersion() -> UInt32 { 2 }
+    func abiVersion() -> UInt32 { 3 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         onCreate?()
         let handle = nextHandle
@@ -22,6 +22,7 @@ private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendab
         return (0, 0)
     }
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) { (9, Data()) }
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 { 0 }
     func cancel(handle: UInt64) -> Int32 { 0 }
     func destroy(handle: UInt64) -> Int32 { destroyedHandles.insert(handle); return 0 }
 }
@@ -47,7 +48,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: root) }
         let identity = try BeModRuntimeIdentity(
             id: "org.example.manager", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "a", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "a", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
