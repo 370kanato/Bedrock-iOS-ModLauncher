@@ -153,6 +153,31 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         session.destroy()
     }
 
+    func testGameSnapshotAPIRequiresPersistedGrantBeforeInstanceCreation() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmSnapshotGrantTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.snapshot", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "8", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        let requirement = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        XCTAssertThrowsError(try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store,
+            apiRequirements: [requirement]
+        )) { error in
+            XCTAssertEqual(error as? BeModWasmRuntimeSessionError, .permissionDenied)
+        }
+        XCTAssertEqual(bridge.createCount, 0)
+    }
+
     func testSessionRejectsUnsupportedWallClockDeadlineBeforeRuntimeCreation() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
