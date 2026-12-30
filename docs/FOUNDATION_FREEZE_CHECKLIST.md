@@ -519,3 +519,13 @@ Inspector commit `6272908bc11001169c96d4c310a52362f5d5fb5a` parses chained-fixup
 - [ ] Establish class ownership, exact ABI, thread/lifetime guarantees, and reversible call contracts before Game Adapter integration.
 
 Source-only decoder commit: `0a2df1f6481ab6ec03426281950643abf02e7595`. No build/test authorization condition is satisfied.
+
+## Objective-C pointer-slot evidence checkpoint (2026-12-30)
+
+- [x] User ran raw format-2 chain decoder against exact IPA: 779,585 pointers; 43,014 binds; 736,571 rebases; zero unsupported segments/errors.
+- [x] Add bounded collection of raw pointer words whose file locations fall in aligned Objective-C section slots.
+- [ ] Run the new Objective-C slot collector on the exact IPA and inspect per-section counts/samples.
+- [ ] Decode and validate pointer target mapping, then associate classlist entries with class_ro, method lists, selectors, type encodings, ivars, and protocols.
+- [ ] Confirm exact ownership/ABI/thread/lifetime/reversibility before approving any Game Adapter hook.
+
+Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unvalidated. The user's successful raw-chain run does not satisfy build/test freeze gates.
