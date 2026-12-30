@@ -16,21 +16,37 @@ import prepare_minecraft_ipa_dual as packager
 
 class MachOInstallNameTests(unittest.TestCase):
     @staticmethod
-    def make_dylib(name):
+    def make_dylib(name, platform=2):
         encoded = name.encode("utf-8") + b"\0"
-        command_size = (24 + len(encoded) + 7) & ~7
-        command = struct.pack(
-            "<IIIIII", packager.LC_ID_DYLIB, command_size, 24, 0, 0, 0
+        id_size = (24 + len(encoded) + 7) & ~7
+        id_command = struct.pack(
+            "<IIIIII", packager.LC_ID_DYLIB, id_size, 24, 0, 0, 0
         ) + encoded
-        command += b"\0" * (command_size - len(command))
-        header = struct.pack(
-            "<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 1, command_size, 0, 0
+        id_command += b"\0" * (id_size - len(id_command))
+        platform_command = struct.pack(
+            "<IIIIII", packager.LC_BUILD_VERSION, 24, platform, 0x000F0000, 0x001B0000, 0
         )
-        return header + command
+        commands = id_command + platform_command
+        header = struct.pack(
+            "<IiiIIIII", 0xFEEDFACF, 0x0100000C, 0, 6, 2, len(commands), 0, 0
+        )
+        return header + commands
 
-    def test_reads_framework_install_name_from_lc_id_dylib(self):
+    def test_reads_framework_install_name_and_device_platform(self):
         info = packager.macho_info(self.make_dylib("@rpath/Example.framework/Example"))
         self.assertEqual(info["install_name"], "@rpath/Example.framework/Example")
+        self.assertEqual(info["platforms"], [2])
+
+    def test_rejects_simulator_platform_for_device_framework(self):
+        info = packager.macho_info(
+            self.make_dylib("@rpath/Example.framework/Example", platform=7)
+        )
+        with self.assertRaisesRegex(packager.PrepareError, "iOS device platform"):
+            packager.validate_ios_device_framework(info, "Example")
+
+    def test_rejects_framework_without_platform_metadata(self):
+        with self.assertRaisesRegex(packager.PrepareError, "iOS device platform"):
+            packager.validate_ios_device_framework({"platforms": []}, "Example")
 
     def test_missing_lc_id_dylib_has_no_install_name(self):
         header = struct.pack(
