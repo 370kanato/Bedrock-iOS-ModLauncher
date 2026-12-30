@@ -169,7 +169,7 @@ public struct ModMenuView: View {
     private let onCheckForUpdates: ((String) async throws -> String)?
     private let onApplyMODUpdate: ((String) async throws -> String)?
     private let onSetHUDVisible: ((Bool) -> Void)?
-    private let onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])?
+    private let onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])?
     private let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)?
     private let onDownloadHostUpdate: ((String) async throws -> String)?
 
@@ -251,7 +251,7 @@ public struct ModMenuView: View {
         onCheckForUpdates: ((String) async throws -> String)? = nil,
         onApplyMODUpdate: ((String) async throws -> String)? = nil,
         onSetHUDVisible: ((Bool) -> Void)? = nil,
-        onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
+        onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])? = nil,
         onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
         onDownloadHostUpdate: ((String) async throws -> String)? = nil,
         requiredDependencyIDs: Set<String> = [],
@@ -662,6 +662,11 @@ public struct ModMenuView: View {
         .listStyle(.automatic)
         #endif
         .task { await loadCommunityStore() }
+        .onChange(of: updateChannel) { _ in
+            hasLoadedCommunityStore = false
+            communityStoreEntries = []
+            Task { await loadCommunityStore() }
+        }
         .searchable(text: $searchText, prompt: "Search store MODs")
         .navigationTitle("MOD Store")
     }
@@ -677,7 +682,7 @@ public struct ModMenuView: View {
         isLoadingCommunityStore = true
         defer { isLoadingCommunityStore = false }
         do {
-            communityStoreEntries = try await loader().sorted {
+            communityStoreEntries = try await loader(updateChannel).sorted {
                 $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }
             communityStoreMessage = communityStoreEntries.isEmpty ? "The signed catalogue is valid but currently has no entries." : nil
