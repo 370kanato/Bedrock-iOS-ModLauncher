@@ -10,6 +10,7 @@ public enum BeModWasmModRuntimeManagerError: Error, Equatable {
 public final class BeModWasmModRuntimeManager {
     private let bridge: any BeModWasmRuntimeBridge
     private let isolationStore: BeModRuntimeIsolationStore
+    private let startupRecoveryGate: BeModHostStartupRecoveryGate
     private let policy: BeModWasmExecutionPolicy
     private let lock = NSRecursiveLock()
     private var sessions: [String: BeModWasmRuntimeSession] = [:]
@@ -17,10 +18,12 @@ public final class BeModWasmModRuntimeManager {
     public init(
         bridge: any BeModWasmRuntimeBridge,
         isolationStore: BeModRuntimeIsolationStore,
+        startupRecoveryGate: BeModHostStartupRecoveryGate,
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) {
         self.bridge = bridge
         self.isolationStore = isolationStore
+        self.startupRecoveryGate = startupRecoveryGate
         self.policy = policy
     }
 
@@ -30,6 +33,7 @@ public final class BeModWasmModRuntimeManager {
         identity: BeModRuntimeIdentity,
         apiRequirements: [BeModWasmAPIRequirement] = []
     ) throws -> BeModWasmRuntimeSession {
+        try startupRecoveryGate.ensureRecovered()
         lock.lock()
         defer { lock.unlock() }
         if sessions[identity.id]?.isDestroyed == true {
