@@ -235,3 +235,10 @@ The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory reco
 ### Noon forecast
 
 A source-audit and documentation closeout by noon is achievable if the remaining static reviews find no new critical source defects. A validated, installable IPA by noon is not currently a responsible forecast: the actual SideStore-signed fingerprint comparison is unavailable, the exact Minecraft 1.26.71 XAL callback path is unproven, and the user's freeze still prohibits running the tests/builds that would validate the new code. Phase 4 must remain OPEN if either external evidence gate or a known source-side blocker remains. Phase 5 remains frozen until Phase 4 exit is explicitly documented. Original Minecraft and worlds remain untouched.
+
+
+## 2026-12-31 08:34 JST — stopAll ordering coverage
+
+- Added testStopAllSerializesNewStartsUntilInFlightExportAndTeardownFinish. It blocks a guest export, starts stopAll, then attempts to start a different MOD and asserts the new session is not admitted until the in-flight call exits and the old handle is destroyed. Commit: 0b8f5288c7138e2d3f2a4f86e1f55e2e010281e3. The test is source-only and unexecuted.
+- Static review of the existing replacement-start regression found its fake bridge gate was armed before initial session startup, so an optional on_start export could consume the gate. Moved gate arming after manager.start to make the intended invoke/stop race deterministic. Commit: f14b6fc576469a59efe878711ed226b2556f4029.
+- The stopAll/start test uses the same semaphore-based scheduling approach as the existing stop/start regression; its concurrency behavior still requires execution after Phase 4 exit. Do not treat test source as proof of runtime behavior.
