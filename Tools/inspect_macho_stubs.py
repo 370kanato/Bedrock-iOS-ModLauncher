@@ -45,15 +45,22 @@ def find_stub_sections(m):
                 if seg == b"__TEXT" and sect in (b"__stubs", b"__objc_stubs"):
                     va, size = struct.unpack_from("<QQ", m, q + 32)
                     off = struct.unpack_from("<I", m, q + 48)[0]
+                    flags = struct.unpack_from("<I", m, q + 64)[0]
                     stride = struct.unpack_from("<I", m, q + 72)[0]
-                    if not stride or size % stride:
+                    # Only S_SYMBOL_STUBS sections are required to carry a
+                    # non-zero reserved2 entry size. __objc_stubs in this
+                    # binary is an instruction section (S_ATTR_PURE_INSTRUCTIONS
+                    # / S_ATTR_SOME_INSTRUCTIONS), so inspect requested VAs as
+                    # bounded instruction windows instead of inventing entries.
+                    section_type = flags & 0xff
+                    if section_type == 0x8 and (not stride or size % stride):
                         raise ValueError(
-                            f"invalid {sect.decode()} reserved2/stride: stride={stride}, size={size}"
+                            f"invalid {sect.decode()} symbol-stub stride: stride={stride}, size={size}"
                         )
                     if off + size > len(m):
                         raise ValueError(f"{sect.decode()} exceeds Mach-O bounds")
                     sections.append({"name": sect.decode(), "va": va, "off": off,
-                                     "size": size, "stride": stride})
+                                     "size": size, "stride": stride, "flags": flags})
         p += cmdsize
     if not sections:
         raise ValueError("no __TEXT symbol-stub sections found")
@@ -71,24 +78,39 @@ def inspect(m, addresses, max_instructions):
             continue
         va, off, size, stride = (section[k] for k in ("va", "off", "size", "stride"))
         delta = target - va
-        index = delta // stride
-        start = va + index * stride
-        fileoff = off + index * stride
+        if section["stride"]:
+            stride = section["stride"]
+            index = delta // stride
+            start = va + index * stride
+            fileoff = off + index * stride
+            count = min(stride // 4, max_instructions)
+            mode = "fixed_stride_entry"
+        else:
+            # No symbol-stub entry size is defined for this instruction section.
+            # Start exactly at the requested branch destination and stay inside
+            # the containing section; this is not an assertion that it is an
+            # entry boundary.
+            index = None
+            start = target
+            fileoff = off + delta
+            count = min((va + size - target) // 4, max_instructions)
+            mode = "address_window"
         words = []
-        for i in range(min(stride // 4, max_instructions)):
+        for i in range(count):
             pc = start + i * 4
             word = struct.unpack_from("<I", m, fileoff + i * 4)[0]
             words.append({"va": hex(pc), "word": f"0x{word:08x}", "asm": decode(word, pc)})
         out.append({
             "target_va": hex(target), "status": "ok", "section": section["name"],
-            "stub_start": hex(start), "stub_end_exclusive": hex(start + stride),
-            "stub_index": index, "stride": stride, "instructions": words,
-            "note": "Stub bytes are reported without inferring caller identity or runtime semantics."
+            "mode": mode, "window_start": hex(start),
+            "window_end_exclusive": hex(start + count * 4),
+            "stub_index": index, "stride": section["stride"], "instructions": words,
+            "note": "Instruction bytes are reported without inferring caller identity or runtime semantics."
         })
     return {"stub_sections": [
                 {"name": x["name"], "vm_address": hex(x["va"]),
                  "size": hex(x["size"]), "file_offset": hex(x["off"]),
-                 "stride": x["stride"]} for x in sections],
+                 "flags": hex(x["flags"]), "stride": x["stride"]} for x in sections],
             "results": out,
             "limitations": ["Only __TEXT symbol-stub sections are inspected.",
                             "Chained-fixup imports are resolved separately.",
