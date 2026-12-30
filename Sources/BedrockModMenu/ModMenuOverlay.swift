@@ -24,6 +24,29 @@ private final class RuntimeCompositionReference: @unchecked Sendable {
     }
 }
 
+private final class RuntimeStartupGeneration: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: UInt64 = 0
+
+    func current() -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+
+    func invalidate() {
+        lock.lock()
+        value &+= 1
+        lock.unlock()
+    }
+
+    func isCurrent(_ token: UInt64) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return value == token
+    }
+}
+
 /// Installs a small UIKit control above the active game window. This is a
 /// host-window integration, not a Minecraft-specific UI or input API.
 @MainActor
@@ -38,6 +61,7 @@ private final class ModMenuOverlayController: NSObject {
     private var packageRecoveryError: String?
     private var runtimeComposition: BeModHostRuntimeComposition?
     private let runtimeCompositionReference = RuntimeCompositionReference()
+    private let runtimeStartupGeneration = RuntimeStartupGeneration()
     private var runtimeStatusMessage = "WASM runtime startup has not been attempted."
     private var didAttemptRuntimeStartup = false
     private var isCheckingRuntimeStartup = false
@@ -205,6 +229,7 @@ private final class ModMenuOverlayController: NSObject {
     @objc private func windowDidBecomeVisible() { installWhenReady() }
     @objc private func appWillResignActive() {
         didAttemptRuntimeStartup = false
+        runtimeStartupGeneration.invalidate()
         guard !isStoppingRuntime else { return }
         runtimeSuspensionGeneration &+= 1
         let generation = runtimeSuspensionGeneration
@@ -246,6 +271,7 @@ private final class ModMenuOverlayController: NSObject {
             return
         }
 
+        let startupToken = runtimeStartupGeneration.current()
         isCheckingRuntimeStartup = true
         runtimeStatusMessage = "Checking the running Minecraft executable fingerprint…"
         Task { @MainActor in
@@ -255,10 +281,18 @@ private final class ModMenuOverlayController: NSObject {
                 let fingerprint = try await Task.detached(priority: .utility) {
                     try BeModHostGameFingerprintProvider.currentHostFingerprint()
                 }.value
+                guard runtimeStartupGeneration.isCurrent(startupToken) else {
+                    isCheckingRuntimeStartup = false
+                    if UIApplication.shared.applicationState == .active && !isStoppingRuntime {
+                        startInstallableWasmRuntimeIfPossible()
+                    }
+                    return
+                }
                 guard UIApplication.shared.applicationState == .active else {
                     isCheckingRuntimeStartup = false
                     return
                 }
+
                 let composition = try BeModHostRuntimeComposition(
                     minecraftVersion: minecraftVersion,
                     gameFingerprint: fingerprint,
@@ -301,12 +335,32 @@ private final class ModMenuOverlayController: NSObject {
                         }
                     }
                 )
-                // Publish the composition before starting packages. Menu
-                // actions created while fingerprinting was in progress can now
-                // resolve this live instance through the thread-safe reference.
+                guard runtimeStartupGeneration.isCurrent(startupToken) else {
+                    isCheckingRuntimeStartup = false
+                    if UIApplication.shared.applicationState == .active && !isStoppingRuntime {
+                        startInstallableWasmRuntimeIfPossible()
+                    }
+                    return
+                }
+
+                // Publish before package scanning/startup so menu actions can resolve
+                // the live composition. Package scanning and session creation are
+                // deliberately off the main actor and cancellable by lifecycle generation.
                 runtimeComposition = composition
                 runtimeCompositionReference.set(composition)
-                let failures = try composition.startEnabledPackages()
+                let failures = try await Task.detached(priority: .utility) {
+                    try composition.startEnabledPackages(
+                        shouldContinue: { runtimeStartupGeneration.isCurrent(startupToken) }
+                    )
+                }.value
+
+                guard runtimeStartupGeneration.isCurrent(startupToken) else {
+                    isCheckingRuntimeStartup = false
+                    if UIApplication.shared.applicationState == .active && !isStoppingRuntime {
+                        startInstallableWasmRuntimeIfPossible()
+                    }
+                    return
+                }
                 didAttemptRuntimeStartup = true
                 let active = composition.activeMODIDs
                 let shortHash = String(fingerprint.executableSHA256.prefix(12))
@@ -315,11 +369,18 @@ private final class ModMenuOverlayController: NSObject {
                     runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? "unknown")" }.joined(separator: "; ")
                 }
             } catch {
-                runtimeComposition = nil
-                runtimeCompositionReference.set(nil)
-                runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
+                if runtimeStartupGeneration.isCurrent(startupToken) {
+                    runtimeComposition = nil
+                    runtimeCompositionReference.set(nil)
+                    runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
+                }
             }
             isCheckingRuntimeStartup = false
+            if !runtimeStartupGeneration.isCurrent(startupToken),
+               UIApplication.shared.applicationState == .active,
+               !isStoppingRuntime {
+                startInstallableWasmRuntimeIfPossible()
+            }
         }
     }
 
