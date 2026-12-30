@@ -169,6 +169,42 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertFalse(bridge.destroyedHandles.contains(2))
     }
 
+    func testStoppingUpdatedLiveSessionPreservesNextLaunchActivation() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.updated-session", packageVersion: "2.0.0",
+            packageDigest: String(repeating: "7", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+
+        let packageStore = InstallableModPackageStore(rootURL: root.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let selected = InstallableModPackageReference(modID: identity.id, version: identity.packageVersion)
+        _ = try activationStore.replaceEnabledPackages([selected])
+        let coordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore,
+            activationStore: activationStore,
+            isolationStore: store,
+            runtimeManager: manager,
+            permissionStore: permissionStore,
+            minecraftVersion: "1.26.71"
+        )
+
+        coordinator.stopLiveSessionPreservingActivation(modID: identity.id)
+
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertEqual(try activationStore.load().enabledPackages, [selected])
+        XCTAssertFalse(try store.record(for: identity)?.desiredEnabled ?? true)
+    }
+
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
