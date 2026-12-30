@@ -144,7 +144,7 @@ def inspect(mach, before, after, maximum):
     # A packed 32-bit array avoids a Python-int object per instruction on
     # large Minecraft executables (important on the iPhone's a-Shell process).
     words = array("I")
-    if words.itemsize != 4 or struct.pack("=I", 1) != b"\\x01\\x00\\x00\\x00":
+    if words.itemsize != 4 or struct.pack("=I", 1) != b"\x01\x00\x00\x00":
         raise RuntimeError("this scanner requires a little-endian 32-bit array")
     words.frombytes(mach[text_off:text_off + text_size])
     info = macho_function_starts(mach)
