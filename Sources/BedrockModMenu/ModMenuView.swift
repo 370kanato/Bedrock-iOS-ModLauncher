@@ -2,6 +2,7 @@ import Foundation
 #if canImport(SwiftUI)
 import SwiftUI
 import UniformTypeIdentifiers
+import BedrockModCore
 #endif
 
 public enum ModMenuRuntimeState: String, Codable, Equatable, Sendable {
@@ -50,6 +51,33 @@ public struct InstallableModMenuEntry: Identifiable, Equatable, Sendable {
         self.isDataPackage = isDataPackage
     }
 }
+public struct ModMenuStoreEntry: Identifiable, Equatable, Sendable {
+    public var id: String { modID }
+    public let modID: String
+    public let name: String
+    public let description: String
+    public let version: String
+    public let publisher: String
+    public let repositoryURL: URL
+    public let artifactURL: URL
+    public let artifactSize: UInt64
+    public let sha256: String
+    public let minecraftVersions: [String]
+
+    public init(_ entry: BeModCommunityStoreEntry) {
+        modID = entry.id
+        name = entry.name
+        description = entry.description
+        version = entry.version
+        publisher = entry.publisher
+        repositoryURL = entry.repositoryURL
+        artifactURL = entry.artifactURL
+        artifactSize = entry.artifactSize
+        sha256 = entry.sha256
+        minecraftVersions = entry.minecraftVersions
+    }
+}
+
 public struct InstallableModPermissionPrompt: Identifiable, Equatable, Sendable {
     public var id: String { "\(modID)@\(version)" }
     public struct RequestedPermission: Identifiable, Equatable, Sendable {
@@ -125,6 +153,8 @@ public struct ModMenuView: View {
     private let onCheckForUpdates: ((String) async throws -> String)?
     private let onApplyMODUpdate: ((String) async throws -> String)?
     private let onSetHUDVisible: ((Bool) -> Void)?
+    private let onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])?
+    private let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -151,6 +181,12 @@ public struct ModMenuView: View {
     @State private var isCheckingForUpdates = false
     @State private var isApplyingMODUpdate = false
     @State private var hasPerformedAutomaticUpdateCheck = false
+    @State private var communityStoreEntries: [ModMenuStoreEntry] = []
+    @State private var isLoadingCommunityStore = false
+    @State private var hasLoadedCommunityStore = false
+    @State private var communityStoreMessage: String?
+    @State private var downloadingStoreMODID: String?
+    @State private var downloadedArchiveURLs: Set<URL> = []
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
@@ -163,8 +199,15 @@ public struct ModMenuView: View {
 
     private enum ModMenuSection: String, CaseIterable {
         case mods = "Mods"
+        case store = "MOD Store"
         case settings = "Settings"
-        var symbol: String { self == .mods ? "square.grid.2x2" : "gearshape" }
+        var symbol: String {
+            switch self {
+            case .mods: return "square.grid.2x2"
+            case .store: return "bag"
+            case .settings: return "gearshape"
+            }
+        }
     }
 
     public init(
@@ -188,6 +231,8 @@ public struct ModMenuView: View {
         onCheckForUpdates: ((String) async throws -> String)? = nil,
         onApplyMODUpdate: ((String) async throws -> String)? = nil,
         onSetHUDVisible: ((Bool) -> Void)? = nil,
+        onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
+        onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -211,6 +256,8 @@ public struct ModMenuView: View {
         self.onCheckForUpdates = onCheckForUpdates
         self.onApplyMODUpdate = onApplyMODUpdate
         self.onSetHUDVisible = onSetHUDVisible
+        self.onLoadCommunityStore = onLoadCommunityStore
+        self.onDownloadCommunityMOD = onDownloadCommunityMOD
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
@@ -246,8 +293,11 @@ public struct ModMenuView: View {
                     sidebar
                     Divider()
                     Group {
-                        if selectedSection == .mods { modsContent }
-                        else { settingsContent }
+                        switch selectedSection {
+                        case .mods: modsContent
+                        case .store: communityStoreContent
+                        case .settings: settingsContent
+                        }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
