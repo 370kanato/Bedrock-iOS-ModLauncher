@@ -1,0 +1,46 @@
+# Inspect the target Minecraft IPA from a-Shell
+
+The original IPA does not need to be uploaded to ChatGPT. Run the repository's
+read-only Python inspector on the iPhone and share only the resulting JSON
+evidence report.
+
+## Requirements
+
+- a-Shell with Python 3 available (`python3 --version`).
+- The exact target Minecraft IPA accessible in a-Shell's Files/Documents area.
+- Enough free memory for the decompressed main executable (the IPA itself is
+  never copied or extracted to a second on-disk file).
+
+## Commands
+
+Run these in a-Shell. Replace the IPA filename with the exact filename shown
+in the a-Shell file browser.
+
+```sh
+cd ~/Documents
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/inspect_minecraft_ipa.py' -o inspect_minecraft_ipa.py
+python3 --version
+python3 inspect_minecraft_ipa.py './Minecraft.ipa' > minecraft-evidence.json
+```
+
+If the IPA is in another folder, use its full path in the final command.
+The script hashes the IPA by streaming it in 1 MiB chunks, reads the app's
+Info.plist, extracts the main executable in memory, selects the arm64 slice,
+and reports the executable SHA-256, arm64-slice SHA-256, Mach-O UUID,
+__TEXT segment SHA-256, load commands, and exported symbol names.
+
+## Share back
+
+Send only `minecraft-evidence.json` (or paste its contents if small). Do not
+send the IPA. The report may contain many exported names; that is expected.
+
+## Important limits
+
+This is static binary evidence only. Exported symbols do not prove callable
+semantics, private function behavior, class layouts, ownership, game-thread
+requirements, or reversible hook safety. The report is a starting point for
+manual binary analysis, not permission to activate a Game Adapter. No guessed
+offsets or guessed signatures may be promoted to production API contracts.
+
+If Python is unavailable, do not install random packages or run an unverified
+script. Report the exact error and use a-Shell's built-in tools as a fallback.
