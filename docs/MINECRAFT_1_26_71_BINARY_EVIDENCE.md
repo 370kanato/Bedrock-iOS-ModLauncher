@@ -1,51 +1,50 @@
 # Minecraft Bedrock iOS 1.26.71 — binary evidence ledger
 
-## Evidence source already present in the project Library
+## Exact target identity (user-supplied read-only extraction results)
 
-The prior feasibility report records the following analysis target:
-
-- IPA filename: `Minecraft_PlaywithFriends!_1.26.71_14.0_ipalibrary.me.ipa`
+- IPA filename: `Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa`
 - IPA archive SHA-256: `9a99ef6b7aa00eb98c988038715330026cb03413652ca7dfab4261014cac4654`
 - Bundle ID: `com.mojang.minecraftpe`
-- Display version: `1.26.71`
-- Minimum iOS: `14.0`
+- Version/build: `1.26.71` / `1.26.71.01`
 - Architecture: `arm64`
-- Main executable Mach-O UUID: `2420A368-8C38-342D-BB29-73DDDF3B0D73`
-- Main executable: `minecraftpe.app/minecraftpe`
-- Main executable type: `MH_EXECUTE`, PIE enabled
+- Main executable: `Payload/minecraftpe.app/minecraftpe`
+- Executable size: `312,005,344` bytes
+- Main executable SHA-256: `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`
+- Mach-O UUID: `2420A368-8C38-342D-BB29-73DDDF3B0D73`
+- `__TEXT` SHA-256: `6e39ea75cd706de32b6ef0975a4303e7c989db4238ad16885e7fa0c2ab081e33`
+- Main `__TEXT,__text` VA: `0x10000c000`; file offset: `49152`; size: `263,917,648` bytes
 - RPATH: `@executable_path/Frameworks`
-- `LC_ENCRYPTION_INFO_64.cryptid = 0`
-- `LC_CODE_SIGNATURE` present
-- The report observed 3,689 exported symbols and did not find stable exported game API symbols for types such as `ScriptModuleMinecraft`, `Scripting`, `ServerInstance`, `ClientInstance`, `GameMode`, `ResourcePack`, or `BehaviorPack`.
+- Bundle ID / version / UUID / hashes above are reported from the user's exact local IPA inspection output. They are static identity evidence, not runtime proof.
 
-The report explicitly describes this as static IPA analysis. It did not verify a running Minecraft process, signed installed state, or runtime hook behavior.
+## Objective-C and lifecycle evidence
 
-## Critical distinction
+- `minecraftpeViewControllerBase` metadata reports `_minecraftGame` as `unique_ptr<IMinecraftGame>` at ivar offset `0x10`, `_platform` at `0x18`, and `mCreateGame` as `move_only_function<std::unique_ptr<IMinecraftGame> ()>` at `0x20` (reported size 64).
+- `getMinecraftGame` implementation is reported at VA `0x10001d5dc`; its short implementation appears to return the pointer stored at `self+0x10`. Treat it as a borrowed-pointer candidate only. Retainability, thread, lifecycle validity and call safety are not established.
+- `startApp` is reported at `[0x10001e374, 0x10001e410)`. It reads the game pointer from `self+0x10` and performs an indirect vtable call at byte offset `+0xf8`; the method identity/signature and required state are unresolved.
+- `0x10001e410` is reported as an `LC_FUNCTION_STARTS` boundary. In the `mCreateGame`-related function, `0x10001e468: blr x11` is interpreted as an erased callable invoke loaded through runtime state, not a direct fixed-VA call.
+- The exact erased-call ABI, x8 indirect-return role, register dataflow, transfer into `_minecraftGame`, and destruction/ownership semantics still require raw-instruction cross-checking. The C++ metadata type is not a C ABI contract.
+- `shutdownApp` and `.cxx_destruct` remain teardown candidates; exact destruction ordering and object lifetime need complete call-path evidence.
 
-The SHA-256 above is the **IPA archive hash**, not the extracted `minecraftpe` executable hash and not the `__TEXT` segment hash. Do not place it in `BeModGameBuildFingerprint.executableSHA256`.
+## Current interpretation and safety boundary
 
-The UUID is useful evidence that can be compared against a freshly extracted executable, but UUID + app version alone is not sufficient to activate a Game Adapter.
+- The exact executable fingerprint is now available; the previous statement that the executable SHA-256 was missing is superseded.
+- A complete fingerprint is only an identity gate. It does not authorize hooks or prove object safety.
+- No game hook, gameplay API, resource-pack activation API, or persistent raw-pointer cache is authorized by this metadata.
+- Keep game-dependent capabilities fail-closed. Do not expose C++ objects, STL types, raw pointers or vtables to WASM.
+- Adapter research should first establish exact call dataflow, callers, ownership, destruction, and owning thread. A read-only observation point must be proven before any reversible hook is considered.
 
-## Required evidence still missing
+## Still required
 
-- The original IPA bytes matching the archive SHA-256 above, or a newly supplied exact target IPA.
-- Freshly extracted main executable SHA-256 and `__TEXT` segment hash.
-- Re-parsed Mach-O UUID, load commands, sections, symbol table and export trie from those exact bytes.
-- Candidate hook symbol/address evidence, instruction bytes and cross-reference proof.
-- Type/layout, vtable/RTTI, ownership/lifetime and allocator evidence for every exposed object.
-- Game-thread identification and a safe scheduling proof for every callback.
-- Positive and negative compatibility fixtures for the exact binary.
-- Runtime validation on the matching Minecraft build.
+- Preserve the raw disassembly windows and independent cross-reference outputs supporting every reported instruction interpretation.
+- Decode the complete caller/callee dataflow around the erased `mCreateGame` invocation and store into `_minecraftGame`.
+- Identify the `startApp` vtable `+0xf8` slot target, signature, preconditions, and thread.
+- Establish `shutdownApp` / destructor call order, object invalidation point, allocator and ownership rules.
+- Identify a game-thread scheduling primitive and prove it with call-path evidence; selector names alone are insufficient.
+- Build positive and negative compatibility fixtures keyed to the exact executable fingerprint.
+- Only after source-level blockers are resolved: separate test-host, no-op adapter, read-only callback, reversible hook, and disposable-world recovery gates. These runtime gates remain frozen.
 
-## Activation rule
+## Provenance and limits
 
-`BeModGameBuildFingerprint.isComplete` remains false until an extracted executable SHA-256 is supplied. Even after that, a matching fingerprint is only the binary identity gate; it does not prove hook safety or authorize game APIs. No offsets, function signatures, object layouts or thread contracts may be inferred from the report's strings or symbol counts.
+The identity values and lifecycle interpretations above are based on user-supplied a-Shell extraction output and the user's supplied bounded ARM64 analysis report for this exact IPA. They have not been independently recomputed from the original IPA bytes in this chat. Do not claim independent verification. Static metadata and disassembly do not prove runtime behavior, ABI correctness, thread affinity, safe object lifetime, or reversible hooks.
 
-## Source provenance
-
-This ledger was transcribed from the previously uploaded Library document `Minecraft Bedrock iOS 1.26.71 ネイティブMOD実現性分析.pdf`. The original IPA itself was not present in the Library search results available during this implementation pass.
-
-
-## Updated evidence tooling
-
-The read-only `bedrock-ipa-inspect` source now also extracts the common exported-symbol names across arm64 main-executable slices from both `LC_SYMTAB` and the dyld export trie, bounded to 100,000 names. The JSON report includes the symbol count and names. This does not recover private/non-exported symbols, prove function semantics, provide object layouts, or establish safe thread/lifetime contracts. The inspector has not been run against the target IPA during this pass.
+No BeMod build, compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed during this evidence-ledger update.
