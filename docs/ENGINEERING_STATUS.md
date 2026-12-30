@@ -754,3 +754,14 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Source commit: `28676a419731ebd09aa8440e560fb5a491568b6f`.
 - Next: rerun this exact commit on the same IPA and review readable selector strings, pointer-resolution diagnostics, and errors. Static metadata still does not establish callable API semantics, ABI, ownership, thread/lifetime safety, or reversible hooks.
 - Build/test/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation freeze remains active.
+
+
+## 2026-12-30 — Objective-C selector-indirection fix validated by user
+
+- User ran the read-only inspector at commit `28676a419731ebd09aa8440e560fb5a491568b6f` against the exact Minecraft 1.26.71 IPA; output file: `minecraft-evidence-objc-fixed.json`.
+- `DocumentManager_iOS`, `GameControllerHandler_apple`, and `minecraftpeViewController` all report `method_list_status=decoded`; the supplied error list is empty.
+- Readable selectors include `loadFromContents:ofType:error:`, `data`, `setData:`; controller input methods `onConnectController:`, `onDisconnectController:`, `setupController:`, `processButton:withState:`, `processStick:x:y:`; and view-controller methods `viewDidLoad`, `pickSkinImage:`, and image-picker delegate selectors.
+- The evidence supports the section-aware `__objc_selrefs` indirection correction: selector-relative targets in the selrefs section are dereferenced through the chained-pointer reader before reading the selector C string.
+- Sample type encodings are plausible, but this does not prove implementation semantics, complete ABI correctness, ownership/lifetime, thread affinity, or safe invocation. The sampled classes are app/controller/document/input-facing, not proof of player/world/gameplay APIs. Keep game-hook activation fail-closed.
+- Next evidence request: produce a compact all-class summary from the generated JSON (class name, method-list status/count, selector/type-encoding pairs for app/Bedrock-looking classes) so remaining candidates can be classified. Then extend bounded protocol/ivar cross-reference inspection where justified.
+- No BeMod build, compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was run. Conditional build freeze remains active.
