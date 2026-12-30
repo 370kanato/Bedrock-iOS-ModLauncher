@@ -22,6 +22,16 @@ final class BeModWasmHostAPIRegistryTests: XCTestCase {
         XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: available).isEmpty)
     }
 
+    func testGameSnapshotAPIRequiresDedicatedReadPermission() throws {
+        let snapshot = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        let available = try BeModWasmHostAPIVersionRegistry.validate([snapshot])
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.mask(for: available), 2)
+        XCTAssertEqual(
+            try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: available),
+            [ModPermissionID.gameSnapshotRead]
+        )
+    }
+
     func testUnknownOptionalAPIIsIgnoredButDuplicatesAreRejected() throws {
         let optional = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0", optional: true)
         XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.validate([optional]).isEmpty)
