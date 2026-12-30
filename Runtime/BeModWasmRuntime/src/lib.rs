@@ -236,7 +236,7 @@ fn create_inner(
         Err(_) => return STATUS_INVALID_MODULE,
     };
 
-    // ABI v2 currently exposes exactly one typed host import. The linker below
+    // ABI v3 currently exposes exactly one typed host import. The linker below
     // supplies its signature; unknown namespaces/names or an unnegotiated API
     // are rejected here before instantiation.
     for item in module.imports() {
@@ -391,7 +391,7 @@ pub extern "C" fn bemod_instance_create(
     })).unwrap_or(STATUS_INTERNAL)
 }
 
-/// Calls a no-argument/no-result exported lifecycle function. Guest code can import only the declared, bounded ABI v2 diagnostic API; all other imports are rejected.
+/// Calls a no-argument/no-result exported lifecycle function. Guest code can import only the declared, bounded ABI v3 host APIs; all other imports are rejected.
 #[no_mangle]
 pub extern "C" fn bemod_instance_call(
     handle: u64,
