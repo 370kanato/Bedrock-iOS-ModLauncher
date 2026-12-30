@@ -27,7 +27,8 @@ public enum BeModWasmHostAPIError: Error, Equatable {
 public enum BeModWasmHostAPIVersionRegistry {
     public static let supportedVersions: [String: String] = [
         "bemod.logging": "1.0.0",
-        "bemod.game.snapshot": "1.0.0"
+        "bemod.game.snapshot": "1.0.0",
+        "bemod.game.events": "1.0.0"
     ]
 
     public static func mask(for availableAPIs: Set<String>) throws -> UInt64 {
@@ -43,7 +44,8 @@ public enum BeModWasmHostAPIVersionRegistry {
 
     private static let apiBits: [String: UInt64] = [
         "bemod.logging": 1,
-        "bemod.game.snapshot": 2
+        "bemod.game.snapshot": 2,
+        "bemod.game.events": 4
     ]
 
     /// Permissions required by each admitted API. Logging is deliberately
@@ -51,7 +53,8 @@ public enum BeModWasmHostAPIVersionRegistry {
     /// Future APIs must be added here and to the native import dispatcher together.
     private static let apiPermissions: [String: Set<String>] = [
         "bemod.logging": [],
-        "bemod.game.snapshot": [ModPermissionID.gameSnapshotRead]
+        "bemod.game.snapshot": [ModPermissionID.gameSnapshotRead],
+        "bemod.game.events": []
     ]
 
     public static func requiredPermissions(for availableAPIs: Set<String>) throws -> Set<String> {
