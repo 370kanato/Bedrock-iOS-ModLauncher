@@ -22,6 +22,15 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         )
     }
 
+    func testLinkeditVirtualSizeRemainsCoveredByIdentity() throws {
+        let original = makeExecutable(linkeditVMSize: 0x4000)
+        let tampered = makeExecutable(linkeditVMSize: 0x8000)
+        XCTAssertNotEqual(
+            try MachOCanonicalExecutableHasher.hexDigest(original),
+            try MachOCanonicalExecutableHasher.hexDigest(tampered)
+        )
+    }
+
     func testRejectsMalformedSignatureRange() {
         var image = makeExecutable()
         put32(8, into: &image, at: 108)
@@ -38,7 +47,7 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         }
     }
 
-    private func makeExecutable(signatureSize: Int = 32, includeSignature: Bool = true) -> Data {
+    private func makeExecutable(signatureSize: Int = 32, includeSignature: Bool = true, linkeditVMSize: UInt64 = 0x4000) -> Data {
         let signatureOffset = 0x180
         let totalSize = signatureOffset + (includeSignature ? signatureSize : 0)
         var data = Data(repeating: 0, count: totalSize)
@@ -53,7 +62,7 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         var segmentName = Data("__LINKEDIT".utf8)
         segmentName.append(Data(repeating: 0, count: 6))
         data.replaceSubrange(40..<56, with: segmentName)
-        put64(0x4000, into: &data, at: 64)
+        put64(linkeditVMSize, into: &data, at: 64)
         put64(0x100, into: &data, at: 72)
         put64(UInt64(totalSize - 0x100), into: &data, at: 80)
 
