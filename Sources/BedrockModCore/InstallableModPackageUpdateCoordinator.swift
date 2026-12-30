@@ -315,14 +315,36 @@ public enum InstallableModPackageUpdateCoordinator {
         transactionLock.lock()
         defer { transactionLock.unlock() }
 
-        try packageStore.withExclusiveAccess {
-            let current = try activationStore.load()
-            let retained = current.enabledPackages.filter { $0.modID != modID }
-            if retained != current.enabledPackages {
-                _ = try activationStore.replaceEnabledPackages(retained)
+        var firstError: Error?
+        do {
+            try packageStore.withExclusiveAccess {
+                let current = try activationStore.load()
+                let retained = current.enabledPackages.filter { $0.modID != modID }
+                if retained != current.enabledPackages {
+                    _ = try activationStore.replaceEnabledPackages(retained)
+                }
+                try permissionStore.revoke(permissionID, from: modID)
             }
-            try permissionStore.revoke(permissionID, from: modID)
+        } catch {
+            firstError = error
         }
+
+        if firstError != nil {
+            // Permission denial is safety-critical and must not depend on a healthy
+            // package directory. Retry the independent stores without package access.
+            do {
+                let retained = try activationStore.load().enabledPackages.filter { $0.modID != modID }
+                _ = try activationStore.replaceEnabledPackages(retained)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+            do {
+                try permissionStore.revoke(permissionID, from: modID)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+        }
+        if let firstError { throw firstError }
     }
 
     /// Reconciles desired activation under the same transaction lock used by
