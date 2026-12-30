@@ -7,6 +7,8 @@ LOCKFILE="$ROOT/Cargo.lock"
 OUT="$ROOT/dist"
 BUILD="$ROOT/target"
 
+cd "$ROOT"
+
 if [ ! -f "$LOCKFILE" ]; then
   echo "Cargo.lock is required before reproducible XCFramework packaging." >&2
   exit 4
