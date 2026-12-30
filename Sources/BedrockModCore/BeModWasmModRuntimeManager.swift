@@ -8,7 +8,7 @@ public enum BeModWasmModRuntimeManagerError: Error, Equatable {
 
 /// Owns one active WASM instance per MOD ID and serializes lifecycle ownership.
 /// All guest calls still pass through the session's persistent isolation boundary.
-public final class BeModWasmModRuntimeManager {
+public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     private let bridge: any BeModWasmRuntimeBridge
     private let isolationStore: BeModRuntimeIsolationStore
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
@@ -69,6 +69,18 @@ public final class BeModWasmModRuntimeManager {
         let session = try session(for: modID)
         do {
             return try session.invoke(exportName)
+        } catch {
+            pruneDestroyedSession(session, modID: modID)
+            throw error
+        }
+    }
+
+    /// Calls an optional lifecycle export. An absent export is not a runtime failure.
+    @discardableResult
+    public func invokeIfPresent(modID: String, exportName: String) throws -> UInt32? {
+        let session = try session(for: modID)
+        do {
+            return try session.invokeIfPresent(exportName)
         } catch {
             pruneDestroyedSession(session, modID: modID)
             throw error
