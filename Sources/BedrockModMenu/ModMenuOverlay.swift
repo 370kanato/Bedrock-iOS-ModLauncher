@@ -313,6 +313,10 @@ private final class ModMenuOverlayController: NSObject {
 
     @objc private func openMenu() {
         guard let window = attachedWindow, let root = window.rootViewController else { return }
+        let packageRecoveryReady = didAttemptPackageRecovery && packageRecoveryError == nil
+        let packageRecoveryStatusMessage = packageRecoveryError ?? (
+            packageRecoveryReady ? nil : "Package transaction recovery has not completed. Close and reopen the menu after recovery succeeds."
+        )
         let presenter = topViewController(from: root)
         guard presenter.presentedViewController == nil else { return }
 
@@ -391,7 +395,7 @@ private final class ModMenuOverlayController: NSObject {
             dataPackageRootURL = nil
         }
         let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
-        if let packageRootURL, let dataPackageRootURL {
+        if packageRecoveryReady, let packageRootURL, let dataPackageRootURL {
             onLoadPackages = {
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
                 let stateRoot = packageRootURL.deletingLastPathComponent()
@@ -453,7 +457,7 @@ private final class ModMenuOverlayController: NSObject {
         if let packageRootURL, let dataPackageRootURL {
             let runtimeCompositionReference = self.runtimeCompositionReference
             let packageActivationFileURL = try? InstallableModPackageActivationStore.defaultFileURL()
-            if let packageActivationFileURL {
+            if packageRecoveryReady, let packageActivationFileURL {
                 onSetPackageEnabled = { modID, version, enabled in
                     // Construct file-backed stores on the worker executing this
                     // Sendable callback; do not capture mutable store objects across
@@ -492,7 +496,8 @@ private final class ModMenuOverlayController: NSObject {
                     minecraftVersions: manifest.target.minecraftVersions
                 )
             }
-            onImportPackage = { archiveURL, consentedPermissions in
+            if packageRecoveryReady {
+                onImportPackage = { archiveURL, consentedPermissions in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
                 let store = InstallableModPackageStore(rootURL: packageRootURL)
@@ -520,6 +525,9 @@ private final class ModMenuOverlayController: NSObject {
                     runtimeKind: outcome.manifest.runtime.kind.rawValue,
                     enabledForNextLaunch: true
                 )
+                }
+            } else {
+                onImportPackage = nil
             }
             onImportDataPackage = { archiveURL in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
@@ -562,6 +570,13 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRemovePackage = { package in
+                if !package.isDataPackage && !packageRecoveryReady {
+                    throw NSError(
+                        domain: "BeModPackageRecovery",
+                        code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "Resolve package transaction recovery before removing an executable MOD."]
+                    )
+                }
                 if package.isDataPackage {
                     try BeModDataPackageStore(rootURL: dataPackageRootURL).remove(
                         id: package.modID,
@@ -929,7 +944,7 @@ private final class ModMenuOverlayController: NSObject {
             onResolveStartupRecovery: onResolveStartupRecovery,
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
-            packageRecoveryError: packageRecoveryError,
+            packageRecoveryError: packageRecoveryStatusMessage,
             runtimeStatusMessage: runtimeStatusMessage,
             onCheckForUpdates: onCheckForUpdates,
             onApplyMODUpdate: onApplyMODUpdate,
