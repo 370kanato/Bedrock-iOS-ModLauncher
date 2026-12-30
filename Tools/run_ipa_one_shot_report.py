@@ -12,6 +12,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import urllib.request
 
 
 def run(label, argv, cwd):
@@ -41,6 +42,23 @@ def main():
     if not ipa.is_file():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
+    # Self-bootstrap analyzer dependencies; user downloads only this runner.
+    raw_base = "https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/"
+    dependencies = [
+        "disassemble_minecraft_lifecycle.py",
+        "inspect_minecraft_ipa.py",
+        "resolve_macho_chained_slot.py",
+        "find_macho_arm64_bl_xrefs.py",
+    ]
+    for name in dependencies:
+        target = tools / name
+        if not target.is_file():
+            request = urllib.request.Request(raw_base + name, headers={"User-Agent": "BeMod-OneShot-Analyzer"})
+            with urllib.request.urlopen(request, timeout=60) as response:
+                payload = response.read(8 * 1024 * 1024 + 1)
+            if len(payload) > 8 * 1024 * 1024:
+                raise RuntimeError("analyzer dependency exceeds size limit: " + name)
+            target.write_bytes(payload)
     outdir = Path(a.output_dir).expanduser().resolve()
     outdir.mkdir(parents=True, exist_ok=True)
     bundle = {
