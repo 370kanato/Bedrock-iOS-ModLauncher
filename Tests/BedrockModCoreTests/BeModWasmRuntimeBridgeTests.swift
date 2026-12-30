@@ -85,7 +85,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
 
     func testSessionRunsStopHookAfterDisableRequest() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModWasmBridgeTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
