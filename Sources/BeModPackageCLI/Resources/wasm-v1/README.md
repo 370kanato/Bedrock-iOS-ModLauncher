@@ -1,7 +1,7 @@
 # Hello BeMod — WASM SDK template
 
 This starter follows the installable v2 .bemod package layout and uses the
-initial Wasmi runtime ABI v1.
+Wasmi runtime ABI v2.
 
 ## Requirements
 
@@ -32,7 +32,7 @@ not connected to the iOS runtime.
 
 ## Runtime and packaging limitations
 
-- The current Rust runtime ABI v1 admits only the bounded `bemod.log` diagnostic import. All permission-bearing host APIs remain disabled. The Mock Host simulates a broader permission-aware contract; it does not imply those imports are available in the app.
+- The current Rust runtime ABI v2 admits only the bounded `bemod.log` diagnostic import when `bemod.logging@1.0.0` is declared and negotiated. All permission-bearing host APIs remain disabled. The Mock Host simulates a broader permission-aware contract; it does not imply those imports are available in the app.
 - The Rust static library is not yet linked into the iOS app.
 - The SDK package CLI can validate and pack v2 WASM packages, but the app does
   not yet execute them.
