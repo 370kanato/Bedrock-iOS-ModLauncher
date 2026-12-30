@@ -541,3 +541,12 @@ Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unva
 
 - [ ] Run the new bounded Objective-C method-list extractor on the exact Minecraft 1.26.71 IPA and review method counts, selectors, type encodings, and implementation address mappings.
 - [ ] Cross-check relative-pointer formats and associate methods with owning class metadata before considering any game API contract.
+
+
+## Objective-C selector pointer diagnosis (2026-12-30)
+
+- [x] Record that the prior method-list run produced corrupted selector strings; discard those strings as invalid evidence.
+- [x] Add raw relative-offset and indirect-slot diagnostics for small method-list entries (commit `dcf83503bfa76d2bd36e4bd138ea6720f91446bb`).
+- [ ] Run this exact diagnostic revision on the same Minecraft 1.26.71 IPA and inspect the first several entries for affected classes.
+- [ ] Correct selector resolution only after the raw evidence identifies the failure point; rerun and verify readable selectors against the Objective-C string/selector-reference sections.
+- [ ] Keep all build/test/CI/package/sign/install/device actions frozen until all project blockers are resolved.
