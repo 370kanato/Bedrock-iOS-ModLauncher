@@ -1288,7 +1288,9 @@ public struct ModMenuView: View {
 
     private func cleanupDownloadedArchive(_ url: URL) {
         guard downloadedArchiveURLs.remove(url) != nil else { return }
-        try? FileManager.default.removeItem(at: url)
+        Task.detached(priority: .utility) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     private func loadPermissionGrants() async {
