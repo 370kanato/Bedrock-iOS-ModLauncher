@@ -20,6 +20,8 @@ private final class ModMenuOverlayController: NSObject {
     private var didAttemptRuntimeStartup = false
     private var isCheckingRuntimeStartup = false
     private var isStoppingRuntime = false
+    private var hudHostingController: UIHostingController<BeModHUDOverlayView>?
+    private weak var hudParentViewController: UIViewController?
 
     func installWhenReady() {
         registerForWindowAvailability()
@@ -30,7 +32,10 @@ private final class ModMenuOverlayController: NSObject {
             return
         }
 
-        if attachedWindow === window, button?.superview === window { return }
+        if attachedWindow === window, button?.superview === window {
+            setHUDVisible(UserDefaults.standard.bool(forKey: "org.bedrockios.bemod.hud.enabled"))
+            return
+        }
         button?.removeFromSuperview()
 
         let control = UIButton(type: .system)
@@ -54,6 +59,7 @@ private final class ModMenuOverlayController: NSObject {
         ])
         attachedWindow = window
         button = control
+        setHUDVisible(UserDefaults.standard.bool(forKey: "org.bedrockios.bemod.hud.enabled"))
     }
 
 
@@ -80,6 +86,38 @@ private final class ModMenuOverlayController: NSObject {
             // access failure must not permanently disable crash recovery.
             packageRecoveryError = String(describing: error)
         }
+    }
+
+    private func setHUDVisible(_ visible: Bool) {
+        guard visible else {
+            guard let host = hudHostingController else { return }
+            host.willMove(toParent: nil)
+            host.view.removeFromSuperview()
+            host.removeFromParent()
+            hudHostingController = nil
+            hudParentViewController = nil
+            return
+        }
+        guard let window = activeWindow(), let parent = window.rootViewController else { return }
+        if hudHostingController != nil, hudParentViewController === parent { return }
+        if let oldHost = hudHostingController {
+            oldHost.willMove(toParent: nil)
+            oldHost.view.removeFromSuperview()
+            oldHost.removeFromParent()
+        }
+        let host = UIHostingController(rootView: BeModHUDOverlayView(state: BeModHUDState.shared))
+        host.view.backgroundColor = .clear
+        host.view.translatesAutoresizingMaskIntoConstraints = false
+        host.view.isUserInteractionEnabled = false
+        parent.addChild(host)
+        parent.view.addSubview(host.view)
+        NSLayoutConstraint.activate([
+            host.view.leadingAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.leadingAnchor, constant: 12),
+            host.view.topAnchor.constraint(equalTo: parent.view.safeAreaLayoutGuide.topAnchor, constant: 12)
+        ])
+        host.didMove(toParent: parent)
+        hudHostingController = host
+        hudParentViewController = parent
     }
 
     private func activeWindow() -> UIWindow? {
@@ -553,6 +591,7 @@ private final class ModMenuOverlayController: NSObject {
             packageRecoveryError: packageRecoveryError,
             runtimeStatusMessage: runtimeStatusMessage,
             onCheckForUpdates: onCheckForUpdates,
+            onSetHUDVisible: { [weak self] visible in self?.setHUDVisible(visible) },
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
