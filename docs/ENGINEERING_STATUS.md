@@ -675,3 +675,12 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Section bounds are checked; extraction is capped at 20,000 strings per section and 512 bytes per string. The arm64 slice is a memoryview, so the section is copied to bytes before NUL searching.
 - Commits: `ddd04a4a46d65fe863a6b6c95e6d094ef747f946`, followed by memoryview compatibility correction `fbb93764e47497afad30f86198474750eac32eba`.
 - This parser change has not yet been executed against the target IPA. It extracts names/types only and does not resolve Objective-C pointer metadata or prove a game API contract. User-side report generation and classification remain pending.
+
+
+### Objective-C metadata findings from exact IPA (2026-12-30)
+
+- User ran the updated inspector and validated `minecraft-evidence-objc.json` (`JSON OK`; bundle `com.mojang.minecraftpe`, version `1.26.71`). It extracted 3,922 `__objc_methname` strings and 246 `__objc_classname` strings.
+- App/Bedrock-looking class names include `minecraftpeViewControllerImpl`, `minecraftpeAppDelegate`, `minecraftpeAppDelegateBase`, `minecraftpeViewController`, `minecraftpeViewControllerBase`, `ApplicationInit_Apple`, `BedrockExtensions`, `DocumentManager_iOS`, `GameControllerHandler_apple`, and `KeyboardAndMouseHandler_apple`. The list also contains UIKit delegate/protocol names and third-party SDK classes such as `ABK*`; class ownership is not yet resolved.
+- Candidate selector/ivar strings include `getMinecraftGame`, `_minecraftGame`, `mCreateGame`, `queueToGameThread:`, `setLevel:`, and `resourcePath`. These are global metadata strings only. No declaring-class association, complete method signature, access guarantee, ABI contract, thread behavior, lifetime, or rollback safety has been proven.
+- Next evidence step: inspect complete `__objc_methtype` inventory and parse Objective-C class/ro/protocol/method-list references to associate candidate selectors with concrete declaring classes and ivar types. Prioritize whether `getMinecraftGame` and `queueToGameThread:` are owned by app/Bedrock classes, but do not call them or enable hooks from names alone.
+- This is read-only IPA evidence. No BeMod build/test/CI, Cargo/XCFramework, IPA packaging/signing/install, or device validation was performed.
