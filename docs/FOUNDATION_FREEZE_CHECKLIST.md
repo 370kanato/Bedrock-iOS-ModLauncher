@@ -469,3 +469,12 @@
 - [ ] Run the updated inspector against the exact target IPA and classify extracted class/selector/type names, separating platform/SDK UI surfaces from Minecraft-owned classes.
 - [ ] Resolve any candidate class/protocol/selector references and independently establish ABI, thread, lifetime, and reversibility before considering Game Adapter integration.
 - Tool change is source-only until the updated report is generated and reviewed. No BeMod build or test is authorized by this checklist update.
+
+
+## Objective-C metadata review (2026-12-30)
+
+- [x] Run updated inspector on exact target IPA and validate JSON.
+- [x] Record counts and initial class/selector leads: 246 class-name strings, 3,922 method-name strings; candidates include `BedrockExtensions`, `ApplicationInit_Apple`, `getMinecraftGame`, `_minecraftGame`, `mCreateGame`, and `queueToGameThread:`.
+- [ ] Resolve Objective-C class/ro/protocol/method-list references and map candidate selectors to declaring classes and exact method types.
+- [ ] Verify ownership, ABI, thread affinity, lifetime, and reversible behavior before any Game Adapter integration.
+- Names are investigation leads only; they do not authorize invocation or hook activation.
