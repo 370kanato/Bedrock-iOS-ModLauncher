@@ -146,6 +146,10 @@ private final class ModMenuOverlayController: NSObject {
                 let fingerprint = try await Task.detached(priority: .utility) {
                     try BeModHostGameFingerprintProvider.currentHostFingerprint()
                 }.value
+                guard UIApplication.shared.applicationState == .active else {
+                    isCheckingRuntimeStartup = false
+                    return
+                }
                 let composition = try BeModHostRuntimeComposition(
                     minecraftVersion: minecraftVersion,
                     restorePreviousUpdate: { _ in
