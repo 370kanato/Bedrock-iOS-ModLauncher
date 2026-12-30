@@ -39,6 +39,7 @@ private struct BeModWasmRuntimeUnavailableBridge: BeModWasmRuntimeBridge {
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) {
         (BeModWasmRuntimeStatus.internalFailure.rawValue, Data())
     }
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 { BeModWasmRuntimeStatus.internalFailure.rawValue }
     func cancel(handle: UInt64) -> Int32 { BeModWasmRuntimeStatus.internalFailure.rawValue }
     func destroy(handle: UInt64) -> Int32 { BeModWasmRuntimeStatus.internalFailure.rawValue }
 }
