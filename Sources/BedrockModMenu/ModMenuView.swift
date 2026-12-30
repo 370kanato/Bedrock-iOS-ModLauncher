@@ -63,8 +63,10 @@ public struct ModMenuStoreEntry: Identifiable, Equatable, Sendable {
     public let artifactSize: UInt64
     public let sha256: String
     public let minecraftVersions: [String]
+    public let requiredAPIVersion: String?
+    public let isCompatibleWithHost: Bool
 
-    public init(_ entry: BeModCommunityStoreEntry) {
+    public init(_ entry: BeModCommunityStoreEntry, isCompatibleWithHost: Bool = false) {
         modID = entry.id
         name = entry.name
         description = entry.description
@@ -75,13 +77,16 @@ public struct ModMenuStoreEntry: Identifiable, Equatable, Sendable {
         artifactSize = entry.artifactSize
         sha256 = entry.sha256
         minecraftVersions = entry.minecraftVersions
+        requiredAPIVersion = entry.requiredAPIVersion
+        self.isCompatibleWithHost = isCompatibleWithHost
     }
 
     public var coreEntry: BeModCommunityStoreEntry {
         BeModCommunityStoreEntry(
             id: modID, name: name, description: description, version: version,
             publisher: publisher, repositoryURL: repositoryURL, artifactURL: artifactURL,
-            artifactSize: artifactSize, sha256: sha256, minecraftVersions: minecraftVersions
+            artifactSize: artifactSize, sha256: sha256, minecraftVersions: minecraftVersions,
+            requiredAPIVersion: requiredAPIVersion
         )
     }
 }
@@ -615,6 +620,9 @@ public struct ModMenuView: View {
                             Text("·").foregroundColor(.secondary)
                             Text("Minecraft \(entry.minecraftVersions.joined(separator: ", "))")
                                 .font(.caption2).foregroundColor(.secondary)
+                            Text(entry.isCompatibleWithHost ? "Compatible" : "Not compatible")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundColor(entry.isCompatibleWithHost ? .green : .orange)
                         }
                         HStack {
                             Link(destination: entry.repositoryURL) {
@@ -628,7 +636,7 @@ public struct ModMenuView: View {
                                 }
                                 .font(.caption.weight(.semibold))
                             }
-                            .disabled(isWorking || downloadingStoreMODID != nil || onDownloadCommunityMOD == nil)
+                            .disabled(!entry.isCompatibleWithHost || isWorking || downloadingStoreMODID != nil || onDownloadCommunityMOD == nil)
                         }
                     }
                     .padding(.vertical, 5)
