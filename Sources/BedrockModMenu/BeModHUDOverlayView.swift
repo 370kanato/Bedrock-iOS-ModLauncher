@@ -1,5 +1,7 @@
 #if canImport(SwiftUI)
+import Foundation
 import SwiftUI
+import BedrockModCore
 
 public struct BeModHUDTelemetry: Equatable, Sendable {
     public let fps: Double?
