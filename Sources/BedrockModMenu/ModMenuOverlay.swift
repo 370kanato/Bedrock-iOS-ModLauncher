@@ -776,14 +776,15 @@ private final class ModMenuOverlayController: NSObject {
                 keys[keyID] = key
             }
             let client = try BeModCommunityStoreClient(trustedPublicKeys: keys)
-            let previous = UInt64(UserDefaults.standard.string(forKey: "org.bedrockios.bemod.communityStore.sequence") ?? "0") ?? 0
+            let sequenceKey = "org.bedrockios.bemod.communityStore.sequence.\(channel)"
+            let previous = UInt64(UserDefaults.standard.string(forKey: sequenceKey) ?? "0") ?? 0
             let catalog = try await client.fetchCatalog(from: endpoint, minimumSequence: previous)
             guard catalog.channel == channel else {
                 throw NSError(domain: "BeModCommunityStoreConfiguration", code: 5,
                     userInfo: [NSLocalizedDescriptionKey: "The signed catalogue channel is \(catalog.channel), but \(channel) is selected."])
             }
             if catalog.sequence > previous {
-                UserDefaults.standard.set(String(catalog.sequence), forKey: "org.bedrockios.bemod.communityStore.sequence")
+                UserDefaults.standard.set(String(catalog.sequence), forKey: sequenceKey)
             }
             let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String ?? ""
             let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String
