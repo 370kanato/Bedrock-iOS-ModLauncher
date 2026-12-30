@@ -591,3 +591,36 @@ The six requested tracks have moved beyond the contract-only checkpoint, but the
 
 ### Validation boundary
 - No Swift build, Rust/Cargo command, tests, CLI, Mock Host, CI, IPA packaging, signing, install, or device validation was run. All new tests are source-only. The conditional build authorization remains inactive because the implementation and integration blockers above are still open.
+
+
+## Parallel integration pass (2026-12-30, latest)
+
+The source has advanced beyond the previous checkpoint. This is still **not build-ready** and no runtime behavior is claimed as validated.
+
+### Rust ↔ Swift WASM boundary
+- Rust ABI v1 now admits exactly one bounded, permission-free diagnostic import: `bemod.log(ptr, len) -> i32`. It reads guest memory only after checking non-negative ranges and a 4 KiB per-message bound; per-instance host calls and bytes are capped, and the retained log queue is bounded. Unknown imports remain rejected.
+- Added log polling to the C ABI, distinct missing-export status, and Rust source regression fixtures for normal logging and out-of-bounds guest memory.
+- Added Swift `BeModWasmRuntimeBridge` protocol, conditional native C ABI adapter (`BEMOD_WASM_RUNTIME_LINKED`), runtime session, explicit start/stop, log draining, and serialization against destroy. The session routes every callback through `BeModRuntimeIsolationStore.invoke`.
+- **Still open:** the XCFramework is not built or linked; the compile condition is not enabled in the host app; Cargo.lock and transitive licenses are absent; no typed permission-bearing/game host imports, general guest buffers, Swift host callback dispatcher, or ABI integration test against the actual Rust binary exists. This diagnostic import is not the full Host API.
+
+### Per-MOD isolation
+- Added `invoke(identity:callback:operation:)` to the persistent isolation store. It checks the exact package identity is enabled/running and not quarantined before every callback; records attributable WASM traps/timeouts and transient host errors separately.
+- Swift runtime session uses that boundary. Added source tests for repeated callback traps, exact-identity gating, and quarantine preventing later callbacks.
+- **Still open:** no app-linked Rust runtime exists yet, so this path is not executing in Minecraft; add UI recovery and validate persistence after real app relaunch. Native process-fatal crash attribution remains impossible in-process.
+
+### Update health / rollback
+- Added `BeModUpdateHealthCoordinator`: activate candidate, run all required health checks, restore previous version on any failure, and perform pre-startup restoration after an interrupted pending update.
+- Connected the health coordinator to `InstallableModPackageUpdateCoordinator.installAndActivateWithHealth`, which restores the previous MOD activation set and removes only a candidate package created by that transaction. Added regression-test source for failed health check rollback.
+- **Still open:** the app's real host-update installer/startup entry point does not yet call the coordinator; restore closure must be wired to the concrete app/component installer; production trust roots and anti-rollback state remain file-backed rather than Keychain-anchored; configured production feed/channel and UI remain open.
+
+### .bedatapack application boundary
+- Added a trusted host-only `BeModDataPackageResourceAdapter` contract, exact-fingerprint gate, persisted phase receipts (`validated -> compatible -> staged -> applied -> active`), and rollback on failed application. Added fake-adapter source tests.
+- **Still open:** there is no concrete Minecraft resource adapter. The coordinator intentionally refuses an incomplete/unknown fingerprint; the UI must continue to report DATA ONLY until a real adapter is implemented and proven.
+
+### Minecraft binary evidence
+- The Library already contains the prior feasibility report for IPA `Minecraft_PlaywithFriends!_1.26.71_14.0_ipalibrary.me.ipa`: archive SHA-256 `9a99ef6b7aa00eb98c988038715330026cb03413652ca7dfab4261014cac4654`, bundle ID `com.mojang.minecraftpe`, version `1.26.71`, arm64, and main executable UUID `2420A368-8C38-342D-BB29-73DDDF3B0D73`. The report is static-analysis evidence only; it does not include the original IPA bytes or the extracted executable SHA-256.
+- Added `docs/MINECRAFT_1_26_71_BINARY_EVIDENCE.md` to preserve provenance and distinguish IPA hash from executable hash. No hook offsets, symbols, layouts, or thread contracts were invented.
+- **Still open:** obtain the exact IPA bytes (or a freshly supplied target build), extract and hash the executable and __TEXT segment, inspect symbol/section/instruction evidence, and prove object lifetime/thread/reversibility before enabling a Game Adapter.
+
+### Validation boundary
+- No Swift/Rust compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA packaging, signing, install, or device validation was run. All new tests are source-only. Conditional build authorization remains inactive.
