@@ -11,6 +11,7 @@ public enum BeModWasmModRuntimeManagerError: Error, Equatable {
 public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     private let bridge: any BeModWasmRuntimeBridge
     private let isolationStore: BeModRuntimeIsolationStore
+    private let permissionStore: ModPermissionStore?
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
     private let policy: BeModWasmExecutionPolicy
     private let lock = NSRecursiveLock()
@@ -19,11 +20,13 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     public init(
         bridge: any BeModWasmRuntimeBridge,
         isolationStore: BeModRuntimeIsolationStore,
+        permissionStore: ModPermissionStore? = nil,
         startupRecoveryGate: BeModHostStartupRecoveryGate,
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) {
         self.bridge = bridge
         self.isolationStore = isolationStore
+        self.permissionStore = permissionStore
         self.startupRecoveryGate = startupRecoveryGate
         self.policy = policy
     }
@@ -52,6 +55,7 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
             identity: identity,
             bridge: bridge,
             isolationStore: isolationStore,
+            permissionStore: permissionStore,
             apiRequirements: apiRequirements,
             policy: policy
         )
