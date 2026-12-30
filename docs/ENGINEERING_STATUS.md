@@ -64,3 +64,14 @@ Required report additions: raw instruction words and VA for every relevant calls
 Current hard blocker: the latest supplied report contains bounded lifecycle windows and ivar mappings, but does not include the IPA binary or full cross-reference/call-graph output needed to resolve all references. A refreshed one-shot report can extend the evidence, but the IPA remains local to the user's device. Until a report containing those callsite windows is available, do not claim factory/queue resolution.
 
 Safety gate remains unchanged: no raw C++ pointer, STL object, vtable, or unowned callback crosses the WASM boundary; no pointer survives shutdown/restart; game-dependent APIs fail closed unless the exact IPA fingerprint and runtime lifecycle state match. Build/test/sign/package/install/device-validation freeze remains active.
+
+
+## Analyzer source audit and reproducible dependency pin (2026-12-30)
+
+Reviewed the current branch copies of the lifecycle disassembler, IPA metadata inspector, chained-fixup resolver, direct-BL scanner, and one-shot report orchestrator. The lifecycle disassembler is intact (15,000 characters; full source retrieved), not the truncated module-docstring state that was briefly suspected. The inspector's ivar decoder uses the standard 32-byte minimum `ivar_t` record layout and resolves offset-storage pointers through the file-backed Mach-O segment map; this supports the reported ivar mappings, while remaining subject to the parser's bounded pointer-format assumptions.
+
+A reproducibility/security issue was found in the one-shot orchestrator: it downloaded analyzer dependencies from a mutable branch URL and then executed them as subprocesses. SHA-256 values were recorded after download, but not checked against an expected value. Updated `Tools/run_ipa_one_shot_report.py` to download all four analyzer dependencies from immutable reviewed commit `145e0a7b47a96a853c49bc8416989b6bd11fcafe` instead. Update commit: `e7674a9cf86ac8e3b261b152991dbc4deefcb731`; new file blob: `041cdeb9b0a85fac2ea116424cde8486489ef0ae`.
+
+This pins the dependency source revision; it does not replace independent hash verification or prove analyzer correctness. The report still needs a fresh run on the user's iPhone to produce additional IPA-specific evidence. No analyzer was executed, no IPA was processed, and no build/test/CI/compile/sign/package/install/device validation was performed in this pass. Build/test freeze remains active.
+
+Static-analysis boundary remains explicit: the current scripts can establish bounded metadata, raw words, and selected direct references, but do not yet provide full register reaching-definitions, complete indirect-call provenance, CFG recovery, C++ ABI proof, or thread/lifetime contracts. Do not use their output alone to authorize a hook or expose native objects to WASM.
