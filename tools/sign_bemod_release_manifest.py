@@ -46,7 +46,7 @@ def main():
         raise SystemExit("sequence must be a positive integer")
     if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,127}", manifest.get("componentID", "")):
         raise SystemExit("Invalid componentID")
-    if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", manifest.get("version", "")):
+    if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", manifest.get("version", "")):
         raise SystemExit("version must be MAJOR.MINOR.PATCH")
     artifact = manifest.get("artifact")
     if not isinstance(artifact, dict):
