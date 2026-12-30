@@ -723,3 +723,10 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Extended the inspector to record raw chained-pointer words that land on aligned pointer slots inside Objective-C sections, with per-section counts and bounded samples (up to 512 per section). This is an evidence-collection step for classlist/const/data/selector/ivar/protocol metadata; values remain raw and are not treated as runtime addresses.
 - Source commit: `20a7ed08df7579f8fe0c878d777558d21f71f167` (blob `e873179d89bd64a763aa16ce492d44f6c62c652d`). This new extraction has not yet been run against the IPA.
 - No BeMod build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, install, or device validation was run. All freeze gates remain open.
+
+## Objective-C class metadata extraction stage (2026-12-30)
+
+- User ran the chained-pointer/Objective-C slot collector on the exact IPA: 779,585 decoded words, 43,014 binds, 736,571 rebases, zero errors. Slot counts include 174 classlist, 10 category-list, 24 protocol-list, 4,546 objc_const, 2,946 selector-reference, 279 class-reference, 143 super-reference, and 1,392 objc_data pointer slots.
+- Added a bounded static classlist-to-class_t/class_ro_t name extractor. It maps rebase targets as absolute VM addresses (consistent with observed classlist targets matching the `__DATA,__objc_data` VM range), then maps VM addresses through file-backed segment ranges.
+- Corrected the initial draft's target-address calculation before asking the user to run it. Source commit: `5343451e8abe19867f257d728c09a32874e46916` (blob `1d76d2a95b32fc6d8fd284607b7333e2b110111c`). This code has not been run against the IPA; its output must be reviewed before relying on it.
+- Static class names and metadata pointers do not establish method implementation semantics, ABI, ownership, thread/lifetime safety, or reversible hooks. No builds/tests/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation were performed.
