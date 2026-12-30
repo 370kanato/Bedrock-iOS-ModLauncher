@@ -858,3 +858,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Settings displays stored grants and provides a revoke action. The overlay wires this to `revokePermissionAndDeactivate`, which removes the MOD from the next-launch activation set before revoking the grant.
 - Remaining boundary: this UI does not mean the Rust runtime enforces permissions. The only actual WASM import remains `bemod.log`; no permission-bearing storage/network/game imports or Swift dispatcher exist. The equivalent user-consent path for embedded native Framework MODs is not established by the reviewed code.
 - This is source review only; no UI build, tests, or device validation was run.
+
+## Minecraft ARM64 analysis tooling correction (2026-12-30)
+
+- Ported the bounded Objective-C lifecycle disassembler and arbitrary VA-window disassembler into the active feature branch so the evidence-generation tools live alongside the project branch being audited.
+- The supplied factory-window report exposed a decoder defect: ARM64 LDP/STP base register number 31 denotes `sp`, but the partial decoder printed `xzr`. Corrected the pair load/store decoder to render the base with SP semantics.
+- Added source regression checks for pre-indexed `stp x29, x30, [sp, #-16]!` and post-indexed `ldp x29, x30, [sp], #16`. These tests have not been executed.
+- The helper remains a partial decoder: it emits raw words, does not recover CFG/function boundaries, and cannot prove ABI, ownership, thread safety, or hook safety. The Capstone cross-check in the user-supplied report remains the stronger independent decode for the affected window.
+- No IPA was reprocessed in this chat and no build/test/CI/Cargo/XCFramework/IPA/device operation was performed.
