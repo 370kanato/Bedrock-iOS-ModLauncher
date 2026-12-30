@@ -419,7 +419,8 @@ private final class ModMenuOverlayController: NSObject {
                     version: manifest.version,
                     permissions: manifest.permissions.map {
                         InstallableModPermissionPrompt.RequestedPermission(permissionID: $0.id, reason: $0.reason)
-                    }
+                    },
+                    minecraftVersions: manifest.target.minecraftVersions
                 )
             }
             onImportPackage = { archiveURL, consentedPermissions in
