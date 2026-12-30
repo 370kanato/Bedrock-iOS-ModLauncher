@@ -1,6 +1,6 @@
 # Entity Culling and Performance MOD — Functional Specification (Draft)
 
-Status: design and test plan only. No Minecraft render hook, entity visibility API, or engine-level performance API is currently available in BeMod. Do not implement a visual toggle that claims to cull entities without changing the render workload.
+Status: policy and HUD presentation scaffolding added; actual render integration remains blocked. A pure distance-culling decision policy and transparent screen-space HUD view exist in source. No Minecraft render hook, entity visibility API, camera frustum/bounds feed, or engine-level performance API is available. Do not expose a toggle that claims to cull entities until the render workload is actually changed.
 
 ## Goals
 
@@ -61,3 +61,10 @@ For every optimization:
 - No increase in crash rate or memory growth during long sessions.
 - Unsupported builds remain in observation-only mode.
 - UI clearly distinguishes "available", "unsupported", "disabled", and "failed".
+
+
+## Source implementation status (2026-12-30)
+
+- `BeModEntityCullingPolicy` computes fail-open distance decisions from copied entity snapshots. It never culls the local player, targeted entity, or configured protected types. Invalid configuration/data renders rather than culls. It does not intercept or skip a Minecraft draw call.
+- `BeModHUDOverlayView` renders FPS, frame time, player coordinates, dimension, entity count, memory, and adapter status only when a trusted host supplies those values. Missing values are omitted; the default state says it is waiting for a verified adapter.
+- Still blocked: exact render-thread callback and draw-call interception, camera/frustum/bounds data, live telemetry feed, culling policy invocation from Minecraft's renderer, visual correctness and performance benchmarks.
