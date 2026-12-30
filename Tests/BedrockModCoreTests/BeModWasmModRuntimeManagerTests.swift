@@ -5,12 +5,15 @@ import XCTest
 private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     var trapTick = false
     var onCreate: (() -> Void)?
+    var nextHandle: UInt64 = 1
     var destroyedHandles = Set<UInt64>()
 
     func abiVersion() -> UInt32 { 2 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         onCreate?()
-        return (0, 1)
+        let handle = nextHandle
+        nextHandle += 1
+        return (0, handle)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
         if trapTick && exportName == "on_tick" { return (7, 1) }
@@ -53,6 +56,35 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         try manager.stop(modID: identity.id)
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
         XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
+    }
+
+    func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let first = try BeModRuntimeIdentity(
+            id: "org.example.first", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "d", count: 64), runtimeABI: 2
+        )
+        let second = try BeModRuntimeIdentity(
+            id: "org.example.second", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "e", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: first)
+        try store.setDesiredEnabled(true, for: second)
+        let bridge = ManagerFakeBridge()
+        let policy = try BeModWasmExecutionPolicy(maximumInstances: 1)
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root), policy: policy
+        )
+
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: first)
+        XCTAssertThrowsError(try manager.start(module: Data([0, 97, 115, 109]), identity: second)) { error in
+            XCTAssertEqual(error as? BeModWasmModRuntimeManagerError, .instanceLimitReached)
+        }
+        try manager.stop(modID: first.id)
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: second)
+        try manager.stop(modID: second.id)
     }
 
     func testStartupRecoveryRunsBeforeAnyWasmInstanceCreation() throws {
