@@ -14,6 +14,9 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     private var storedSnapshot = Data()
     private var storedExports: [String] = []
     private let tickExpectation: XCTestExpectation
+    var blockTickCall = false
+    let tickCallEntered = DispatchSemaphore(value: 0)
+    let releaseTickCall = DispatchSemaphore(value: 0)
 
     init(tickExpectation: XCTestExpectation) { self.tickExpectation = tickExpectation }
     var snapshot: Data { lock.lock(); defer { lock.unlock() }; return storedSnapshot }
@@ -25,7 +28,13 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
         lock.lock()
         storedExports.append(exportName)
         lock.unlock()
-        if exportName == "bemod_on_tick" { tickExpectation.fulfill() }
+        if exportName == "bemod_on_tick" {
+            if blockTickCall {
+                tickCallEntered.signal()
+                _ = releaseTickCall.wait(timeout: .now() + 5)
+            }
+            tickExpectation.fulfill()
+        }
         return (0, 0)
     }
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) { (9, Data()) }
@@ -212,6 +221,97 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         wait(for: [tickExpectation], timeout: 3)
         XCTAssertEqual(memorySamples.value, 0)
         XCTAssertTrue(bridge.exports.contains("bemod_on_tick"))
+        dispatcher.deactivate()
+        registry.deactivate()
+        manager.stopAll()
+    }
+
+    func testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModRevokeEventRace-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fingerprint = BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe", shortVersion: "1.26.71",
+            buildVersion: "1.26.71.01", minimumOSVersion: "15.0",
+            architectures: ["arm64"],
+            arm64BuildUUIDs: ["12345678-1234-1234-1234-1234567890AB"],
+            executableSHA256: String(repeating: "a", count: 64)
+        )
+        let evidence = BeModGameAdapterEvidence(
+            adapterVersion: "1.0.0", fingerprint: fingerprint,
+            textSegmentSHA256: String(repeating: "a", count: 64),
+            symbolEvidenceSHA256: String(repeating: "b", count: 64),
+            layoutEvidenceSHA256: String(repeating: "c", count: 64),
+            threadContractID: "thread.contract", lifetimeContractID: "lifetime.contract",
+            reversibleTransactionTestID: "transaction.test",
+            positiveCompatibilityTestID: "compat.positive",
+            negativeCompatibilityTestID: "compat.negative"
+        )
+        let adapter = EventDispatcherFakeAdapter(evidence: evidence)
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+        let recovery = BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
+        )
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.revoke-race", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "f", count: 64), runtimeABI: 3
+        )
+        try isolation.setDesiredEnabled(true, for: identity)
+        try permissions.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
+        let callbackExpectation = expectation(description: "in-flight guest tick completes")
+        let bridge = EventDispatcherFakeBridge(tickExpectation: callbackExpectation)
+        bridge.blockTickCall = true
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: isolation, permissionStore: permissions,
+            startupRecoveryGate: recovery
+        )
+        let snapshotAPI = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        let eventsAPI = try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
+        _ = try manager.start(
+            module: Data([0, 97, 115, 109]), identity: identity,
+            apiRequirements: [snapshotAPI, eventsAPI]
+        )
+        let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
+        try dispatcher.activate()
+
+        adapter.emitTick()
+        XCTAssertEqual(bridge.tickCallEntered.wait(timeout: .now() + 2), .success)
+
+        // Match the production ordering: durable deny first, then a stop barrier
+        // that waits for any already-running guest event export to leave its lock.
+        try permissions.revoke(ModPermissionID.gameSnapshotRead, from: identity.id)
+        let stopFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = manager.stopIfRunning(modID: identity.id)
+            stopFinished.signal()
+        }
+        XCTAssertEqual(
+            stopFinished.wait(timeout: .now() + .milliseconds(100)),
+            .timedOut,
+            "Revocation must not report completion while a previously accepted guest event is still running."
+        )
+
+        bridge.releaseTickCall.signal()
+        wait(for: [callbackExpectation], timeout: 2)
+        XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertThrowsError(try permissions.authorize([ModPermissionID.gameSnapshotRead], for: identity.id))
+        XCTAssertFalse(manager.activeMODIDs.contains(identity.id))
+
+        // A later host tick must not rediscover or deliver to the revoked session.
+        adapter.emitTick()
+        let drained = DispatchSemaphore(value: 0)
+        dispatcher.stopAllAfterPendingEvents { drained.signal() }
+        XCTAssertEqual(drained.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(bridge.exports.filter { $0 == "bemod_on_tick" }.count, 1)
+
         dispatcher.deactivate()
         registry.deactivate()
         manager.stopAll()
