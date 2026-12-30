@@ -29,6 +29,7 @@ LC_UUID = 0x1B
 LC_DYLD_INFO = 0x22
 LC_DYLD_INFO_ONLY = 0x80000022
 LC_DYLD_EXPORTS_TRIE = 0x80000033
+LC_DYLD_CHAINED_FIXUPS = 0x80000034
 LC_LOAD_DYLIB = 0x0C
 LC_LOAD_WEAK_DYLIB = 0x80000018
 LC_REEXPORT_DYLIB = 0x8000001F
@@ -111,6 +112,8 @@ def parse_macho(data) -> dict:
     rpaths = []
     segments = []
     objc_metadata = []
+    objc_sections = []
+    chained_fixups = None
     build_version = None
     pos = 32
     for _ in range(ncmds):
@@ -155,12 +158,15 @@ def parse_macho(data) -> dict:
                 section_segname = bytes(data[so + 16:so + 32]).split(bytes([0]), 1)[0].decode("ascii", "replace")
                 section_addr, section_size = struct.unpack_from("<QQ", data, so + 32)
                 section_offset, section_align, section_reloff, section_nreloc, section_flags = struct.unpack_from("<IIIII", data, so + 48)
-                section_rows.append({
+                section_row = {
                     "name": section_segname + "," + sectname,
                     "address": hex(section_addr), "size": section_size,
                     "file_offset": section_offset, "alignment": section_align,
                     "relocation_count": section_nreloc, "flags": hex(section_flags)
-                })
+                }
+                section_rows.append(section_row)
+                if section_segname.startswith("__objc") or sectname.startswith("__objc"):
+                    objc_sections.append(section_row)
                 if segname in ("__TEXT", "__DATA", "__DATA_CONST") and sectname in ("__objc_classname", "__objc_methname", "__objc_methtype"):
                     strings = extract_cstrings(data, section_offset, section_size)
                     objc_metadata.append({
@@ -184,6 +190,11 @@ def parse_macho(data) -> dict:
             export_off, export_size = struct.unpack_from("<II", data, pos + 8)
             if export_size:
                 export_range = (export_off, export_size)
+        elif cmd == LC_DYLD_CHAINED_FIXUPS and cmdsize >= 16:
+            fixups_off, fixups_size = struct.unpack_from("<II", data, pos + 8)
+            if fixups_off + fixups_size > len(data):
+                raise ValueError("chained-fixups payload exceeds Mach-O slice")
+            chained_fixups = {"file_offset": fixups_off, "size": fixups_size}
         pos += cmdsize
 
     symbols = set()
@@ -257,6 +268,8 @@ def parse_macho(data) -> dict:
         "build_version": build_version,
         "segments": segments,
         "objc_metadata": objc_metadata,
+        "objc_sections": objc_sections,
+        "dyld_chained_fixups": chained_fixups,
     }
 
 
