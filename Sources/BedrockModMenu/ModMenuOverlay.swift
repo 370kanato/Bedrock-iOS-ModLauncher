@@ -34,6 +34,7 @@ private final class ModMenuOverlayController: NSObject {
     private var button: UIButton?
     private var didRegisterObservers = false
     private var didAttemptPackageRecovery = false
+    private var isRecoveringPackageUpdates = false
     private var packageRecoveryError: String?
     private var runtimeComposition: BeModHostRuntimeComposition?
     private let runtimeCompositionReference = RuntimeCompositionReference()
@@ -101,27 +102,34 @@ private final class ModMenuOverlayController: NSObject {
     }
 
     private func recoverPackageUpdatesIfNeeded() {
-        guard !didAttemptPackageRecovery else { return }
-        do {
-            let packageRoot = try InstallableModPackageStore.defaultRootURL()
-            let packageStore = InstallableModPackageStore(rootURL: packageRoot)
-            let activationStore = InstallableModPackageActivationStore(
-                fileURL: try InstallableModPackageActivationStore.defaultFileURL()
-            )
-            let journalStore = InstallableModPackageUpdateJournalStore(
-                fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
-            )
-            _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
-                journalStore: journalStore,
-                packageStore: packageStore,
-                activationStore: activationStore
-            )
-            didAttemptPackageRecovery = true
-            packageRecoveryError = nil
-        } catch {
-            // Keep retrying on the next app/window activation. A transient file
-            // access failure must not permanently disable crash recovery.
-            packageRecoveryError = String(describing: error)
+        guard !didAttemptPackageRecovery, !isRecoveringPackageUpdates else { return }
+        isRecoveringPackageUpdates = true
+        Task {
+            do {
+                try await Task.detached(priority: .utility) {
+                    let packageRoot = try InstallableModPackageStore.defaultRootURL()
+                    let packageStore = InstallableModPackageStore(rootURL: packageRoot)
+                    let activationStore = InstallableModPackageActivationStore(
+                        fileURL: try InstallableModPackageActivationStore.defaultFileURL()
+                    )
+                    let journalStore = InstallableModPackageUpdateJournalStore(
+                        fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+                    )
+                    _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
+                        journalStore: journalStore,
+                        packageStore: packageStore,
+                        activationStore: activationStore
+                    )
+                }.value
+                didAttemptPackageRecovery = true
+                packageRecoveryError = nil
+                startInstallableWasmRuntimeIfPossible()
+            } catch {
+                // Retry on the next app/window activation. Never start packages
+                // while a pending install/update transaction remains unresolved.
+                packageRecoveryError = String(describing: error)
+            }
+            isRecoveringPackageUpdates = false
         }
     }
 
@@ -203,7 +211,8 @@ private final class ModMenuOverlayController: NSObject {
     }
 
     private func startInstallableWasmRuntimeIfPossible() {
-        guard !didAttemptRuntimeStartup, !isCheckingRuntimeStartup, !isStoppingRuntime else { return }
+        guard didAttemptPackageRecovery, !isRecoveringPackageUpdates,
+              !didAttemptRuntimeStartup, !isCheckingRuntimeStartup, !isStoppingRuntime else { return }
         switch BeModWasmRuntimeBridgeFactory.availability {
         case .unavailable(let reason):
             runtimeStatusMessage = reason
