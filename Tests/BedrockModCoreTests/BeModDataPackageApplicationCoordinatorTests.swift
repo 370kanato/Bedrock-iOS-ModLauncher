@@ -3,7 +3,7 @@ import CryptoKit
 import XCTest
 @testable import BedrockModCore
 
-private final class FakeDataPackageAdapter: BeModDataPackageResourceAdapter {
+private final class FakeDataPackageAdapter: BeModDataPackageResourceAdapter, @unchecked Sendable {
     let supportedFingerprint: BeModGameBuildFingerprint
     var active = true
     var applied = false
