@@ -4,7 +4,7 @@ import Foundation
 /// The host must provide a verified Minecraft version and the same atomic
 /// rollback operation used by its package updater. Unknown identity must not
 /// be replaced with a guessed version string.
-public final class BeModHostRuntimeComposition {
+public final class BeModHostRuntimeComposition: @unchecked Sendable {
     public let packageStore: InstallableModPackageStore
     public let activationStore: InstallableModPackageActivationStore
     public let permissionStore: ModPermissionStore
