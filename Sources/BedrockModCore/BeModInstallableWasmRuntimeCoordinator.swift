@@ -109,20 +109,20 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             ($0.observedState == .running || $0.observedState == .starting)
         }
         for record in records {
+            _ = try activationStore.setEnabled(
+                false,
+                modID: record.identity.id,
+                version: record.identity.packageVersion
+            )
             try isolationStore.setDesiredEnabled(false, for: record.identity)
         }
         try runtimeManager.stop(modID: modID)
     }
 
+    /// Process teardown/background suspension stops live instances but preserves
+    /// the user's package enablement selection for the next host launch.
     public func stopAll() {
         runtimeManager.stopAll()
-        // Persist disablement for every identity that was running before process teardown.
-        if let records = try? isolationStore.allRecords() {
-            for record in records where record.desiredEnabled &&
-                (record.observedState == .running || record.observedState == .starting) {
-                try? isolationStore.setDesiredEnabled(false, for: record.identity)
-            }
-        }
     }
 
     public var activeMODIDs: [String] { runtimeManager.activeMODIDs }
