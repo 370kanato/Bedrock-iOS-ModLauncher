@@ -116,10 +116,14 @@ private final class ModMenuOverlayController: NSObject {
                     let journalStore = InstallableModPackageUpdateJournalStore(
                         fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
                     )
+                    let permissionStore = ModPermissionStore(
+                        fileURL: try ModPermissionStore.defaultFileURL()
+                    )
                     _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
                         journalStore: journalStore,
                         packageStore: packageStore,
-                        activationStore: activationStore
+                        activationStore: activationStore,
+                        permissionStore: permissionStore
                     )
                 }.value
                 didAttemptPackageRecovery = true
