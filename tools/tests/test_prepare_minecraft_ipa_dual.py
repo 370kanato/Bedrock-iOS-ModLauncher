@@ -16,7 +16,7 @@ import prepare_minecraft_ipa_dual as packager
 
 class CanonicalExecutableFingerprintTests(unittest.TestCase):
     @staticmethod
-    def make_signed_executable(signature_size=32, mutate_code=False):
+    def make_signed_executable(signature_size=32, mutate_code=False, linkedit_vm_size=0x4000):
         signature_offset = 0x180
         data = bytearray(signature_offset + signature_size)
         struct.pack_into(
@@ -26,7 +26,7 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
         # __LINKEDIT segment_command_64
         struct.pack_into("<II", data, 32, packager.LC_SEGMENT_64, 72)
         data[40:56] = b"__LINKEDIT" + b"\0" * 6
-        struct.pack_into("<Q", data, 64, 0x4000)  # vmsize
+        struct.pack_into("<Q", data, 64, linkedit_vm_size)  # vmsize
         struct.pack_into("<Q", data, 72, 0x100)   # fileoff
         struct.pack_into("<Q", data, 80, len(data) - 0x100)  # filesize
         # LC_CODE_SIGNATURE
@@ -49,6 +49,14 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
     def test_executable_byte_tampering_changes_identity(self):
         original = self.make_signed_executable()
         tampered = self.make_signed_executable(mutate_code=True)
+        self.assertNotEqual(
+            packager.canonical_executable_sha256(original),
+            packager.canonical_executable_sha256(tampered)
+        )
+
+    def test_linkedit_virtual_size_remains_covered_by_identity(self):
+        original = self.make_signed_executable(linkedit_vm_size=0x4000)
+        tampered = self.make_signed_executable(linkedit_vm_size=0x8000)
         self.assertNotEqual(
             packager.canonical_executable_sha256(original),
             packager.canonical_executable_sha256(tampered)
