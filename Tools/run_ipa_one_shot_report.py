@@ -81,7 +81,7 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "fdc5296d49ff15381f173e2d027841dd7801c920/Tools/")
+                "dfb58f04f8ba4895bb5af7c91aaf461ba67551e4/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
@@ -90,6 +90,7 @@ def main():
         "find_macho_arm64_ivar_offset_refs.py",
         "disassemble_macho_functions.py",
         "inspect_macho_stubs.py",
+        "trace_minecraft_indirect_branches.py",
     ]
     # Always refresh: existing a-Shell copies may predate decoder fixes.
     dependency_versions = {
@@ -215,6 +216,14 @@ def main():
         deep_args.extend(["--address", address])
     bundle["runs"]["deep_function_windows"] = run(
         "deep_function_windows", deep_args, tools)
+
+    # Inventory every BLR/BR site in __TEXT,__text and trace common register
+    # setup patterns without requiring Capstone in a-Shell.
+    bundle["runs"]["indirect_branches"] = run(
+        "indirect_branches",
+        [sys.executable, "trace_minecraft_indirect_branches.py", str(ipa),
+         "--before", "32", "--after", "12", "--max-results", "20000"],
+        tools)
 
     # Inspect import/branch veneers in __TEXT,__stubs, outside __text.
     stub_addresses = [
