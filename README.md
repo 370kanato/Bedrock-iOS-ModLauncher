@@ -13,7 +13,7 @@
 
 ### 更新・保守方針
 
-BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独立してversioningする設計に加え、署名付きfeed検証、Ed25519鍵ローテーション・失効、bounded artifact download、互換性検査、sequence anti-replay、.bemodのhealth-gated install/rollbackに対応する更新クライアントのソースを実装済み。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) を参照。ただし、production trust rootの組み込み、Keychain等に固定したanti-rollback state、アプリ起動時の復旧ゲート接続、更新UI、ホストFramework/IPAの置換は未完了であり、更新クライアントはまだアプリに統合されていない。現状の更新ソースは.wasm/.bedatapackを含むinstallable .bemodパッケージ向けで、ホスト本体やネイティブFrameworkの更新はiOS署名制約により新しい署名済みIPAが必要。
+BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODは独立してversioningする。MOD更新は署名済み .bemod を検証・install・health-checkし、失敗時にrollbackする経路をソース接続済み。BeMod本体の更新は別feedで署名済みIPAをダウンロードし、Files/BedrockIOSMods/HostUpdatesへ出力してSideStore等の認可されたインストーラーへ引き渡す。アプリ自身が実行中のIPAやFrameworkを書き換えることはしない。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) と [Community MOD Store](docs/COMMUNITY_MOD_STORE.md) を参照。production用feed URL・公開鍵の組み込みと実機検証は未完了。
 
 ### Filesアプリからの .bemod 取り込み（実装済みソース・未実機検証）
 
@@ -22,12 +22,26 @@ BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独�
 - ゲーム内ModMenuを開くとパッケージストアがIncomingを走査し、manifestとアーカイブを検証して `BedrockIOSMods/Packages/<MOD-ID>/<VERSION>/` に保存する。
 - 取り込み成功または同一ID・versionの重複ファイルは `BedrockIOSMods/Imported/` へ移動する。不正なファイルはIncomingに残す。
 - ModMenuからの直接Importと、保存済みパッケージの削除にも対応する。
-- **この経路はv2 resource/WASM packageの検証・保存まで。WASM実行やゲームプレイへの反映は未実装。** ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
+- 左側ナビゲーションとSettings内にMOD Store画面を追加。署名済みcatalogueのGitHub MOD一覧、GitHubリポジトリリンク、互換性表示、SHA-256検証付きダウンロード、通常のpermission review/importへ接続するソースを実装。GitHub ReleasesからFilesへダウンロードしてMods → Importする経路も同じpackage storeを利用する。
+- MOD Storeを実際に表示するには、catalogue HTTPS URLとEd25519公開鍵を埋め込んだ新しい署名済みhost IPAが必要。現時点ではcatalogue URL/keyを未設定のため、Storeの実データはまだ表示されない。
+- **WASM runtime manager / package coordinator / Tick・Render event dispatcher / snapshot APIのソースは接続済みだが、Cargo.lockのCargo検証とiOS XCFramework生成・リンクは未完了。** Minecraft 1.26.71.01の実Tick/Render hookとGame Adapterも未実装のため、MODの実ゲーム実行やF3/HUDの実データ供給はまだできない。ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
 - 過去のPR head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）ではGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程が成功し、Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これは過去のCI検証であり、現在のfeature branchや今回の追加変更を検証したものではない。最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功も意味しない。今回のビルド凍結中は新たなCI・build・testを実行していない。
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
 「iOSでは絶対に不可能」と断定しているわけではありません。Decryptonite 0.8.44は購入済みIPAのiPhone上での取得・復号をうたいますが、closed-source public betaでiOS 27.2.1 / Minecraftでは未検証です。BuildBoxは.debからFramework / bundleを注入して署名する機能をうたい、Apple ID署名にも対応しますが、公開ソースがなくMinecraft向けFramework bundle形式は未検証です。FairPlayedの標準手順はMac/Xcodeを必要とします。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
+
+
+## MOD Store / SDK / Debug / Host Update
+
+- [Signed GitHub MOD Store publishing guide](docs/COMMUNITY_MOD_STORE.md)
+- [Community MOD ecosystem and API roadmap](docs/COMMUNITY_MOD_ECOSYSTEM.md)
+- [F3 Debug specification](docs/F3_DEBUG_MOD_SPEC.md)
+- [BeMod SDK quick start](SDK/README.md)
+- [WASM F3 observer sample](SDK/Samples/f3-debug/README.md)
+- [Foundation completion plan](docs/BEMOD_FOUNDATION_COMPLETION_PLAN.md)
+
+The Store supports signed catalogue entries and GitHub artifact links. The direct Files import route remains available without a catalogue. Host IPA updates are exported to Files and require an explicit SideStore/authorized-installer action. Neither the Store catalogue nor host update feed is provisioned in the current installed IPA.
 
 ## 目標
 - Minecraft Bedrockを実際に起動する
