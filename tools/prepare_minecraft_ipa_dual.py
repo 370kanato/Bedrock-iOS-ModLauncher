@@ -288,8 +288,8 @@ def main():
         raise PrepareError("--bemod-api-version must be MAJOR.MINOR.PATCH")
     if bool(args.release_feed_url or args.host_release_feed_url or args.community_store_catalog_url) != bool(args.release_public_key):
         raise PrepareError("a signed feed or community catalogue URL requires at least one --release-public-key")
-    if (args.release_feed_url or args.host_release_feed_url) and (not args.bemod_version or not args.bemod_api_version):
-        raise PrepareError("signed host/MOD update configuration also requires --bemod-version and --bemod-api-version")
+    if (args.release_feed_url or args.host_release_feed_url or args.community_store_catalog_url) and (not args.bemod_version or not args.bemod_api_version):
+        raise PrepareError("signed update/store configuration also requires --bemod-version and --bemod-api-version")
     if args.host_release_feed_url:
         parsed_host_feed = urlparse(args.host_release_feed_url)
         if parsed_host_feed.scheme != "https" or not parsed_host_feed.hostname or parsed_host_feed.username or parsed_host_feed.password or parsed_host_feed.fragment:
@@ -402,6 +402,8 @@ def main():
             if args.community_store_catalog_url:
                 plist["BeModCommunityStoreCatalogURL"] = args.community_store_catalog_url
                 plist["BeModCommunityStorePublicKeys"] = pinned_release_keys
+                plist["BeModHostVersion"] = args.bemod_version
+                plist["BeModHostAPIVersion"] = args.bemod_api_version
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
@@ -463,6 +465,8 @@ def main():
             if args.community_store_catalog_url:
                 if output_plist.get("BeModCommunityStoreCatalogURL") != args.community_store_catalog_url or output_plist.get("BeModCommunityStorePublicKeys") != pinned_release_keys:
                     raise PrepareError("output app community store configuration does not match the explicit packager arguments")
+                if output_plist.get("BeModHostVersion") != args.bemod_version or output_plist.get("BeModHostAPIVersion") != args.bemod_api_version:
+                    raise PrepareError("output app BeMod host/API version metadata does not match the explicit community store arguments")
             elif any(key in output_plist for key in ("BeModCommunityStoreCatalogURL", "BeModCommunityStorePublicKeys")):
                 raise PrepareError("output app unexpectedly retained stale community store configuration")
             if args.release_feed_url:
@@ -472,7 +476,7 @@ def main():
                     raise PrepareError("output app BeMod host/API version metadata does not match the explicit packager arguments")
             elif any(key in output_plist for key in ("BeModReleaseFeedURL", "BeModReleasePublicKeys")):
                 raise PrepareError("output app unexpectedly retained stale MOD release feed configuration")
-            if not args.host_release_feed_url and not args.release_feed_url and any(key in output_plist for key in ("BeModHostVersion", "BeModHostAPIVersion")):
+            if not args.host_release_feed_url and not args.release_feed_url and not args.community_store_catalog_url and any(key in output_plist for key in ("BeModHostVersion", "BeModHostAPIVersion")):
                 raise PrepareError("output app unexpectedly retained stale BeMod host/API version metadata")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
