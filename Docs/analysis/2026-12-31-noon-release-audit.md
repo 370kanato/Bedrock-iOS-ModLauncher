@@ -111,3 +111,35 @@ References:
 - Phase 5 remains frozen until Phase 4 exit is documented.
 - Original Minecraft app, its worlds, and existing test IPAs remain protected.
 - No final usable BeMod IPA exists yet.
+
+
+## 2026-12-31 08:0x JST — canonical fingerprint implementation update
+
+A first candidate implementation is now in source; this supersedes the earlier statement that the canonicalizer had not yet been implemented, but **does not close the release gate**.
+
+- The IPA packager now computes `BeModCanonicalExecutableSHA256` from the patched thin arm64 executable, stores it in the app Info.plist, and re-reads/verifies the value against the output executable before publishing the IPA.
+- The runtime provider now requires that Info.plist key, recomputes the canonical digest, and fails closed if the key is absent/malformed or the digest differs.
+- Python and Swift implement the same v1 profile: require MH_EXECUTE arm64, exactly one LC_CODE_SIGNATURE at EOF, exactly one __LINKEDIT ending at EOF; exclude the signature payload; normalize LC_CODE_SIGNATURE dataoff/datasize and __LINKEDIT filesize; keep every other byte (including __LINKEDIT vmsize, UUID, load commands, code, and dyld metadata) in the digest.
+- Added Python and Swift synthetic vectors for signature-size changes, code-byte tampering, and malformed signature ranges.
+- Commits: packager `577c8286111b031f39d0da5e8d1b117a37f84da3`, `3e2e182af0c6126551d074b68d6aca32f02506cd`, `521ade98a28888f75429b087d3709db16d663a14`, `d12c9e4f7807646535fa319d43b052bcbe308589`; runtime `8285fa8293007c4665f41098f45fb6176561d2d2`, `f5defe2fc75d0a8fb80d1384c7c04d8f8dde1d37`, `52621d6fb9b4ae1f90f411af7a3b43cd64528c9f`, `fc398853a4ef1be195cd68bd9da5c58a6a1820c9`; tests `14ff14068e61c616c0623966c9e404abbbebe745`, `5489908c91296b32eaeec4c0ec78f971140097f0`, `deac1b736c16e1045cd914590570ced406599713`, `e29ad3eb5c052301993a2279282b9512a6625f13`.
+- This is an identity consistency layer, not publisher authenticity. After SideStore signs the app, iOS code signing protects the executable and Info.plist against post-sign modification. A separate Ed25519 provenance signature would be required if BeMod binaries are distributed and must be authenticated independently of the user's SideStore signing identity.
+- Critical remaining proof: run the algorithm against a real pre-sign patched executable and its actual SideStore-signed installed counterpart after the freeze is lifted. Confirm whether SideStore changes any additional bytes/fields (especially __LINKEDIT vmsize, signature placement, or trailing alignment). Until that comparison passes and the tests compile/run, the runtime must remain fail-closed for game adapters.
+
+### Additional event-revocation regression coverage
+
+- Added `testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning` to `BeModGameEventDispatcherTests`. It blocks a guest tick export, persists a permission deny, asserts the stop barrier waits for the in-flight callback, then emits another tick and verifies no second guest tick is delivered after session removal.
+- Commits: `e436ec77119b1cabeb1a5090ebc56f69cc782bbd`, `8de3ab68e32e47860f0efc1bbf9577aaaac2cb98`.
+- This is a lower-level ordering test that mirrors the production revoke-then-stop sequence; it does not yet instantiate the full package coordinator/composition path. It has not been run.
+
+### UI Sendable follow-up
+
+- The retained native selection callback in `ModMenuOverlay` now keeps its `@Sendable` function type end-to-end.
+- Commit: `4902b7974d22a4f69264e68ad7604dffc4d8eb18`.
+- Still requires compiler validation after Phase 4 exit.
+
+### XAL evidence refinement
+
+- The original IPA's observed iOS scheme is `ms-xal-000000004c17c01a`.
+- Microsoft's XAL sample forms redirect URIs as `ms-xal-` + client ID + `://auth`; a public Bedrock authentication implementation independently records the same client ID and redirect URI for Minecraft's iOS configuration. This corroborates the fixed client-specific scheme, but does not prove whether this exact Minecraft build receives the callback through an OS URL launch or an internal WebView path.
+- Apple documents duplicate custom-scheme routing as undefined. Therefore separate Bundle ID + same XAL scheme is still not safe to claim as coexistence.
+- No identity/plist change or install attempt was made.
