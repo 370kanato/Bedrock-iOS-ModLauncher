@@ -4,9 +4,11 @@ Use `Tools/run_ipa_one_shot_report.py`. It refreshes only the analyzer dependenc
 
 ## Fast path: pthread_create only
 
-This is the next required investigation. It avoids the full IPA inventory and unrelated disassembly:
+This is the next required investigation. It avoids the full IPA inventory and unrelated disassembly. From the Documents directory, refresh the runner once:
 
 ```sh
+mkdir -p Tools
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/4c2ef569b7259c745384bf1e82fd609662628b31/Tools/run_ipa_one_shot_report.py' -o Tools/run_ipa_one_shot_report.py
 python3 Tools/run_ipa_one_shot_report.py --only-pthread-create \
   "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa" \
   --output-dir BeMod_Pthread_Create_Report
