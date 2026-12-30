@@ -35,12 +35,19 @@ final class BeModHostStartupRecoveryGateTests: XCTestCase {
             coordinator: BeModUpdateHealthCoordinator(store: store),
             restorePrevious: { _ in
                 attempts += 1
-                throw NSError(domain: "test.restore", code: attempts)
+                if attempts == 1 {
+                    throw NSError(domain: "test.restore", code: attempts)
+                }
             }
         )
 
         XCTAssertThrowsError(try gate.ensureRecovered())
         XCTAssertFalse(gate.isOpen)
         XCTAssertEqual(try store.current()?.status, .rollbackRequired)
+
+        try gate.ensureRecovered()
+        XCTAssertTrue(gate.isOpen)
+        XCTAssertEqual(attempts, 2)
+        XCTAssertEqual(try store.current()?.status, .rolledBack)
     }
 }
