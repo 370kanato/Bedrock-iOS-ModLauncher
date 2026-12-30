@@ -85,12 +85,18 @@ public struct BeModGameTickContext: Codable, Equatable, Sendable {
     public let tickIndex: UInt64
     public let deltaSeconds: Double
     public let worldGeneration: UInt64
+    public init(tickIndex: UInt64, deltaSeconds: Double, worldGeneration: UInt64) {
+        self.tickIndex = tickIndex; self.deltaSeconds = deltaSeconds; self.worldGeneration = worldGeneration
+    }
 }
 
 public struct BeModRenderFrameContext: Codable, Equatable, Sendable {
     public let frameIndex: UInt64
     public let interpolationAlpha: Double
     public let worldGeneration: UInt64
+    public init(frameIndex: UInt64, interpolationAlpha: Double, worldGeneration: UInt64) {
+        self.frameIndex = frameIndex; self.interpolationAlpha = interpolationAlpha; self.worldGeneration = worldGeneration
+    }
 }
 
 /// Adapter contract. Implementations marshal callbacks onto the documented
