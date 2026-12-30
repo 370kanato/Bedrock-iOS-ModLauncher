@@ -60,8 +60,8 @@ def main():
     slot = int(a.slot_va, 0)
     segments = evidence["data"].get("mach_o", {}).get("segments", [])
     seg = next((s for s in segments
-                if int(s.get("vmaddr", "0"), 0) <= slot <
-                   int(s.get("vmaddr", "0"), 0) + int(s.get("vmsize", "0"), 0)), None)
+                if int(s.get("vm_address", "0"), 0) <= slot <
+                   int(s.get("vm_address", "0"), 0) + int(s.get("vm_size", 0))), None)
     if seg:
         bundle["runs"]["chained_slot"] = run(
             "chained_slot", [sys.executable, "resolve_macho_chained_slot.py", str(ipa),
