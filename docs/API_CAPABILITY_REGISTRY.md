@@ -1,6 +1,6 @@
 # BeMod API Capability Registry — Draft 0.1
 
-状態: capability namespaceの設計候補。公開ABI・manifest v1の確定ではない。  
+状態: planned namespaceと実装済みABI capabilityを区別する設計台帳。公開API全体は未確定。  
 関連: [Platform Foundation](PLATFORM_FOUNDATION.md)
 
 ## 1. CapabilityとPermissionを分離する
@@ -13,7 +13,7 @@
 
 ## 2. Namespace候補
 
-すべて **planned / unverified**。利用可能な実装を示す一覧ではない。
+以下の表は将来候補を含む。表に名前があるだけでは実装済みを意味しない。現在の実装済みABI capabilityは次節で明示する。
 
 | Namespace | Capability ID候補 | 内容 |
 |---|---|---|
@@ -63,6 +63,20 @@
 | Communication | `network.chat.write` | chat message submission |
 | Multiplayer | `multiplayer.session.read` | session、server、latency、permission metadata |
 | Multiplayer | `multiplayer.sync` | synchronized MOD data (protocol to be designed) |
+
+## 2.1 Implemented ABI capabilities (2026-12-30)
+
+| ABI ID | Version | Permission | Source status |
+|---|---:|---|---|
+| `bemod.logging` | 1.0.0 | none | Rust host import + Swift negotiation + bounded log queue |
+| `bemod.game.snapshot` | 1.0.0 | `permission.game.snapshot.read` | Rust bounded read-only snapshot import + Swift consent check + exact-build adapter snapshot dispatcher |
+| `bemod.game.events` | 1.0.0 | none | host-invoked `bemod_on_tick` / `bemod_on_render` exports, opt-in through manifest; callbacks run on a bounded/coalescing serial worker |
+
+Important limits:
+- `bemod.game.events` is a host-dispatched event subscription capability, not a guest import. The WASM module cannot import arbitrary event functions.
+- `bemod_on_render` is a render-frame observer notification delivered on the worker queue. It is not a render-thread drawing API and cannot draw into Minecraft.
+- The dispatcher only accepts events from an activated, evidence-verified adapter. No adapter is registered for the target Minecraft 1.26.71.01 build yet, so no real Tick/Render callbacks currently reach MODs.
+- The built-in F3/HUD telemetry sink receives copied adapter snapshots only after adapter activation. It remains waiting/unavailable without that adapter.
 
 ## 3. Permission候補
 
