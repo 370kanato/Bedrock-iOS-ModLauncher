@@ -34,6 +34,7 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         updateHealthFileURL: URL? = nil,
         bridge: (any BeModWasmRuntimeBridge)? = nil,
         gameAdapterEvidenceVerifier: @escaping BeModGameAdapterRegistry.EvidenceVerifier = { _ in false },
+        onGameSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil,
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) throws {
         guard minecraftVersion.range(
@@ -90,7 +91,10 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         self.gameAdapterRegistry = gameAdapterRegistry
         self.gameEventDispatcher = BeModGameEventDispatcher(
             adapterRegistry: gameAdapterRegistry,
-            runtimeManager: runtimeManager
+            runtimeManager: runtimeManager,
+            gameVersion: minecraftVersion,
+            executableFingerprint: gameFingerprint.executableSHA256,
+            onSnapshot: onGameSnapshot
         )
         self.gameFingerprint = gameFingerprint
         self.startupRecoveryGate = recoveryGate
