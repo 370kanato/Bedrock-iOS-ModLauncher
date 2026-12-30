@@ -544,6 +544,142 @@ public struct ModMenuView: View {
         .navigationTitle("Mods")
     }
 
+    private var communityStoreContent: some View {
+        List {
+            Section {
+                HStack {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Community MOD Store").font(.title3.weight(.bold))
+                        Text("Signed catalogue · verified package downloads").font(.caption).foregroundColor(.secondary)
+                    }
+                    Spacer()
+                    Button {
+                        hasLoadedCommunityStore = false
+                        Task { await loadCommunityStore() }
+                    } label: { Image(systemName: "arrow.clockwise") }
+                    .disabled(isLoadingCommunityStore || isWorking)
+                    .accessibilityLabel("Refresh MOD Store")
+                }
+                Text("You can also download a .bemod release from a MOD creator's GitHub page and import it from Files in the Mods tab. Both methods use the same package manager.")
+                    .font(.footnote).foregroundColor(.secondary)
+            }
+            if isLoadingCommunityStore {
+                Section { HStack { ProgressView(); Text("Loading signed catalogue…").font(.caption).foregroundColor(.secondary) } }
+            }
+            if let communityStoreMessage {
+                Section("Store status") { Text(communityStoreMessage).font(.caption).foregroundColor(.secondary).textSelection(.enabled) }
+            }
+            Section("Available MODs · \(communityStoreEntries.count)") {
+                if communityStoreEntries.isEmpty && !isLoadingCommunityStore {
+                    Text("No MODs are currently listed. The host must be configured with a signed catalogue URL and pinned publisher key.")
+                        .font(.caption).foregroundColor(.secondary)
+                }
+                ForEach(communityStoreEntries) { entry in
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(entry.name).font(.headline)
+                            Spacer()
+                            Text("v\(entry.version)").font(.caption.monospaced()).foregroundColor(.secondary)
+                        }
+                        Text(entry.description).font(.caption).foregroundColor(.secondary)
+                        HStack(spacing: 8) {
+                            Text(entry.publisher).font(.caption2).foregroundColor(.secondary)
+                            Text("·").foregroundColor(.secondary)
+                            Text("Minecraft \(entry.minecraftVersions.joined(separator: ", "))")
+                                .font(.caption2).foregroundColor(.secondary)
+                        }
+                        HStack {
+                            Link(destination: entry.repositoryURL) {
+                                Label("GitHub", systemImage: "link").font(.caption.weight(.semibold))
+                            }
+                            Spacer()
+                            Button { downloadCommunityMOD(entry) } label: {
+                                HStack(spacing: 5) {
+                                    if downloadingStoreMODID == entry.modID { ProgressView() }
+                                    Label("Download & review", systemImage: "arrow.down.circle")
+                                }
+                                .font(.caption.weight(.semibold))
+                            }
+                            .disabled(isWorking || downloadingStoreMODID != nil || onDownloadCommunityMOD == nil)
+                        }
+                    }
+                    .padding(.vertical, 5)
+                }
+            }
+            Section("Safety") {
+                Text("Only entries in the host-pinned signed catalogue are shown. Each downloaded archive is size- and SHA-256-checked, then inspected by the normal package importer. Requested permissions still require your approval.")
+                    .font(.caption).foregroundColor(.secondary)
+                Text("A catalogue signature proves who published the listing, not that a MOD is bug-free. Install only MODs from publishers you trust.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+        }
+        #if os(iOS)
+        .listStyle(.insetGrouped)
+        #else
+        .listStyle(.automatic)
+        #endif
+        .task { await loadCommunityStore() }
+        .searchable(text: $searchText, prompt: "Search store MODs")
+        .navigationTitle("MOD Store")
+    }
+
+    @MainActor
+    private func loadCommunityStore() async {
+        guard !isLoadingCommunityStore, !hasLoadedCommunityStore else { return }
+        hasLoadedCommunityStore = true
+        guard let loader = onLoadCommunityStore else {
+            communityStoreMessage = "The signed MOD Store is not configured in this host IPA yet. Use Mods → Import to select a .bemod downloaded from GitHub."
+            return
+        }
+        isLoadingCommunityStore = true
+        defer { isLoadingCommunityStore = false }
+        do {
+            communityStoreEntries = try await loader().sorted {
+                $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            communityStoreMessage = communityStoreEntries.isEmpty ? "The signed catalogue is valid but currently has no entries." : nil
+        } catch {
+            communityStoreMessage = "Could not load the signed MOD catalogue: \(error.localizedDescription)"
+        }
+    }
+
+    @MainActor
+    private func downloadCommunityMOD(_ entry: ModMenuStoreEntry) {
+        guard let downloader = onDownloadCommunityMOD, downloadingStoreMODID == nil else { return }
+        downloadingStoreMODID = entry.modID
+        isWorking = true
+        actionError = nil
+        Task {
+            do {
+                let archiveURL = try await downloader(entry)
+                downloadedArchiveURLs.insert(archiveURL)
+                guard let inspector = onInspectPackage, onImportPackage != nil else {
+                    throw NSError(domain: "BeModCommunityStore", code: 1,
+                        userInfo: [NSLocalizedDescriptionKey: "The package importer is unavailable."])
+                }
+                let prompt = try await Task.detached(priority: .userInitiated) { try inspector(archiveURL) }.value
+                isWorking = false
+                downloadingStoreMODID = nil
+                guard prompt.modID == entry.modID, prompt.version == entry.version else {
+                    try? FileManager.default.removeItem(at: archiveURL)
+                    downloadedArchiveURLs.remove(archiveURL)
+                    throw NSError(domain: "BeModCommunityStore", code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "The downloaded package identity does not match the signed catalogue entry."])
+                }
+                if prompt.permissions.isEmpty {
+                    importPackage(archiveURL, consentedPermissions: [])
+                } else {
+                    pendingPermissionArchiveURL = archiveURL
+                    pendingPermissionPrompt = prompt
+                }
+            } catch {
+                isWorking = false
+                downloadingStoreMODID = nil
+                actionError = "MOD download/import failed: \(error.localizedDescription)"
+            }
+        }
+    }
+
     @MainActor
     private func applyMODUpdate() async {
         guard let onApplyMODUpdate, !isApplyingMODUpdate else { return }
