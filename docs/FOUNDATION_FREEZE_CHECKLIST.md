@@ -438,3 +438,15 @@
 - [ ] Implement permission-bearing Host APIs, live Swift dispatch, game API adapter and startup recovery integration.
 - [ ] Obtain original target IPA bytes and independently reproduce the reported executable fingerprint; prove the resource adapter and Game Adapter on that build.
 - No compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. Checkmarks indicate source only.
+
+
+## Runtime ownership and binary evidence tooling (2026-12-30)
+
+- [x] Add per-MOD runtime manager with one owned session per MOD ID, explicit start/stop and destroyed-session pruning.
+- [x] Require a startup recovery gate before any manager-created WASM instance; restore callback receives the full component transaction record and gate stays closed on failure.
+- [x] Persist normal stop transitions; preserve quarantine/failed states; disable package-rejected identities; destroy runtime handles after quarantine/failure.
+- [x] Extend IPA inspection to list common arm64 main-executable exports from symbol table and dyld export trie; report exact names/count in JSON.
+- [ ] Wire the recovery gate and manager into the actual injected host startup/Mod Menu flow with a concrete component restore callback.
+- [ ] Supply exact Minecraft IPA bytes; reproduce executable SHA-256 and UUID; review exported symbols and binary sections, then prove hook addresses/layout/thread/lifetime/reversibility.
+- [ ] Generate Cargo.lock/licenses, build and link XCFramework, implement remaining Host APIs, and run full source/build/test/device validation after all blockers are resolved.
+- No build, test, Cargo, CI, IPA packaging/signing/install or device validation was run.
