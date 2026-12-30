@@ -298,3 +298,12 @@ Phase 4 cannot exit while this P0 identity conflict is unresolved. No signing, i
 - Moved the new identity-summary tests from `Tools/tests` into the repository's existing `tools/tests` directory so the existing Python unittest discovery command will include them. The test imports the helper from the case-sensitive `Tools/` directory.
 - No test or syntax check was run.
 - Commits: remove misplaced test `0da9a56d1c0e05461b88b83957f0444e399a7c6f`; add test at discovered path `7c5b51a083334c7f9930503fd158e1d99ca12ec7`.
+
+
+## 14. Exact-build fingerprint caveat after packaging and signing
+
+- The packager may insert `LC_LOAD_DYLIB` for Bootstrap into the Minecraft main executable. That changes the executable bytes and its full-file SHA-256 relative to the pristine source IPA.
+- The later authorized signing step rewrites the Mach-O embedded code-signature blob, changing the executable's full-file SHA-256 again. Therefore the pristine source SHA-256 cannot be compared directly with the running signed executable's full-file SHA-256 as though they were identical.
+- `BeModHostGameFingerprintProvider` currently hashes the complete running executable. `BeModHostRuntimeComposition` records that runtime fingerprint; it does not currently prove equivalence to the pristine source binary. The adapter registry's default evidence verifier remains deny-all and no game adapter is registered, so Tick/Render/game APIs remain unavailable.
+- Before enabling any game adapter, define and test a signature-independent identity that binds the original Minecraft build to the exact BeMod patch transformation (e.g. original source hash + UUID/version + normalized executable/load-command identity). Do not weaken the exact-build gate or accept version-only matching.
+- This does not block WASM-only package execution, but it is a Phase 1/2 blocker for game APIs and must be included in final release documentation.
