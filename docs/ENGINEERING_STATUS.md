@@ -163,3 +163,29 @@ A new read-only analyzer, `Tools/disassemble_macho_functions.py`, was added to e
 This expanded pass has not yet been run against the IPA. Its output is needed to classify helper functions and their callsites. It still cannot by itself prove the exact hidden C++ ABI, callable target identity, queue consumer thread, or safe hook contract. The earlier source-audit paragraph saying the factory invocation was unresolved is superseded by this section; the invocation is confirmed, while its concrete target and ABI remain unresolved.
 
 No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed. Build/test freeze remains active.
+
+
+## Community Store, GitHub package import, F3 Debug shell, and host IPA update checkpoint (2026-12-30)
+
+Latest branch checkpoint: `8c0d24d8fc42ee6923b8ffa57f6b15e90622e44d`.
+
+Source changes in this checkpoint:
+- Added `BeModCommunityStoreClient`: signed Ed25519 catalogue envelope, host-pinned key ring, bounded catalogue size/entry count, monotonic catalogue sequence input, GitHub-only repository/artifact host allowlist, bounded artifact size, exact byte count and SHA-256 verification.
+- Added a MOD Store section in the left BeMod navigation and an entry from Settings. It lists signed catalogue entries, repository GitHub links, Minecraft/API compatibility, and a Download & Review flow. The downloaded archive is checked against the signed catalogue ID/version/target, then goes through the existing manifest inspection and permission-consent importer. It shares the same installed package store as Files imports.
+- Existing Files import is now explicitly documented as the alternate GitHub route: download a .bemod from GitHub Releases, then Mods → Import or Documents/BedrockIOSMods/Incoming. Both routes use the same package manager.
+- Added catalogue schema, signing script, publishing guide, and packager flags `--community-store-catalog-url` plus host-pinned `--release-public-key`. A host IPA must be packaged with a real HTTPS catalogue URL, public key, BeMod version, and API version before the in-game Store can display listings. No private key or catalogue endpoint has been invented/configured in the current host.
+- Added `BeModHostUpdateCoordinator`: verifies a signed `bemod.host` / `ipa` release, checks host/API/Minecraft compatibility and version progression, downloads and hashes the IPA, and exports it to Documents/BedrockIOSMods/HostUpdates. It does not replace the running app; user installs through SideStore/authorized installer. Packager accepts separate `--host-release-feed-url` and host key metadata with separate anti-replay state.
+- Increased signed IPA artifact size ceiling to 2 GiB (MOD archives remain 512 MiB) to accommodate the full Minecraft host IPA. GitHub asset CDN redirects are opt-in and constrained to GitHub's known artifact hosts.
+- Expanded desktop SDK CLI with `build`, `test`, and `doctor`, added SDK quick-start and F3 sample design notes.
+- Added an expanded Java-style F3 Debug page reachable from Settings. It displays telemetry fields only when provided; missing world/player/performance data remains explicitly unavailable. Existing HUD presentation is still not connected to live Minecraft telemetry.
+
+Important not-yet-complete items:
+- The Store is source-integrated but not configured in the already-installed IPA; a catalogue repository/HTTPS URL and public key must be created and embedded by a future authorized host IPA package.
+- The GitHub/Files manual import route uses the existing picker and Incoming folder. Store and Files imports both converge on the same package manager.
+- The F3 page is a UI shell only. No exact-build Minecraft adapter feeds it.
+- Tick/Render hooks, concrete 1.26.71.01 Game Adapter, live telemetry, actual renderer culling, and guest HUD/render APIs remain unimplemented pending safe static evidence.
+- Cargo.lock still awaits Cargo --locked verification; XCFramework binary still not generated or linked.
+- Host IPA download is implemented as verified artifact export, not silent self-install. SideStore installation is a separate user action.
+- SDK CLI commands run desktop build/mock-host scripts; Mock Host is not a WASM executor and does not prove game API availability.
+
+No Cargo command, compiler, build, tests, CI, XCFramework generation, IPA packaging/signing, installation, or device validation was run. The user's build/test/CI/sign/package/install/device-validation freeze remains active.
