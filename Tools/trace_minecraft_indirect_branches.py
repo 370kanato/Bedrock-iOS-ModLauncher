@@ -7,6 +7,7 @@ to a deliberately small set of common instructions and is never a proof of ABI,
 callee semantics, queue identity, or hook safety.
 """
 import argparse
+from array import array
 import bisect
 import json
 import mmap
@@ -140,8 +141,12 @@ def resolve_register(words, text_va, function_start_index, before_index, registe
 
 def inspect(mach, before, after, maximum):
     text_va, text_off, text_size = text_section(mach)
-    words = [struct.unpack_from("<I", mach, text_off + offset)[0]
-             for offset in range(0, text_size, 4)]
+    # A packed 32-bit array avoids a Python-int object per instruction on
+    # large Minecraft executables (important on the iPhone's a-Shell process).
+    words = array("I")
+    if words.itemsize != 4 or struct.pack("=I", 1) != b"\\x01\\x00\\x00\\x00":
+        raise RuntimeError("this scanner requires a little-endian 32-bit array")
+    words.frombytes(mach[text_off:text_off + text_size])
     info = macho_function_starts(mach)
     starts = sorted(set(info.get("starts", [])))
     if not starts:
