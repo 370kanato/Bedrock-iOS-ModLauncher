@@ -551,9 +551,9 @@ public struct ModMenuView: View {
                 }
             }
             if let packageRecoveryError {
-                Section("Package update recovery error") {
+                Section("Package transaction recovery") {
                     Text(packageRecoveryError).foregroundColor(.red)
-                    Text("The pending package update could not be recovered. Package activation was not assumed successful.")
+                    Text("Package import, activation, and executable MOD removal remain disabled until transaction recovery completes successfully.")
                         .font(.caption).foregroundColor(.secondary)
                 }
             }
