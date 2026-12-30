@@ -124,9 +124,9 @@ public struct BeModRuntimeInvocationFailure: Error, Sendable {
     }
 }
 
-/// Durable per-package failure isolation. The runtime dispatcher must call
-/// recordFailure at the host-controlled Wasm call boundary and check
-/// mayScheduleCallbacks before every invocation. This store cannot attribute
+/// Durable per-package failure isolation. The runtime dispatcher must route
+/// every host-controlled guest callback through invoke(_:callback:operation:).
+/// This store cannot attribute
 /// process-fatal native crashes and is not a substitute for a Wasm sandbox.
 public final class BeModRuntimeIsolationStore {
     private struct FileFormat: Codable {
