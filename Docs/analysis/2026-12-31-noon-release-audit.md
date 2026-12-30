@@ -341,3 +341,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Strengthened testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning by emitting a second tick while the first guest export is blocked. The dispatcher coalesces that event behind the in-flight export; after permission revoke tears down the session, the queued snapshot must drain without a second guest callback. Existing assertions still verify durable permission deny/deactivation and removal from future event/snapshot routing. Commit: 1d12f2bf843df60dfab6298d4662de5bc89765bf.
 - Test remains unexecuted; no build/test run.
+
+
+## 2026-12-31 08:52 JST — selection marker filesystem hardening
+
+- Added a regression asserting that a shared/non-private marker directory is rejected, matching the Bootstrap C helper's private-directory requirement. Fixture mode is explicitly set to 0755 so the test does not depend on process umask. Commits: 87ebe6e7547a0f1acc9f12b969e05552c193c8fa, 1065b56f751dd042b862bc9d403b842576bd7062.
+- This remains unexecuted; no Swift or C build has run.
