@@ -253,6 +253,10 @@ public final class BeModRuntimeIsolationStore {
             record.lastFailure = failure
             let attributable = !failure.transient &&
                 (failure.failureClass == .wasmTrap || failure.failureClass == .lifecycleTimeout)
+            if failure.failureClass == .packageRejected {
+                record.desiredEnabled = false
+                record.observedState = .failed
+            }
             if attributable {
                 if record.observedState != .running { record.observedState = .failed }
                 record.recentFailures.append(failure)
