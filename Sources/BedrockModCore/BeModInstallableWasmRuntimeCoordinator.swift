@@ -138,6 +138,14 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 )
             } catch {
                 firstError = error
+                // If package-store access failed, still attempt to persist the
+                // disable intent directly through the activation store.
+                do {
+                    let retained = try activationStore.load().enabledPackages.filter { $0.modID != modID }
+                    _ = try activationStore.replaceEnabledPackages(retained)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
             }
             do {
                 let records = try isolationStore.allRecords().filter {
@@ -175,6 +183,19 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 )
             } catch {
                 firstError = error
+                // Best-effort fallback keeps permission denial and activation
+                // disabled even if the package-store lock/path itself is damaged.
+                do {
+                    let retained = try activationStore.load().enabledPackages.filter { $0.modID != modID }
+                    _ = try activationStore.replaceEnabledPackages(retained)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
+                do {
+                    try permissionStore.revoke(permissionID, from: modID)
+                } catch {
+                    if firstError == nil { firstError = error }
+                }
             }
 
             // Teardown is unconditional: even if persistence fails, the current
