@@ -100,22 +100,20 @@ jobs:
 
           WASM_XCFRAMEWORK="$GITHUB_WORKSPACE/Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework"
           WASM_SLICE="$WASM_XCFRAMEWORK/ios-arm64"
-          # Keep both arrays non-empty: the runner's default Bash may be 3.2 with nounset enabled.
-          WASM_CORE_FLAGS=(-I "$RUNNER_TEMP")
+          WASM_SIM_SLICE="$WASM_XCFRAMEWORK/ios-arm64-simulator"
+          # A host framework without the native runtime is not a BeMod runtime build.
+          test -d "$WASM_SLICE"
+          test -d "$WASM_SIM_SLICE"
+          test -f "$GITHUB_WORKSPACE/Runtime/BeModWasmRuntime/Cargo.lock"
+          test -s "$WASM_SLICE/libbemod_wasm_runtime.a"
+          test -s "$WASM_SIM_SLICE/libbemod_wasm_runtime.a"
+          test -f "$WASM_SLICE/Headers/bemod_wasm_runtime.h"
+          test -f "$WASM_SLICE/Modules/module.modulemap"
+          # Keep all arrays non-empty for the runner's default Bash 3.2 + nounset.
+          WASM_CORE_FLAGS=(-I "$RUNNER_TEMP" -D BEMOD_WASM_RUNTIME_LINKED)
           WASM_FRAMEWORK_FLAGS=(-framework BedrockBootstrap)
-          # Keep a harmless -L entry so the array is non-empty under Bash 3.2 + nounset.
-          WASM_RUNTIME_LINK_FLAGS=(-L "$RUNNER_TEMP")
-          if [ -e "$WASM_XCFRAMEWORK" ]; then
-            test -d "$WASM_SLICE"
-            test -f "$GITHUB_WORKSPACE/Runtime/BeModWasmRuntime/Cargo.lock"
-            test -s "$WASM_SLICE/libbemod_wasm_runtime.a"
-            test -f "$WASM_SLICE/Headers/bemod_wasm_runtime.h"
-            WASM_CORE_FLAGS+=(-D BEMOD_WASM_RUNTIME_LINKED)
-            WASM_RUNTIME_LINK_FLAGS+=(-L "$WASM_SLICE" -lbemod_wasm_runtime)
-            echo "WASM_RUNTIME=LINKED"
-          else
-            echo "WASM_RUNTIME=DIAGNOSTIC_ONLY (XCFramework absent)"
-          fi
+          WASM_RUNTIME_LINK_FLAGS=(-L "$WASM_SLICE" -lbemod_wasm_runtime)
+          echo "WASM_RUNTIME=REQUIRED_AND_LINKED"
 
           xcrun --sdk iphoneos swiftc \
             -target arm64-apple-ios15.0 \
