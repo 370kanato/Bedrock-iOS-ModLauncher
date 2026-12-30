@@ -120,6 +120,7 @@ public struct ModMenuView: View {
     private let onClose: (() -> Void)?
     private let configurationError: String?
     private let packageRecoveryError: String?
+    private let runtimeStatusMessage: String?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -171,6 +172,7 @@ public struct ModMenuView: View {
         onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)? = nil,
         configurationError: String? = nil,
         packageRecoveryError: String? = nil,
+        runtimeStatusMessage: String? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -189,6 +191,7 @@ public struct ModMenuView: View {
         _startupRecoveryMessage = State(initialValue: startupRecoveryMessage)
         self.configurationError = configurationError
         self.packageRecoveryError = packageRecoveryError
+        self.runtimeStatusMessage = runtimeStatusMessage
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
@@ -450,7 +453,7 @@ public struct ModMenuView: View {
             Section {
                 Text("Changes are saved for the next launch. The running MOD is not hot-toggled.")
                     .font(.footnote).foregroundColor(.secondary)
-                Text("WASM packages are validated and stored only. Runtime execution is not available yet.")
+                Text("WASM packages execute only when the native runtime is linked and the host accepts the package's API and permission requirements.")
                     .font(.footnote).foregroundColor(.secondary)
                 Text("Data-only packages are stored and checksum-verified but are not applied to Minecraft yet.")
                     .font(.footnote).foregroundColor(.secondary)
@@ -468,6 +471,14 @@ public struct ModMenuView: View {
 
     private var settingsContent: some View {
         List {
+            Section("Runtime status") {
+                Text(runtimeStatusMessage ?? "Runtime status has not been checked in this session.")
+                    .font(.footnote)
+                    .foregroundColor(runtimeStatusMessage == nil ? .secondary : .primary)
+                    .textSelection(.enabled)
+                Text("Minecraft gameplay APIs are exposed only after an exact-build adapter and its thread/lifetime evidence are verified.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
             Section("Appearance and behavior") {
                 Picker("Appearance", selection: $appearance) {
                     Text("System").tag("system")
