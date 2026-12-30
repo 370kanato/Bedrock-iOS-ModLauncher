@@ -287,3 +287,17 @@ To refresh the exact-IPA evidence on the user's a-Shell Documents directory (whe
     python3 Tools/run_ipa_one_shot_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"
 
 The updated one-shot report now includes the full BLR/BR inventory and candidate target-register provenance. Share the generated BeMod_IPA_OneShot_Report/report.json and the new indirect_branches result for semantic review. This is static read-only analysis only; it does not build, patch, sign, install, or launch Minecraft.
+
+
+## Queue evidence refinement from the Deep Analysis 10 report (2026-12-30)
+
+The supplied IPA analysis report records the following additional metadata and instruction-window findings:
+
+- The Minecraft member mMainQueue is identified as MPMCQueue<std::function<void()>>, at object offset 184 with reported size 616 bytes.
+- Its constructor path calls 0x10002082c from .cxx_construct. The constructor window is 0x10002082c–0x100020a2c and includes queue-state initialization, allocator/helper call 0x107c117c0, and node/segment-like state setup. Some instructions remain raw words and the exact internal layout is not yet fully decoded.
+- Its destructor path calls 0x100020754 from .cxx_destruct. The destructor window is 0x100020754–0x10002082c and traverses linked/chunked structures, invokes an indirect vtable-derived operation, and calls deallocator/helper 0x107c117c4. Exact node and callable destruction semantics remain unresolved.
+- The queue operation candidate at 0x100022418 spans 0x100022418–0x1000227e4. It contains exclusive atomic load/store sequences, retries, dynamic allocation via 0x107c117c0, and a call to 0x100022be4; it operates on state at offsets including +48, +56, and +600.
+- This is strong evidence of a concurrent multi-producer/multi-consumer queue implementation, but the 0x100022418 entry point must not yet be labeled enqueue or dequeue and no lock-free progress guarantee should be claimed.
+- Next queue-specific work: decode remaining raw words, inspect 0x100022be4 and allocator/deallocator helpers 0x107c117c0 / 0x107c117c4, classify producer and consumer callsites, and identify the actual thread(s) that drain queued std::function objects. This must be tied to full caller dataflow and lifecycle paths.
+- The new all-BLR/BR scanner is intended to provide additional callsite/candidate-target inventory for these functions; it still requires a fresh run against the user's exact IPA.
+
