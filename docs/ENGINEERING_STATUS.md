@@ -745,3 +745,12 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - The emitted selector strings were visibly corrupted, so those selector values are invalid evidence and must not be used to infer method names or game APIs.
 - Added diagnostic fields for small-relative method entries: signed relative offset, field VA, computed target, indirect flag, indirect slot file offset/raw word, decoded slot pointer, and resolved address. Source-only commit: `dcf83503bfa76d2bd36e4bd138ea6720f91446bb`.
 - Next validation must run this exact commit against the same IPA and inspect the diagnostics before changing pointer interpretation. No builds, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, install, or device validation were performed; freeze remains active.
+
+
+## Objective-C selector indirection correction (2026-12-30)
+
+- User ran diagnostic inspector commit `dcf83503bfa76d2bd36e4bd138ea6720f91446bb` against the exact Minecraft 1.26.71 IPA. For sampled methods in `DocumentManager_iOS`, `GameControllerHandler_apple`, and `minecraftpeViewController`, selector relative targets resolved into the VM range of `__DATA,__objc_selrefs`, but the parser treated those targets as direct C strings. The resulting selector text was garbled. Type encodings and implementation addresses appeared structurally plausible, but are not independently verified API contracts.
+- Updated selector resolution to detect targets inside `__objc_selrefs` and dereference the chained pointer slot before reading the selector string. This is a source-level correction based on the observed section mapping; it remains unvalidated until the user reruns it.
+- Source commit: `28676a419731ebd09aa8440e560fb5a491568b6f`.
+- Next: rerun this exact commit on the same IPA and review readable selector strings, pointer-resolution diagnostics, and errors. Static metadata still does not establish callable API semantics, ABI, ownership, thread/lifetime safety, or reversible hooks.
+- Build/test/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation freeze remains active.
