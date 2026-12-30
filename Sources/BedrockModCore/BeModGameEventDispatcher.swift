@@ -6,7 +6,7 @@ private struct BeModCapturedGameSnapshot: Sendable {
     let render: BeModRenderFrameContext?
     let player: BeModPlayerSnapshot?
     let world: BeModWorldSnapshot?
-    let entities: [BeModEntitySnapshot]
+    let entities: [BeModEntitySnapshot]?
 }
 
 public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
@@ -16,7 +16,7 @@ public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
     public let renderFrame: BeModRenderFrameContext?
     public let player: BeModPlayerSnapshot?
     public let world: BeModWorldSnapshot?
-    public let entities: [BeModEntitySnapshot]
+    public let entities: [BeModEntitySnapshot]?
 }
 
 /// Bridges verified adapter events to optional WASM lifecycle exports.
@@ -74,7 +74,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                         render: nil,
                         player: needsSnapshot ? (try? self.adapterRegistry.playerSnapshot()) : nil,
                         world: needsSnapshot ? (try? self.adapterRegistry.worldSnapshot()) : nil,
-                        entities: needsSnapshot ? ((try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) ?? []) : []
+                        entities: needsSnapshot ? (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) : nil
                     )
                     self.lock.lock()
                     self.latestGameSnapshot = snapshot
@@ -96,7 +96,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                         render: context,
                         player: previous?.player,
                         world: previous?.world,
-                        entities: previous?.entities ?? []
+                        entities: previous?.entities
                     )
                     self.enqueue(exportName: "bemod_on_render", snapshot: snapshot)
                 }
@@ -205,8 +205,8 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 snapshotHandler?(payload)
                 return encoded
             }
-            guard !entities.isEmpty else { return Data() }
-            entities.removeLast()
+            guard let current = entities, !current.isEmpty else { return Data() }
+            entities = Array(current.dropLast())
         }
     }
 
