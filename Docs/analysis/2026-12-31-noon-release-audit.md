@@ -307,3 +307,11 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Bootstrap processes an existing native-startup pending marker before the selection marker, preserving both recovery states when they overlap.
 - Added controller regression tests for both crash windows (order updated / JSON old; JSON updated / marker still present) and a symlinked-marker fail-closed case. Commits: 70c77c64606bb3cf73bb911843696b37f4b4cbae, 433ec1faf924ea544d8e8be8a61f3f47e9f5b58a, 6e402e00f50635f0e4bf83ff9f0031fbe566ad8a, 8a1eb34d17596cf4e78b10b4ee45f061d5dd6eaa, 2540a463cc3ddc1d0eefbe977815db5c59cbeae3, 121e93a31646e5619cb04931b6e270c1559d89ff, 5f426b893cd8088cb083e9eb196ac00452098979, 8ca9c7909e6f3a223926d712b7b63a76e7b2e30a, f1d7f0f13c7e110f92d7a2fa57266d996121a393.
 - All regression tests and C/Swift compiler validation remain unexecuted under the user's freeze. The fail-closed marker is a source-level mitigation, not yet device-validated.
+
+
+## 2026-12-31 08:45 JST — selection recovery hardening follow-up
+
+- Direct setEnabled/replaceSelection calls now recover a pre-existing marker before making a new edit, not only loadSelection callers.
+- Marker parent validation now enforces private directory permissions (no group/other bits), matching Bootstrap's C-side check; test fixtures create 0700 directories. The marker is retained after any failed two-file transaction because the JSON store may itself have failed during rollback; next launch remains fail-closed and repairs from the JSON state that actually survived.
+- Added assertions that successful selection commits clear the marker. Commits: 5f426b893cd8088cb083e9eb196ac00452098979, 8ca9c7909e6f3a223926d712b7b63a76e7b2e30a, f1d7f0f13c7e110f92d7a2fa57266d996121a393, 26949744459947c1d294f2955d3223bb63df70e4, 0a742554967c1ec2c49457ed9cec766077d03bfa, aae68f3cbcd7628cddef21af036b6866cbf746b0.
+- All tests and C/Swift builds remain unexecuted. The marker-based crash recovery requires real iOS lifecycle validation after the freeze is lifted.
