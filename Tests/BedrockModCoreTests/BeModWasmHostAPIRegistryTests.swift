@@ -1,0 +1,23 @@
+import XCTest
+@testable import BedrockModCore
+
+final class BeModWasmHostAPIRegistryTests: XCTestCase {
+    func testAcceptsExactBuiltInLoggingAPIVersion() throws {
+        let requirement = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.validate([requirement]), ["bemod.logging"])
+    }
+
+    func testRejectsUnknownOrMismatchedRequiredAPI() throws {
+        let unknown = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0")
+        XCTAssertThrowsError(try BeModWasmHostAPIVersionRegistry.validate([unknown]))
+        let mismatch = try BeModWasmAPIRequirement(id: "bemod.logging", version: "2.0.0")
+        XCTAssertThrowsError(try BeModWasmHostAPIVersionRegistry.validate([mismatch]))
+    }
+
+    func testUnknownOptionalAPIIsIgnoredButDuplicatesAreRejected() throws {
+        let optional = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0", optional: true)
+        XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.validate([optional]).isEmpty)
+        let logging = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
+        XCTAssertThrowsError(try BeModWasmHostAPIVersionRegistry.validate([logging, logging]))
+    }
+}
