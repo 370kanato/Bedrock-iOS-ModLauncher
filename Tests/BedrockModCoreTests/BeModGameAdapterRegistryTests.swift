@@ -1,0 +1,78 @@
+import XCTest
+@testable import BedrockModCore
+
+private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
+    let evidence: BeModGameAdapterEvidence
+    let capabilities: Set<BeModGameAdapterCapability> = [.gameTick, .playerRead]
+    let contract = BeModGameAdapterContract(
+        callbackThread: .game,
+        callbacksMayReenter: false,
+        callbacksMayBlock: false,
+        teardownWaitsForCallbacks: true,
+        objectHandlesAreGenerationChecked: true
+    )
+    private(set) var isActive = false
+
+    init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
+    func activate() throws { isActive = true }
+    func deactivate() { isActive = false }
+    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {}
+    func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws {}
+    func readPlayerSnapshot() throws -> BeModPlayerSnapshot? { nil }
+    func readWorldSnapshot() throws -> BeModWorldSnapshot? { nil }
+    func readEntitySnapshots(maximumCount: Int) throws -> [BeModEntitySnapshot] { [] }
+}
+
+final class BeModGameAdapterRegistryTests: XCTestCase {
+    private func makeFingerprint() -> BeModGameBuildFingerprint {
+        BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe",
+            shortVersion: "1.26.71.01",
+            buildVersion: "1267101",
+            minimumOSVersion: "15.0",
+            architectures: ["arm64"],
+            arm64BuildUUIDs: ["12345678-1234-1234-1234-1234567890AB"],
+            executableSHA256: String(repeating: "a", count: 64)
+        )
+    }
+
+    private func makeEvidence(_ fingerprint: BeModGameBuildFingerprint) -> BeModGameAdapterEvidence {
+        BeModGameAdapterEvidence(
+            adapterVersion: "1.0.0",
+            fingerprint: fingerprint,
+            textSegmentSHA256: String(repeating: "a", count: 64),
+            symbolEvidenceSHA256: String(repeating: "b", count: 64),
+            layoutEvidenceSHA256: String(repeating: "c", count: 64),
+            threadContractID: "evidence.thread.contract",
+            lifetimeContractID: "evidence.lifetime.contract",
+            reversibleTransactionTestID: "evidence.transaction.test",
+            positiveCompatibilityTestID: "evidence.compat.positive",
+            negativeCompatibilityTestID: "evidence.compat.negative"
+        )
+    }
+
+    func testAdapterRequiresExactFingerprintAndExternalEvidenceVerification() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { _ in false })
+        XCTAssertThrowsError(try registry.register(adapter, for: fingerprint)) { error in
+            XCTAssertEqual(error as? BeModGameAdapterRegistryError, .evidenceNotVerified)
+        }
+        XCTAssertTrue(registry.activeCapabilities.isEmpty)
+    }
+
+    func testRegisteredAdapterExposesOnlyDeclaredCapabilitiesAfterActivation() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        XCTAssertTrue(registry.activeCapabilities.isEmpty)
+        try registry.activate(for: fingerprint)
+        XCTAssertTrue(adapter.isActive)
+        XCTAssertEqual(registry.activeCapabilities, [.gameTick, .playerRead])
+        XCTAssertThrowsError(try registry.worldSnapshot())
+        registry.deactivate()
+        XCTAssertFalse(adapter.isActive)
+        XCTAssertTrue(registry.activeCapabilities.isEmpty)
+    }
+}
