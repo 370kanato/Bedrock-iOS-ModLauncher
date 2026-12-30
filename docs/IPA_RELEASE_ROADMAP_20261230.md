@@ -191,3 +191,10 @@ Each workstream reports only concrete findings and blockers; fixes are made in t
 
 ### Phase 1 efficiency improvement — focused pthread trace
 The first static-analysis pass no longer needs the full one-shot report. `Tools/run_ipa_one_shot_report.py --only-pthread-create` refreshes only the targeted helper dependencies and emits bounded `_pthread_create` caller windows plus x2 start-routine provenance candidates. Usage and the pinned a-Shell download command are in `docs/ONE_SHOT_IPA_ANALYSIS.md`. Next: use the short summary to select the exact start routine, then inspect only that function and its callers for update/onTick; parallel workstreams B/C/D continue independently.
+
+
+### Low-memory analysis output (2026-12-30)
+- The user's a-Shell process crashed after a one-line Python command loaded the full `callers_23a7c_deep.json` with `json.load`. The precise crash cause is unconfirmed; avoid repeating that full-file load or large JSON post-processing on-device.
+- Added `--summary-only` to `Tools/find_macho_import_callers.py` (commit `71f0db2fe236cbae1572cf474b1980e1320979e4`). It emits only import stub metadata, callsite/caller ranges, and conservative x2 provenance; it omits instruction windows to reduce output volume.
+- Next targeted pass should invoke this helper directly against the IPA, capped to 12 callsites and a small instruction context. Do not rerun the full one-shot report or rebuild the giant report JSON.
+- This is a source/tooling change only; no tests, build, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was run.
