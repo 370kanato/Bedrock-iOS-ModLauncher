@@ -162,7 +162,19 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             throw CoordinatorError.payloadTooLarge(manifest.id)
         }
 
-        let digest = try SHA256Hasher.hexDigest(fileAt: payloadURL)
+        // Bind quarantine/identity to both the validated manifest and executable
+        // module bytes. A manifest-only permission/target/API change must not
+        // accidentally inherit the previous package's runtime identity.
+        let manifestURL = rootURL.appendingPathComponent("mod.json", isDirectory: false)
+        let manifestData = try Data(contentsOf: manifestURL, options: [.mappedIfSafe])
+        var identityMaterial = Data("BeModRuntimePackageV1".utf8)
+        var manifestLength = UInt64(manifestData.count).bigEndian
+        var moduleLength = UInt64(module.count).bigEndian
+        withUnsafeBytes(of: &manifestLength) { identityMaterial.append(contentsOf: $0) }
+        identityMaterial.append(manifestData)
+        withUnsafeBytes(of: &moduleLength) { identityMaterial.append(contentsOf: $0) }
+        identityMaterial.append(module)
+        let digest = SHA256Hasher.hexDigest(identityMaterial)
         let identity = try BeModRuntimeIdentity(
             id: manifest.id,
             packageVersion: manifest.version,
