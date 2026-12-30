@@ -528,6 +528,56 @@ def parse_macho(data) -> dict:
         )
     objc_class_metadata = decode_objc_class_metadata(data, segments)
 
+    # Capture a small, bounded ARM64 instruction window for the exact
+    # Objective-C method implementation; this is evidence, not disassembly.
+    def code_va_to_file(address):
+        for seg in segments:
+            vm = int(seg["vm_address"], 16)
+            if vm <= address < vm + seg["file_size"]:
+                off = seg["file_offset"] + address - vm
+                if 0 <= off and off + 4 <= len(data):
+                    return off
+        return None
+
+    code_windows = []
+    for cls in objc_class_metadata.get("classes", []):
+        if cls.get("name") != "minecraftpeViewControllerBase":
+            continue
+        for method in cls.get("methods", []):
+            if method.get("selector") != "getMinecraftGame":
+                continue
+            impl = method.get("implementation_address")
+            try:
+                impl_va = int(impl, 16) if isinstance(impl, str) else int(impl)
+            except (TypeError, ValueError):
+                continue
+            impl_off = code_va_to_file(impl_va)
+            if impl_off is None:
+                code_windows.append({"selector": "getMinecraftGame", "implementation_address": impl,
+                                     "status": "implementation_not_in_file_backed_segment"})
+                continue
+            start = max(0, impl_off - 32)
+            start += (impl_off - start) % 4
+            end = min(len(data), impl_off + 128)
+            end -= (end - start) % 4
+            words = []
+            for off in range(start, end, 4):
+                word = struct.unpack_from("<I", data, off)[0]
+                pc = impl_va + (off - impl_off)
+                op = word & 0xFC000000
+                branch = None
+                if op in (0x14000000, 0x94000000):
+                    imm26 = word & 0x03FFFFFF
+                    if imm26 & (1 << 25):
+                        imm26 -= 1 << 26
+                    branch = {"kind": "BL" if op == 0x94000000 else "B",
+                              "target": hex(pc + (imm26 << 2))}
+                words.append({"address": hex(pc), "word": hex(word), "direct_branch": branch})
+            code_windows.append({"selector": "getMinecraftGame", "implementation_address": hex(impl_va),
+                                 "file_offset": impl_off, "window_start": hex(impl_va + start - impl_off),
+                                 "window_end": hex(impl_va + end - impl_off), "instructions": words,
+                                 "interpretation_limit": "Raw ARM64 words plus direct B/BL target decoding only; not full disassembly or semantic proof."})
+
     symbols = set()
     if symtab:
         symoff, nsyms, stroff, strsize = symtab
