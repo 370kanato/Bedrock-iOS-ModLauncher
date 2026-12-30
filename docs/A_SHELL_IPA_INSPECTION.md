@@ -44,3 +44,19 @@ offsets or guessed signatures may be promoted to production API contracts.
 
 If Python is unavailable, do not install random packages or run an unverified
 script. Report the exact error and use a-Shell's built-in tools as a fallback.
+
+
+## Follow a chained-fixup slot to its actual import
+
+After the section-aware disassembler identifies an ADRP/LDR/BR stub and the GOT slot VA, use the exact-slot resolver. This is required before associating an import-table ordinal with that slot.
+
+For the current investigation:
+
+```sh
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/resolve_macho_chained_slot.py' -o resolve_macho_chained_slot.py
+python3 resolve_macho_chained_slot.py './Minecraft.ipa' --segment-name __DATA_CONST --slot-va 0x111996960
+```
+
+The resolver follows the requested segment's page-start metadata and chained-pointer links. It reports a symbol only if the requested VA is actually encountered as a bind node in that chain. It currently supports arm64 `DYLD_CHAINED_PTR_64` (pointer format 2); other pointer formats fail closed. Replace the IPA path if needed.
+
+Paste the complete JSON output. Do not infer a binding from an import ordinal looked up separately: an import table entry is not proof that a particular GOT slot uses it.
