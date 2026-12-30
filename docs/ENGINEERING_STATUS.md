@@ -737,3 +737,11 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Handles indirectable selector relative pointers and validates entry sizes/counts/file bounds before reading.
 - Latest parser commits: `ba0678667f46c198e0a982ae17fe9b2c844b66f1` and correction `b96376619892384a6fd030c4c7feff8a92c6b1f4`.
 - Not yet executed against the target IPA. No method ownership, ABI correctness, callable API, runtime safety, or hook safety is established until the output is reviewed and cross-checked.
+
+
+## Objective-C selector diagnostic checkpoint (2026-12-30)
+
+- User ran the method-list parser at commit `b96376619892384a6fd030c4c7feff8a92c6b1f4`. Class names remained 174/174 with no class metadata errors, and method-list entries were enumerated for multiple classes.
+- The emitted selector strings were visibly corrupted, so those selector values are invalid evidence and must not be used to infer method names or game APIs.
+- Added diagnostic fields for small-relative method entries: signed relative offset, field VA, computed target, indirect flag, indirect slot file offset/raw word, decoded slot pointer, and resolved address. Source-only commit: `dcf83503bfa76d2bd36e4bd138ea6720f91446bb`.
+- Next validation must run this exact commit against the same IPA and inspect the diagnostics before changing pointer interpretation. No builds, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, install, or device validation were performed; freeze remains active.
