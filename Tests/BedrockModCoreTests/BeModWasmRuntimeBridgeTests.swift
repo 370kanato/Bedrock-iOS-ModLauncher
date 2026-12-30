@@ -131,18 +131,24 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        try permissionStore.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
         let requirement = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
         let session = try BeModWasmRuntimeSession(
             module: Data([0, 97, 115, 109]),
             identity: identity,
             bridge: bridge,
             isolationStore: store,
+            permissionStore: permissionStore,
             apiRequirements: [requirement]
         )
         let snapshot = Data(#"{"schemaVersion":1,"event":"tick"}"#.utf8)
         XCTAssertTrue(try session.updateGameSnapshot(snapshot))
         XCTAssertEqual(bridge.lastHostAPIMask, 2)
         XCTAssertEqual(bridge.lastGameSnapshot, snapshot)
+        try permissionStore.revoke(ModPermissionID.gameSnapshotRead, from: identity.id)
+        XCTAssertFalse(try session.updateGameSnapshot(snapshot))
+        XCTAssertTrue(bridge.lastGameSnapshot.isEmpty)
         XCTAssertThrowsError(try session.updateGameSnapshot(Data(repeating: 0, count: 64 * 1024 + 1)))
         session.destroy()
     }
