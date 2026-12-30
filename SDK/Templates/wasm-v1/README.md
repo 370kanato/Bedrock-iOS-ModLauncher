@@ -1,7 +1,7 @@
 # Hello BeMod — WASM SDK template
 
 This starter follows the installable v2 .bemod package layout and uses the
-initial Wasmi runtime ABI v1.
+Wasmi runtime ABI v2.
 
 ## Requirements
 
