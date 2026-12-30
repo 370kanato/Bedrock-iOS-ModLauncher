@@ -699,3 +699,10 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - This is source-only; no test/build/CI/device execution was performed. Existing HelloMod enable path returns success and does not exercise the failure branch, so dedicated failure-path coverage remains required during the authorized Phase 5 validation.
 - Exact-build post-injection/signing fingerprint mismatch remains a known open design item. The full running executable hash cannot be compared directly with the pristine IPA hash after Mach-O load-command injection and re-signing. Keep all game APIs fail-closed; do not weaken identity to version-only.
 - Bundle identity decision remains unresolved. User has authorized choosing either viable installation strategy, but preservation of the original Minecraft app/worlds remains mandatory; same-ID replacement is not authorized absent a demonstrated backup/restore route.
+
+
+## 2026-12-31 file-import security-scope audit
+- Static UI audit found that Files document-picker URLs were passed to package inspection/import closures without explicitly acquiring their security-scoped access. On iOS this can make a valid user-selected archive unreadable once work is moved to a detached task.
+- Added a scoped-access wrapper around community-store archive inspection, Files-picker MOD inspection, data-package import, and permission-approved MOD import. Each worker acquires access before touching the URL and releases it with defer; app-owned downloaded URLs continue to work when no scope is required.
+- Source commit: `3f0d4e339ec718483a832fea586d336f5cb8b519`. This is a source-only correction; no test/build/CI or device validation was run. A dedicated regression test or manual iOS picker validation remains pending Phase 5/6.
+- Phase 3/4 remain OPEN. Phase 5 build/test freeze is unchanged; no final IPA exists.
