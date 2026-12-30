@@ -151,7 +151,7 @@ def macho_info(data):
             name_offset = le32(data, cursor + 8)
             if name_offset < 24 or name_offset >= size:
                 raise PrepareError("invalid dylib name offset")
-            raw = data[cursor + name_offset:cursor + size].split(b"\\0", 1)[0]
+            raw = data[cursor + name_offset:cursor + size].split(b"\0", 1)[0]
             decoded_name = raw.decode("utf-8", "strict")
             if cmd == LC_ID_DYLIB:
                 if install_name is not None:
