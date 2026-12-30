@@ -91,6 +91,9 @@ def decode(w, pc):
         imm = (w >> 10) & 0xfff
         if (w >> 22) & 1: imm <<= 12
         return f"{'sub' if sub else 'add'} {reg(w&31,64 if sf else 32)}, {reg((w>>5)&31,64 if sf else 32)}, #{imm}"
+    # LDRSW must precede the generic unsigned-immediate load/store class.
+    if (w & 0xFFC00000) == 0xB9800000:
+        return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31)}, #{((w>>10)&0xfff)*4}]"
     # Unsigned immediate loads/stores (common integer forms)
     if (w & 0x3B000000) == 0x39000000:
         size = 1 << ((w >> 30) & 3)
@@ -100,9 +103,6 @@ def decode(w, pc):
         width = 64 if size == 8 else 32
         op = {0:"str",1:"ldr",2:"ldrs"}[opc]
         return f"{op} {reg(rt,width)}, [{reg(rn)} , #{imm}]"
-    # LDRSW unsigned immediate
-    if (w & 0xFFC00000) == 0xB9800000:
-        return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31)}, #{((w>>10)&0xfff)*4}]"
     # MOV register alias
     if (w & 0xFFE0FFE0) == 0xAA0003E0:
         return f"mov {reg(w&31)}, {reg((w>>16)&31)}"
