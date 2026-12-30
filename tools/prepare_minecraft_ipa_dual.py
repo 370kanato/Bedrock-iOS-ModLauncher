@@ -279,9 +279,9 @@ def main():
     args = parser.parse_args()
     if args.minecraft_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.minecraft_version):
         raise PrepareError("--minecraft-version must be an exact dotted numeric version")
-    if args.bemod_version and not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", args.bemod_version):
+    if args.bemod_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.bemod_version):
         raise PrepareError("--bemod-version must be MAJOR.MINOR.PATCH")
-    if args.bemod_api_version and not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", args.bemod_api_version):
+    if args.bemod_api_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.bemod_api_version):
         raise PrepareError("--bemod-api-version must be MAJOR.MINOR.PATCH")
     if bool(args.release_feed_url) != bool(args.release_public_key):
         raise PrepareError("--release-feed-url and --release-public-key must be supplied together")
