@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+import zipfile
 
 
 def run(label, argv, cwd):
@@ -127,7 +128,13 @@ def main():
     lines += ["", "## Files", "", "- `report.json`: combined evidence and tool outputs",
               "- `ipa_inspection.json`: complete IPA/Mach-O inspector output", ""]
     (outdir / "README_REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    archive_path = outdir.with_suffix(".zip")
+    with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for item in sorted(outdir.iterdir()):
+            if item.is_file():
+                archive.write(item, arcname=outdir.name + "/" + item.name)
     print(json.dumps({"status": "complete", "output_dir": str(outdir),
+                      "archive": str(archive_path),
                       "files": ["report.json", "ipa_inspection.json", "README_REPORT.md"],
                       "runs": {k: v["status"] for k, v in bundle["runs"].items()}},
                      indent=2))
