@@ -108,7 +108,7 @@ jobs:
           test -s "$WASM_SLICE/libbemod_wasm_runtime.a"
           test -s "$WASM_SIM_SLICE/libbemod_wasm_runtime.a"
           test -f "$WASM_SLICE/Headers/bemod_wasm_runtime.h"
-          test -f "$WASM_SLICE/Modules/module.modulemap"
+          test -f "$WASM_SLICE/Headers/module.modulemap" || test -f "$WASM_SLICE/Modules/module.modulemap"
           # Keep all arrays non-empty for the runner's default Bash 3.2 + nounset.
           WASM_CORE_FLAGS=(-I "$RUNNER_TEMP" -D BEMOD_WASM_RUNTIME_LINKED)
           WASM_FRAMEWORK_FLAGS=(-framework BedrockBootstrap)
