@@ -602,3 +602,16 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Native MOD frameworks now require a valid bounded `MinimumOSVersion` with no more than three numeric components and no version above the target device iOS 27.2.1.
 - Added source-only tests for platform parsing/rejection and deployment-target validation. Not run.
 - Commits: `bbd12ab7c4599e36704431de5aa952c07754e1e3`, `36889bb076f3664db9dc725e80816b5bd9cd0c37`, `7dff62ad3638e2e294cac8666847a61c3affdab5`, `073bd8ed5aa9e0550cafb50bc9cb4041d50d1828`, `7985001633f56e34cc796ff4aa6a37baf7a2fdcc`, `692209f5be7f0c88358dff5e5529c8ddbea29a43`.
+
+
+## P0 release blocker — BeMod and original Minecraft bundle identity
+
+- Current packager requires `com.mojang.minecraftpe` and leaves that same `CFBundleIdentifier` in the output. The runtime fingerprint provider also hard-requires this bundle ID.
+- Apple documents that a bundle ID uniquely identifies one app. A same-ID BeMod IPA cannot be installed side-by-side with the original Minecraft app. A separate IPA filename does not create a separate installed app.
+- **Do not install the current output over the original Minecraft app.** This violates the P0 preserve-original requirement.
+- Before Phase 4 exit, decide and statically audit a separate BeMod bundle ID path. It must distinguish the original Minecraft executable fingerprint from the BeMod host container ID and inspect signing/provisioning, application identifier, keychain groups, App Groups, URL schemes, Xbox/Microsoft authentication, data container, and world migration. Merely editing Info.plist is insufficient.
+- Replacement is only an alternative if the user explicitly changes P0 and a complete world/app backup+restore is proven. That is not currently authorized.
+- Added read-only `Tools/summarize_ipa_identity.py` and synthetic tests. It outputs a compact single-line report of bundle ID, versions, URL schemes, CodeDirectory identifier/Team ID, and selected entitlements without extracting the large executable. Not run.
+- Apple reference: https://developer.apple.com/help/glossary/bundle-id/
+- Commits: helper `d456324a5e3f4a5990da881c6b38371421296468`; output bound `0609261d22eaeb3aeee545a54a9e9e26cb7ee3b2`; tests `f930952aaaf198d9c23e3a27626c79d33d8a5d2c`; executable guard `b172e55bfdc19e5b23a32772167ebe73cf34509d`.
+- Phase 4 remains OPEN; Phase 5/6 remain blocked. No signing/install/device validation is authorized; original IPA/app/worlds must remain untouched.
