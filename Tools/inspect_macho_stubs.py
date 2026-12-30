@@ -29,8 +29,10 @@ def parse_address(value):
     return n
 
 
-def find_stub_section(m):
-    _, _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from("<IiiIIIII", m, 0)
+def find_stub_sections(m):
+    """Return all Mach-O symbol-stub sections, including Objective-C stubs."""
+    _, _, _, _, ncmds, _, _, _ = struct.unpack_from("<IiiIIIII", m, 0)
+    sections = []
     p = 32
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from("<II", m, p)
@@ -40,30 +42,34 @@ def find_stub_section(m):
                 q = p + 72 + j * 80
                 sect = bytes(m[q:q+16]).split(bytes([0]), 1)[0]
                 seg = bytes(m[q+16:q+32]).split(bytes([0]), 1)[0]
-                if seg == b"__TEXT" and sect == b"__stubs":
+                if seg == b"__TEXT" and sect in (b"__stubs", b"__objc_stubs"):
                     va, size = struct.unpack_from("<QQ", m, q + 32)
                     off = struct.unpack_from("<I", m, q + 48)[0]
-                    # section_64 layout: flags at +64, reserved1 at +68,
-                    # reserved2 (stub size) at +72, reserved3 at +76.
                     stride = struct.unpack_from("<I", m, q + 72)[0]
                     if not stride or size % stride:
                         raise ValueError(
-                            f"invalid __stubs reserved2/stride: stride={stride}, size={size}"
+                            f"invalid {sect.decode()} reserved2/stride: stride={stride}, size={size}"
                         )
                     if off + size > len(m):
-                        raise ValueError("__stubs exceeds Mach-O bounds")
-                    return va, off, size, stride
+                        raise ValueError(f"{sect.decode()} exceeds Mach-O bounds")
+                    sections.append({"name": sect.decode(), "va": va, "off": off,
+                                     "size": size, "stride": stride})
         p += cmdsize
-    raise ValueError("__TEXT,__stubs not found")
+    if not sections:
+        raise ValueError("no __TEXT symbol-stub sections found")
+    return sections
 
 
 def inspect(m, addresses, max_instructions):
-    va, off, size, stride = find_stub_section(m)
+    sections = find_stub_sections(m)
     out = []
     for target in addresses:
-        if not va <= target < va + size:
-            out.append({"target_va": hex(target), "status": "outside_stubs"})
+        section = next((x for x in sections
+                        if x["va"] <= target < x["va"] + x["size"]), None)
+        if section is None:
+            out.append({"target_va": hex(target), "status": "outside_stub_sections"})
             continue
+        va, off, size, stride = (section[k] for k in ("va", "off", "size", "stride"))
         delta = target - va
         index = delta // stride
         start = va + index * stride
@@ -74,16 +80,18 @@ def inspect(m, addresses, max_instructions):
             word = struct.unpack_from("<I", m, fileoff + i * 4)[0]
             words.append({"va": hex(pc), "word": f"0x{word:08x}", "asm": decode(word, pc)})
         out.append({
-            "target_va": hex(target), "status": "ok",
+            "target_va": hex(target), "status": "ok", "section": section["name"],
             "stub_start": hex(start), "stub_end_exclusive": hex(start + stride),
             "stub_index": index, "stride": stride, "instructions": words,
-            "note": "Stub target is a branch/import veneer; resolve its referenced pointer slot through chained fixups before naming the imported symbol."
+            "note": "Stub bytes are reported without inferring caller identity or runtime semantics."
         })
-    return {"stub_section": {"vm_address": hex(va), "size": hex(size),
-                             "file_offset": hex(off), "stride": stride},
+    return {"stub_sections": [
+                {"name": x["name"], "vm_address": hex(x["va"]),
+                 "size": hex(x["size"]), "file_offset": hex(x["off"]),
+                 "stride": x["stride"]} for x in sections],
             "results": out,
-            "limitations": ["Only __TEXT,__stubs is inspected.",
-                            "No chained-fixup import is inferred from stub bytes alone.",
+            "limitations": ["Only __TEXT symbol-stub sections are inspected.",
+                            "Chained-fixup imports are resolved separately.",
                             "Partial ARM64 decoder; raw instruction words are authoritative."]}
 
 
