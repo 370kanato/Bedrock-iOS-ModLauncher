@@ -47,13 +47,16 @@ public final class BeModUpdateHealthCoordinator {
             return healthy
         } catch {
             let updateError = error
-            let record = try store.current()
+            let record = try? store.current()
             if record?.transactionID == transactionID, record?.status == .pending {
-                _ = try store.recordFailure("health.candidate.failed", transactionID: transactionID)
+                _ = try? store.recordFailure("health.candidate.failed", transactionID: transactionID)
             }
             do {
                 try restorePrevious(previousVersion)
-                _ = try store.markRollbackCompleted(transactionID: transactionID)
+                if let latest = try? store.current(), latest?.transactionID == transactionID,
+                   latest?.status == .rollbackRequired {
+                    _ = try store.markRollbackCompleted(transactionID: transactionID)
+                }
             } catch {
                 throw BeModUpdateHealthCoordinatorError.rollbackFailed
             }
