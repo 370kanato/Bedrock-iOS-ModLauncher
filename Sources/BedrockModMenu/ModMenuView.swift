@@ -684,13 +684,19 @@ public struct ModMenuView: View {
 
     @MainActor
     private func downloadCommunityMOD(_ entry: ModMenuStoreEntry) {
+        guard entry.isCompatibleWithHost else {
+            actionError = "This MOD does not target the installed Minecraft build and BeMod API."
+            return
+        }
         guard let downloader = onDownloadCommunityMOD, downloadingStoreMODID == nil else { return }
         downloadingStoreMODID = entry.modID
         isWorking = true
         actionError = nil
         Task {
+            var downloadedURL: URL?
             do {
                 let archiveURL = try await downloader(entry)
+                downloadedURL = archiveURL
                 downloadedArchiveURLs.insert(archiveURL)
                 guard let inspector = onInspectPackage, onImportPackage != nil else {
                     throw NSError(domain: "BeModCommunityStore", code: 1,
@@ -713,6 +719,7 @@ public struct ModMenuView: View {
                     pendingPermissionPrompt = prompt
                 }
             } catch {
+                if let downloadedURL { cleanupDownloadedArchive(downloadedURL) }
                 isWorking = false
                 downloadingStoreMODID = nil
                 actionError = "MOD download/import failed: \(error.localizedDescription)"
