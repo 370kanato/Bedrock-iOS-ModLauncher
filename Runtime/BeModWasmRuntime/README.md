@@ -11,7 +11,7 @@ This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and bu
 - Module bytes are copied at the FFI boundary and capped at 16 MiB; aggregate admitted module bytes are capped at 64 MiB.
 - One memory per instance, capped at the caller-supplied value (maximum 256 MiB); aggregate reserved memory is capped at 512 MiB.
 - At most 16 instances, 2 simultaneous module compilations and 4 simultaneous guest calls are admitted process-wide.
-- Wasmi strict parser/compiler limits and eager deterministic translation are enabled; memory64, SIMD, bulk-memory, reference-types, multi-memory, tail-call and WASI are disabled; only the explicitly masked `bemod.log` function import is enabled.
+- Wasmi strict parser/compiler limits and eager deterministic translation are enabled; memory64, SIMD, bulk-memory, reference-types, multi-memory, tail-call and WASI are disabled; only the explicitly masked `bemod.log` and `bemod.game_snapshot` imports are enabled.
 - Fuel is reset for every exported lifecycle call; eager translation keeps compilation cost out of the first guest call.
 - Start functions are disabled; host must explicitly call an exported lifecycle
   function after admission.
@@ -22,19 +22,17 @@ This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and bu
 
 ## C ABI
 
-See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at instance creation. The only admitted import is `bemod.log(ptr,len)->i32`, and only when the manifest's exact `bemod.logging@1.0.0` requirement is accepted by the Swift registry and translated to the logging bit. The Swift package coordinator now checks every manifest-declared permission against the persisted user grant store before starting a package, and the API registry carries a permission policy per admitted API. This is an activation gate, not a per-import permission dispatcher. The only actual guest import remains permission-free logging; game/OS Host APIs and general guest input/output buffers are not implemented. Do not claim gameplay MOD execution until those imports are implemented and checked on every call.
+See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at instance creation. The admitted imports are `bemod.log(ptr,len)->i32` and `bemod.game_snapshot(ptr,capacity)->i32`. The latter requires the exact `bemod.game.snapshot@1.0.0` API and `permission.game.snapshot.read`; Swift checks the durable grant before instance creation and again before each host snapshot update. On revocation, the host clears the guest snapshot or destroys the instance if clearing fails. This is a read-only data bridge, not a Minecraft hook: no concrete exact-build adapter is registered, so the host currently has no live game values to supply. Game mutation, rendering, arbitrary filesystem, and network APIs remain unavailable.
 
 ## Toolchain and license
 
 Rust is pinned in rust-toolchain.toml; Wasmi is exactly pinned in Cargo.toml.
-Wasmi is dual-licensed MIT OR Apache-2.0. A generated Cargo.lock, full
-transitive license inventory, reproducible XCFramework packaging and
-arm64/simulator linking evidence are still release gates.
+Wasmi is dual-licensed MIT OR Apache-2.0. A pinned Cargo.lock seed for Wasmi 2.0.6 is now checked in, but Cargo `--locked` validation has not yet run. The reproducible XCFramework script and manual macOS workflow are present; the XCFramework has not been generated, and arm64/simulator linking evidence remains a release gate.
 
 
 ## SwiftPM linking
 
-The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Set `BEMOD_REQUIRE_WASM_RUNTIME=1` for release host package resolution/builds; the manifest then fails rather than silently producing a host without WASM. The current repository still lacks Cargo.lock and the generated XCFramework. Neither has been generated during this source-only phase.
+The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Set `BEMOD_REQUIRE_WASM_RUNTIME=1` for release host package resolution/builds; the manifest then fails rather than silently producing a host without WASM. The current repository now contains Cargo.lock, but it has not yet been validated by Cargo. The generated XCFramework is still absent; neither Cargo build nor XCFramework generation has been run during this source-only phase.
 
 
 ## Host integration (2026-12-30)
@@ -42,7 +40,7 @@ The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public 
 - `BeModWasmRuntimeBridgeFactory` selects the native ABI bridge only when `BEMOD_WASM_RUNTIME_LINKED` is defined and ABI v3 matches. Otherwise it reports an explicit unavailable state.
 - `BeModHostRuntimeComposition` wires package/activation/permission/isolation stores, recovery gate, runtime manager, package coordinator, and fail-closed game-adapter registry.
 - The built-in Mod Menu's host overlay invokes enabled-package startup on foreground and stops sessions on background. The host IPA must explicitly set `BeModMinecraftVersion`; the packager supports `--minecraft-version` and removes the key when omitted.
-- Package API requirements and user grants are checked before session creation. The Rust import linker still admits only `bemod.log`; there are no player/world/entity/tick/render imports.
+- Package API requirements and user grants are checked before session creation. ABI v3 carries bounded game snapshot JSON into Wasm. The Swift event dispatcher can invoke optional Tick/Render exports when a verified adapter is active; no live adapter is registered.
 - The game adapter Swift contract now specifies evidence verification, thread/lifetime safety, Tick/Render callbacks, and copied read-only snapshots. No concrete adapter exists until exact executable callsites and object/thread contracts are proven.
 
 
