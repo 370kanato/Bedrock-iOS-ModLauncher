@@ -73,6 +73,8 @@ A foundation-complete build must provide:
 - User's build freeze remains in force: no build, test, CI, signing, packaging, installation, or device validation until source-side blockers and checks are complete. Once that condition is met, build use is authorized without asking again.
 
 ## Current facts / blockers
+- Added `BeModInstallableWasmRuntimeCoordinator.swift` on this branch: exact enabled package versions are re-discovered, target-checked, bounded/read, identified by manifest+module digest, registered in the isolation store, and handed to the WASM session manager. Explicit disable updates both durable package selection and runtime desired state; host `stopAll` preserves the user's next-launch selection.
+- This coordinator is a Core entry point, not yet wired into the live overlay/host composition root. It deliberately rejects permissioned packages because per-import permission dispatch is not yet connected, and it exposes no Minecraft gameplay APIs.
 - Prior diagnostic IPA proved Minecraft starts and built-in Mod Menu can show Hello MOD. It did not prove gameplay API access or WASM gameplay execution.
 - `BeModWasmRuntimeSession` and `BeModWasmModRuntimeManager` exist, but there is no confirmed app composition call path.
 - Swift bridge has a conditional native implementation, but the XCFramework is absent/not linked in the current source tree.
