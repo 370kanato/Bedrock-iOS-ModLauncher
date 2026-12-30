@@ -69,7 +69,7 @@ public final class BeModWasmRuntimeSession {
         }
         guard let current = try isolationStore.record(for: identity),
               current.desiredEnabled, current.quarantinedAt == nil,
-              current.observedState == .ready || current.observedState == .starting else {
+              (current.observedState == .ready || current.observedState == .starting) else {
             throw BeModWasmRuntimeSessionError.disabledOrQuarantined
         }
         let actualABI = bridge.abiVersion()
