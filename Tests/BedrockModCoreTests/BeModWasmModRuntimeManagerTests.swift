@@ -186,12 +186,12 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
-        bridge.blockNextCall = true
         let manager = BeModWasmModRuntimeManager(
             bridge: bridge, isolationStore: store,
             startupRecoveryGate: makeGate(in: root)
         )
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        bridge.blockNextCall = true
 
         let invokeFinished = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async {
