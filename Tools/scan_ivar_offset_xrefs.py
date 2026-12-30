@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Read-only scanner for references to a Mach-O Objective-C ivar-offset cell.
 
-This deliberately recognizes only ADRP/ADD/MOV address provenance followed by
-LDRSW (unsigned immediate) from the exact storage VA. It reports nearby raw
-ARM64 words for manual follow-up; it is not a disassembler or hook finder.
+Recognizes only ADRP/ADD/MOV address provenance followed by LDRSW (unsigned
+immediate) from the exact storage VA. It reports nearby raw ARM64 words for
+manual follow-up; it is not a disassembler or hook finder.
 """
 import argparse
 import json
@@ -13,6 +13,7 @@ import shutil
 import struct
 import tempfile
 import zipfile
+from collections import deque
 from pathlib import PurePosixPath
 
 
@@ -72,58 +73,88 @@ def scan(m, target, context_words):
     text_va, text_off, text_size = locate_text(m)
     if text_off + text_size > len(m):
         raise ValueError("text section exceeds Mach-O bounds")
-    count = (text_size // 4)
+    count = text_size // 4
     view = memoryview(m)[text_off:text_off + count * 4]
-    words = [w[0] for w in struct.iter_unpack("<I", view)]
-    view.release()
-    hits = []
-    regs = {}
-    for i, w in enumerate(words):
-        pc = text_va + i * 4
-        a = decode_adrp(w, pc)
-        if a:
-            regs[a[1]] = a[0]
-            continue
-        # ADD Xd, Xn, #imm
-        if (w & 0xFF000000) == 0x91000000:
-            rn, rd = (w >> 5) & 31, w & 31
-            imm = (w >> 10) & 0xFFF
-            if (w >> 22) & 1:
-                imm <<= 12
-            if rn in regs:
-                regs[rd] = regs[rn] + imm
-            else:
-                regs.pop(rd, None)
-            continue
-        # MOV Xd, Xm (ORR Xd, XZR, Xm)
-        if (w & 0xFFE0FFE0) == 0xAA0003E0:
-            rm, rd = (w >> 16) & 31, w & 31
-            if rm in regs:
-                regs[rd] = regs[rm]
-            else:
-                regs.pop(rd, None)
-            continue
-        # LDRSW Xt, [Xn, #imm12 * 4]
-        if (w & 0xFFC00000) == 0xB9800000:
-            rn, rt = (w >> 5) & 31, w & 31
-            ea = regs.get(rn)
-            imm = ((w >> 10) & 0xFFF) * 4
-            if ea is not None and ea + imm == target:
-                lo = max(0, i - 4)
-                hi = min(count, i + 1 + context_words)
-                hits.append({
-                    "instruction_va": hex(pc),
-                    "base_register": "x" + str(rn),
-                    "destination_register": "x" + str(rt),
-                    "effective_address": hex(ea + imm),
-                    "context_start_va": hex(text_va + lo * 4),
-                    "words": [{"va": hex(text_va + j * 4), "word": hex(words[j])}
-                              for j in range(lo, hi)]
-                })
-            regs.pop(rt, None)
-            continue
-        # Conservative invalidation at any unmodelled instruction.
-        regs.clear()
+    history = deque(maxlen=4)
+    pending, hits, regs = [], [], {}
+    try:
+        for i, (w,) in enumerate(struct.iter_unpack("<I", view)):
+            pc = text_va + i * 4
+            # Extend context windows for hits discovered on earlier instructions.
+            still_pending = []
+            for p in pending:
+                p["words"].append({"va": hex(pc), "word": hex(w)})
+                p["remaining"] -= 1
+                if p["remaining"] <= 0:
+                    hits.append(p["hit"])
+                else:
+                    still_pending.append(p)
+            pending = still_pending
+
+            adrp = decode_adrp(w, pc)
+            if adrp:
+                regs[adrp[1]] = adrp[0]
+                history.append((i, w))
+                continue
+
+            # ADD Xd, Xn, #imm
+            if (w & 0xFF000000) == 0x91000000:
+                rn, rd = (w >> 5) & 31, w & 31
+                imm = (w >> 10) & 0xFFF
+                if (w >> 22) & 1:
+                    imm <<= 12
+                if rn in regs:
+                    regs[rd] = regs[rn] + imm
+                else:
+                    regs.pop(rd, None)
+                history.append((i, w))
+                continue
+
+            # MOV Xd, Xm (ORR Xd, XZR, Xm)
+            if (w & 0xFFE0FFE0) == 0xAA0003E0:
+                rm, rd = (w >> 16) & 31, w & 31
+                if rm in regs:
+                    regs[rd] = regs[rm]
+                else:
+                    regs.pop(rd, None)
+                history.append((i, w))
+                continue
+
+            # LDRSW Xt, [Xn, #imm12 * 4]
+            if (w & 0xFFC00000) == 0xB9800000:
+                rn, rt = (w >> 5) & 31, w & 31
+                ea = regs.get(rn)
+                imm = ((w >> 10) & 0xFFF) * 4
+                if ea is not None and ea + imm == target:
+                    context = [{"va": hex(text_va + j * 4), "word": hex(word)}
+                               for j, word in history]
+                    hit = {
+                        "instruction_va": hex(pc),
+                        "base_register": "x" + str(rn),
+                        "destination_register": "x" + str(rt),
+                        "effective_address": hex(ea + imm),
+                        "context_start_va": hex(text_va + history[0][0] * 4
+                                                 if history else pc),
+                        "words": context + [{"va": hex(pc), "word": hex(w)}]
+                    }
+                    if context_words:
+                        pending.append({"hit": hit, "remaining": context_words,
+                                        "words": hit["words"]})
+                    else:
+                        hits.append(hit)
+                regs.pop(rt, None)
+                history.append((i, w))
+                continue
+
+            # Conservative invalidation at any unmodelled instruction.
+            regs.clear()
+            history.append((i, w))
+        # A hit near the end of __text may have a shorter trailing context.
+        for p in pending:
+            hits.append(p["hit"])
+    finally:
+        view.release()
+
     return {
         "target_ivar_offset_storage_va": hex(target),
         "text_section": {"vm_address": hex(text_va), "file_offset": text_off,
