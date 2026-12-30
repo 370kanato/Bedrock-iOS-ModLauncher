@@ -495,6 +495,45 @@ private final class ModMenuOverlayController: NSObject {
             onResolveStartupRecovery = nil
         }
 
+        let onCheckForUpdates: ((String) async throws -> String)? = { channel in
+            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModReleaseFeedURL") as? String,
+                  let endpoint = URL(string: endpointText),
+                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModReleasePublicKeys") as? [String: String],
+                  !encodedKeys.isEmpty else {
+                throw NSError(
+                    domain: "BeModReleaseConfiguration",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The host has not configured BeModReleaseFeedURL and BeModReleasePublicKeys. Updates are safely disabled."]
+                )
+            }
+            var pinnedKeys: [String: Data] = [:]
+            for (keyID, value) in encodedKeys {
+                guard let data = Data(base64Encoded: value), data.count == 32 else {
+                    throw NSError(
+                        domain: "BeModReleaseConfiguration",
+                        code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\\(keyID)' is invalid."]
+                    )
+                }
+                pinnedKeys[keyID] = data
+            }
+            let trustStore = try BeModReleaseTrustStore(
+                fileURL: BeModReleaseTrustStore.defaultFileURL(),
+                pinnedPublicKeys: pinnedKeys
+            )
+            let manifest = try await BeModReleaseFeedClient().fetchLatest(
+                from: endpoint,
+                trustStore: trustStore,
+                allowedChannels: [channel],
+                commitSequence: false
+            )
+            let currentGameBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String ?? "unknown"
+            let compatibility = manifest.supportedMinecraftBuilds.contains(currentGameBuild)
+                ? "Minecraft build compatible"
+                : "Minecraft build compatibility not confirmed"
+            return "Verified signed release: \\(manifest.componentID) v\\(manifest.version) (\\(manifest.channel), sequence \\(manifest.sequence)). \\(compatibility). Artifact: \\(manifest.artifact.format), \\(manifest.artifact.size) bytes. The signed feed was checked; installation is not automatic."
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: [],
@@ -513,6 +552,7 @@ private final class ModMenuOverlayController: NSObject {
             configurationError: activationConfigurationError,
             packageRecoveryError: packageRecoveryError,
             runtimeStatusMessage: runtimeStatusMessage,
+            onCheckForUpdates: onCheckForUpdates,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
