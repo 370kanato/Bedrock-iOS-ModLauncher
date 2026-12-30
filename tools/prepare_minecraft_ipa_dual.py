@@ -22,6 +22,7 @@ from pathlib import Path, PurePosixPath
 from urllib.parse import urlparse
 
 MAX_TOTAL_UNCOMPRESSED = 4 * 1024**3
+MAX_ARCHIVE_ENTRIES = 50_000
 MAX_SINGLE_FILE = 2 * 1024**3
 MAX_FRAMEWORK_UNCOMPRESSED = 256 * 1024**2
 BOOTSTRAP = ("BedrockBootstrap.framework", "BedrockBootstrap", "org.bedrockios.BedrockBootstrap")
@@ -63,11 +64,50 @@ def safe_member(info):
     if name.startswith("/") or not parts or any(x in ("", ".", "..") for x in parts):
         raise PrepareError(f"unsafe ZIP path: {name!r}")
     mode = (info.external_attr >> 16) & 0xFFFF
-    if stat.S_ISLNK(mode):
+    file_type = stat.S_IFMT(mode)
+    if file_type == stat.S_IFLNK:
         raise PrepareError(f"symbolic link not allowed: {name}")
+    if file_type not in (0, stat.S_IFREG, stat.S_IFDIR):
+        raise PrepareError(f"special ZIP entry type not allowed: {name}")
+    if file_type == stat.S_IFDIR and not name.endswith("/"):
+        raise PrepareError(f"directory entry is missing its trailing slash: {name}")
+    if file_type == stat.S_IFREG and name.endswith("/"):
+        raise PrepareError(f"regular file entry has a directory path: {name}")
     if info.file_size > MAX_SINGLE_FILE:
         raise PrepareError(f"oversized ZIP entry: {name}")
     return name
+
+
+def validate_zip_member_set(entries, label):
+    """Reject duplicate/case-folded paths and file/directory prefix conflicts."""
+    if len(entries) > MAX_ARCHIVE_ENTRIES:
+        raise PrepareError(f"{label} contains too many ZIP entries")
+    exact_paths = set()
+    folded_paths = set()
+    entry_kinds = {}
+    for info in entries:
+        name = safe_member(info)
+        normalized = name[:-1] if name.endswith("/") else name
+        if normalized in exact_paths:
+            raise PrepareError(f"{label} contains a duplicate ZIP entry: {normalized}")
+        exact_paths.add(normalized)
+        folded = normalized.casefold()
+        if folded in folded_paths:
+            raise PrepareError(f"{label} contains a case-insensitive ZIP path collision: {normalized}")
+        folded_paths.add(folded)
+        entry_kinds[normalized] = "directory" if name.endswith("/") else "file"
+
+    ordered_paths = sorted(entry_kinds)
+    for index, path in enumerate(ordered_paths):
+        components = path.split("/")
+        for count in range(1, len(components)):
+            parent = "/".join(components[:count])
+            if entry_kinds.get(parent) == "file":
+                raise PrepareError(f"{label} has a file used as a parent directory: {parent}")
+        if entry_kinds[path] == "file" and index + 1 < len(ordered_paths):
+            if ordered_paths[index + 1].startswith(path + "/"):
+                raise PrepareError(f"{label} has descendants beneath a regular file: {path}")
+    return exact_paths
 
 
 def read_member(zf, name, limit=MAX_SINGLE_FILE):
@@ -184,10 +224,10 @@ def extract_framework(zip_path, temp_root, expected, kind):
     target = Path(temp_root) / bundle_name
     names, total = set(), 0
     with zipfile.ZipFile(zip_path, "r") as zf:
-        for entry in zf.infolist():
-            name = safe_member(entry)
-            if name in names:
-                raise PrepareError(f"duplicate framework ZIP entry: {name}")
+        entries = zf.infolist()
+        validate_zip_member_set(entries, f"framework archive {zip_path}")
+        for entry in entries:
+            name = entry.filename
             names.add(name)
             total += entry.file_size
             if total > MAX_FRAMEWORK_UNCOMPRESSED:
@@ -392,12 +432,10 @@ def main():
             mod_frameworks.append(target)
 
         with zipfile.ZipFile(source, "r") as zin:
-            entries, seen, total, app_roots = [], set(), 0, set()
-            for entry in zin.infolist():
-                name = safe_member(entry)
-                if name in seen:
-                    raise PrepareError(f"duplicate IPA ZIP entry: {name}")
-                seen.add(name)
+            entries, total, app_roots = zin.infolist(), 0, set()
+            seen = validate_zip_member_set(entries, "source IPA")
+            for entry in entries:
+                name = entry.filename
                 total += entry.file_size
                 if total > MAX_TOTAL_UNCOMPRESSED:
                     raise PrepareError("IPA expands beyond safety limit")
@@ -453,16 +491,29 @@ def main():
             framework_destinations = [(bootstrap, BOOTSTRAP[0]), (modmenu, MODMENU[0])]
             framework_destinations += [(item, item.name) for item in mod_frameworks]
             existing_names = set(zin.namelist())
+            existing_kinds = {
+                (entry.filename[:-1] if entry.filename.endswith("/") else entry.filename).casefold():
+                    ("directory" if entry.filename.endswith("/") else "file")
+                for entry in entries
+            }
             for _, bundle_name in framework_destinations:
-                prefix = app_root + "Frameworks/" + bundle_name + "/"
-                if any(name.startswith(prefix) for name in existing_names):
+                root = (app_root + "Frameworks/" + bundle_name).casefold()
+                if root in existing_kinds or any(name.startswith(root + "/") for name in existing_kinds):
                     raise PrepareError(f"{bundle_name} already exists in source IPA; refusing overwrite")
+                components = root.split("/")
+                if any(existing_kinds.get("/".join(components[:count])) == "file"
+                       for count in range(1, len(components))):
+                    raise PrepareError(f"source IPA has a file blocking {bundle_name} framework placement")
 
             # The Bootstrap reads this immutable resource from the signed app bundle.
             # Keep the order identical to the validated --mod-framework-zip arguments.
             load_order_path = app_root + "BedrockIOSMods/load-order.txt"
-            if load_order_path in existing_names or load_order_path.rsplit("/", 1)[0] + "/" in existing_names:
+            load_order_key = load_order_path.casefold()
+            load_order_directory_key = load_order_path.rsplit("/", 1)[0].casefold()
+            if load_order_key in existing_kinds or load_order_directory_key in existing_kinds:
                 raise PrepareError("BedrockIOSMods/load-order.txt already exists in source IPA; refusing overwrite")
+            if existing_kinds.get(load_order_directory_key) == "file":
+                raise PrepareError("source IPA has a file blocking the BedrockIOSMods resource directory")
             load_order_text = ("\n".join(mod_ids) + ("\n" if mod_ids else "")).encode("utf-8")
 
             with zipfile.ZipFile(temporary_output, "w", allowZip64=True) as zout:
