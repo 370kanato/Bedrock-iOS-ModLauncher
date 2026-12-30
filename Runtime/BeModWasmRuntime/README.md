@@ -4,7 +4,7 @@ This crate is the first isolated Rust interpreter boundary. It pins Wasmi 2.0.6
 and builds a Rust staticlib/rlib; it is not yet linked into the iOS Swift
 package or IPA.
 
-## Deliberate v1 admission policy
+## Deliberate ABI v2 admission policy
 
 - No WASI and no ambient filesystem/network APIs.
 - Only the built-in `bemod.log(ptr, len) -> i32` import is admitted. The Swift host API registry negotiates the declared `bemod.logging` version exactly (`1.0.0`); unknown required APIs and version mismatches fail closed, while unknown optional APIs are ignored. It reads at most 4 KiB from the guest's exported `memory`, validates bounds before copying, caps each instance at 128 calls / 64 KiB total log input, and retains at most 32 records / 16 KiB for Swift polling. Every other import is rejected. This diagnostic import grants no filesystem, network, game-state or other ambient access.
