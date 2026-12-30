@@ -809,3 +809,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - This is a first-pass decoding of a small instruction subset, not a complete disassembly or proof of the target global's symbol identity. The data location has not yet been mapped to a named symbol or independently read from the target file. It does not establish nullability, initialization timing, thread affinity, lifetime, or safe use of any IMinecraftGame virtual method. Do not directly access the ivar or invoke game methods from a MOD.
 - Next read-only work: resolve the data target through the Mach-O segment/section map and symbol/bind metadata where possible; then find selector-reference use sites and inspect callers/lifecycle around the getter. Prefer the Objective-C selector dispatch path over assuming direct BL callers.
 - User-side extraction succeeded without reported errors. No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
+
+
+## Bounded getMinecraftGame accessor decoder added (2026-12-30)
+
+- Updated `Tools/inspect_minecraft_ipa.py` in commit `6ab29ec400e1d21839961acab2805056ddd1b3f8`.
+- The inspector recognizes one narrowly scoped ARM64 pattern: ADRP, LDRSW unsigned-immediate, indexed 64-bit LDR, RET.
+- It computes the referenced data VA, maps it to a file-backed Mach-O section where possible, and reports the signed on-disk 32-bit value plus the field-load registers.
+- Static arithmetic against the user-supplied instruction words yields data VA `0x11212daec` (ADRP page `0x11212d000` plus `0xaec`). The actual section and stored value remain unverified until the user runs the updated inspector against the target IPA.
+- The recognizer is not a general disassembler and does not establish runtime slide/relocation behavior, symbol identity, object lifetime, thread safety, or safe game API use.
+- No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
