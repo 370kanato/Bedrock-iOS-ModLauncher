@@ -99,6 +99,7 @@ public final class BeModWasmRuntimeSession {
         } catch {
             _ = bridge.cancel(handle: created.handle)
             _ = bridge.destroy(handle: created.handle)
+            try? isolationStore.markStopped(identity)
             throw error
         }
     }
