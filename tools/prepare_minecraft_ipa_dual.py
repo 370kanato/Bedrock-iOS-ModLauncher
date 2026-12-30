@@ -27,6 +27,7 @@ MAX_FRAMEWORK_UNCOMPRESSED = 256 * 1024**2
 BOOTSTRAP = ("BedrockBootstrap.framework", "BedrockBootstrap", "org.bedrockios.BedrockBootstrap")
 MODMENU = ("BedrockModMenu.framework", "BedrockModMenu", "org.bedrockios.BedrockModMenu")
 BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+MODMENU_BOOTSTRAP_RPATH = "@loader_path/.."
 LC_LOAD_DYLIB = 0x0C
 LC_RPATH = 0x8000001C
 LC_ENCRYPTION_INFO_64 = 0x2C
@@ -128,6 +129,18 @@ def macho_info(data):
     return {"filetype": filetype, "ncmds": ncmds, "sizeofcmds": sizeofcmds,
             "dylibs": dylibs, "rpaths": rpaths, "cryptids": cryptids,
             "command_end": end}
+
+
+def validate_modmenu_linkage(binary_info):
+    """Require both the Bootstrap load command and its resolvable app Frameworks run path."""
+    if BOOTSTRAP_INSTALL_NAME not in binary_info["dylibs"]:
+        raise PrepareError(
+            "ModMenu does not link against @rpath/BedrockBootstrap.framework/BedrockBootstrap"
+        )
+    if MODMENU_BOOTSTRAP_RPATH not in binary_info["rpaths"]:
+        raise PrepareError(
+            "ModMenu is missing @loader_path/.. run path required to resolve embedded Bootstrap"
+        )
 
 
 def patch_main_executable(data):
@@ -355,8 +368,7 @@ def main():
         temp_root = Path(temp)
         bootstrap, _ = extract_framework(bootstrap_zip, temp_root / "bootstrap", BOOTSTRAP, "Bootstrap")
         modmenu, menu_info = extract_framework(modmenu_zip, temp_root / "modmenu", MODMENU, "ModMenu")
-        if BOOTSTRAP_INSTALL_NAME not in menu_info["dylibs"]:
-            raise PrepareError("ModMenu does not link against @rpath/BedrockBootstrap.framework/BedrockBootstrap")
+        validate_modmenu_linkage(menu_info)
 
         mod_frameworks, mod_ids = [], []
         mod_id_set = set()
@@ -504,8 +516,7 @@ def main():
                 if not any(name.startswith(prefix) for name in names):
                     raise PrepareError(f"output missing {bundle_name}")
             menu_binary = read_member(check, app_root + "Frameworks/" + MODMENU[0] + "/" + MODMENU[1])
-            if BOOTSTRAP_INSTALL_NAME not in macho_info(menu_binary)["dylibs"]:
-                raise PrepareError("embedded ModMenu Bootstrap dependency verification failed")
+            validate_modmenu_linkage(macho_info(menu_binary))
             if read_member(check, load_order_path, 8192) != load_order_text:
                 raise PrepareError("embedded Bootstrap load-order resource verification failed")
             if load_order_text.decode("utf-8").splitlines() != mod_ids:
