@@ -50,3 +50,17 @@ Lifecycle implications from the actual instruction windows:
 - `.cxx_construct` zero-initializes `_minecraftGame`, `_platform`, `mCreateGame`, and several other fields; calls `0x10002082c` with a size argument of 1024 for the `mMainQueue` subobject; and initializes additional fields. The exact helper contract is not yet named.
 - `.cxx_destruct` includes atomic reference-count operations for `mPickingCallback`, calls cleanup helpers for `mMainQueue` and `_dialogResultStrings`, then clears/destroys `_platform` and `_minecraftGame`. Some ARM64 instructions in the vector cleanup path remain undecoded, so do not overstate exact destructor semantics.
 - This identifies useful candidate subsystems—game factory, main-thread queue, picking callback, input handlers, display link—but does not yet establish a safe callable interface or thread contract. Treat these as static-analysis leads, not exposed MOD APIs.
+
+## Next static-analysis pass: factory, queue, and lifecycle call contracts (2026-12-30)
+
+The current evidence identifies candidate state but does not yet identify a callable factory or a safe dispatch point. The next pass is intentionally narrowed to three questions, in this order:
+
+1. **Factory (`mCreateGame`, object offset 32, size 64):** recover its exact ivar type encoding and all references to its offset-global; identify the initialization/capture/call/destruction sites; trace indirect calls with register-liveness and object provenance. A stored callable must not be invoked or hooked until its concrete C++ type, target, arguments, return value, and ownership are established.
+2. **Main queue (`mMainQueue`, object offset 184, size 616):** inspect the complete constructor/destructor call windows around `0x10002082c`, lifecycle references, and all references to its ivar-offset global. Resolve queue implementation/type from RTTI, vtables, symbols, and callsites where available. The constructor's size argument 1024 is not a type or thread-contract proof.
+3. **Lifecycle dispatch (`startApp`, `shutdownApp`):** trace `BLR` targets using backward register dataflow and vtable provenance; map the `+248` slot to a concrete vtable entry and identify its implementation. Do not select it as a hook until ABI, receiver type, lifecycle phase, and thread are independently supported.
+
+Required report additions: raw instruction words and VA for every relevant callsite; per-register reaching definitions; resolved ivar type/offset; vtable address and slot calculation; candidate target with confidence and unresolved assumptions. Reject any candidate if a register is overwritten between address formation and load, if a pointer chain crosses an unvalidated fixup, or if the target is outside a verified executable mapping.
+
+Current hard blocker: the latest supplied report contains bounded lifecycle windows and ivar mappings, but does not include the IPA binary or full cross-reference/call-graph output needed to resolve all references. A refreshed one-shot report can extend the evidence, but the IPA remains local to the user's device. Until a report containing those callsite windows is available, do not claim factory/queue resolution.
+
+Safety gate remains unchanged: no raw C++ pointer, STL object, vtable, or unowned callback crosses the WASM boundary; no pointer survives shutdown/restart; game-dependent APIs fail closed unless the exact IPA fingerprint and runtime lifecycle state match. Build/test/sign/package/install/device-validation freeze remains active.
