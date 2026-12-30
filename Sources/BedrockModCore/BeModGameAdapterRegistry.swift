@@ -107,9 +107,9 @@ public struct BeModRenderFrameContext: Codable, Equatable, Sendable {
 
 /// Adapter contract. Implementations marshal callbacks onto the documented
 /// thread and return copied snapshots only; no borrowed engine pointers escape.
-/// Adapter methods must not synchronously reenter registry lifecycle APIs; the
-/// registry rejects same-thread lifecycle reentry to avoid nested transitions
-/// and self-waiting on an in-flight adapter lease.
+/// Adapter lifecycle methods must not synchronously wait for work that reenters
+/// registry lifecycle APIs. The registry rejects nested and cross-thread
+/// concurrent transitions rather than blocking on an adapter-owned call.
 public protocol BeModGameAdapter: AnyObject, Sendable {
     var evidence: BeModGameAdapterEvidence { get }
     var capabilities: Set<BeModGameAdapterCapability> { get }
@@ -129,9 +129,9 @@ public protocol BeModGameAdapter: AnyObject, Sendable {
 public final class BeModGameAdapterRegistry: @unchecked Sendable {
     public typealias EvidenceVerifier = @Sendable (BeModGameAdapterEvidence) -> Bool
     private let verifier: EvidenceVerifier
-    // State locks are never held while invoking adapter-owned code. The
-    // transition lock is acquired non-blockingly so cross-thread lifecycle
-    // reentry cannot wait on an adapter call that is itself waiting for that thread.
+    // State locks are never held while invoking adapter-owned code. Lifecycle
+    // transitions acquire this gate nonblockingly: concurrent callers are rejected
+    // rather than waiting on an adapter call that may itself be waiting for them.
     // The condition tracks in-flight adapter leases so teardown cannot invalidate borrowed state.
     private let condition = NSCondition()
     private let transitionLock = NSRecursiveLock()
