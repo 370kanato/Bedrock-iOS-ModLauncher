@@ -159,6 +159,8 @@ def main():
                     if page_index >= page_count:
                         raise ValueError("slot page outside chained page table")
                     page_starts_off = q + 22
+                    if 22 + page_count * 2 > size:
+                        raise ValueError("page-start table exceeds starts-in-segment size")
                     page_starts = [checked_unpack("<H", data, page_starts_off+i*2, "page start")[0]
                                    for i in range(page_count)]
                     page_start = page_starts[page_index]
@@ -169,7 +171,10 @@ def main():
                         overflow_index = page_start & 0x7fff
                         overflow_base = page_starts_off + page_count*2
                         while True:
-                            entry = checked_unpack("<H", data, overflow_base+overflow_index*2, "multi-start entry")[0]
+                            entry_off = overflow_base + overflow_index*2
+                            if entry_off + 2 > q + size:
+                                raise ValueError("multi-start list exceeds starts-in-segment size")
+                            entry = checked_unpack("<H", data, entry_off, "multi-start entry")[0]
                             starts.append(entry & 0x7fff)
                             overflow_index += 1
                             if entry & START_LAST:
