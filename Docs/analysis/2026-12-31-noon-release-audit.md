@@ -249,3 +249,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Added a separate stopAll/in-flight-export/new-start regression. Commit: 0b8f5288c7138e2d3f2a4f86e1f55e2e010281e3.
 - Corrected the existing per-MOD replacement-start test's fake bridge gate to arm after the initial start, so it blocks the intended on_tick invoke rather than a possible startup export. Commit: f14b6fc576469a59efe878711ed226b2556f4029.
 - The stopAll test is an additional scheduling regression and remains unexecuted; the short semaphore windows still need actual test-run validation. No source-level proof is claimed from an unrun test.
+
+
+## 2026-12-31 08:37 JST — recovery API contract correction
+
+- Static review found the package recovery API still declared its permission store optional even though grant reconciliation dereferenced it unconditionally. This contradicted the intended invariant that recovery must always reconcile stale grants and could fail Swift compilation. Changed the API to require a non-optional ModPermissionStore; the inspected production caller and recovery tests already pass one. Commit: 9762290170c51b5e4ce3149c5d8e71682234bf1d.
+- This is a source-level correctness fix only. The full call-site search and compiler validation remain part of the post-freeze verification; no build/test was run.
