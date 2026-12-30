@@ -167,7 +167,7 @@ No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install,
 
 ## Community Store, GitHub package import, F3 Debug shell, and host IPA update checkpoint (2026-12-30)
 
-Latest branch checkpoint: `8c0d24d8fc42ee6923b8ffa57f6b15e90622e44d`.
+Latest branch checkpoint at the Store/host updater milestone: `8c0d24d8fc42ee6923b8ffa57f6b15e90622e44d`. Latest source head after event/F3 telemetry integration: `abdf770076819b4f46850dc9bf2abe106a2b3a0f`.
 
 Source changes in this checkpoint:
 - Added `BeModCommunityStoreClient`: signed Ed25519 catalogue envelope, host-pinned key ring, bounded catalogue size/entry count, monotonic catalogue sequence input, GitHub-only repository/artifact host allowlist, bounded artifact size, exact byte count and SHA-256 verification.
