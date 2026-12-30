@@ -375,6 +375,10 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRevokePermission = { modID, permissionID in
+                if let retainedRuntimeComposition,
+                   retainedRuntimeComposition.activeMODIDs.contains(modID) {
+                    try retainedRuntimeComposition.stop(modID: modID)
+                }
                 let stateRoot = packageRootURL.deletingLastPathComponent()
                     .appendingPathComponent("State", isDirectory: true)
                 let activationStore = InstallableModPackageActivationStore(
@@ -391,6 +395,11 @@ private final class ModMenuOverlayController: NSObject {
                 )
             }
             onRemovePackage = { package in
+                if !package.isDataPackage,
+                   let retainedRuntimeComposition,
+                   retainedRuntimeComposition.activeMODIDs.contains(package.modID) {
+                    try retainedRuntimeComposition.stop(modID: package.modID)
+                }
                 if package.isDataPackage {
                     try BeModDataPackageStore(rootURL: dataPackageRootURL).remove(
                         id: package.modID,
