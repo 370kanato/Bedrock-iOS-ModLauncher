@@ -55,7 +55,8 @@ Provide a configurable, low-overhead in-game diagnostic overlay inspired by Java
 | World / chunk / biome | `game.world.read`, `game.chunk.read` | not implemented |
 | Entity / targeted block | `game.entity.read`, `game.block.read` | not implemented |
 | FPS / frame time | `performance.metrics` | not implemented |
-| HUD overlay | `ui.hud` | only a UIKit Mods control exists; no in-game HUD API |
+| HUD overlay | `ui.hud` | SwiftUI screen-space overlay mount/toggle exists; live telemetry and guest MOD HUD API are not connected |
+| F3 Debug page | `game.player.read`, `game.world.read`, `game.entity.read`, `performance.metrics` | expanded Java-style page shell exists; values remain unavailable until a verified adapter feeds telemetry |
 
 ## UI requirements
 
