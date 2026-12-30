@@ -121,7 +121,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
 
     func testGameSnapshotAPIRequiresNegotiationAndUsesBoundedTransport() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModWasmSnapshotTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModWasmSnapshotTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
