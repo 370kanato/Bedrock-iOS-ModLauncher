@@ -478,18 +478,40 @@ private final class ModMenuOverlayController: NSObject {
                     let activationStore = InstallableModPackageActivationStore(fileURL: packageActivationFileURL)
                     // Serialize the durable user choice with package install/update
                     // transactions before applying any in-memory lifecycle change.
-                    try InstallableModPackageUpdateCoordinator.setEnabled(
-                        enabled,
-                        modID: modID,
-                        version: version,
-                        packageStore: store,
-                        activationStore: activationStore
-                    )
-                    if !enabled,
-                       let currentComposition = runtimeCompositionReference.get(),
-                       currentComposition.activeMODIDs.contains(modID) {
-                        try currentComposition.stop(modID: modID)
+                    var firstError: Error?
+                    do {
+                        try InstallableModPackageUpdateCoordinator.setEnabled(
+                            enabled,
+                            modID: modID,
+                            version: version,
+                            packageStore: store,
+                            activationStore: activationStore
+                        )
+                    } catch {
+                        firstError = error
                     }
+                    if !enabled {
+                        // A disable request must stop live guest code even if the
+                        // package directory or activation write has failed.
+                        if let currentComposition = runtimeCompositionReference.get() {
+                            do {
+                                try currentComposition.stop(modID: modID)
+                            } catch {
+                                if firstError == nil { firstError = error }
+                            }
+                        }
+                        if firstError != nil {
+                            do {
+                                try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+                                    let retained = try activationStore.load().enabledPackages.filter { $0.modID != modID }
+                                    _ = try activationStore.replaceEnabledPackages(retained)
+                                }
+                            } catch {
+                                if firstError == nil { firstError = error }
+                            }
+                        }
+                    }
+                    if let firstError { throw firstError }
                 }
             } else {
                 onSetPackageEnabled = nil
