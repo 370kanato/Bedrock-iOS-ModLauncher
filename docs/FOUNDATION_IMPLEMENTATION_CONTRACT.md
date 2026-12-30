@@ -265,3 +265,14 @@ The contract is now partially represented in source, with the following exact bo
 - IPA inspection exposes main executable SHA-256 and Mach-O UUID/build identity; the exact target Minecraft binary has not been supplied. No Game Adapter symbols, layouts, thread/lifetime proof, or reversible adapter exist.
 
 This checkpoint does not authorize builds. No Swift/Rust compilation, tests, Cargo, CLI, Mock Host, CI, IPA packaging, signing, installation, or device validation has been performed. The conditional build authorization remains inactive until all implementation blockers are resolved and source review is complete.
+
+
+## 10. Latest source integration boundary (2026-12-30)
+
+- Rust ABI v1 now has one bounded diagnostic import `bemod.log(ptr,len)->i32` and a log polling function. The import validates guest memory before copying, limits message/call/aggregate bytes, and uses a bounded queue. Every other import is still rejected. This is not the permission-bearing Host API or general guest buffer protocol.
+- Swift bridge/session source now declares the C ABI, checks ABI version, owns opaque handles, provides explicit start/stop/log draining, and routes every lifecycle invocation through the persistent per-MOD isolation store. The native implementation is behind `BEMOD_WASM_RUNTIME_LINKED`; the XCFramework is not linked and the condition is not enabled in the app.
+- Per-MOD callback isolation now checks desired/observed state and records callback-attributed failures at the Swift session boundary. It remains source-only until the actual Rust library is linked into the app and invoked in Minecraft.
+- Update health now has an orchestration coordinator that calls candidate activation, executes all required checks, restores the previous version on failure, and recovers pending updates before host startup. MOD package updates are connected through `installAndActivateWithHealth`. The app's real host updater and startup entry point still need to call the coordinator with concrete activate/restore primitives.
+- .bedatapack now has a trusted build-specific adapter protocol, exact fingerprint gate, durable phase receipts, and rollback orchestration. No concrete Minecraft resource adapter exists; data packages remain DATA ONLY.
+- A prior static-analysis report supplies the 1.26.71 IPA archive hash and main executable Mach-O UUID, but not the original IPA bytes or executable SHA-256. The evidence ledger records these facts without treating the archive hash as the executable hash. Symbol/layout/thread/lifetime/reversibility proof remains open.
+- No builds, tests, CLI, Cargo, CI, IPA packaging, signing, install, or device validation have been run. Cargo.lock, transitive licenses, XCFramework linkage, full permission-bearing Host API, app startup/update wiring, concrete .bedatapack adapter, and exact Minecraft binary evidence remain release gates.
