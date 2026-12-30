@@ -255,3 +255,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Static review found the package recovery API still declared its permission store optional even though grant reconciliation dereferenced it unconditionally. This contradicted the intended invariant that recovery must always reconcile stale grants and could fail Swift compilation. Changed the API to require a non-optional ModPermissionStore; the inspected production caller and recovery tests already pass one. Commit: 9762290170c51b5e4ce3149c5d8e71682234bf1d.
 - This is a source-level correctness fix only. The full call-site search and compiler validation remain part of the post-freeze verification; no build/test was run.
+
+
+## 2026-12-31 08:45 JST — fingerprint tamper vectors and recovery API
+
+- Added matching Python and Swift synthetic tests proving a changed LC_SEGMENT_64 field changes the canonical digest and a duplicate LC_CODE_SIGNATURE is rejected. Commits: 1934ee3ee90023df35521a6651f659116233b82d, a583383a197c75429169f94cf8d9edfb3aa376f0.
+- Corrected recoverIfNeeded so permissionStore is required, matching the unconditional stale-grant reconciliation performed inside the function. Commit: 9762290170c51b5e4ce3149c5d8e71682234bf1d.
+- These are static source/test changes only. Python tests and Swift tests remain unexecuted under the user's freeze. Real pre-sign / SideStore-signed binary comparison remains the fingerprint release gate.
