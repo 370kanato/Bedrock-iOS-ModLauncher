@@ -8,8 +8,8 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var createCount = 0
     var destroyed = false
 
-    func abiVersion() -> UInt32 { 1 }
-    func create(module: Data, fuelPerCall: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
+    func abiVersion() -> UInt32 { 2 }
+    func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         createCount += 1
         return (BeModWasmRuntimeStatus.success.rawValue, 7)
     }
@@ -33,7 +33,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "c", count: 64), runtimeABI: 1
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
@@ -63,7 +63,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "e", count: 64), runtimeABI: 1
+            packageDigest: String(repeating: "e", count: 64), runtimeABI: 2
         )
         let bridge = FakeWasmBridge()
         let requirement = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0")
@@ -85,7 +85,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "d", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "d", count: 64), runtimeABI: 1
         )
         let bridge = FakeWasmBridge()
         XCTAssertThrowsError(try BeModWasmRuntimeSession(
