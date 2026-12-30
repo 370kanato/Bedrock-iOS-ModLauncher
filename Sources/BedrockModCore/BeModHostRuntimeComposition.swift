@@ -14,6 +14,9 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
     public let gameAdapterRegistry: BeModGameAdapterRegistry
     public let gameEventDispatcher: BeModGameEventDispatcher
     public let gameFingerprint: BeModGameBuildFingerprint
+    /// Canonical MOD compatibility version from CFBundleShortVersionString.
+    /// The exact build version and executable hash remain part of gameFingerprint.
+    public let minecraftVersion: String
 
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
 
@@ -45,12 +48,16 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
             throw CompositionError.invalidMinecraftVersion
         }
         guard gameFingerprint.isComplete,
-              gameFingerprint.bundleIdentifier == BeModHostGameFingerprintProvider.minecraftBundleIdentifier else {
+              gameFingerprint.bundleIdentifier == BeModHostGameFingerprintProvider.minecraftBundleIdentifier,
+              let packageCompatibilityVersion = gameFingerprint.shortVersion,
+              !packageCompatibilityVersion.isEmpty else {
             throw CompositionError.invalidGameFingerprint
         }
-        // The package compatibility version must come from this exact running
-        // executable's own bundle metadata. Never let caller-supplied metadata
-        // label a different binary as the target Minecraft release.
+        // The caller may supply either bundle version field to prove identity,
+        // but MOD target.minecraftVersions is always the canonical
+        // CFBundleShortVersionString (for example 1.26.71), never CFBundleVersion
+        // (for example 1.26.71.01). The full exact build remains pinned by UUID
+        // and executable SHA-256 in gameFingerprint.
         guard minecraftVersion == gameFingerprint.shortVersion ||
               minecraftVersion == gameFingerprint.buildVersion else {
             throw CompositionError.minecraftVersionFingerprintMismatch
@@ -86,7 +93,7 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
             isolationStore: isolationStore,
             runtimeManager: runtimeManager,
             permissionStore: permissionStore,
-            minecraftVersion: minecraftVersion
+            minecraftVersion: packageCompatibilityVersion
         )
 
         self.packageStore = packageStore
@@ -100,11 +107,12 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         self.gameEventDispatcher = BeModGameEventDispatcher(
             adapterRegistry: gameAdapterRegistry,
             runtimeManager: runtimeManager,
-            gameVersion: minecraftVersion,
+            gameVersion: packageCompatibilityVersion,
             executableFingerprint: gameFingerprint.executableSHA256,
             onSnapshot: onGameSnapshot
         )
         self.gameFingerprint = gameFingerprint
+        self.minecraftVersion = packageCompatibilityVersion
         self.startupRecoveryGate = recoveryGate
     }
 
