@@ -55,7 +55,7 @@ The current Rust dispatcher still implements **logging only**. Permission-bearin
 
 ## 7a. Target IPA evidence workflow
 
-A read-only Python inspector was added at `Tools/inspect_minecraft_ipa.py`, with a-Shell instructions in `docs/A_SHELL_IPA_INSPECTION.md`. It streams the IPA archive hash and reports the executable/arm64 hashes, Mach-O UUID, __TEXT hash, load commands, and exported names without requiring the IPA upload. The inspector has not yet been run on the exact target IPA. Static exports do not establish safe hook contracts.
+A read-only Python inspector was added at `Tools/inspect_minecraft_ipa.py`, with a-Shell instructions in `docs/A_SHELL_IPA_INSPECTION.md`. It streams the IPA archive hash and reports the executable/arm64 hashes, Mach-O UUID, __TEXT hash, load commands, and exported names without requiring the IPA upload. The user ran the inspector on the exact target IPA in a-Shell and supplied validated JSON. The report now includes executable/arm64 hashes, Mach-O UUID, __TEXT hash, dylib dependencies, RPATH, build-version metadata, segment/section inventory, and exported names. Static metadata and exports do not establish safe hook contracts.
 
 ## 8. Developer experience, distribution, and optimization
 
@@ -529,7 +529,7 @@ The six workstreams are being advanced independently where source evidence permi
 - Still blocked: pinned Wasmi staticlib/C ABI, Cargo.lock/toolchain and license provenance, typed import validation before instantiation, memory pointer/range validation, real host dispatcher wiring, fuel/stack/recursion/memory enforcement, and iOS linkage evidence. The budget primitive is inert until every dispatcher callback charges it before copying memory or doing host work.
 
 ### 2. Minecraft build identity and Game Adapter
-- No verified Minecraft executable fingerprint, target binary evidence, symbol/API map, or game-thread hook evidence is available in the repository evidence reviewed for this pass.
+- Exact Minecraft 1.26.71 executable identity is now independently measured from the user's local IPA (see the 2026-12-30 evidence checkpoint below). A verified symbol/API map and game-thread hook evidence are still unavailable.
 - Do not add guessed offsets, symbols, or fake adapter callbacks. Adapter implementation remains blocked on a real target build identity and reversible API evidence. The required outcome remains fail-closed compatibility gating.
 
 ### 3. Data package activation and resource adapter
@@ -644,7 +644,7 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Added `BeModReleaseUpdateCoordinator.updateMOD`: signed feed verification, bounded artifact download, host/Minecraft/API compatibility checks, package manifest identity/version validation, duplicate and permission preflight, deferred sequence commit after artifact validation, and health-gated package install/activation with rollback. Host IPA/framework replacement still has no signing/install backend.
 - Added `BeModGameAdapterEvidence` metadata gate requiring an exact complete executable fingerprint plus text-segment, symbol, layout, thread, lifetime, positive/negative compatibility and reversible-transaction evidence identifiers. It checks evidence completeness and exact identity; release review must still verify the referenced artifacts.
 - .bedatapack application receipts now retain adapter evidence and enforce state/token/failure invariants. The coordinator also checks the package's declared Minecraft version against the exact candidate fingerprint.
-- The prior static feasibility report is present in Library, but the original IPA bytes are not. Its IPA archive SHA-256 must not be mistaken for the extracted executable SHA-256. No Game Adapter or concrete .bedatapack resource adapter is enabled.
+- The original IPA remains on the user's device rather than in the repository/Library. Its archive SHA-256 is distinct from the extracted executable SHA-256. No Game Adapter or concrete .bedatapack resource adapter is enabled.
 - All added Rust/Swift tests remain unexecuted. No Cargo, compiler, CLI, Mock Host, CI, XCFramework, IPA, signing, installation or device validation was run. Cargo.lock, transitive license inventory, real app startup recovery callsite, secure trust-state anchoring, permission-bearing Host APIs, concrete resource adapter and original target IPA remain open.
 
 
@@ -657,3 +657,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Still open: the app's actual startup path must instantiate the manager with a concrete restore callback; the generated Rust XCFramework and Swift native link are not present; permission-bearing Host APIs and live game adapter remain unavailable.
 - The original 1.26.71 IPA is still not in Library. The static report supplies only archive identity and UUID, not executable bytes or executable SHA-256. No binary-derived adapter offsets/layout/thread evidence can be completed until the exact IPA is provided.
 - No compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. Added tests are source-only.
+
+
+## 2026-12-30 target IPA evidence update (a-Shell, read-only)
+
+- User supplied successful, JSON-parseable reports from the exact local `Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa`.
+- Verified bundle `com.mojang.minecraftpe`, version/build `1.26.71` / `1.26.71.01`, arm64 executable size 312,005,344 bytes, executable SHA-256 `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`, UUID `2420A368-8C38-342D-BB29-73DDDF3B0D73`, and __TEXT SHA-256 `6e39ea75cd706de32b6ef0975a4303e7c989db4238ad16885e7fa0c2ab081e33`. IPA archive SHA-256 is `9a99ef6b7aa00eb98c988038715330026cb03413652ca7dfab4261014cac4654`.
+- Expanded metadata: `@executable_path/Frameworks` RPATH; bundled dependencies include PlayFabMultiplayerFramework_iOS, HttpClient, xsapi-c, Xal, and MinecraftSwift; system frameworks include Metal, MetalKit, UIKit, Foundation, GameController and other platform frameworks. The main `__TEXT,__text` section is 263,917,648 bytes; Objective-C metadata sections are present.
+- Export-name keyword review did not reveal clear gameplay APIs: Player matches are PlayerMessaging; Actor/Block/Item/Render matches are predominantly V8, WebM, FMOD, WebRTC, Renoir/Cohtml symbols; LocalPlayer, World, Dimension, GameMode, ClientInstance, Camera, Mob and Inventory had no matches in the inspected export set.
+- This is exact-binary identity/structure evidence, not a Game Adapter. It does not establish private symbols, function semantics/signatures, object layouts, thread affinity, object lifetime, or reversible hooks. Keep game hooks and resource activation fail-closed.
+- Next read-only evidence work: bounded Objective-C class/protocol/selector metadata and string/reference analysis, while separating Minecraft-owned surfaces from UIKit/SDK/UI framework surfaces. No BeMod build/test/CI, Cargo, XCFramework, packaging/signing/install, or device validation was performed.
