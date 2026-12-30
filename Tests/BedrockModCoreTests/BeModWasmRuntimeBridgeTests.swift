@@ -25,7 +25,6 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) {
         (BeModWasmRuntimeStatus.noLog.rawValue, Data())
     }
-    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 { 0 }
     func setGameSnapshot(handle: UInt64, data: Data) -> Int32 {
         guard lastHostAPIMask & 2 != 0 else { return BeModWasmRuntimeStatus.importRejected.rawValue }
         lastGameSnapshot = data
