@@ -7,6 +7,7 @@ or establish runtime compatibility. Re-sign with the user's authorized
 sideloading workflow (for example SideStore). The source IPA is never modified.
 """
 import argparse
+import hashlib
 import base64
 import json
 import os
@@ -36,6 +37,8 @@ LC_VERSION_MIN_IPHONEOS = 0x25
 LC_VERSION_MIN_IPHONESIMULATOR = 0x2F
 LC_RPATH = 0x8000001C
 LC_ENCRYPTION_INFO_64 = 0x2C
+LC_CODE_SIGNATURE = 0x1D
+LC_SEGMENT_64 = 0x19
 
 
 class PrepareError(Exception):
@@ -193,6 +196,78 @@ def macho_info(data):
     return {"filetype": filetype, "ncmds": ncmds, "sizeofcmds": sizeofcmds,
             "dylibs": dylibs, "install_name": install_name, "platforms": platforms, "rpaths": rpaths, "cryptids": cryptids,
             "command_end": end}
+
+
+def canonical_executable_sha256(data):
+    """Hash the exact executable while excluding only its replaceable code signature.
+
+    The current profile requires a thin arm64 MH_EXECUTE image with one
+    LC_CODE_SIGNATURE at EOF and one __LINKEDIT segment ending at EOF. The
+    signature command's dataoff/datasize and __LINKEDIT vmsize/filesize are
+    normalized because signing rewrites those fields. Every other byte remains
+    in the digest. A real pre-sign/SideStore-signed pair is still required to
+    validate this normalization profile before game-adapter admission.
+    """
+    if len(data) < 32 or data[:4] != b"\\xcf\\xfa\\xed\\xfe":
+        raise PrepareError("canonical fingerprint requires a thin 64-bit little-endian Mach-O")
+    if le32(data, 4) != 0x0100000C or le32(data, 12) != 2:
+        raise PrepareError("canonical fingerprint requires an arm64 MH_EXECUTE image")
+    ncmds, sizeofcmds = le32(data, 16), le32(data, 20)
+    command_end = 32 + sizeofcmds
+    if ncmds > 100_000 or command_end > len(data):
+        raise PrepareError("malformed canonical fingerprint load-command table")
+
+    cursor = 32
+    signature_command = None
+    signature_offset = None
+    signature_size = None
+    linkedit_command = None
+    linkedit_fileoff = None
+    linkedit_filesize = None
+    for _ in range(ncmds):
+        if cursor + 8 > command_end:
+            raise PrepareError("truncated canonical fingerprint load command")
+        command, command_size = le32(data, cursor), le32(data, cursor + 4)
+        if command_size < 8 or command_size % 8 or cursor + command_size > command_end:
+            raise PrepareError("invalid canonical fingerprint load-command size")
+        if command == LC_CODE_SIGNATURE:
+            if command_size < 16 or signature_command is not None:
+                raise PrepareError("missing or duplicate/malformed LC_CODE_SIGNATURE")
+            signature_command = cursor
+            signature_offset = le32(data, cursor + 8)
+            signature_size = le32(data, cursor + 12)
+        elif command == LC_SEGMENT_64:
+            if command_size < 72:
+                raise PrepareError("malformed LC_SEGMENT_64 in canonical fingerprint")
+            segment_name = data[cursor + 8:cursor + 24].split(b"\\0", 1)[0].decode("ascii", "strict")
+            if segment_name == "__LINKEDIT":
+                if linkedit_command is not None:
+                    raise PrepareError("duplicate __LINKEDIT segment")
+                linkedit_command = cursor
+                linkedit_fileoff = struct.unpack_from("<Q", data, cursor + 40)[0]
+                linkedit_filesize = struct.unpack_from("<Q", data, cursor + 48)[0]
+        cursor += command_size
+
+    if cursor != command_end:
+        raise PrepareError("canonical fingerprint load-command byte count mismatch")
+    if signature_command is None or signature_offset is None or signature_size is None:
+        raise PrepareError("canonical fingerprint requires LC_CODE_SIGNATURE")
+    if linkedit_command is None or linkedit_fileoff is None or linkedit_filesize is None:
+        raise PrepareError("canonical fingerprint requires one __LINKEDIT segment")
+    if signature_size < 8 or signature_offset < command_end:
+        raise PrepareError("invalid canonical code-signature range")
+    if signature_offset + signature_size != len(data):
+        raise PrepareError("code-signature blob must occupy the end of the executable")
+    if linkedit_fileoff > signature_offset or linkedit_fileoff + linkedit_filesize != len(data):
+        raise PrepareError("code signature is not contained at the end of __LINKEDIT")
+
+    canonical = bytearray(data[:signature_offset])
+    # Only these signing-dependent fields are normalized. Do not normalize
+    # UUIDs, segments other than __LINKEDIT, dyld metadata, or any code bytes.
+    canonical[signature_command + 8:signature_command + 16] = b"\\0" * 8
+    canonical[linkedit_command + 32:linkedit_command + 40] = b"\\0" * 8
+    canonical[linkedit_command + 48:linkedit_command + 56] = b"\\0" * 8
+    return hashlib.sha256(canonical).hexdigest()
 
 
 def validate_ios_device_framework(binary_info, kind):
@@ -513,6 +588,7 @@ def main():
             plist.pop("BeModCommunityStorePublicKeys", None)
             plist.pop("BeModHostReleaseFeedURL", None)
             plist.pop("BeModHostReleasePublicKeys", None)
+            plist.pop("BeModCanonicalExecutableSHA256", None)
             if args.release_feed_url:
                 plist["BeModReleaseFeedURL"] = args.release_feed_url
                 plist["BeModReleasePublicKeys"] = pinned_release_keys
@@ -528,12 +604,13 @@ def main():
                 plist["BeModCommunityStorePublicKeys"] = pinned_release_keys
                 plist["BeModHostVersion"] = args.bemod_version
                 plist["BeModHostAPIVersion"] = args.bemod_api_version
-            patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
                 raise PrepareError("unsafe CFBundleExecutable")
             executable_path = app_root + executable
             patched_executable, inserted = patch_main_executable(read_member(zin, executable_path))
+            plist["BeModCanonicalExecutableSHA256"] = canonical_executable_sha256(patched_executable)
+            patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             framework_destinations = [(bootstrap, BOOTSTRAP[0]), (modmenu, MODMENU[0])]
             framework_destinations += [(item, item.name) for item in mod_frameworks]
             existing_names = set(zin.namelist())
