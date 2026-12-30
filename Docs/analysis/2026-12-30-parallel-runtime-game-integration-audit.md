@@ -127,3 +127,20 @@ The first target is the already-resolved \`_dispatch_async\` stub. The others ar
 7. Complete all source-side integration checks before any Cargo verification or XCFramework generation is allowed.
 
 The new Python analysis helper was committed but not executed here. No tests, syntax checks, builds, Cargo commands, CI, XCFramework generation, IPA packaging/signing, installation, or device validation were performed.
+
+
+## 10. Adapter registry callback-lock hardening
+
+The registry's former external-call-under-lock pattern was replaced with:
+- A short-held `NSCondition` state lock and a separate lifecycle transition lock.
+- In-flight adapter-operation leases for handler registration and player/world/entity snapshot reads.
+- Lifecycle transitions that mark the adapter unavailable, wait for already-started leases to finish, then invoke adapter-owned `activate`/`deactivate` outside the state lock.
+- Capability reads also use an in-flight lease, so adapter-provided properties are not evaluated while holding the state lock.
+- A new regression test simulates handler registration waiting for a callback on another thread, where that callback re-enters the registry for a player snapshot. This previously could deadlock; the test asserts that registration completes without the wait timing out.
+
+Engineering commits:
+- `ccebad38084d49f8c23af85e0f9d471349ea2bcb`: release adapter state lock around adapter-owned calls and add in-flight operation leases.
+- `9047e41499b12b31a10bd6c6317081666a70cd63`: protect capability reads with a lease.
+- `c8ba229b0920c825ea950e2bb558dc5351fb25c2`: add the cross-thread callback lock-inversion regression test.
+
+This removes the registry's state-lock inversion risk; it does not prove the Minecraft adapter's callback ordering or teardown behavior. A concrete adapter must still implement `deactivate` so no callback can use destroyed game state after it returns, and its evidence bundle must establish that behavior.
