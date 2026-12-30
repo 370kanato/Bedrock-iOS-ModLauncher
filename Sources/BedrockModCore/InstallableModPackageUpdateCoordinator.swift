@@ -447,7 +447,7 @@ public enum InstallableModPackageUpdateCoordinator {
         journalStore: InstallableModPackageUpdateJournalStore,
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
-        permissionStore: ModPermissionStore? = nil
+        permissionStore: ModPermissionStore
     ) throws -> Bool {
         transactionLock.lock()
         defer { transactionLock.unlock() }
