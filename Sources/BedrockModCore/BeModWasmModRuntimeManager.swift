@@ -32,6 +32,9 @@ public final class BeModWasmModRuntimeManager {
     ) throws -> BeModWasmRuntimeSession {
         lock.lock()
         defer { lock.unlock() }
+        if sessions[identity.id]?.isDestroyed == true {
+            sessions.removeValue(forKey: identity.id)
+        }
         guard sessions[identity.id] == nil else {
             throw BeModWasmModRuntimeManagerError.alreadyRunning(identity.id)
         }
@@ -55,12 +58,19 @@ public final class BeModWasmModRuntimeManager {
 
     public func invoke(modID: String, exportName: String) throws -> UInt32 {
         let session = try session(for: modID)
-        return try session.invoke(exportName)
+        do {
+            return try session.invoke(exportName)
+        } catch {
+            pruneDestroyedSession(session, modID: modID)
+            throw error
+        }
     }
 
     public func drainLogs(modID: String, maximumRecords: Int = 16) throws -> [String] {
         let session = try session(for: modID)
-        return session.drainLogs(maximumRecords: maximumRecords)
+        let logs = session.drainLogs(maximumRecords: maximumRecords)
+        pruneDestroyedSession(session, modID: modID)
+        return logs
     }
 
     public func stop(modID: String) throws {
@@ -86,7 +96,16 @@ public final class BeModWasmModRuntimeManager {
     public var activeMODIDs: [String] {
         lock.lock()
         defer { lock.unlock() }
-        return sessions.keys.sorted()
+        return sessions.filter { !$0.value.isDestroyed }.keys.sorted()
+    }
+
+    private func pruneDestroyedSession(_ session: BeModWasmRuntimeSession, modID: String) {
+        guard session.isDestroyed else { return }
+        lock.lock()
+        if sessions[modID] === session {
+            sessions.removeValue(forKey: modID)
+        }
+        lock.unlock()
     }
 
     private func session(for modID: String) throws -> BeModWasmRuntimeSession {
