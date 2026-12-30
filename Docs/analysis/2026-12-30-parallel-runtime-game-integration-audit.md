@@ -241,3 +241,11 @@ Engineering commits on `feature/bemod-foundation-integration-20261230`:
 - Mach-O NUL-terminator correction: `429c01e17f781c43e080e4479cb625be222f6d9d`
 - Mach-O parser tests: `cd0a63718355b2b9c956c87fa8c2f9529e82d167`
 - Test fixture correction: `fb9cdd39aafcd75bd9b5382ad307a026fc69c9d3`
+
+
+### Follow-up: deactivation retry contract
+
+- Added a second regression case proving a cross-thread `deactivate()` attempted during adapter activation returns `false` promptly instead of blocking the activation callback; the host can then retry after the transition releases.
+- Updated the public adapter contract: lifecycle methods must not synchronously wait for work that reenters registry lifecycle APIs. Concurrent transitions are rejected rather than blocking on adapter-owned code.
+- These are source/test changes only; neither test has been run.
+- Commits: test `673af07e66d3add396325a1d566661ee5a578695`; contract clarification `acda1db36a111925f531cf6ac4d0957e3c678900`.
