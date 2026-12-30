@@ -83,7 +83,7 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "4082d7a2b2957cac049d458dcbeb636099e47d40/Tools/")
+                "0e42f66ce1df53f9b58560e2f282cfcf61a4cc2b/Tools/")
     full_dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
