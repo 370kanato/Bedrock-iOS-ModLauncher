@@ -677,6 +677,12 @@ private final class ModMenuOverlayController: NSObject {
             }
 
             let packageStore = runtimeComposition.packageStore
+            if let installed = try packageStore.installedPackages().first(where: { $0.manifest.id == modID }),
+               let latest = BeModVersion(preview.version),
+               let current = BeModVersion(installed.manifest.version),
+               latest <= current {
+                return "MOD \(modID) is already up to date at v\(installed.manifest.version)."
+            }
             let activationStore = runtimeComposition.activationStore
             let permissionStore = runtimeComposition.permissionStore
             let journalStore = InstallableModPackageUpdateJournalStore(
