@@ -14,9 +14,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use wasmi::{Caller, CompilationMode, Config, Engine, EnforcedLimits, Extern, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 
-const ABI_VERSION: u32 = 2;
+const ABI_VERSION: u32 = 3;
 const HOST_API_LOGGING: u64 = 1;
-const HOST_API_KNOWN_MASK: u64 = HOST_API_LOGGING;
+const HOST_API_GAME_SNAPSHOT: u64 = 2;
+const HOST_API_KNOWN_MASK: u64 = HOST_API_LOGGING | HOST_API_GAME_SNAPSHOT;
 const STATUS_OK: i32 = 0;
 const STATUS_INVALID_ARGUMENT: i32 = 1;
 const STATUS_INVALID_MODULE: i32 = 2;
@@ -34,6 +35,7 @@ const STATUS_INTERNAL: i32 = 255;
 const MAX_HOST_CALLS_PER_INSTANCE: u32 = 128;
 const MAX_HOST_BYTES_PER_INSTANCE: usize = 64 * 1024;
 const MAX_LOG_ENTRY_BYTES: usize = 4 * 1024;
+const MAX_GAME_SNAPSHOT_BYTES: usize = 64 * 1024;
 const MAX_LOG_QUEUE_BYTES: usize = 16 * 1024;
 const MAX_LOG_QUEUE_ENTRIES: usize = 32;
 
@@ -55,6 +57,7 @@ struct HostState {
     host_bytes: usize,
     log_bytes: usize,
     logs: VecDeque<Vec<u8>>,
+    game_snapshot: Vec<u8>,
 }
 
 struct RuntimeInstance {
@@ -62,6 +65,7 @@ struct RuntimeInstance {
     store: Store<HostState>,
     instance: Instance,
     fuel_per_call: u64,
+    host_api_mask: u64,
     cancelled: AtomicBool,
     reserved_memory_bytes: usize,
     reserved_module_bytes: usize,
@@ -231,10 +235,15 @@ fn create_inner(
     // ABI v2 currently exposes exactly one typed host import. The linker below
     // supplies its signature; unknown namespaces/names or an unnegotiated API
     // are rejected here before instantiation.
-    if module.imports().any(|item| {
-        item.module() != "bemod" || item.name() != "log" || host_api_mask & HOST_API_LOGGING == 0
-    }) {
-        return STATUS_IMPORT_REJECTED;
+    for item in module.imports() {
+        if item.module() != "bemod" {
+            return STATUS_IMPORT_REJECTED;
+        }
+        match item.name() {
+            "log" if host_api_mask & HOST_API_LOGGING != 0 => {}
+            "game_snapshot" if host_api_mask & HOST_API_GAME_SNAPSHOT != 0 => {}
+            _ => return STATUS_IMPORT_REJECTED,
+        }
     }
     let limits = StoreLimitsBuilder::new()
         .memory_size(memory_limit)
@@ -250,6 +259,7 @@ fn create_inner(
         host_bytes: 0,
         log_bytes: 0,
         logs: VecDeque::new(),
+        game_snapshot: Vec::new(),
     });
     store.limiter(|state| &mut state.limits);
     let mut linker = Linker::<HostState>::new(&engine);
@@ -292,6 +302,39 @@ fn create_inner(
     }).is_err() {
         return STATUS_INTERNAL;
     }
+    if linker.func_wrap("bemod", "game_snapshot", |mut caller: Caller<'_, HostState>, ptr: i32, capacity: i32| -> i32 {
+        if ptr < 0 || capacity < 0 {
+            return -1;
+        }
+        let snapshot = caller.data().game_snapshot.clone();
+        if snapshot.is_empty() {
+            return 0;
+        }
+        if snapshot.len() > capacity as usize {
+            return -4;
+        }
+        let (calls, bytes) = {
+            let state = caller.data();
+            (state.host_calls, state.host_bytes)
+        };
+        if calls >= MAX_HOST_CALLS_PER_INSTANCE ||
+           bytes.checked_add(snapshot.len()).map_or(true, |next| next > MAX_HOST_BYTES_PER_INSTANCE) {
+            return -3;
+        }
+        let memory = match caller.get_export("memory").and_then(Extern::into_memory) {
+            Some(memory) => memory,
+            None => return -2,
+        };
+        if memory.write(&mut caller, ptr as usize, &snapshot).is_err() {
+            return -2;
+        }
+        let state = caller.data_mut();
+        state.host_calls += 1;
+        state.host_bytes += snapshot.len();
+        snapshot.len() as i32
+    }).is_err() {
+        return STATUS_INTERNAL;
+    }
     let instance = match linker.instantiate_and_start(&mut store, &module) {
         Ok(instance) => instance,
         Err(_) => return STATUS_INVALID_MODULE,
@@ -307,6 +350,7 @@ fn create_inner(
         store,
         instance,
         fuel_per_call,
+        host_api_mask,
         cancelled: AtomicBool::new(false),
         reserved_memory_bytes,
         reserved_module_bytes,
@@ -405,6 +449,43 @@ pub extern "C" fn bemod_instance_call(
     }
 }
 
+/// Replaces the bounded, per-instance read-only game snapshot visible to the
+/// guest through the permission-gated `bemod.game_snapshot(ptr, capacity)` import.
+#[no_mangle]
+pub extern "C" fn bemod_instance_set_game_snapshot(
+    handle: u64,
+    snapshot_ptr: *const u8,
+    snapshot_len: usize,
+) -> i32 {
+    catch_unwind(AssertUnwindSafe(|| {
+        if handle == 0 || snapshot_len > MAX_GAME_SNAPSHOT_BYTES ||
+            (snapshot_len > 0 && snapshot_ptr.is_null()) {
+            return STATUS_INVALID_ARGUMENT;
+        }
+        let runtime = {
+            let map = lock_unpoisoned(instances());
+            match map.get(&handle) {
+                Some(runtime) => Arc::clone(runtime),
+                None => return STATUS_INVALID_HANDLE,
+            }
+        };
+        let mut runtime = lock_unpoisoned(&runtime);
+        if runtime.cancelled.load(Ordering::Acquire) {
+            return STATUS_CANCELLED;
+        }
+        if runtime.host_api_mask & HOST_API_GAME_SNAPSHOT == 0 {
+            return STATUS_IMPORT_REJECTED;
+        }
+        let snapshot = if snapshot_len == 0 {
+            Vec::new()
+        } else {
+            unsafe { slice::from_raw_parts(snapshot_ptr, snapshot_len) }.to_vec()
+        };
+        runtime.store.data_mut().game_snapshot = snapshot;
+        STATUS_OK
+    })).unwrap_or(STATUS_INTERNAL)
+}
+
 /// Reads one bounded log record produced by the `bemod.log` import.
 /// Returns STATUS_NO_LOG when the queue is empty and preserves a record when the buffer is too small.
 #[no_mangle]
@@ -481,7 +562,7 @@ mod tests {
 
     #[test]
     fn abi_version_is_stable() {
-        assert_eq!(bemod_runtime_abi_version(), 2);
+        assert_eq!(bemod_runtime_abi_version(), 3);
     }
 
     #[test]
