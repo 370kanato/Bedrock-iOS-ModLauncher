@@ -275,3 +275,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Static UI audit found signed-release update checks synchronously scanned installed packages after the feed request, and the MOD update action synchronously scanned packages and stopped the live WASM session from the menu actor before entering the async updater.
 - Moved those installed-package scans to utility detached tasks and moved live-session stop/guest teardown to a user-initiated detached task before the update transaction. The async health-check/update coordinator remains responsible for journaled install, runtime health proof, and rollback. Commits: 44e0201472a8f6cd04c3e7355f3cd81918f9b6a7, ffcd5adbd4cec2563b3ba0eae211716a3eeec227.
 - Source-only; actor/Sendable compiler validation and update failure-injection tests remain unrun.
+
+
+## 2026-12-31 09:05 JST — Mod Menu operation overlap guards
+
+- Added defensive isWorking guards to file import, data-package import, executable-package import, permission approval/revocation, package removal, and community MOD download entry points. UI disabled states were already present on the corresponding controls; the guards now also reject stale/re-entrant callbacks instead of allowing overlapping tasks to race the shared progress state. Commit: ad19754b5e43fd9cc4c56df50605c8d61a30491c.
+- Source-only. UI interaction and state-refresh behavior still need simulator/device validation after Phase 4 exit.
