@@ -33,9 +33,9 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             case .invalidAPIRequirement(let id):
                 return "Package contains an invalid host API requirement: \(id)"
             case .permissionDenied(let id, let permissions):
-                return "MOD \(id) is missing explicit grants: \(permissions.joined(separator: \", \"))"
+                return "MOD \(id) is missing explicit grants: \(permissions.joined(separator: ", "))"
             case .apiPermissionNotDeclared(let id, let permissions):
-                return "MOD \(id) does not declare permissions required by its host APIs: \(permissions.joined(separator: \", \"))"
+                return "MOD \(id) does not declare permissions required by its host APIs: \(permissions.joined(separator: ", "))"
             }
         }
     }
