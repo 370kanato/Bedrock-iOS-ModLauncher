@@ -366,3 +366,8 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Corrected the coexistence analysis: Apple's ordinary custom-URL-scheme routing can be ambiguous, but ASWebAuthenticationSession explicitly isolates a callback to the initiating app's session even if other apps register the same scheme. Therefore the XAL collision is conditional, not proven. The exact Minecraft 1.26.71 Xal.framework path (ASWebAuthenticationSession callback vs app-level openURL dispatch) is the decisive missing fact.
 - Added read-only Tools/ipa_xal_callback_report.py and tests. It scans the IPA's minecraftpe and Xal.framework binaries for AuthenticationServices/WebKit/XAL callback strings and lists linked frameworks. It is only a triage report; strings alone do not prove runtime control flow. Commits: 505fc80c8bf6e0580adda07b00842503c82d865a, 7719e86c1cb774df7d25d68e551f1b0047f39f64.
 - User can run in a-Shell: python3 Tools/ipa_xal_callback_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa". The output can guide the next static disassembly step; no IPA changes are made.
+
+
+## 2026-12-31 08:58 JST — XAL report output bounded
+
+- Limited printable-string evidence to 80 matches per binary while reporting total/truncated status, to keep the a-Shell JSON output manageable. Updated tests for the bounded result shape. Commits: b5d5f98d3f25c54cdf05e2f6dba5ab45938ef95c, 707a2c863ecb0255f1b077e8edacd759efd2594d.
