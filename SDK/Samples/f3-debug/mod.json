@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 2,
+  "id": "org.example.f3observer",
+  "name": "F3 Snapshot Observer",
+  "version": "0.1.0",
+  "target": {
+    "platform": "ios",
+    "game": "minecraft-bedrock",
+    "minecraftVersions": ["REPLACE_WITH_MINECRAFT_VERSION"]
+  },
+  "runtime": {
+    "kind": "wasm",
+    "entry": "Modules/mod.wasm"
+  },
+  "apiRequirements": [
+    { "id": "bemod.logging", "version": "1.0.0", "optional": false },
+    { "id": "bemod.game.events", "version": "1.0.0", "optional": false },
+    { "id": "bemod.game.snapshot", "version": "1.0.0", "optional": false }
+  ],
+  "permissions": [
+    { "id": "permission.game.snapshot.read", "reason": "Read copied player, world, entity, and frame telemetry for the F3 observer." }
+  ]
+}
