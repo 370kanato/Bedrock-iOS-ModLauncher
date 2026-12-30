@@ -58,6 +58,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertThrowsError(try manager.start(module: Data([0, 97, 115, 109]), identity: identity))
         try manager.stop(modID: identity.id)
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertFalse(manager.stopIfRunning(modID: identity.id), "Repeated coordinated teardown must be idempotent.")
         XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
     }
 
