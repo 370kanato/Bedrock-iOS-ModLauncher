@@ -77,3 +77,53 @@ The user's source-first build freeze remains active. No Cargo command, compilati
 - Added a UI-model regression test verifying that a memory-only update preserves game telemetry.
 - Engineering commits: `95c9222b84d599421ac4826b6c2c22448022edc2` (preserve HUD state while replacing memory), `2bb4e0b728dcc760518a90e50cb3995a7cf4a016` (one-second process memory refresh), `2e4cf5aba85815a1a39809a3306388b4fe9fc3c2` (state-preservation regression test).
 - Test remains unexecuted under the source-first build/test freeze.
+
+
+## 6. Host/WASM ABI and packaging-path static cross-check
+
+- \`Runtime/BeModWasmRuntime/include/bemod_wasm_runtime.h\`, Rust \`#[no_mangle] extern "C"\` exports, and \`BeModWasmRuntimeNativeBridge\` agree on ABI version 3, status values 0–11/255, host API bits 1/2/4, and the create/call/snapshot/log/cancel/destroy entry points.
+- Swift's \`Data.withUnsafeBytes\` / \`withUnsafeMutableBufferPointer\` scopes keep FFI byte pointers within the call; Rust copies the incoming module and snapshot bytes before retaining them. The C \`size_t\` parameters are represented as pointer-width Swift \`Int\` on the supported arm64 iOS targets.
+- \`bemod.game.events@1.0.0\` is a negotiated host capability bit. Tick/Render are host-invoked no-argument WASM exports (\`bemod_on_tick\` and \`bemod_on_render\`) through the ordinary \`bemod_instance_call\` path; the runtime does not expose a guest-import callback that can call into Minecraft.
+- \`.github/workflows/build-hello-mod.yml\` statically links the Rust archive into \`BedrockModMenu\` after compiling \`BedrockModCore\` with the native bridge enabled. \`tools/prepare_minecraft_ipa_dual.py\` packages that ModMenu framework and Bootstrap. This closes the earlier uncertainty about the intended static packaging route, but not the actual linker verification.
+- \`.github/workflows/build-wasm-runtime.yml\` is a separate manual workflow that installs Rust 1.86.0 and runs \`build-xcframework.sh\`. It has not been run under the user's freeze. The IPA packaging workflow expects the resulting XCFramework to exist; it does not generate it itself.
+
+## 7. Callback-thread and source-safety findings
+
+- The current dispatcher does the correct high-level separation: Tick callback copies bounded game snapshots on the adapter callback path; Render callback computes frame interval and queues work; JSON encoding, HUD publication, snapshot transfer, and WASM exports execute on the serial \`org.bedrockios.bemod.game-events\` worker queue. Guest code is not intended to run inside Minecraft's game or render callback.
+- The adapter registry verifies exact fingerprint, evidence completeness, callback thread declarations, bounded reads, non-blocking/non-reentrant callback claims, teardown waiting, and generation-checked handles before accepting an adapter.
+- A remaining source-level review item is that \`BeModGameAdapterRegistry\` currently holds its recursive registry lock while calling adapter methods (\`activate\`, \`deactivate\`, handler registration, and snapshot reads). This is safe only if the adapter contract forbids synchronous cross-thread callback/wait cycles during those operations. The contract currently does not state that restriction explicitly. Before a real adapter is admitted, either make that restriction explicit and independently evidence it, or refactor the registry to pin an in-flight adapter lease and call adapter code without holding the registry state lock.
+- The dispatcher deactivation path clears its generation and unregisters handlers before scheduling \`stopAll\` on the same serial worker queue. This preserves ordering for already-queued guest calls, but final safety still depends on the adapter's \`deactivate\` honoring the teardown-waits-for-callbacks contract.
+- Apple's Dispatch documentation states that non-main dispatch queues are serviced by a system-managed thread pool and, except for the main queue, do not guarantee which thread executes a task. Therefore \`_dispatch_async\` and \`enqueueForMainThread:\` cannot be promoted to a game-thread contract without tracing the queue object, its consumer, and the call path. <https://developer.apple.com/documentation/dispatch/dispatch-queue>
+
+## 8. New exact-build direct-caller evidence tool
+
+Added \`Tools/trace_minecraft_direct_callers.py\` (commits \`2c9009bce92846b85f670015d4860b4c312a459c\` and \`58d3236565df26afe3ef271aa602f491bf18b8af\`). It uses Capstone plus \`LC_FUNCTION_STARTS\` to enumerate direct ARM64 \`BL\` callers of selected VAs and emit their full bounded caller-function instruction windows, including register read/write annotations.
+
+From the repository root on the user's a-Shell environment, the next read-only pass is:
+
+\`\`\`sh
+python3 Tools/trace_minecraft_direct_callers.py \\
+  "$IPA" \\
+  --target-va 0x10fbc1418 \\
+  --target-va 0x10001e628 \\
+  --target-va 0x10001e668 \\
+  --target-va 0x10001e374 \\
+  --target-va 0x10001e2c8 \\
+  --target-va 0x10001d5dc \\
+  --max-instructions 2048 \\
+  > BeMod_Deep_Analysis_11_direct_callers.json
+\`\`\`
+
+The first target is the already-resolved \`_dispatch_async\` stub. The others are the reported main-thread enqueue, queue accessor, \`startApp\`, \`shutdownApp\`, and borrowed game getter. This tool intentionally finds only direct \`BL\` references; it will not find \`objc_msgSend\`, \`BLR\`, vtable dispatch, or indirect queue consumers. A zero result is not proof of no caller. The output is intended to identify exact caller functions for the next disassembly pass, not to authorize hooks.
+
+## 9. Remaining gates before adapter implementation
+
+1. Resolve all direct \`_dispatch_async\` callsites and trace the queue argument and block/context capture; identify the actual consumer and callback execution thread.
+2. Resolve the Objective-C/virtual dispatch paths that reach the enqueue helper and the \`drawFrame\` implementation; recover the exact per-entity draw call and its inputs/outputs.
+3. Prove game/world/entity object lifetime and teardown synchronization across \`shutdownApp\`, \`.cxx_destruct\`, and world replacement.
+4. Resolve the registry lock/adapter callback reentrancy contract described above.
+5. Only then write a concrete 1.26.71.01 adapter with the exact fingerprint and reviewed evidence bundle. Do not fill evidence IDs with placeholders or enable guessed offsets.
+6. Add a per-entity pre-draw capability distinct from frame-level Render notification before connecting Entity Culling. The existing distance policy is not a renderer integration.
+7. Complete all source-side integration checks before any Cargo verification or XCFramework generation is allowed.
+
+The new Python analysis helper was committed but not executed here. No tests, syntax checks, builds, Cargo commands, CI, XCFramework generation, IPA packaging/signing, installation, or device validation were performed.
