@@ -72,6 +72,7 @@ public struct BeModReleaseUpdateCoordinator {
         let parent = directory.deletingLastPathComponent()
         guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
               parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
+              !fileManager.fileExists(atPath: directory.path),
               (try? fileManager.destinationOfSymbolicLink(atPath: directory.path)) == nil else {
             throw BeModReleaseUpdateCoordinatorError.unsafeStagingDirectory
         }
