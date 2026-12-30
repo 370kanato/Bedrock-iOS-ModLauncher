@@ -866,3 +866,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Added source regression checks for pre-indexed `stp x29, x30, [sp, #-16]!` and post-indexed `ldp x29, x30, [sp], #16`. These tests have not been executed.
 - The helper remains a partial decoder: it emits raw words, does not recover CFG/function boundaries, and cannot prove ABI, ownership, thread safety, or hook safety. The Capstone cross-check in the user-supplied report remains the stronger independent decode for the affected window.
 - No IPA was reprocessed in this chat and no build/test/CI/Cargo/XCFramework/IPA/device operation was performed.
+
+
+## Build workflow source audit (2026-12-30)
+
+- The manual iOS ModMenu framework build in `.github/workflows/build-hello-mod.yml` previously enumerated only 25 Core Swift files. The list omitted types referenced by included files (for example `BeModReleaseTrustStore`, `BeModUpdateHealthCoordinator`, and `BeModWasmHostAPIRegistry`), so the standalone `swiftc` module build was not aligned with the complete SwiftPM target.
+- Replaced the stale hand-maintained list with `Sources/BedrockModCore/*.swift`, ensuring the manual iOS framework build compiles the same complete Core source set. This is a workflow source correction only; the workflow was not run.
+- The Xcode project itself builds the dynamic `BedrockBootstrap.framework`; the workflow separately compiles the Swift `BedrockModMenu.framework`, a diagnostic HelloMod framework, and produces an unsigned IPA packaging-input bundle. The on-device packager patches the Minecraft executable's Bootstrap load command and embeds the frameworks/load-order resource; the resulting IPA must still be signed through the user's authorized SideStore process.
+- The workflow's `swift test`, Xcode build, swiftc compile, archive checks and artifact generation remain unexecuted under the current build/test freeze.
