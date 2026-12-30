@@ -1,0 +1,53 @@
+import Foundation
+
+public struct BeModWasmAPIRequirement: Equatable, Sendable {
+    public let id: String
+    public let version: String
+    public let optional: Bool
+
+    public init(id: String, version: String, optional: Bool = false) throws {
+        guard id.range(of: "^[a-z][a-z0-9.-]{0,127}$", options: .regularExpression) != nil,
+              version.range(of: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil else {
+            throw BeModWasmHostAPIError.invalidRequirement
+        }
+        self.id = id
+        self.version = version
+        self.optional = optional
+    }
+}
+
+public enum BeModWasmHostAPIError: Error, Equatable {
+    case invalidRequirement
+    case duplicateRequirement(String)
+    case unsupportedRequiredAPI(String, String)
+}
+
+/// Host API versions are explicit and exact until a compatibility policy is
+/// implemented. Unknown optional APIs are ignored; unknown required APIs fail closed.
+public enum BeModWasmHostAPIVersionRegistry {
+    public static let supportedVersions: [String: String] = [
+        "bemod.logging": "1.0.0"
+    ]
+
+    @discardableResult
+    public static func validate(_ requirements: [BeModWasmAPIRequirement]) throws -> Set<String> {
+        guard requirements.count <= 128 else { throw BeModWasmHostAPIError.invalidRequirement }
+        var seen = Set<String>()
+        var available = Set<String>()
+        for requirement in requirements {
+            guard seen.insert(requirement.id).inserted else {
+                throw BeModWasmHostAPIError.duplicateRequirement(requirement.id)
+            }
+            guard let supported = supportedVersions[requirement.id] else {
+                if requirement.optional { continue }
+                throw BeModWasmHostAPIError.unsupportedRequiredAPI(requirement.id, requirement.version)
+            }
+            guard supported == requirement.version else {
+                if requirement.optional { continue }
+                throw BeModWasmHostAPIError.unsupportedRequiredAPI(requirement.id, requirement.version)
+            }
+            available.insert(requirement.id)
+        }
+        return available
+    }
+}
