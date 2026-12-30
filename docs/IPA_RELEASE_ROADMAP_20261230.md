@@ -589,3 +589,9 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 3. Reconcile all Mods/Settings actions and package rollback/recovery against the actual coordinator.
 4. Continue bounded pthread/Tick/Render/game-pointer evidence using existing results; do not request the user's large JSON dump again.
 5. Only after all Phase 4 exit criteria are documented may the single consolidated Phase 5 validation/build pass begin.
+
+
+### Lifecycle follow-up
+- Added regression coverage for cross-thread `deactivate()` during adapter activation: the request returns `false` without blocking; host suspension retries after the active transition completes.
+- Clarified the public adapter contract: lifecycle methods must not synchronously wait for work that reenters registry lifecycle APIs. Concurrent lifecycle transitions are rejected rather than blocking on adapter-owned code.
+- Commits: test `673af07e66d3add396325a1d566661ee5a578695`; contract clarification `acda1db36a111925f531cf6ac4d0957e3c678900`. Not run.
