@@ -2,6 +2,7 @@ import Foundation
 import Dispatch
 
 private struct BeModCapturedGameSnapshot: Sendable {
+    let generation: UInt64
     let tick: BeModGameTickContext?
     let render: BeModRenderFrameContext?
     let player: BeModPlayerSnapshot?
@@ -44,6 +45,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let executableFingerprint: String?
     private var lastRenderTimestamp: TimeInterval?
     private var active = false
+    private var generation: UInt64 = 0
     private var tickRegistered = false
     private var renderRegistered = false
     private var pendingEvents = Set<String>()
@@ -68,6 +70,8 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             lock.unlock()
             return
         }
+        generation &+= 1
+        let activationGeneration = generation
         active = true
         lock.unlock()
 
@@ -82,9 +86,10 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         do {
             if capabilities.contains(.gameTick) {
                 try adapterRegistry.registerTickHandler { [weak self] context in
-                    guard let self else { return }
+                    guard let self, self.isActive(generation: activationGeneration) else { return }
                     let needsSnapshot = self.snapshotHandler != nil || !self.runtimeManager.gameSnapshotMODIDs.isEmpty
                     let snapshot = BeModCapturedGameSnapshot(
+                        generation: activationGeneration,
                         tick: context,
                         render: nil,
                         player: needsSnapshot ? (try? self.adapterRegistry.playerSnapshot()) : nil,
@@ -94,6 +99,10 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                         frameTimeMilliseconds: nil
                     )
                     self.lock.lock()
+                    guard self.active, self.generation == activationGeneration else {
+                        self.lock.unlock()
+                        return
+                    }
                     self.latestGameSnapshot = snapshot
                     self.lock.unlock()
                     self.enqueue(exportName: "bemod_on_tick", snapshot: snapshot)
@@ -104,7 +113,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             }
             if capabilities.contains(.renderFrame) {
                 try adapterRegistry.registerRenderFrameHandler { [weak self] context in
-                    guard let self else { return }
+                    guard let self, self.isActive(generation: activationGeneration) else { return }
                     let now = ProcessInfo.processInfo.systemUptime
                     self.lock.lock()
                     let previous = self.latestGameSnapshot
@@ -113,6 +122,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                     self.lock.unlock()
                     let validFrameTime = frameTime.flatMap { $0.isFinite && $0 > 0 && $0 <= 10_000 ? $0 : nil }
                     let snapshot = BeModCapturedGameSnapshot(
+                        generation: activationGeneration,
                         tick: previous?.tick,
                         render: context,
                         player: previous?.player,
@@ -144,6 +154,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             return
         }
         active = false
+        generation &+= 1
         let removeTick = tickRegistered
         let removeRender = renderRegistered
         tickRegistered = false
@@ -151,6 +162,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         latestGameSnapshot = nil
         lastRenderTimestamp = nil
         pendingSnapshots.removeAll()
+        pendingEvents.removeAll()
         lock.unlock()
 
         if removeTick { try? adapterRegistry.registerTickHandler(nil) }
@@ -168,7 +180,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
     private func enqueue(exportName: String, snapshot: BeModCapturedGameSnapshot) {
         lock.lock()
-        guard active else {
+        guard active, snapshot.generation == generation else {
             lock.unlock()
             return
         }
@@ -192,7 +204,9 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 lock.unlock()
                 return
             }
+            let currentGeneration = generation
             lock.unlock()
+            guard snapshot.generation == currentGeneration else { continue }
 
             let boundedSnapshot = encodeBoundedSnapshot(
                 snapshot,
@@ -203,7 +217,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             // Event-only MODs receive callbacks without receiving a game snapshot.
             let snapshotMODIDs = Set(runtimeManager.gameSnapshotMODIDs)
             for modID in runtimeManager.gameEventMODIDs {
-                guard isActive else { break }
+                guard isActive(generation: snapshot.generation) else { break }
                 if snapshotMODIDs.contains(modID) {
                     _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
                 }
@@ -241,9 +255,9 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         }
     }
 
-    private var isActive: Bool {
+    private func isActive(generation expectedGeneration: UInt64) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        return active
+        return active && generation == expectedGeneration
     }
 }
