@@ -53,7 +53,9 @@ public final class InstallableModPackageActivationStore {
 
     public let fileURL: URL
     private let fileManager: FileManager
-    private let lock = NSLock()
+    // Multiple store instances point at the same durable file (UI, runtime, updater).
+    // A process-wide lock prevents cross-instance read/modify/write loss.
+    private static let processLock = NSLock()
 
     public init(fileURL: URL, fileManager: FileManager = .default) {
         self.fileURL = fileURL.standardizedFileURL
@@ -68,8 +70,8 @@ public final class InstallableModPackageActivationStore {
     }
 
     public func load() throws -> InstallableModActivationConfiguration {
-        lock.lock()
-        defer { lock.unlock() }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         return try loadUnlocked()
     }
 
@@ -81,8 +83,8 @@ public final class InstallableModPackageActivationStore {
     ) throws -> InstallableModActivationConfiguration {
         let reference = InstallableModPackageReference(modID: modID, version: version)
         try Self.validate(reference)
-        lock.lock()
-        defer { lock.unlock() }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         var packages = Set(try loadUnlocked().enabledPackages)
         if enabled {
             packages = Set(packages.filter { $0.modID != modID })
@@ -113,8 +115,8 @@ public final class InstallableModPackageActivationStore {
                 throw InstallableModPackageActivationStoreError.duplicatePackage(reference.modID, reference.version)
             }
         }
-        lock.lock()
-        defer { lock.unlock() }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         return try saveUnlocked(InstallableModActivationConfiguration(enabledPackages: references.sorted {
             if $0.modID == $1.modID { return $0.version < $1.version }
             return $0.modID < $1.modID
@@ -127,8 +129,8 @@ public final class InstallableModPackageActivationStore {
     public func reconcileInstalledPackages(
         _ installedPackages: Set<InstallableModPackageReference>
     ) throws -> InstallableModActivationConfiguration {
-        lock.lock()
-        defer { lock.unlock() }
+        Self.processLock.lock()
+        defer { Self.processLock.unlock() }
         let current = try loadUnlocked()
         let retained = current.enabledPackages.filter { installedPackages.contains($0) }
         guard retained != current.enabledPackages else { return current }
