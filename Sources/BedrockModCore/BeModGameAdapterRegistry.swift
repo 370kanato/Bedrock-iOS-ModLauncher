@@ -142,9 +142,25 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         defer { lock.unlock() }
         guard let adapter = adapters[candidate] else { throw BeModGameAdapterRegistryError.adapterUnavailable }
         if activeFingerprint == candidate { return }
-        if let activeFingerprint, let previous = adapters[activeFingerprint] { previous.deactivate() }
-        try adapter.activate()
-        activeFingerprint = candidate
+        let previousFingerprint = activeFingerprint
+        let previousAdapter = previousFingerprint.flatMap { adapters[$0] }
+        previousAdapter?.deactivate()
+        activeFingerprint = nil
+        do {
+            try adapter.activate()
+            activeFingerprint = candidate
+        } catch {
+            // Keep registry state truthful if candidate activation fails.
+            if let previousAdapter, let previousFingerprint {
+                do {
+                    try previousAdapter.activate()
+                    activeFingerprint = previousFingerprint
+                } catch {
+                    activeFingerprint = nil
+                }
+            }
+            throw error
+        }
     }
 
     public func deactivate() {
