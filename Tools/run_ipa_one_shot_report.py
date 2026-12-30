@@ -154,7 +154,22 @@ def main():
         "0x100020754",
         "0x10001e628",
         "0x10001e668",
+        "0x10001e410",
+        "0x100022418",
         "0x103465c28",
+        # Follow unconditional branch veneers to their implementation addresses.
+        "0x10fbc1418",
+        "0x10fbc0c8c",
+        "0x10fbc1ebc",
+        "0x10fbc1eb0",
+        "0x10fbc4960",
+        "0x10fbc4e40",
+        "0x10fbc70c0",
+        "0x10fbc71c0",
+        "0x10fbbee2c",
+        "0x107c117c4",
+        "0x107c115a4",
+        "0x107c10ccc",
     ]
     deep_args = [sys.executable, "disassemble_macho_functions.py", str(ipa),
                  "--max-instructions", "256"]
