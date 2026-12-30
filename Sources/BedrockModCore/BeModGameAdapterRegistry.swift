@@ -44,6 +44,7 @@ public struct BeModVector3: Codable, Equatable, Sendable {
     public let y: Double
     public let z: Double
     public init(x: Double, y: Double, z: Double) { self.x = x; self.y = y; self.z = z }
+    fileprivate var isFinite: Bool { x.isFinite && y.isFinite && z.isFinite }
 }
 
 /// Generation-checked opaque identity; never a raw Minecraft object pointer.
@@ -51,6 +52,7 @@ public struct BeModGameObjectHandle: Codable, Hashable, Sendable {
     public let slot: UInt64
     public let generation: UInt64
     public init(slot: UInt64, generation: UInt64) { self.slot = slot; self.generation = generation }
+    fileprivate var isValid: Bool { slot > 0 && generation > 0 }
 }
 
 public struct BeModPlayerSnapshot: Codable, Equatable, Sendable {
@@ -178,7 +180,12 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard $0.contract.tickCallbackThread == .game else {
                 throw BeModGameAdapterRegistryError.invalidThreadContract
             }
-            try $0.setTickHandler(handler)
+            try $0.setTickHandler { context in
+                guard context.worldGeneration > 0,
+                      context.deltaSeconds.isFinite,
+                      (0...10).contains(context.deltaSeconds) else { return }
+                handler?(context)
+            }
         }
     }
 
@@ -187,16 +194,38 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard $0.contract.renderCallbackThread == .render else {
                 throw BeModGameAdapterRegistryError.invalidThreadContract
             }
-            try $0.setRenderFrameHandler(handler)
+            try $0.setRenderFrameHandler { context in
+                guard context.worldGeneration > 0,
+                      context.interpolationAlpha.isFinite,
+                      (0...1).contains(context.interpolationAlpha) else { return }
+                handler?(context)
+            }
         }
     }
 
     public func playerSnapshot() throws -> BeModPlayerSnapshot? {
-        try withActiveAdapter(required: .playerRead) { try $0.readPlayerSnapshot() }
+        let snapshot = try withActiveAdapter(required: .playerRead) { try $0.readPlayerSnapshot() }
+        if let snapshot {
+            guard snapshot.handle.isValid, snapshot.position.isFinite,
+                  snapshot.rotation.isFinite,
+                  snapshot.health.map({ $0.isFinite && $0 >= 0 && $0 <= 100_000 }) ?? true else {
+                throw BeModGameAdapterRegistryError.invalidSnapshot
+            }
+        }
+        return snapshot
     }
 
     public func worldSnapshot() throws -> BeModWorldSnapshot? {
-        try withActiveAdapter(required: .worldRead) { try $0.readWorldSnapshot() }
+        let snapshot = try withActiveAdapter(required: .worldRead) { try $0.readWorldSnapshot() }
+        if let snapshot {
+            guard snapshot.generation > 0,
+                  !snapshot.dimensionIdentifier.isEmpty,
+                  snapshot.dimensionIdentifier.utf8.count <= 128,
+                  snapshot.dimensionIdentifier.unicodeScalars.allSatisfy({ !$0.properties.isControl }) else {
+                throw BeModGameAdapterRegistryError.invalidSnapshot
+            }
+        }
+        return snapshot
     }
 
     public func entitySnapshots(maximumCount: Int = 256) throws -> [BeModEntitySnapshot] {
@@ -204,6 +233,11 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         return try withActiveAdapter(required: .entityRead) {
             let values = try $0.readEntitySnapshots(maximumCount: maximumCount)
             guard values.count <= maximumCount else { throw BeModGameAdapterRegistryError.invalidEntityLimit }
+            guard values.allSatisfy({
+                $0.handle.isValid && $0.position.isFinite &&
+                !$0.typeIdentifier.isEmpty && $0.typeIdentifier.utf8.count <= 256 &&
+                $0.typeIdentifier.unicodeScalars.allSatisfy({ !$0.properties.isControl })
+            }) else { throw BeModGameAdapterRegistryError.invalidSnapshot }
             return values
         }
     }
@@ -234,4 +268,5 @@ public enum BeModGameAdapterRegistryError: Error, Equatable {
     case capabilityUnavailable(BeModGameAdapterCapability)
     case invalidEntityLimit
     case invalidThreadContract
+    case invalidSnapshot
 }
