@@ -1,0 +1,162 @@
+import Foundation
+import XCTest
+@testable import BedrockModCore
+
+private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedSnapshot = Data()
+    private var storedExports: [String] = []
+    private let tickExpectation: XCTestExpectation
+
+    init(tickExpectation: XCTestExpectation) { self.tickExpectation = tickExpectation }
+    var snapshot: Data { lock.lock(); defer { lock.unlock() }; return storedSnapshot }
+    var exports: [String] { lock.lock(); defer { lock.unlock() }; return storedExports }
+
+    func abiVersion() -> UInt32 { 3 }
+    func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) { (0, 1) }
+    func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
+        lock.lock()
+        storedExports.append(exportName)
+        lock.unlock()
+        if exportName == "bemod_on_tick" { tickExpectation.fulfill() }
+        return (0, 0)
+    }
+    func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) { (9, Data()) }
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 {
+        lock.lock()
+        storedSnapshot = data
+        lock.unlock()
+        return 0
+    }
+    func cancel(handle: UInt64) -> Int32 { 0 }
+    func destroy(handle: UInt64) -> Int32 { 0 }
+}
+
+private final class EventDispatcherFakeAdapter: BeModGameAdapter, @unchecked Sendable {
+    let evidence: BeModGameAdapterEvidence
+    let capabilities: Set<BeModGameAdapterCapability> = [.gameTick, .renderFrame, .playerRead, .worldRead, .entityRead]
+    let contract = BeModGameAdapterContract(
+        tickCallbackThread: .game,
+        renderCallbackThread: .render,
+        callbacksMayReenter: false,
+        callbacksMayBlock: false,
+        teardownWaitsForCallbacks: true,
+        objectHandlesAreGenerationChecked: true
+    )
+    private let lock = NSLock()
+    private var tickHandler: (@Sendable (BeModGameTickContext) -> Void)?
+    private var renderHandler: (@Sendable (BeModRenderFrameContext) -> Void)?
+
+    init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
+    func activate() throws {}
+    func deactivate() { lock.lock(); tickHandler = nil; renderHandler = nil; lock.unlock() }
+    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws { lock.lock(); tickHandler = handler; lock.unlock() }
+    func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws { lock.lock(); renderHandler = handler; lock.unlock() }
+    func readPlayerSnapshot() throws -> BeModPlayerSnapshot? {
+        BeModPlayerSnapshot(
+            handle: BeModGameObjectHandle(slot: 1, generation: 4),
+            position: BeModVector3(x: 1, y: 64, z: 2),
+            rotation: BeModVector3(x: 0, y: 90, z: 0),
+            health: 20,
+            isAlive: true
+        )
+    }
+    func readWorldSnapshot() throws -> BeModWorldSnapshot? {
+        BeModWorldSnapshot(generation: 4, dimensionIdentifier: "minecraft:overworld", gameTime: 900)
+    }
+    func readEntitySnapshots(maximumCount: Int) throws -> [BeModEntitySnapshot] {
+        [BeModEntitySnapshot(
+            handle: BeModGameObjectHandle(slot: 2, generation: 4),
+            typeIdentifier: "minecraft:zombie",
+            position: BeModVector3(x: 3, y: 64, z: 5),
+            isAlive: true
+        )]
+    }
+    func emitTick() {
+        lock.lock()
+        let handler = tickHandler
+        lock.unlock()
+        handler?(BeModGameTickContext(tickIndex: 12, deltaSeconds: 0.05, worldGeneration: 4))
+    }
+}
+
+final class BeModGameEventDispatcherTests: XCTestCase {
+    func testVerifiedTickSnapshotReachesPermissionedWasmCallback() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModGameEventDispatcher-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let fingerprint = BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe",
+            shortVersion: "1.26.71.01",
+            buildVersion: "1267101",
+            minimumOSVersion: "15.0",
+            architectures: ["arm64"],
+            arm64BuildUUIDs: ["12345678-1234-1234-1234-1234567890AB"],
+            executableSHA256: String(repeating: "a", count: 64)
+        )
+        let evidence = BeModGameAdapterEvidence(
+            adapterVersion: "1.0.0",
+            fingerprint: fingerprint,
+            textSegmentSHA256: String(repeating: "a", count: 64),
+            symbolEvidenceSHA256: String(repeating: "b", count: 64),
+            layoutEvidenceSHA256: String(repeating: "c", count: 64),
+            threadContractID: "thread.contract",
+            lifetimeContractID: "lifetime.contract",
+            reversibleTransactionTestID: "transaction.test",
+            positiveCompatibilityTestID: "compat.positive",
+            negativeCompatibilityTestID: "compat.negative"
+        )
+        let adapter = EventDispatcherFakeAdapter(evidence: evidence)
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        let isolationStore = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.snapshot",
+            packageVersion: "1.0.0",
+            packageDigest: String(repeating: "d", count: 64),
+            runtimeABI: 3
+        )
+        try isolationStore.setDesiredEnabled(true, for: identity)
+        try permissionStore.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
+
+        let healthStore = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+        let recoveryGate = BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: healthStore),
+            restorePrevious: { _ in }
+        )
+        let expectation = expectation(description: "WASM tick callback")
+        let bridge = EventDispatcherFakeBridge(tickExpectation: expectation)
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge,
+            isolationStore: isolationStore,
+            permissionStore: permissionStore,
+            startupRecoveryGate: recoveryGate
+        )
+        let snapshotAPI = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        _ = try manager.start(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            apiRequirements: [snapshotAPI]
+        )
+
+        let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
+        try dispatcher.activate()
+        adapter.emitTick()
+        wait(for: [expectation], timeout: 3)
+
+        let json = String(decoding: bridge.snapshot, as: UTF8.self)
+        XCTAssertTrue(json.contains("minecraft:overworld"))
+        XCTAssertTrue(json.contains("minecraft:zombie"))
+        XCTAssertTrue(json.contains("tickIndex"))
+        XCTAssertTrue(bridge.exports.contains("bemod_on_tick"))
+
+        dispatcher.deactivate()
+        registry.deactivate()
+        manager.stopAll()
+    }
+}
