@@ -257,3 +257,37 @@ Engineering commits on `feature/bemod-foundation-integration-20261230`:
 - Native MOD framework `MinimumOSVersion` is now mandatory, syntax-bounded, limited to three numeric components, and checked against the target iOS 27.2.1 ceiling, matching Bootstrap/ModMenu validation.
 - Added Python test cases for iOS device versus simulator platform, missing platform metadata, valid/missing/malformed/newer minimum OS values. Tests are not run.
 - Commits: platform parser/guard `bbd12ab7c4599e36704431de5aa952c07754e1e3`; platform tests `36889bb076f3664db9dc725e80816b5bd9cd0c37`; native MOD minimum OS `7dff62ad3638e2e294cac8666847a61c3affdab5`; tests `073bd8ed5aa9e0550cafb50bc9cb4041d50d1828`; bounded version parsing `7985001633f56e34cc796ff4aa6a37baf7a2fdcc`; malformed component test `692209f5be7f0c88358dff5e5529c8ddbea29a43`.
+
+
+## 13. Critical release blocker — original Minecraft app identity and side-by-side install
+
+### Finding
+
+- The current IPA packager requires the source app's `CFBundleIdentifier` to equal `com.mojang.minecraftpe` and leaves that identifier unchanged in the output Info.plist.
+- `BeModHostGameFingerprintProvider` also rejects any main bundle identifier other than `com.mojang.minecraftpe`; `BeModHostRuntimeComposition` independently requires the same value in the exact-build fingerprint.
+- Apple documents that a bundle ID uniquely identifies a single app throughout the system. Therefore, an output IPA retaining `com.mojang.minecraftpe` cannot be installed alongside the original Minecraft app as a second independently identified app. It will be treated as the same app identity; do not install it over the user's original app under the current release plan.
+- This conflicts with the P0 requirement to preserve the original Minecraft installation and worlds. The fact that the IPA is a separate file or has a different filename does not make it a separate installed app.
+
+### Decision — release remains blocked
+
+Do not sign/install the current same-bundle-ID output on the user's device. Before any device release, choose and prove one of these paths:
+1. A separate BeMod bundle identifier, with the host fingerprint model separating the original Minecraft executable identity from the BeMod app container identity; verify provisioning, application-identifier, keychain groups, App Groups, URL schemes/deep links, Microsoft/Xbox login, app data paths, and world import/export/restore.
+2. An explicitly approved replacement workflow only if the user changes the P0 requirement and a complete world/app backup and restore path is demonstrated first. This is not currently authorized.
+
+Changing only `CFBundleIdentifier` in Info.plist is not accepted as a solution. It may affect entitlements, signing/provisioning, keychain access, URL callbacks, and Minecraft authentication. The original IPA's actual entitlement and URL-scheme metadata must be inspected before selecting the separate-ID route.
+
+### Read-only inspection helper added
+
+- Added `Tools/summarize_ipa_identity.py`, which streams the IPA's main executable from ZIP, reads its Mach-O code-signature range without extracting the 312 MB executable, and prints one compact JSON line.
+- The report includes original bundle ID/version, URL schemes, queried schemes, provisioning-profile presence, CodeDirectory identifier/Team ID, and selected entitlements including application identifier, keychain groups, App Groups, and Game Center.
+- Added `Tools/tests/test_summarize_ipa_identity.py` for synthetic IPA and signature metadata. Both script and tests are source-only and have not been run.
+- Once needed, the user can run this single compact command in a-Shell after downloading the helper:
+  `python3 summarize_ipa_identity.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"`
+  It does not emit the full executable, binary, or large JSON report.
+- Commits: helper `d456324a5e3f4a5990da881c6b38371421296468`; bounded output `0609261d22eaeb3aeee545a54a9e9e26cb7ee3b2`; synthetic tests `f930952aaaf198d9c23e3a27626c79d33d8a5d2c`; executable-path guard `b172e55bfdc19e5b23a32772167ebe73cf34509d`.
+
+Apple reference: https://developer.apple.com/help/glossary/bundle-id/ — a bundle ID uniquely identifies one app throughout the system.
+
+### Updated phase disposition
+
+Phase 4 cannot exit while this P0 identity conflict is unresolved. No signing, install, or device validation is authorized. Preserve the original Minecraft app and IPA.
