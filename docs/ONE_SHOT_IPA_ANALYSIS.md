@@ -1,30 +1,47 @@
 # One-shot IPA static report (a-Shell)
 
-The repeated one-script-at-a-time workflow is superseded by `Tools/run_ipa_one_shot_report.py`.
+Use `Tools/run_ipa_one_shot_report.py`. It refreshes only the analyzer dependencies needed for the selected mode from a pinned immutable commit.
 
-From the directory containing the IPA and the downloaded tool files:
+## Fast path: pthread_create only
+
+This is the next required investigation. It avoids the full IPA inventory and unrelated disassembly:
 
 ```sh
-curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/run_ipa_one_shot_report.py' -o run_ipa_one_shot_report.py
-python3 run_ipa_one_shot_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"
+python3 Tools/run_ipa_one_shot_report.py --only-pthread-create \
+  "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa" \
+  --output-dir BeMod_Pthread_Create_Report
 ```
 
-The runner automatically downloads its four required analyzer dependencies from the same branch when they are missing. You only need to download this one script.
+The focused mode downloads only `disassemble_minecraft_lifecycle.py` and `find_macho_import_callers.py`, resolves the `_pthread_create` import through Mach-O symbol stubs and the indirect-symbol table, finds direct `BL` callsites, and emits bounded caller windows plus a conservative trace of `x2` (AArch64's third pointer argument / pthread start-routine argument).
 
-It runs:
-- `inspect_minecraft_ipa.py` (IPA identity, hashes, Mach-O metadata, exports, Objective-C metadata, chained-fixups header)
-- `resolve_macho_chained_slot.py` for the known `0x111996960` slot, resolving its containing segment from the inspector output
-- `find_macho_arm64_bl_xrefs.py` for the known stub target `0x10fbc1418`
-- `disassemble_minecraft_lifecycle.py` using the generated IPA evidence JSON
+Output:
+- `BeMod_Pthread_Create_Report/README_REPORT.md`: compact callsite and x2 summary.
+- `pthread_create_callers.json`: bounded instruction windows and full provenance candidates.
+- `report.json`: run status and analyzer hashes.
+- `BeMod_Pthread_Create_Report.zip`: compact report bundle.
 
-Output directory: `BeMod_IPA_OneShot_Report/`
-- `report.json`: combined machine-readable report
-- `ipa_inspection.json`: complete base IPA/Mach-O inspection
-- `README_REPORT.md`: short interpretation and run status
-- `BeMod_IPA_OneShot_Report.zip`: all report files packaged as one upload
+Only send the short `README_REPORT.md` summary first. If a callsite is found, the JSON has the instruction context needed for the next focused trace. Do not paste the full JSON into chat unless requested.
 
-The runner is read-only. It does not build, compile, test, run CI, sign, patch, install, or validate on-device.
+## Full inventory mode
 
-Important: the ADRP/LDR candidate at `0x105bb78b0` remains explicitly rejected as proof of a GOT reference because `x8` is overwritten at `0x105bb78b4`. The existing GOT scanner has a correctness discrepancy and is intentionally not used by this runner. The chained slot binding to `_dispatch_async` does not by itself prove a callsite or thread.
+```sh
+python3 Tools/run_ipa_one_shot_report.py \
+  "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"
+```
 
-This is a consolidation step, not a claim that static analysis is complete. It does not yet perform full ARM64 symbolic execution, resolve indirect `BLR/BR` call chains, prove C++ factory/store semantics, or establish a safe game hook/API.
+The full mode runs:
+- `inspect_minecraft_ipa.py` (IPA identity, hashes, Mach-O metadata, exports, Objective-C metadata, chained-fixups)
+- known chained-slot and direct-BL reference checks
+- Objective-C lifecycle disassembly and ivar-offset reference scans
+- bounded function windows, indirect branch inventory, and selected stub inspection
+- focused `pthread_create` caller analysis
+
+## Analysis limits and safety
+
+The runner and analyzers are read-only. They do not build, compile, test, run CI, sign, patch, install, or validate on-device.
+
+The pthread helper only resolves direct `BL` calls to named symbol stubs. It can miss tail branches, wrappers, pointer-authenticated calls, or function pointers stored outside the stub table. Its x2 trace is conservative and stops when it encounters an unsupported register definition or an indirect memory slot. A callsite and x2 candidate do not prove runtime thread identity or Tick/Render safety.
+
+The ADRP/LDR candidate at `0x105bb78b0` remains rejected as proof of a GOT reference because `x8` is overwritten at `0x105bb78b4`. The chained slot binding to `_dispatch_async` does not by itself prove a callsite or thread.
+
+This is a focused static-analysis improvement, not a claim that binary analysis is complete.
