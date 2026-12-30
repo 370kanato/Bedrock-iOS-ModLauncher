@@ -315,3 +315,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Marker parent validation now enforces private directory permissions (no group/other bits), matching Bootstrap's C-side check; test fixtures create 0700 directories. The marker is retained after any failed two-file transaction because the JSON store may itself have failed during rollback; next launch remains fail-closed and repairs from the JSON state that actually survived.
 - Added assertions that successful selection commits clear the marker. Commits: 5f426b893cd8088cb083e9eb196ac00452098979, 8ca9c7909e6f3a223926d712b7b63a76e7b2e30a, f1d7f0f13c7e110f92d7a2fa57266d996121a393, 26949744459947c1d294f2955d3223bb63df70e4, 0a742554967c1ec2c49457ed9cec766077d03bfa, aae68f3cbcd7628cddef21af036b6866cbf746b0.
 - All tests and C/Swift builds remain unexecuted. The marker-based crash recovery requires real iOS lifecycle validation after the freeze is lifted.
+
+
+## 2026-12-31 08:47 JST — menu-open I/O moved off main thread
+
+- BootstrapSnapshotBridge.readSnapshot remains on the main thread because it copies borrowed C strings under an explicit main-thread precondition. Embedded framework discovery, manifest parsing, activation JSON reads, dependency resolution, and selection-marker recovery now run on a utility detached task; the sheet is presented on the main actor after results return.
+- Added an isPreparingMenu guard so repeated taps cannot launch overlapping catalog loads or present duplicate sheets. EmbeddedModCatalog.Result is Sendable for the worker-to-main handoff. Commits: cdaa0f0f8a3a8be01e713029cb24df80dd02c269, dfdde5f49d14ca1515f5b6cb61d61d3bd5906b6d, d33abfe5359474dc8de075654395888a958bf6ea.
+- Source-only; actor/Sendable compiler validation and UI presentation tests remain unrun.
