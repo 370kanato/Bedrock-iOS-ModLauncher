@@ -790,8 +790,11 @@ private final class ModMenuOverlayController: NSObject {
             var availability = "Release verified"
             if manifest.artifact.format == "bemod", manifest.componentID.hasPrefix("mod.") {
                 let modID = String(manifest.componentID.dropFirst(4))
-                let packageStore = InstallableModPackageStore(rootURL: try InstallableModPackageStore.defaultRootURL())
-                let installed = try packageStore.installedPackages().first { $0.manifest.id == modID }
+                let packageRootURL = try InstallableModPackageStore.defaultRootURL()
+                let installedPackages = try await Task.detached(priority: .utility) {
+                    try InstallableModPackageStore(rootURL: packageRootURL).installedPackages()
+                }.value
+                let installed = installedPackages.first { $0.manifest.id == modID }
                 if let installed,
                    let latest = BeModVersion(manifest.version),
                    let current = BeModVersion(installed.manifest.version),
@@ -866,8 +869,10 @@ private final class ModMenuOverlayController: NSObject {
                 throw NSError(domain: "BeModUpdate", code: 13, userInfo: [NSLocalizedDescriptionKey: "The signed release component ID is invalid."])
             }
 
-            let packageStore = runtimeComposition.packageStore
-            if let installed = try packageStore.installedPackages().first(where: { $0.manifest.id == modID }),
+            let installedPackages = try await Task.detached(priority: .utility) {
+                try runtimeComposition.packageStore.installedPackages()
+            }.value
+            if let installed = installedPackages.first(where: { $0.manifest.id == modID }),
                let latest = BeModVersion(preview.version),
                let current = BeModVersion(installed.manifest.version),
                latest <= current {
@@ -885,7 +890,11 @@ private final class ModMenuOverlayController: NSObject {
             let wasHostActive = UIApplication.shared.applicationState == .active
             let wasMenuReady = self.button?.window != nil
             if runtimeComposition.runtimeManager.activeMODIDs.contains(modID) {
-                try? runtimeComposition.runtimeManager.stop(modID: modID)
+                // Guest lifecycle exports and native-handle teardown can take a
+                // bounded but non-trivial time; never perform them on the UI actor.
+                await Task.detached(priority: .userInitiated) {
+                    try? runtimeComposition.runtimeManager.stop(modID: modID)
+                }.value
             }
 
             do {
