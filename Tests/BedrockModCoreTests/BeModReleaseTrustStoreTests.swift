@@ -61,6 +61,40 @@ final class BeModReleaseTrustStoreTests: XCTestCase {
         ))
     }
 
+    func testDeferredSequenceCommitAllowsRetryUntilArtifactValidationCompletes() throws {
+        let root = Curve25519.Signing.PrivateKey()
+        let (store, directory) = try temporaryStore(rootKey: root)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let artifact = BeModReleaseManifest.Artifact(
+            url: URL(string: "https://updates.example.invalid/release.bemod")!,
+            size: 32,
+            sha256: String(repeating: "b", count: 64),
+            format: "bemod"
+        )
+        let manifest = BeModReleaseManifest(
+            schemaVersion: 1,
+            channel: "stable",
+            sequence: 4,
+            componentID: "mod.org.example.demo",
+            version: "1.2.0",
+            supportedMinecraftBuilds: ["1.26.71"],
+            artifact: artifact
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        let payload = try encoder.encode(manifest)
+        let envelope = BeModSignedReleaseEnvelope(
+            keyID: "root",
+            payloadBase64: payload.base64EncodedString(),
+            signatureBase64: root.signature(for: payload).base64EncodedString()
+        )
+
+        let verified = try store.verifyRelease(envelope, commitSequence: false)
+        XCTAssertEqual(try store.verifyRelease(envelope, commitSequence: false).sequence, 4)
+        try store.commitAcceptedRelease(verified)
+        XCTAssertThrowsError(try store.verifyRelease(envelope, commitSequence: false))
+    }
+
     func testReleaseSequenceIsPersistedPerChannelAndReplayRejected() throws {
         let root = Curve25519.Signing.PrivateKey()
         let (store, directory) = try temporaryStore(rootKey: root)
