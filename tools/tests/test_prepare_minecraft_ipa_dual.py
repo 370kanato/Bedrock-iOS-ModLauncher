@@ -56,6 +56,22 @@ class MachOInstallNameTests(unittest.TestCase):
         self.assertIsNone(info["install_name"])
 
 
+
+class MinimumOSVersionTests(unittest.TestCase):
+    def test_accepts_valid_supported_minimum(self):
+        packager.validate_minimum_os_version({"MinimumOSVersion": "15.0"}, "Example")
+
+    def test_rejects_missing_or_malformed_minimum(self):
+        for plist in ({}, {"MinimumOSVersion": ""}, {"MinimumOSVersion": "15..0"}):
+            with self.subTest(plist=plist):
+                with self.assertRaisesRegex(packager.PrepareError, "invalid .* MinimumOSVersion"):
+                    packager.validate_minimum_os_version(plist, "Example")
+
+    def test_rejects_minimum_newer_than_target_device(self):
+        with self.assertRaisesRegex(packager.PrepareError, "newer than target device"):
+            packager.validate_minimum_os_version({"MinimumOSVersion": "27.3"}, "Example")
+
+
 class ArchivePathSafetyTests(unittest.TestCase):
     def test_rejects_case_insensitive_path_collisions(self):
         entries = [zipfile.ZipInfo("Payload/Game.app/Frameworks"),
