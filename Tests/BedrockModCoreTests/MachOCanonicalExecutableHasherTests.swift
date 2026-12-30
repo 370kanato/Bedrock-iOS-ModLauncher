@@ -50,7 +50,8 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
 
         put32(0x19, into: &data, at: 32) // LC_SEGMENT_64
         put32(72, into: &data, at: 36)
-        let segmentName = Data("__LINKEDIT".utf8) + Data(repeating: 0, count: 6)
+        var segmentName = Data("__LINKEDIT".utf8)
+        segmentName.append(Data(repeating: 0, count: 6))
         data.replaceSubrange(40..<56, with: segmentName)
         put64(0x4000, into: &data, at: 64)
         put64(0x100, into: &data, at: 72)
