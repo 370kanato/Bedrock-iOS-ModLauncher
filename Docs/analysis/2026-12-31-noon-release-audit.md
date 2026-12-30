@@ -268,3 +268,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Tightened the stopAll/start regression by probing manager.activeMODIDs while stopAll is blocked on the in-flight export. Because that read also needs the manager lifecycle lock, the test now asserts the lock is held by stopAll before it launches the competing start. Commit: 69d8d9779b25a1a165a2f6dfe34ec6f1811a64d1.
 - Still unexecuted; timing assertions require actual XCTest execution after the freeze is lifted.
+
+
+## 2026-12-31 09:00 JST — signed-update UI responsiveness
+
+- Static UI audit found signed-release update checks synchronously scanned installed packages after the feed request, and the MOD update action synchronously scanned packages and stopped the live WASM session from the menu actor before entering the async updater.
+- Moved those installed-package scans to utility detached tasks and moved live-session stop/guest teardown to a user-initiated detached task before the update transaction. The async health-check/update coordinator remains responsible for journaled install, runtime health proof, and rollback. Commits: 44e0201472a8f6cd04c3e7355f3cd81918f9b6a7, ffcd5adbd4cec2563b3ba0eae211716a3eeec227.
+- Source-only; actor/Sendable compiler validation and update failure-injection tests remain unrun.
