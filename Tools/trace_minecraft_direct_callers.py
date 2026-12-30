@@ -19,7 +19,12 @@ from pathlib import PurePosixPath
 
 from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
 
-from disassemble_minecraft_lifecycle import arm64_slice, macho_function_starts, text_section
+from disassemble_minecraft_lifecycle import arm64_slice, decode, macho_function_starts, text_section
+
+try:
+    from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
+except ImportError:  # a-Shell may not provide a compatible Capstone wheel
+    CS_ARCH_ARM64 = CS_MODE_ARM = Cs = None
 
 
 def parse_address(value):
@@ -49,21 +54,38 @@ def disassemble_function(mach, text_va, text_off, text_end, start, end, capstone
     file_offset = text_off + (start - text_va)
     code = bytes(mach[file_offset:file_offset + (bounded_end - start)])
     rows = []
-    for insn in capstone.disasm(code, start):
-        try:
-            reads, writes = insn.regs_access()
-            read_names = [insn.reg_name(reg) for reg in reads]
-            write_names = [insn.reg_name(reg) for reg in writes]
-        except Exception:
-            read_names, write_names = [], []
-        rows.append({
-            "va": hex(insn.address),
-            "bytes": insn.bytes.hex(),
-            "mnemonic": insn.mnemonic,
-            "operands": insn.op_str,
-            "registers_read": read_names,
-            "registers_written": write_names,
-        })
+    if capstone is not None:
+        for insn in capstone.disasm(code, start):
+            try:
+                reads, writes = insn.regs_access()
+                read_names = [insn.reg_name(reg) for reg in reads]
+                write_names = [insn.reg_name(reg) for reg in writes]
+            except Exception:
+                read_names, write_names = [], []
+            rows.append({
+                "va": hex(insn.address),
+                "bytes": insn.bytes.hex(),
+                "mnemonic": insn.mnemonic,
+                "operands": insn.op_str,
+                "registers_read": read_names,
+                "registers_written": write_names,
+            })
+    else:
+        # Dependency-free fallback: raw words plus the project partial decoder.
+        for offset in range(0, len(code) - (len(code) % 4), 4):
+            pc = start + offset
+            word = struct.unpack_from("<I", code, offset)[0]
+            asm = decode(word, pc)
+            mnemonic, _, operands = asm.partition(" ")
+            rows.append({
+                "va": hex(pc),
+                "bytes": code[offset:offset + 4].hex(),
+                "mnemonic": mnemonic,
+                "operands": operands,
+                "registers_read": [],
+                "registers_written": [],
+                "decode_backend": "project_partial_decoder",
+            })
     return {
         "function_start": hex(start),
         "function_end_exclusive": hex(end),
@@ -81,8 +103,9 @@ def inspect(mach, targets, maximum_instructions, maximum_callers):
     if not starts:
         raise ValueError("LC_FUNCTION_STARTS contains no function starts")
 
-    disassembler = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
-    disassembler.detail = True
+    disassembler = Cs(CS_ARCH_ARM64, CS_MODE_ARM) if Cs is not None else None
+    if disassembler is not None:
+        disassembler.detail = True
     callers = {}
     target_results = {target: [] for target in targets}
 
@@ -149,6 +172,8 @@ def inspect(mach, targets, maximum_instructions, maximum_callers):
             "count": len(starts),
         },
         "requested_targets": results,
+        "decoder_backend": "capstone" if disassembler is not None else "project_partial_decoder",
+        "register_dataflow_available": disassembler is not None,
         "caller_function_count": len(callers),
         "emitted_caller_function_count": len(emitted_callers),
         "caller_functions": emitted_callers,
@@ -157,6 +182,7 @@ def inspect(mach, targets, maximum_instructions, maximum_callers):
             "BLR, BR, Objective-C objc_msgSend, vtable calls, tail calls, and data references are not resolved.",
             "LC_FUNCTION_STARTS supplies function boundaries, not a recovered control-flow graph.",
             "Register read/write annotations are instruction-local, not interprocedural dataflow.",
+            "When Capstone is unavailable, the project partial decoder is used; raw instruction bytes remain authoritative and register annotations are empty.",
             "A direct callsite does not prove runtime reachability, thread affinity, callback ordering, object lifetime, or reversibility.",
             "No hook or game API is established by this report.",
         ],
