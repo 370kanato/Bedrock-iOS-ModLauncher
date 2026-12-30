@@ -35,7 +35,9 @@ def arm64_slice(blob):
 def locate_text(m):
     if m[:4] != b"\xcf\xfa\xed\xfe":
         raise ValueError("expected little-endian 64-bit arm64 Mach-O")
-    _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from("<IiiIIIII", m, 0)
+    _, _, _, _, ncmds, sizeofcmds, _, _ = struct.unpack_from("<IiiIIIII", m, 0)
+    if ncmds > 100000 or 32 + sizeofcmds > len(m):
+        raise ValueError("invalid Mach-O load-command bounds")
     pos = 32
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from("<II", m, pos)
