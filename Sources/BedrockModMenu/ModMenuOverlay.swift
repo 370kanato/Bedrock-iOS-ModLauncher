@@ -643,9 +643,11 @@ private final class ModMenuOverlayController: NSObject {
                 allowedChannels: [channel],
                 commitSequence: false
             )
-            guard preview.artifact.format == "bemod",
-                  preview.componentID.hasPrefix("mod.") else {
+            guard preview.artifact.format == "bemod" else {
                 return "The latest signed release is not a MOD package. Host/Bootstrap/ModMenu updates require a new signed IPA installed through SideStore."
+            }
+            guard preview.componentID.hasPrefix("mod.") else {
+                throw NSError(domain: "BeModUpdate", code: 14, userInfo: [NSLocalizedDescriptionKey: "The signed MOD release component ID must use the mod.<id> namespace."])
             }
             let modID = String(preview.componentID.dropFirst(4))
             guard !modID.isEmpty else {
