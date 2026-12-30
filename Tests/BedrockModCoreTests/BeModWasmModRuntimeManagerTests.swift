@@ -245,6 +245,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         XCTAssertThrowsError(try coordinator.revokePermission(ModPermissionID.gameSnapshotRead, from: identity.id))
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertFalse(bridge.destroyedHandles.isEmpty)
         XCTAssertTrue(try activationStore.load().enabledPackages.isEmpty)
         XCTAssertFalse(try isolation.record(for: identity)?.desiredEnabled ?? true)
     }
