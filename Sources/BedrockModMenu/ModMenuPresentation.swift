@@ -26,7 +26,7 @@ public enum ModMenuPresentation {
         onCheckForUpdates: ((String) async throws -> String)? = nil,
         onApplyMODUpdate: ((String) async throws -> String)? = nil,
         onSetHUDVisible: ((Bool) -> Void)? = nil,
-        onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
+        onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])? = nil,
         onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
         onDownloadHostUpdate: ((String) async throws -> String)? = nil,
         requiredDependencyIDs: Set<String> = [],
