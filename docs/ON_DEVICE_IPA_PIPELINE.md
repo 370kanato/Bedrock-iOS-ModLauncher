@@ -90,3 +90,13 @@ App Store版Minecraftを削除する前に、ワールドを失わずに退避�
 - Minecraft issue: https://bugs.mojang.com/browse/MCPE-222327
 - Community file-location guide: https://minecraft.wiki/w/Tutorial:Importing_and_exporting_worlds
 
+
+
+### Microsoft redirect and distinct-app identity constraint
+
+Microsoft's documented default MSAL redirect URI for iOS is `msauth.<Bundle_ID>://auth`; the scheme must be registered in `CFBundleURLSchemes` and the redirect URI must be registered for the app. This is a general MSAL rule, not proof by itself that every Minecraft authentication path uses MSAL. However, HyniSign's Minecraft sideloading instructions explicitly say to keep the same bundle ID across re-signings because changing it breaks Microsoft's OAuth redirect URL scheme. Consequently, simply changing `CFBundleIdentifier` to make a side-by-side BeMod clone is unsafe and is not implemented. The read-only identity helper must be run against the exact original IPA to record its URL schemes, CodeDirectory identity/Team ID, keychain groups, and entitlements before any distinct-ID design is considered.
+
+References:
+- Microsoft Learn — [Use redirect URIs with MSAL for iOS/macOS](https://learn.microsoft.com/en-us/entra/msal/objc/redirect-uris-ios)
+- HyniSign — [Minecraft sideloading and bundle-ID warning](https://github.com/vanhoof/HyniSign)
+- Apple — [CFBundleIdentifier uniquely identifies an app](https://developer.apple.com/documentation/bundleresources/information-property-list/cfbundleidentifier)
