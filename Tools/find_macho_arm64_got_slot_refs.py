@@ -71,6 +71,32 @@ def decode_ldr_uimm64(word):
     return rn, rt, byte_offset
 
 
+def writes_register(word, regno):
+    """Conservative common-instruction destination check for ADRP base liveness."""
+    # ADRP / ADR
+    if (word & 0x9F000000) in (0x90000000, 0x10000000):
+        return (word & 31) == regno
+    # ADD/SUB immediate or shifted-register (destination is Rd).
+    if (word & 0x1F000000) == 0x11000000 or (word & 0x7F200000) == 0x0B000000:
+        return (word & 31) == regno
+    # MOV (register alias).
+    if (word & 0xFFE0FFE0) == 0xAA0003E0:
+        return (word & 31) == regno
+    # Unsigned-immediate LDR (not STR); includes 64-bit and narrower loads.
+    if (word & 0x3B000000) == 0x39000000 and ((word >> 22) & 3) != 0:
+        return (word & 31) == regno
+    # LDRSW immediate.
+    if (word & 0xFFC00000) == 0xB9800000:
+        return (word & 31) == regno
+    # Register-offset LDR.
+    if (word & 0x3B200C00) == 0x38200800 and ((word >> 22) & 1):
+        return (word & 31) == regno
+    # LDP: both destination registers are written by a load-pair.
+    if (word & 0x3A000000) == 0x28000000 and ((word >> 22) & 1):
+        return (word & 31) == regno or ((word >> 10) & 31) == regno
+    return False
+
+
 def scan(mach, target_va, lookahead):
     text_va, text_off, text_size = find_text_section(mach)
     words = [struct.unpack_from("<I", mach, text_off + i)[0]
@@ -85,6 +111,10 @@ def scan(mach, target_va, lookahead):
             continue
         base_reg = adrp[1]
         for j in range(i + 1, min(len(words), i + lookahead + 1)):
+            # The ADRP page register must still hold its original value.
+            # Reject a candidate if a recognized instruction overwrites it.
+            if any(writes_register(words[k], base_reg) for k in range(i + 1, j)):
+                continue
             ldr = decode_ldr_uimm64(words[j])
             if ldr and ldr[0] == base_reg and ldr[2] == target_off:
                 start = max(0, i - 4)
@@ -105,7 +135,8 @@ def scan(mach, target_va, lookahead):
         "target_page_offset": target_off, "match_count": len(hits),
         "references": hits,
         "limitations": [
-            "Finds only ADRP followed within the configured window by 64-bit unsigned-immediate LDR using the same base register.",
+            "Finds ADRP followed within the configured window by 64-bit unsigned-immediate LDR using the same base register, rejecting recognized intervening writes to that base register.",
+            "Base-register liveness is conservative and recognizes common destination-writing instruction classes only; unrecognized instructions can still cause false positives.",
             "Does not follow register copies, ADD-based address formation, literal loads, indirect control-flow dataflow, or references outside __TEXT,__text.",
             "A slot reference alone does not prove a call, caller identity, queue semantics, or thread.",
             "No safe hook or game API is established."
