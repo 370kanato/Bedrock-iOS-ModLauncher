@@ -71,6 +71,11 @@ typedef struct BIModCallbacks {
     BIModResult (*load)(BIModInstance *instance,
                         const BIModHostAPI *host,
                         void **mod_state);
+    /*
+     * If enable() returns an error, the host still calls disable() before
+     * unload(). Therefore disable() must be idempotent and safe after a
+     * partially completed or failed enable attempt.
+     */
     BIModResult (*enable)(BIModInstance *instance, void *mod_state);
     void (*disable)(BIModInstance *instance, void *mod_state);
     void (*unload)(BIModInstance *instance, void *mod_state);
