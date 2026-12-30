@@ -170,6 +170,12 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         try wasmCoordinator.stop(modID: modID)
     }
 
+    /// Revokes one grant and guarantees that the affected live WASM session
+    /// has been stopped (including cached snapshot clearing) before returning.
+    public func revokePermission(_ permissionID: String, from modID: String) throws {
+        try wasmCoordinator.revokePermission(permissionID, from: modID)
+    }
+
     public var activeMODIDs: [String] { wasmCoordinator.activeMODIDs }
     public var runtimeAvailability: BeModWasmRuntimeAvailability {
         BeModWasmRuntimeBridgeFactory.availability
