@@ -61,3 +61,21 @@ python3 scan_ivar_offset_xrefs.py './Minecraft_ Play with Friends!_1.26.71_14.0_
 ```
 
 Interpretation remains conservative: a hit is a read of the Objective-C ivar-offset cell, not proof that the associated object field is accessed, initialized, retained, or safe to call. Raw context must be disassembled and correlated with class methods and lifecycle. This helper has not yet been run by the user; do not treat its output as evidence until returned.
+
+
+## User-run ivar-offset scan result
+
+The user ran `Tools/scan_ivar_offset_xrefs.py` against the exact Minecraft 1.26.71 IPA with target storage VA `0x11212daec`. The scanner reported eight exact simple-pattern LDRSW references:
+
+- `0x10001c92c`
+- `0x10001d138`
+- `0x10001d280`
+- `0x10001d5e0` (the known `getMinecraftGame` getter)
+- `0x10001e2ec`
+- `0x10001e42c`
+- `0x10001e87c`
+- `0x10001e8c8`
+
+The first, second, and later sites show code loading the runtime ivar offset and then using indexed memory operations nearby. This is materially better evidence that multiple code paths access the `_minecraftGame` field, but the scanner does not recover function boundaries or prove which sites are constructors, accessors, moves, cleanup, or destructors. Raw words must be decoded and mapped to Objective-C method metadata before assigning semantics. The getter site at `0x10001d5e0` is a useful calibration point.
+
+Next action: correlate each site with the nearest preceding/following Objective-C method implementation addresses from the extracted class metadata, then disassemble bounded windows and inspect branches/call targets. Do not infer a safe hook or expose the pointer yet. The previous selector xref scan still returned zero for its narrow patterns; that does not contradict these ivar-offset reads.
