@@ -160,7 +160,7 @@ public struct ModMenuView: View {
     private let onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
     private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
-    private let onResolveStartupRecovery: (() throws -> Void)?
+    private let onResolveStartupRecovery: (@Sendable () throws -> Void)?
     private let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
     private let onClose: (() -> Void)?
     private let configurationError: String?
@@ -1323,18 +1323,23 @@ public struct ModMenuView: View {
     }
 
     private func resolveStartupRecovery() {
-        guard let resolver = onResolveStartupRecovery else { return }
+        guard let resolver = onResolveStartupRecovery, !isWorking else { return }
         isWorking = true
-        do {
-            try resolver()
-            enabledForNextLaunch = []
-            requiredDependencyIDs = []
-            startupRecoveryMessage = nil
-            actionError = nil
-        } catch {
-            actionError = error.localizedDescription
+        actionError = nil
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try resolver()
+                }.value
+                enabledForNextLaunch = []
+                requiredDependencyIDs = []
+                startupRecoveryMessage = nil
+                actionError = nil
+            } catch {
+                actionError = error.localizedDescription
+            }
+            isWorking = false
         }
-        isWorking = false
     }
 
     private func requestRemoval(_ package: InstallableModMenuEntry) {
