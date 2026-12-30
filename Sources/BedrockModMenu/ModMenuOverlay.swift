@@ -123,15 +123,15 @@ private final class ModMenuOverlayController: NSObject {
                 }.value
                 didAttemptPackageRecovery = true
                 packageRecoveryError = nil
-                if UIApplication.shared.applicationState == .active {
-                    startInstallableWasmRuntimeIfPossible()
-                }
             } catch {
                 // Retry on the next app/window activation. Never start packages
                 // while a pending install/update transaction remains unresolved.
                 packageRecoveryError = String(describing: error)
             }
             isRecoveringPackageUpdates = false
+            if didAttemptPackageRecovery, UIApplication.shared.applicationState == .active {
+                startInstallableWasmRuntimeIfPossible()
+            }
         }
     }
 
