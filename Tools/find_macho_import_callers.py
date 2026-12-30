@@ -135,29 +135,28 @@ def resolve_import_stubs(mach, wanted):
     return matches
 
 
-def destination_register(word):
+def destination_registers(word):
     # ADR/ADRP
     if (word & 0x1F000000) == 0x10000000:
-        return word & 31
-    # ADD/SUB immediate, 32- or 64-bit.
-    if (word & 0x1F000000) == 0x11000000:
-        return word & 31
-    # Logical shifted-register and common integer data-processing writes.
+        return {word & 31}
+    # ADD/SUB immediate or shifted-register, 32- or 64-bit.
+    if (word & 0x1F000000) == 0x11000000 or (word & 0x1F200000) == 0x0B000000:
+        return {word & 31}
+    # Logical shifted-register.
     if (word & 0x1F000000) == 0x0A000000:
-        return word & 31
+        return {word & 31}
     # MOVN/MOVZ/MOVK.
     if (word & 0x1F800000) == 0x12800000:
-        return word & 31
-    # LDR unsigned immediate, 64-bit.
-    if (word & 0xFFC00000) == 0xF9400000:
-        return word & 31
-    # LDR literal, 64-bit.
+        return {word & 31}
+    # 64-bit loads: unsigned immediate, unscaled, and literal.
+    if (word & 0xFFC00000) == 0xF9400000 or (word & 0xFFC00000) == 0xF8400000:
+        return {word & 31}
     if (word & 0xFF000000) == 0x58000000:
-        return word & 31
-    # LDP 64-bit.
+        return {word & 31}
+    # LDP 64-bit writes both Rt and Rt2.
     if (word & 0x3A000000) == 0x28000000 and ((word >> 22) & 1) and ((word >> 30) & 3) == 2:
-        return word & 31
-    return None
+        return {word & 31, (word >> 10) & 31}
+    return set()
 
 
 def trace_register(words, text_va, function_start_index, before_index, register, depth=0):
@@ -165,7 +164,7 @@ def trace_register(words, text_va, function_start_index, before_index, register,
         return {"status": "unresolved", "register": f"x{register}"}
     for index in range(before_index - 1, function_start_index - 1, -1):
         word = words[index]
-        if destination_register(word) != register:
+        if register not in destination_registers(word):
             continue
         pc = text_va + index * 4
         row = {"instruction_va": hex(pc), "word": f"0x{word:08x}", "asm": decode(word, pc)}
@@ -174,6 +173,10 @@ def trace_register(words, text_va, function_start_index, before_index, register,
             imm = ((word >> 5) & 0x7FFFF) << 2 | ((word >> 29) & 3)
             return {"status": "address_page", **row,
                     "address": hex((pc & ~0xFFF) + (sx(imm, 21) << 12))}
+        if (word & 0x9F000000) == 0x10000000:
+            imm = ((word >> 5) & 0x7FFFF) << 2 | ((word >> 29) & 3)
+            return {"status": "pc_relative_address", **row,
+                    "address": hex(pc + sx(imm, 21))}
         # ADD Xd, Xn, #imm12{, LSL #12}
         if (word & 0xFF000000) == 0x91000000:
             base_reg = (word >> 5) & 31
