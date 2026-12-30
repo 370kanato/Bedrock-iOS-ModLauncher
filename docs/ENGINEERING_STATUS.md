@@ -104,3 +104,26 @@ Re-reviewed the latest attached one-shot report's raw lifecycle instruction wind
 Added `Tools/find_macho_arm64_ivar_offset_refs.py`, a bounded scanner for ADRP + LDRSW references to exact Objective-C ivar offset-storage globals. Updated `Tools/run_ipa_one_shot_report.py` to derive the four relevant globals from the current IPA metadata and run the scan for `_minecraftGame`, `_platform`, `mCreateGame`, and `mMainQueue`. The scanner explicitly reports raw instruction windows and limitations; it is not symbolic execution. Scanner commit: `b0216e2af16ffbbabbd59c55041937a0dc28461f`. Orchestrator commit: `b22cc3d54bee803b76262d0f3738c4d2beeee19b`; its analyzer downloads are pinned to the immutable scanner commit.
 
 This new pass has not yet been run against the IPA. No claims are made about the number or locations of additional references until the user runs the updated one-shot script and supplies the refreshed archive. No build/test/CI/compile/sign/package/install/device validation was performed; the freeze remains active.
+
+
+## Updated one-shot report review: ivar-offset references (2026-12-30)
+
+Reviewed the user's newly supplied `BeMod_IPA_OneShot_Report(4).zip`. The archive contains `README_REPORT.md`, `report.json`, and `ipa_inspection.json`. All five bounded analyzer runs report `ok`: IPA inspection, chained-slot resolution, direct-BL xrefs, lifecycle disassembly, and the newly added ivar-offset reference scan.
+
+The target is unchanged: Minecraft Bedrock 1.26.71.01; IPA SHA-256 `9a99ef6b7aa00eb98c988038715330026cb03413652ca7dfab4261014cac4654`; executable SHA-256 `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`. The report confirms all five passes ran against the same binary identity as earlier evidence.
+
+New ivar-offset scan results (exact target-global matches; scanner uses bounded ADRP + LDRSW pattern recognition):
+- `_minecraftGame`, offset-global VA `0x11212daec`: 9 candidate references at `0x10001c928`, `0x10001ce64`, `0x10001d134`, `0x10001d27c`, `0x10001d5dc`, `0x10001e2e8`, `0x10001e428`, `0x10001e878`, `0x10001e8c4`.
+- `_platform`, offset-global VA `0x11212dadc`: 10 candidate references at `0x10001c784`, `0x10001c864`, `0x10001c948`, `0x10001c9bc`, `0x10001d150`, `0x10001d228`, `0x10001e2d8`, `0x10001e3e8`, `0x10001e858`, `0x10001e8d0`.
+- `mCreateGame`, offset-global VA `0x11212db08`: 3 candidate references at `0x10001e450`, `0x10001e83c`, `0x10001e8dc`.
+- `mMainQueue`, offset-global VA `0x11212dacc`: 6 candidate references at `0x10001bca4`, `0x10001d0d8`, `0x10001e638`, `0x10001e668`, `0x10001e7d8`, `0x10001e900`.
+
+These counts are scanner matches, not fully classified semantic use sites. The new scanner explicitly does not follow register copies, ADD-based addressing, literal pools, other sections, or all pointer forms; it has limited recognition of intervening destination writes and does not establish function semantics, ownership, thread affinity, ABI, or a safe hook contract. The instruction windows are useful to prioritize follow-up:
+- `mCreateGame` references align with the already identified factory-field access/destructor/constructor windows, but the `BLR` at `0x10001e854` remains unproven as factory invocation.
+- `mMainQueue` references align with constructor/destructor helper calls at `0x10001e910` and `0x10001e7e4`; queue operations and thread contract remain unresolved.
+- `_platform` references include `startApp` and `shutdownApp` windows already identified; the +248 indirect dispatch remains unresolved.
+- `_minecraftGame` references include `getMinecraftGame` and shutdown-related windows; raw pointer lifetime remains lifecycle-bound and unproven for retention.
+
+The direct-BL xref count remains 0 for target VA `0x10fbc1418`; this does not cover indirect calls or non-text references. The known overwritten-register GOT candidate remains rejected. No safe gameplay API or hook is established.
+
+Scope remains static-only. No build, compile, tests, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
