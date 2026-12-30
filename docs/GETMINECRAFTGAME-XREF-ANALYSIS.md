@@ -39,3 +39,25 @@ This helper is a heuristic, not a full ARM64 disassembler. It does not prove Obj
 ## Validation discipline
 
 The helper is source-only analysis. User-side execution against the exact IPA is still required before treating its output as target-binary evidence. No build, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation is authorized while the conditional build freeze remains active.
+
+
+## Latest user-run result and next pivot
+
+The lower-memory selector/implementation scan was run successfully against the exact IPA. It reported:
+- `exact_selector_slot_loads: []`
+- `direct_implementation_branches: []`
+- no reported errors.
+
+This narrows only the simple patterns supported by that helper. It does not show that the selector is unused or that the getter has no callers; Objective-C runtime dispatch, indirect calls, compiler transformations, and unmodelled instruction sequences remain outside its scope.
+
+The next investigation pivots from trying to find callers of the getter to the ownership/lifecycle path for the `_minecraftGame` ivar. The ivar-offset cell for `_minecraftGame` is statically mapped at VA `0x11212daec`, and the getter itself uses an ADRP + LDRSW sequence to read that cell. A new read-only helper, `Tools/scan_ivar_offset_xrefs.py`, scans for simple ADRP/ADD/MOV provenance followed by LDRSW from that exact cell, and captures a small window of raw instructions around each match. It streams the executable through a temporary file and mmap and does not expand the entire text section into a Python list.
+
+Run against the same IPA:
+
+```sh
+cd ~/Documents
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/22ed4f3242fa2bc6abf0618f9858330348e9417d/Tools/scan_ivar_offset_xrefs.py' -o scan_ivar_offset_xrefs.py
+python3 scan_ivar_offset_xrefs.py './Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa' --ivar-offset-storage 0x11212daec
+```
+
+Interpretation remains conservative: a hit is a read of the Objective-C ivar-offset cell, not proof that the associated object field is accessed, initialized, retained, or safe to call. Raw context must be disassembled and correlated with class methods and lifecycle. This helper has not yet been run by the user; do not treat its output as evidence until returned.
