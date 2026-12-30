@@ -217,6 +217,19 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         }
     }
 
+    /// Stops one live generation after a successful package update while
+    /// preserving the user's next-launch activation selection for the new version.
+    public func stopLiveSessionPreservingActivation(modID: String) {
+        InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            _ = runtimeManager.stopIfRunning(modID: modID)
+            if let records = try? isolationStore.allRecords() {
+                for record in records where record.identity.id == modID && record.desiredEnabled {
+                    try? isolationStore.setDesiredEnabled(false, for: record.identity)
+                }
+            }
+        }
+    }
+
     /// Process teardown/background suspension stops live instances but preserves
     /// the user's package enablement selection for the next host launch.
     public func stopAll() {
