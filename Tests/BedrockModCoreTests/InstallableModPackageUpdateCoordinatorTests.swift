@@ -111,6 +111,39 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(try journalStore.load())
     }
 
+    func testPermissionRevocationFallsBackWhenPackageStoreIsUnavailable() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let invalidPackageRoot = base.appendingPathComponent("Packages", isDirectory: true)
+        try Data([1]).write(to: invalidPackageRoot)
+        let packageStore = InstallableModPackageStore(rootURL: invalidPackageRoot)
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("State/permissions.json"))
+        let reference = InstallableModPackageReference(
+            modID: "org.example.revoke-fallback",
+            version: "1.0.0"
+        )
+        _ = try activationStore.replaceEnabledPackages([reference])
+        try permissionStore.setGrantedPermissions(
+            [ModPermissionID.outboundNetwork],
+            for: reference.modID
+        )
+
+        XCTAssertThrowsError(try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+            ModPermissionID.outboundNetwork,
+            from: reference.modID,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            permissionStore: permissionStore
+        ))
+
+        XCTAssertTrue(try activationStore.load().enabledPackages.isEmpty)
+        XCTAssertTrue((try permissionStore.allGrantedPermissions()[reference.modID] ?? []).isEmpty)
+    }
+
     func testStartupRecoveryPrunesStalePermissionGrantsNotRequestedByInstalledPackages() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
