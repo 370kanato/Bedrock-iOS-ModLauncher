@@ -733,3 +733,12 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 
 ### Phase decision
 - This audit closes several source-understanding questions but discovers the live permission-revocation gap and confirms the post-sign fingerprint/auth identity designs remain unresolved. Phase 4 is still OPEN; Phase 5 build/test freeze remains unchanged. No test/build/CI/Cargo/XCFramework/IPA/sign/install/device validation has been run; no final IPA exists.
+
+
+## 2026-12-31 noon release gate update
+
+- See `Docs/analysis/2026-12-31-noon-release-audit.md` for the current source-only audit, XAL evidence, canonical fingerprint design, UI changes, and noon execution schedule.
+- A deterministic manager stop/in-flight-export regression test was added but remains unexecuted. Native MOD selection and startup recovery file writes were moved off the UI thread; compiler validation remains pending.
+- XAL coexistence is still a hard blocker: the existing `ms-xal-000000004c17c01a` callback scheme is tied to the observed XAL client ID, and Apple documents duplicate custom-scheme routing as undefined. Do not change identity or install over the original without a verified callback and backup/restore path.
+- Post-signing identity requires a canonical patched-Mach-O digest plus an authenticated provenance manifest. Exact signature normalization must be confirmed against a real pre-sign / SideStore-signed pair; no such pair is available under the current build/sign freeze.
+- Phase 4 remains OPEN. Phase 5 remains frozen. No final IPA exists; preserve the original Minecraft app and worlds.
