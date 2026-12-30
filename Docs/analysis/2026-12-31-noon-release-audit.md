@@ -181,3 +181,16 @@ The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory reco
 - Mod Menu selection reads and writes are serialized by the activation controller lock. Downloaded archive cleanup is moved off the UI thread.
 - All of these tests are still unexecuted. Remaining package/lifecycle proof includes permission-store write failure injection, update-journal crash-window injection at each journal phase, actual foreground/background test, and compiler validation.
 
+
+
+## 2026-12-31 08:22 JST — fail-safe revocation and crash-phase coverage
+
+- Permission revocation now tears down the session without invoking the guest `bemod_on_stop` export. The stop export is guest code; it must not execute after a revoke request, particularly if permission-store persistence itself failed. The handle is still snapshot-cleared where possible and destroyed. Tests assert no guest stop export after revoke.
+- Added a permission-store write-failure regression: coordinator revoke must still destroy the live handle, clear next-launch activation, and clear isolation desired state even when the permission file becomes unreadable.
+- Callback unregistration failures now trigger forced adapter deactivation on a utility queue. Reactivation is blocked while that teardown is pending; the forced teardown retries with backoff. Added a regression test where the adapter refuses to clear a previously installed tick callback.
+- Startup recovery now requires a permission store (not optional), so stale grant reconciliation cannot be accidentally skipped by a production caller.
+- Added journal crash-phase tests for: owned newly installed package rollback/removal; committed package retention; and conservative preservation when ownership has not yet been established. The pre-install journal intentionally starts with `packageExistedBeforeTransaction=true`; only the post-install ownership record may change it to false.
+- A package disable request now attempts live stop even when the package/activation persistence call fails, with a best-effort direct activation-store fallback.
+- Commits: `2722b04d9b7a89e54c66fd01796722e84945d1f0`, `a3f682d1a73d74640296833a860b771422cbd0c9`, `aa5c8957f86183b0bed713ec1be902a21101d0c6`, `aff64e567a970c9dbf668ddf69f5510ba94ba3a4`, `b5b580a1add1da7fb9e2e84725f2c3933bc80777`, `da0f8bf173931a8665b43ddefdcd4798b65f9df3`, `d330e0ec214c792104f4fa8761d400e7adccccfd`, `8e88738344df9657caae87587889596baec6b461`, `d3ce1ebef4ee22f3a557bdf79d5c7d6dae5bfe30`.
+- All tests remain unexecuted. The static audit is materially closer to completion, but compile/test validation is still prohibited until Phase 4 exits. XAL callback delivery/coexistence and the real SideStore-signed fingerprint comparison remain external integration blockers.
+
