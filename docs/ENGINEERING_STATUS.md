@@ -945,3 +945,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - This conclusively resolves the prior uncertainty about the slot's import. The stub at `0x10fbc1418` is a system dispatch trampoline. It is not a Minecraft gameplay API or a safe MOD hook. It can be used as one clue when tracing queue dispatch callsites, but queue semantics and consumer thread remain unproven.
 - The Rust runtime source currently admits only `bemod.log(i32,i32)->i32`; unknown imports are rejected. The Swift registry/permission primitives do not yet dispatch typed host calls into Rust. No game APIs are exposed.
 - No build, compile, tests, CI, Cargo, XCFramework, IPA package/sign, install, or device validation was run. Build freeze remains active.
+
+
+## Dispatch callsite tracing preparation (2026-12-30)
+
+- Added `Tools/find_macho_arm64_bl_xrefs.py` to scan the exact arm64 `__TEXT,__text` section for direct `BL` immediate instructions targeting a supplied VA.
+- Added the a-Shell workflow to `docs/A_SHELL_IPA_INSPECTION.md`, targeting the now-confirmed `_dispatch_async` stub at `0x10fbc1418`.
+- This is a deliberately bounded first pass: it does not detect indirect calls, tail branches, data pointers, or recover function boundaries. The resulting callsites must be disassembled with surrounding instructions before interpreting queue use/threading.
+- Script has not yet been run against the IPA by the user. It is static analysis tooling only; build/test/CI/Cargo/XCFramework/IPA/sign/install/device validation freeze remains active.
