@@ -283,6 +283,23 @@ public final class BeModRuntimeIsolationStore {
         }
     }
 
+    /// Completes an ordinary host-controlled shutdown. Quarantined or failed
+    /// identities are never reset by teardown; only an explicit recovery action may do so.
+    public func markStopped(_ identity: BeModRuntimeIdentity) throws {
+        try withLock {
+            var file = try loadUnlocked()
+            guard var record = file.records[identity.storageKey] else {
+                throw BeModRuntimeIsolationError.identityNotFound
+            }
+            guard record.quarantinedAt == nil, record.observedState != .failed else { return }
+            guard record.observedState == .running || record.observedState == .stopping else { return }
+            record.observedState = record.desiredEnabled ? .ready : .discovered
+            try advance(&record)
+            file.records[identity.storageKey] = record
+            try saveUnlocked(file)
+        }
+    }
+
     /// Clearing quarantine is an explicit user action. It never enables the MOD.
     public func clearQuarantine(for identity: BeModRuntimeIdentity, at date: Date = Date()) throws {
         try withLock {
