@@ -16,7 +16,7 @@ private enum BeModPackageCLIError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            return "Usage: bemod-package init <project-directory> | bemod-package inspect <archive.bemod|archive.bedatapack|archive.zip> | bemod-package pack <package-directory> <output.bemod>"
+            return "Usage: bemod-package init <project-directory> | build <project-directory> | test <project-directory> | doctor | inspect <archive> | validate <archive> | pack <package-directory> <output.bemod>"
         case .unsupportedCommand(let command):
             return "Unsupported command: \(command)"
         case .templateUnavailable:
@@ -74,6 +74,70 @@ private func initializeWasmProject(at destination: URL) throws {
     }
 }
 
+
+private func runTool(_ executable: String, arguments: [String], directory: URL? = nil) throws -> Int32 {
+    let process = Process()
+    process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+    process.arguments = [executable] + arguments
+    process.currentDirectoryURL = directory
+    process.standardInput = FileHandle.standardInput
+    process.standardOutput = FileHandle.standardOutput
+    process.standardError = FileHandle.standardError
+    try process.run()
+    process.waitUntilExit()
+    return process.terminationStatus
+}
+
+private func validatedProjectDirectory(_ rawPath: String) throws -> URL {
+    let directory = URL(fileURLWithPath: rawPath).standardizedFileURL
+    guard let values = try? directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+          values.isDirectory == true, values.isSymbolicLink != true else {
+        throw BeModPackageCLIError.unsafeProjectDestination
+    }
+    return directory
+}
+
+private func runProjectCommand(_ command: String, projectPath: String) throws {
+    let project = try validatedProjectDirectory(projectPath)
+    switch command {
+    case "build":
+        let script = project.appendingPathComponent("build.sh")
+        guard let values = try? script.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw BeModPackageCLIError.templateUnavailable
+        }
+        let status = try runTool("sh", arguments: [script.path], directory: project)
+        guard status == 0 else { throw NSError(domain: "BeModPackageCLI", code: Int(status),
+            userInfo: [NSLocalizedDescriptionKey: "Project build script exited with status \(status)."]) }
+    case "test":
+        let script = project.appendingPathComponent("mock-host/mock_host.py")
+        guard let values = try? script.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw BeModPackageCLIError.templateUnavailable
+        }
+        let status = try runTool("python3", arguments: [script.path, "--self-test"], directory: project)
+        guard status == 0 else { throw NSError(domain: "BeModPackageCLI", code: Int(status),
+            userInfo: [NSLocalizedDescriptionKey: "Mock Host self-test exited with status \(status)."]) }
+    default:
+        throw BeModPackageCLIError.unsupportedCommand(command)
+    }
+}
+
+private func runDoctor() throws {
+    var missing: [String] = []
+    for tool in ["clang", "python3"] {
+        let status = try runTool("sh", arguments: ["-c", "command -v \(tool) >/dev/null 2>&1"])
+        if status != 0 { missing.append(tool) }
+    }
+    if missing.isEmpty {
+        print("BeMod SDK prerequisites found: clang, python3")
+        print("Confirm clang supports --target=wasm32-unknown-unknown before building a MOD.")
+    } else {
+        print("Missing SDK prerequisites: \(missing.joined(separator: ", "))")
+        print("Install the missing tools, then run bemod-package doctor again.")
+    }
+}
+
 private func run() throws {
     let arguments = Array(CommandLine.arguments.dropFirst())
     guard let command = arguments.first else { throw BeModPackageCLIError.usage }
@@ -93,6 +157,18 @@ private func run() throws {
             throw CocoaError(.fileReadInapplicableStringEncoding)
         }
         print(output)
+        return
+    }
+
+    if command == "build" || command == "test" {
+        guard arguments.count == 2 else { throw BeModPackageCLIError.usage }
+        try runProjectCommand(command, projectPath: arguments[1])
+        return
+    }
+
+    if command == "doctor" {
+        guard arguments.count == 1 else { throw BeModPackageCLIError.usage }
+        try runDoctor()
         return
     }
 
