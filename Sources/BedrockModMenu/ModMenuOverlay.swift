@@ -200,6 +200,7 @@ private final class ModMenuOverlayController: NSObject {
     @objc private func windowDidBecomeVisible() { installWhenReady() }
     @objc private func appWillResignActive() {
         didAttemptRuntimeStartup = false
+        guard !isStoppingRuntime else { return }
         runtimeSuspensionGeneration &+= 1
         let generation = runtimeSuspensionGeneration
         guard let runtimeComposition else {
