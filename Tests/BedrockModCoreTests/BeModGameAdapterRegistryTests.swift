@@ -9,6 +9,7 @@ private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
         renderCallbackThread: .render,
         callbacksMayReenter: false,
         callbacksMayBlock: false,
+        snapshotReadsAreBounded: true,
         teardownWaitsForCallbacks: true,
         objectHandlesAreGenerationChecked: true
     )
