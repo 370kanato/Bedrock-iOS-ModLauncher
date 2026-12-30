@@ -354,6 +354,12 @@ static BIModResult bi_activate_record(BIModLoadedRecord *record) {
     }
     result = callbacks->enable(&record->instance, mod_state);
     if (result != BI_MOD_OK) {
+        /*
+         * enable() may have installed only part of its resources before failing.
+         * The ABI contract requires disable() to be safe after any enable()
+         * attempt and to roll back partial activation before state is unloaded.
+         */
+        callbacks->disable(&record->instance, mod_state);
         callbacks->unload(&record->instance, mod_state);
         return result;
     }
