@@ -322,3 +322,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - BootstrapSnapshotBridge.readSnapshot remains on the main thread because it copies borrowed C strings under an explicit main-thread precondition. Embedded framework discovery, manifest parsing, activation JSON reads, dependency resolution, and selection-marker recovery now run on a utility detached task; the sheet is presented on the main actor after results return.
 - Added an isPreparingMenu guard so repeated taps cannot launch overlapping catalog loads or present duplicate sheets. EmbeddedModCatalog.Result is Sendable for the worker-to-main handoff. Commits: cdaa0f0f8a3a8be01e713029cb24df80dd02c269, dfdde5f49d14ca1515f5b6cb61d61d3bd5906b6d, d33abfe5359474dc8de075654395888a958bf6ea.
 - Source-only; actor/Sendable compiler validation and UI presentation tests remain unrun.
+
+
+## 2026-12-31 08:49 JST — update rollback thread-affinity follow-up
+
+- The signed MOD update failure path also stops a candidate WASM session and restarts the restored package. Moved both operations into a user-initiated detached task so guest lifecycle exports and native teardown cannot block the menu actor. The startup-recovery callback type is already Sendable end-to-end for its detached invocation. Commit: 0cc7db71c4cc95ee0195ac92c997d2ceda8f01dc.
+- No compiler/test run; actor and lifecycle validation remain pending.
