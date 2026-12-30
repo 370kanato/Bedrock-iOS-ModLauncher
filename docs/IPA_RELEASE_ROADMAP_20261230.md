@@ -187,3 +187,7 @@ Each workstream reports only concrete findings and blockers; fixes are made in t
 - B: registry state lock is released around adapter calls; remaining contract review is lifecycle-method reentrancy and native callback quiescence.
 - C: an actual separate-output IPA packager exists at `tools/prepare_minecraft_ipa_dual.py`; `one-shot-ipa-validation.yml` creates a diagnostic-only IPA, while `build-hello-mod.yml` produces framework ZIPs and packaging inputs. Do not confuse either workflow artifact with the final Minecraft IPA. The packager runs separately against the user's clean IPA and produces an unsigned IPA for authorized signing.
 - D: the embedded menu is loaded by Bootstrap on the main queue; runtime startup is gated on linked WASM and explicit game version metadata; no exact-build game adapter is currently enabled.
+
+
+### Phase 1 efficiency improvement — focused pthread trace
+The first static-analysis pass no longer needs the full one-shot report. `Tools/run_ipa_one_shot_report.py --only-pthread-create` refreshes only the targeted helper dependencies and emits bounded `_pthread_create` caller windows plus x2 start-routine provenance candidates. Usage and the pinned a-Shell download command are in `docs/ONE_SHOT_IPA_ANALYSIS.md`. Next: use the short summary to select the exact start routine, then inspect only that function and its callers for update/onTick; parallel workstreams B/C/D continue independently.
