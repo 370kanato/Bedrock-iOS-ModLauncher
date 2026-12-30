@@ -1,7 +1,7 @@
 //! Minimal, no-WASI Wasmi runtime boundary for BeMod.
 //!
-//! v0 intentionally admits modules with no imports. This prevents accidental
-//! ambient host access while the versioned host-import dispatcher is developed.
+//! ABI v3 admits only explicitly negotiated logging and bounded read-only game
+//! snapshot imports. There is no WASI or ambient filesystem/network access.
 //! It is an interpreter (no JIT/executable-memory requirement).
 
 use std::collections::{HashMap, VecDeque};
