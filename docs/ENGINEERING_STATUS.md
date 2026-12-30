@@ -693,3 +693,11 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Prior candidate names `getMinecraftGame`, `_minecraftGame`, `mCreateGame`, `queueToGameThread:`, and `setLevel:` remain leads only. No method signature, class ownership, visibility, object lifetime, thread contract, or rollback-safe call point is established.
 - Next static-only work: extend the inspector to parse Objective-C class/protocol/method/ivar metadata and associate selectors/types with owning classes, while handling arm64 pointer fixups/relative method-list encodings safely. Do not infer raw pointers as file offsets or invoke candidates. Keep game-dependent capabilities fail-closed.
 - This output is a read-only IPA inspection result, not BeMod runtime validation. No build, tests, CI, Cargo compile, XCFramework, IPA packaging/signing, install, or device validation was run.
+
+
+## Objective-C section-map tooling update (2026-12-30)
+
+- Inspector source commit: `2062f39fa92fa738ca8fc05a75224ed772af51d6` (blob `8af6a149dbe840dba123d4a543ddfbfd7d6a5d1c`).
+- Added a bounded inventory of all Objective-C-related section descriptors (name, VM address, size, file offset, alignment, relocation count, flags) and detection/reporting of the `LC_DYLD_CHAINED_FIXUPS` payload range with a slice-bounds check.
+- This is metadata inventory only. It does not decode chained pointers, class records, method lists, or selector-to-class associations. It intentionally does not treat pointer values as file offsets. User must rerun the read-only inspector to produce the new fields before deciding the next parser step.
+- No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run. Freeze gates remain open.
