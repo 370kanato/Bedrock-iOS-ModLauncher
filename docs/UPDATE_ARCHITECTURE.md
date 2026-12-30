@@ -144,3 +144,8 @@ No update component is considered complete until its tests and device behavior a
 - The health proof checks host/menu availability captured before update, settings store readability, candidate package presence, runtime bridge ABI, candidate runtime activation, and release trust store readability.
 - On failure, the health coordinator restores the previous activation set; the overlay then stops any candidate session and attempts to restart the restored package. If the process dies mid-transaction, host startup recovery restores the previous enabled version from the durable health record. The candidate package is left inert for diagnosis/cleanup.
 - The one-tap flow is source-only and unverified. Do not treat it as operational until tests and device validation are permitted and completed.
+
+
+### IPA packager update configuration
+
+When publishing a host with update support, pass `--bemod-version 0.1.0`, `--bemod-api-version 3.0.0`, `--release-feed-url https://your-hosted-feed.example/stable.json`, and one or more `--release-public-key KEY_ID=BASE64` arguments to the IPA packager. The endpoint and public key are trust metadata, not secrets. The private signing key must remain in the release operator's secure signing environment and must never be embedded in the IPA. Use a new signed host IPA to rotate or revoke trusted keys. The example URL is illustrative and is not configured by this repository.
