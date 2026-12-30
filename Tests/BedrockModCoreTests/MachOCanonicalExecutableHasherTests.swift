@@ -31,6 +31,29 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         )
     }
 
+    func testLoadCommandTamperingChangesIdentity() throws {
+        let original = makeExecutable()
+        var tampered = makeExecutable()
+        tampered[56] ^= 0x01 // __LINKEDIT vmaddr field in LC_SEGMENT_64
+        XCTAssertNotEqual(
+            try MachOCanonicalExecutableHasher.hexDigest(original),
+            try MachOCanonicalExecutableHasher.hexDigest(tampered)
+        )
+    }
+
+    func testRejectsDuplicateCodeSignatureCommand() {
+        var image = makeExecutable()
+        put32(3, into: &image, at: 16)
+        put32(104, into: &image, at: 20)
+        put32(0x1d, into: &image, at: 120)
+        put32(16, into: &image, at: 124)
+        put32(0x180, into: &image, at: 128)
+        put32(32, into: &image, at: 132)
+        XCTAssertThrowsError(try MachOCanonicalExecutableHasher.hexDigest(image)) { error in
+            XCTAssertEqual(error as? MachOCanonicalExecutableHashError, .duplicateCodeSignature)
+        }
+    }
+
     func testLinkeditVirtualSizeRemainsCoveredByIdentity() throws {
         let original = makeExecutable(linkeditVMSize: 0x4000)
         let tampered = makeExecutable(linkeditVMSize: 0x8000)
