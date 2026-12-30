@@ -149,6 +149,67 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         }
     }
 
+    func testEventOnlyMODSkipsSnapshotEncodingAndMemorySampling() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModEventOnly-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let fingerprint = BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe", shortVersion: "1.26.71.01",
+            buildVersion: "1267101", minimumOSVersion: "15.0", architectures: ["arm64"],
+            arm64BuildUUIDs: ["12345678-1234-1234-1234-1234567890AB"],
+            executableSHA256: String(repeating: "a", count: 64)
+        )
+        let evidence = BeModGameAdapterEvidence(
+            adapterVersion: "1.0.0", fingerprint: fingerprint,
+            textSegmentSHA256: String(repeating: "a", count: 64),
+            symbolEvidenceSHA256: String(repeating: "b", count: 64),
+            layoutEvidenceSHA256: String(repeating: "c", count: 64),
+            threadContractID: "thread.contract", lifetimeContractID: "lifetime.contract",
+            reversibleTransactionTestID: "transaction.test",
+            positiveCompatibilityTestID: "compat.positive",
+            negativeCompatibilityTestID: "compat.negative"
+        )
+        let adapter = EventDispatcherFakeAdapter(evidence: evidence)
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+        let recovery = BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
+        )
+        let tickExpectation = expectation(description: "event-only MOD receives tick")
+        let bridge = EventDispatcherFakeBridge(tickExpectation: tickExpectation)
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: isolation, permissionStore: permissions,
+            startupRecoveryGate: recovery
+        )
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.event-only", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "6", count: 64), runtimeABI: 3
+        )
+        try isolation.setDesiredEnabled(true, for: identity)
+        let eventsAPI = try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity, apiRequirements: [eventsAPI])
+
+        var memorySamples = 0
+        let dispatcher = BeModGameEventDispatcher(
+            adapterRegistry: registry, runtimeManager: manager,
+            processMemoryFootprintProvider: { memorySamples += 1; return 123 }
+        )
+        try dispatcher.activate()
+        adapter.emitTick()
+        wait(for: [tickExpectation], timeout: 3)
+        XCTAssertEqual(memorySamples, 0)
+        XCTAssertTrue(bridge.exports.contains("bemod_on_tick"))
+        dispatcher.deactivate()
+        registry.deactivate()
+        manager.stopAll()
+    }
+
     func testVerifiedTickSnapshotReachesPermissionedWasmCallback() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BeModGameEventDispatcher-\(UUID().uuidString)", isDirectory: true)
