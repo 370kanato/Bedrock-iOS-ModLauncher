@@ -83,7 +83,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             if capabilities.contains(.gameTick) {
                 try adapterRegistry.registerTickHandler { [weak self] context in
                     guard let self else { return }
-                    let needsSnapshot = !self.runtimeManager.gameSnapshotMODIDs.isEmpty
+                    let needsSnapshot = self.snapshotHandler != nil || !self.runtimeManager.gameSnapshotMODIDs.isEmpty
                     let snapshot = BeModCapturedGameSnapshot(
                         tick: context,
                         render: nil,
