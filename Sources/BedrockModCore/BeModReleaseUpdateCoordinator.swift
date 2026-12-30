@@ -96,6 +96,19 @@ public struct BeModReleaseUpdateCoordinator {
                 throw BeModReleaseUpdateCoordinatorError.incompatibleMinecraftBuild
             }
 
+            guard !(try packageStore.containsInstalledPackage(modID: preview.id, version: preview.version)) else {
+                throw InstallableModPackageStoreError.duplicatePackage(preview.id, preview.version)
+            }
+            let requestedPermissions = Set(preview.permissions.map(\.id))
+            let grantedPermissions = try permissionStore?.grantedPermissions(for: preview.id) ?? []
+            let missingPermissions = requestedPermissions.subtracting(grantedPermissions)
+            guard missingPermissions.isEmpty else {
+                throw InstallableModPackageUpdateError.permissionDenied(
+                    modID: preview.id,
+                    permissions: missingPermissions.sorted()
+                )
+            }
+
             try trustStore.commitAcceptedRelease(release)
 
             let packageUpdate = try InstallableModPackageUpdateCoordinator.installAndActivateWithHealth(
