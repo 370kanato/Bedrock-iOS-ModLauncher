@@ -2,6 +2,13 @@ import Foundation
 import XCTest
 @testable import BedrockModCore
 
+private final class LockedSampleCounter: @unchecked Sendable {
+    private let lock = NSLock()
+    private var count = 0
+    func increment() { lock.lock(); count += 1; lock.unlock() }
+    var value: Int { lock.lock(); defer { lock.unlock() }; return count }
+}
+
 private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     private let lock = NSLock()
     private var storedSnapshot = Data()
@@ -195,15 +202,15 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         let eventsAPI = try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity, apiRequirements: [eventsAPI])
 
-        var memorySamples = 0
+        let memorySamples = LockedSampleCounter()
         let dispatcher = BeModGameEventDispatcher(
             adapterRegistry: registry, runtimeManager: manager,
-            processMemoryFootprintProvider: { memorySamples += 1; return 123 }
+            processMemoryFootprintProvider: { memorySamples.increment(); return 123 }
         )
         try dispatcher.activate()
         adapter.emitTick()
         wait(for: [tickExpectation], timeout: 3)
-        XCTAssertEqual(memorySamples, 0)
+        XCTAssertEqual(memorySamples.value, 0)
         XCTAssertTrue(bridge.exports.contains("bemod_on_tick"))
         dispatcher.deactivate()
         registry.deactivate()
