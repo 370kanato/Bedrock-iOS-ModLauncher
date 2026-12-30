@@ -61,12 +61,13 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             if capabilities.contains(.gameTick) {
                 try adapterRegistry.registerTickHandler { [weak self] context in
                     guard let self else { return }
+                    let needsSnapshot = !self.runtimeManager.gameSnapshotMODIDs.isEmpty
                     let snapshot = BeModCapturedGameSnapshot(
                         tick: context,
                         render: nil,
-                        player: try? self.adapterRegistry.playerSnapshot(),
-                        world: try? self.adapterRegistry.worldSnapshot(),
-                        entities: (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) ?? []
+                        player: needsSnapshot ? (try? self.adapterRegistry.playerSnapshot()) : nil,
+                        world: needsSnapshot ? (try? self.adapterRegistry.worldSnapshot()) : nil,
+                        entities: needsSnapshot ? ((try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) ?? []) : []
                     )
                     self.lock.lock()
                     self.latestGameSnapshot = snapshot
