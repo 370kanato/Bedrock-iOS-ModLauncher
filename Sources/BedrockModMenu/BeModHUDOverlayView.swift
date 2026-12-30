@@ -202,5 +202,4 @@ public struct BeModDebugScreenView: View {
         String(format: "%.1f MiB", Double(bytes) / 1_048_576)
     }
 }
-}
 #endif
