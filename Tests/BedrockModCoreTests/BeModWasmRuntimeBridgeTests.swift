@@ -1,0 +1,75 @@
+import Foundation
+import XCTest
+@testable import BedrockModCore
+
+private final class FakeWasmBridge: BeModWasmRuntimeBridge {
+    var callStatus: Int32 = BeModWasmRuntimeStatus.success.rawValue
+    var calls = 0
+    var destroyed = false
+
+    func abiVersion() -> UInt32 { 1 }
+    func create(module: Data, fuelPerCall: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
+        (BeModWasmRuntimeStatus.success.rawValue, 7)
+    }
+    func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
+        calls += 1
+        return (callStatus, callStatus == BeModWasmRuntimeStatus.exportOrTrap.rawValue ? 1 : 0)
+    }
+    func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) {
+        (BeModWasmRuntimeStatus.noLog.rawValue, Data())
+    }
+    func cancel(handle: UInt64) -> Int32 { 0 }
+    func destroy(handle: UInt64) -> Int32 { destroyed = true; return 0 }
+}
+
+final class BeModWasmRuntimeBridgeTests: XCTestCase {
+    func testSessionRoutesEveryGuestCallbackThroughQuarantineStore() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.bridge", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 1
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        bridge.callStatus = BeModWasmRuntimeStatus.exportOrTrap.rawValue
+
+        let session = try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store
+        )
+        for _ in 0..<3 { XCTAssertThrowsError(try session.invoke("on_tick")) }
+        XCTAssertEqual(bridge.calls, 3)
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .quarantined)
+        XCTAssertThrowsError(try session.invoke("on_tick"))
+        XCTAssertEqual(bridge.calls, 3)
+        session.destroy()
+        XCTAssertTrue(bridge.destroyed)
+        XCTAssertThrowsError(try session.invoke("on_tick"))
+    }
+
+    func testSessionRejectsABIMismatchBeforeCreatingInstance() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.bridge", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "d", count: 64), runtimeABI: 2
+        )
+        let bridge = FakeWasmBridge()
+        XCTAssertThrowsError(try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store
+        ))
+        XCTAssertEqual(bridge.calls, 0)
+    }
+}
