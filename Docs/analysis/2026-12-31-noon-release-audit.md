@@ -194,3 +194,13 @@ The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory reco
 - Commits: `2722b04d9b7a89e54c66fd01796722e84945d1f0`, `a3f682d1a73d74640296833a860b771422cbd0c9`, `aa5c8957f86183b0bed713ec1be902a21101d0c6`, `aff64e567a970c9dbf668ddf69f5510ba94ba3a4`, `b5b580a1add1da7fb9e2e84725f2c3933bc80777`, `da0f8bf173931a8665b43ddefdcd4798b65f9df3`, `d330e0ec214c792104f4fa8761d400e7adccccfd`, `8e88738344df9657caae87587889596baec6b461`, `d3ce1ebef4ee22f3a557bdf79d5c7d6dae5bfe30`.
 - All tests remain unexecuted. The static audit is materially closer to completion, but compile/test validation is still prohibited until Phase 4 exits. XAL callback delivery/coexistence and the real SideStore-signed fingerprint comparison remain external integration blockers.
 
+
+
+## XAL callback / app coexistence — evidence and decision (08:25 JST)
+
+- The supplied Minecraft IPA report identifies bundle ID `com.mojang.minecraftpe` and URL scheme `ms-xal-000000004c17c01a`.
+- Public Minecraft Bedrock iOS XAL configuration independently maps client ID `000000004c17c01a` to redirect URI `ms-xal-000000004c17c01a://auth` (community-maintained gophertunnel implementation; use as corroborating evidence, not as Microsoft's authoritative implementation): https://github.com/Sandertv/gophertunnel/blob/master/minecraft/auth/xbox.go#L1135-L1162
+- Apple's current custom URL scheme documentation explicitly warns that if multiple apps register the same scheme, the app targeted by the system is undefined: https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app
+- Therefore a separate BeMod Bundle ID does not by itself solve XAL routing: the XAL client ID/redirect scheme is independent of the Bundle ID and duplicates the scheme used by the original Minecraft app. Conversely, keeping `com.mojang.minecraftpe` prevents side-by-side installation and risks replacing the original app.
+- What remains unknown is whether Minecraft 1.26.71's XAL flow captures the redirect internally through its authentication web session or asks iOS to deliver the custom scheme through UIApplication/UIScene URL handling. The static IPA metadata alone cannot prove that.
+- Decision: do not change the scheme or Bundle ID and do not install/overwrite the original app. A safe coexistence claim requires either (a) a trace of the actual XAL callback path on the target iOS build, or (b) an authorized distinct Microsoft/XAL client registration with its own redirect URI. This is an external integration blocker, not something that can be safely guessed in source.
