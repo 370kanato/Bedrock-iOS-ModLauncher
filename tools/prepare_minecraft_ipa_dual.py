@@ -145,16 +145,10 @@ def validate_modmenu_linkage(binary_info):
 
 def commit_output_atomically(temporary_path, output_path):
     """Publish a fully verified IPA without overwriting an existing destination."""
-    descriptor = os.open(str(output_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-    os.close(descriptor)
-    try:
-        os.replace(temporary_path, output_path)
-    except BaseException:
-        try:
-            os.unlink(output_path)
-        except OSError:
-            pass
-        raise
+    # Both paths are on the same filesystem. link() publishes the complete inode
+    # atomically and fails with FileExistsError instead of replacing another file.
+    os.link(temporary_path, output_path)
+    os.unlink(temporary_path)
 
 
 def patch_main_executable(data):
