@@ -48,6 +48,7 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
     private let adapterRegistry: BeModGameAdapterRegistry
     private let runtimeManager: BeModWasmModRuntimeManager
     private let workerQueue = DispatchQueue(label: "org.bedrockios.bemod.game-events", qos: .userInitiated)
+    private let lifecycleLock = NSRecursiveLock()
     private let lock = NSLock()
     private var isActive = false
     private var generation: UInt64 = 0
@@ -65,6 +66,8 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
     /// Render-frame notifications are registered only when the adapter advertises
     /// a separately verified render capability.
     public func activate() throws {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
         lock.lock()
         if isActive {
             lock.unlock()
@@ -104,6 +107,8 @@ public final class BeModWasmGameEventDispatcher: @unchecked Sendable {
     /// Stops accepting adapter events immediately. Work already executing is
     /// allowed to finish on the worker, but stale queued events are discarded.
     public func deactivate() {
+        lifecycleLock.lock()
+        defer { lifecycleLock.unlock() }
         lock.lock()
         guard isActive else {
             lock.unlock()
