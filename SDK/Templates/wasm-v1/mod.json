@@ -12,6 +12,8 @@
     "kind": "wasm",
     "entry": "Modules/mod.wasm"
   },
-  "apiRequirements": [],
+  "apiRequirements": [
+    { "id": "bemod.logging", "version": "1.0.0", "optional": false }
+  ],
   "permissions": []
 }
