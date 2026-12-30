@@ -701,3 +701,11 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Added a bounded inventory of all Objective-C-related section descriptors (name, VM address, size, file offset, alignment, relocation count, flags) and detection/reporting of the `LC_DYLD_CHAINED_FIXUPS` payload range with a slice-bounds check.
 - This is metadata inventory only. It does not decode chained pointers, class records, method lists, or selector-to-class associations. It intentionally does not treat pointer values as file offsets. User must rerun the read-only inspector to produce the new fields before deciding the next parser step.
 - No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run. Freeze gates remain open.
+
+
+## Chained-fixups header/segment metadata parser added (2026-12-30)
+
+- User reran the section-map inspector against the exact target IPA. The report confirms Objective-C sections including `__objc_classlist` (1,392 bytes), `__objc_const` (61,680), `__objc_methlist` (40,380), `__objc_selrefs` (23,568), `__objc_ivar` (2,460), and a chained-fixups payload at file offset 304,889,856 with size 699,328 bytes.
+- Added bounded parsing of the chained-fixups header and starts-in-image / starts-in-segment metadata: version, import/symbol offsets and formats, segment records, page size, pointer format, segment offset, max-valid-pointer, page count, and page-start entries. Bounds and record-size checks are enforced.
+- Parser explicitly stops before decoding individual pointer chains; it does not resolve class/method pointers or treat encoded values as raw addresses. Source commit: `6272908bc11001169c96d4c310a52362f5d5fb5a` (blob `e9fe32c9e423b8b1449eec751742c0ac25fe24d7`). User must rerun the read-only inspector to provide the pointer-format/page metadata.
+- No BeMod build, test, CI, Cargo compile, XCFramework, IPA packaging/signing, install, or device validation was run. All freeze gates remain open.
