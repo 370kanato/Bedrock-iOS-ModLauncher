@@ -343,8 +343,7 @@ pub extern "C" fn bemod_instance_create(
     })).unwrap_or(STATUS_INTERNAL)
 }
 
-/// Calls a no-argument/no-result exported lifecycle function. Guest code cannot
-/// import host functions in ABI v1; a later ABI revision will add typed imports.
+/// Calls a no-argument/no-result exported lifecycle function. Guest code can import only the declared, bounded ABI v2 diagnostic API; all other imports are rejected.
 #[no_mangle]
 pub extern "C" fn bemod_instance_call(
     handle: u64,
@@ -514,8 +513,7 @@ mod tests {
         ];
         let mut handle = 0;
         assert_eq!(
-            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, 0, 64 * 1024 * 1024, &mut handle),
             STATUS_OK
         );
         assert_ne!(handle, 0);
@@ -547,8 +545,7 @@ mod tests {
         ];
         let mut handle = 0;
         assert_eq!(
-            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, 0, 64 * 1024 * 1024, &mut handle),
             STATUS_IMPORT_REJECTED
         );
         assert_eq!(handle, 0);
@@ -566,8 +563,7 @@ mod tests {
         ];
         let mut handle = 0;
         assert_eq!(
-            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, 0, 64 * 1024 * 1024, &mut handle),
             STATUS_INVALID_MODULE
         );
         assert_eq!(handle, 0);
@@ -591,8 +587,7 @@ mod tests {
         ].concat();
         let mut handle = 0;
         assert_eq!(
-            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, HOST_API_LOGGING, 64 * 1024 * 1024, &mut handle),
             STATUS_OK
         );
         let export = b"on_start";
@@ -626,8 +621,7 @@ mod tests {
         ].concat();
         let mut handle = 0;
         assert_eq!(
-            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, HOST_API_LOGGING, 64 * 1024 * 1024, &mut handle),
             STATUS_OK
         );
         let export = b"on_start";
