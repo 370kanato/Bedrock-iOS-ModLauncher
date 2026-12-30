@@ -595,3 +595,10 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Added regression coverage for cross-thread `deactivate()` during adapter activation: the request returns `false` without blocking; host suspension retries after the active transition completes.
 - Clarified the public adapter contract: lifecycle methods must not synchronously wait for work that reenters registry lifecycle APIs. Concurrent lifecycle transitions are rejected rather than blocking on adapter-owned code.
 - Commits: test `673af07e66d3add396325a1d566661ee5a578695`; contract clarification `acda1db36a111925f531cf6ac4d0957e3c678900`. Not run.
+
+
+### Framework platform and deployment-target gate
+- Packager now validates Mach-O platform metadata, not just arm64 architecture: Bootstrap, ModMenu, and native MOD frameworks must target iOS device platform 2; simulator-only platform 7 or missing platform metadata is rejected.
+- Native MOD frameworks now require a valid bounded `MinimumOSVersion` with no more than three numeric components and no version above the target device iOS 27.2.1.
+- Added source-only tests for platform parsing/rejection and deployment-target validation. Not run.
+- Commits: `bbd12ab7c4599e36704431de5aa952c07754e1e3`, `36889bb076f3664db9dc725e80816b5bd9cd0c37`, `7dff62ad3638e2e294cac8666847a61c3affdab5`, `073bd8ed5aa9e0550cafb50bc9cb4041d50d1828`, `7985001633f56e34cc796ff4aa6a37baf7a2fdcc`, `692209f5be7f0c88358dff5e5529c8ddbea29a43`.
