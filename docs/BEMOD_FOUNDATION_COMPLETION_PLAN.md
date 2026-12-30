@@ -190,3 +190,75 @@ No source build, compilation, test, CI, Cargo, XCFramework generation, IPA packa
 - This covers the failure mode where an adapter setter installs a callback and then throws: the activation catch path calls `deactivate()`, which now attempts to set the affected callback to nil even though the setter did not return successfully.
 - The existing later-step failure path (Tick registration succeeds, Render registration fails) also continues to remove Tick and now attempts Render cleanup as well.
 - This is a source-level rollback hardening only. Adapter setters must still implement idempotent nil-handler removal and prove their callback-drain/lifetime behavior. No build or tests were run because the source-completion freeze remains active.
+
+
+## Parallel completion audit — queues, hooks, lifecycle, API, tooling, and performance (2026-12-30)
+
+This checkpoint consolidates the six requested workstreams. It records verified source facts and keeps unresolved binary/runtime questions explicit. It does not authorize a build or claim a working Minecraft hook.
+
+### 1. Minecraft queue and thread execution path
+
+- The host Bootstrap's dispatch_async_f(dispatch_get_main_queue(), ...) path is the Apple process main queue. It is not evidence that Minecraft's internal mMainQueue is the same queue.
+- IPA analysis currently identifies mMainQueue offset-global references at 0x10001bca4, 0x10001d0d8, 0x10001e638, 0x10001e668, 0x10001e7d8, and 0x10001e900. These are reference candidates, not a resolved producer/consumer graph.
+- The mMainQueue constructor/destructor windows, enqueue consumer, enqueueForMainThread: and getMainThreadQueue still need full semantic disassembly and ownership/thread-affinity classification.
+- Prior source validation explicitly records that the Bootstrap registry is process-main-thread-only, while whether Minecraft's game thread is the process main thread is unverified. Do not call the main-thread gate a game-thread scheduler.
+- The mCreateGame and _platform / _minecraftGame references also require data-flow and object-lifetime analysis before being used as adapter anchors.
+
+### 2. Tick/Render caller and indirect-call analysis
+
+- The exact IPA's current direct BL scan returned zero matches for the selected stub target. This only excludes those direct immediate-call patterns in the scanned range; it does not exclude BLR/BR, vtable dispatch, GOT indirection, tail branches, or runtime-installed callbacks.
+- One identified blr x11 at 0x10001e468 is in a separate helper function [0x10001e410, 0x10001e628), not inside startApp. The target is loaded from the erased-callable target slot associated with the mCreateGame global; the concrete target, hidden-result ABI, and factory semantics remain unresolved.
+- startApp separately dispatches a game-object vtable entry at byte offset +0xf8 (0x10001e3fc). The semantic meaning and safe hookability of that virtual call are not established.
+- Required continuation: complete helper-window disassembly, trace register/data flow from GOT/global loads through BLR/BR, classify vtable and erased-callable target candidates, and establish callers/return paths plus ABI before selecting Tick or Render hook sites.
+
+### 3. Hook teardown, re-registration, and object lifetime
+
+- The registry correctly avoids holding its state condition lock while invoking adapter-owned methods and waits for registry operations already in flight before adapter transitions.
+- The adapter contract requires nonblocking/nonreentrant callbacks, bounded snapshot reads, callback-draining teardown, and generation-checked opaque handles. These are declarations; a concrete adapter must prove them with evidence and tests.
+- Dispatcher registration rollback was hardened: callback slots are marked for cleanup before adapter setter calls, so a setter that partially installs and then throws is still followed by a nil-handler rollback attempt.
+- WASM session stop was hardened to serialize snapshot clearing, bemod_on_stop, and handle destruction under a recursive session lifecycle lock. This closes the gap where a concurrent guest invocation could enter after snapshot clearing but before destruction.
+- Added a source regression test for concurrent stop/invocation exclusion. It has not been run under the active build/test freeze.
+- Remaining adapter requirements: idempotent handler removal, callback drain that cannot deadlock when deactivation originates from a callback, hook transaction rollback on every intermediate failure, stale object-handle rejection after world change, and no engine pointer escaping the adapter callback.
+
+### 4. F3 HUD, Entity Culling, and MOD API
+
+- bemod.game.events@1.0.0 is a lifecycle-event subscription only. Tick and render observer exports execute on the BeMod serial worker queue; bemod_on_render is not a render-thread drawing callback.
+- bemod.game.snapshot@1.0.0 is a separate permission-gated copied-data API. It exposes no raw Minecraft pointers and is independently negotiated.
+- F3 HUD source can render host-provided FPS/frame time, player/world information, entity sample count, process physical footprint, active MOD count, and adapter status. Without the exact-build adapter, gameplay fields remain unavailable.
+- Entity Culling currently has only a fail-open distance policy over copied entity snapshots. It protects local/targeted/configured entities, but no camera/frustum/bounds feed or renderer draw-call suppression is connected. It must remain observation-only until render-thread interception and visual correctness are proven.
+- Missing game APIs include a verified game-thread scheduler, renderer/draw API, camera/frustum/bounds data, entity visibility control, input integration, and any safe game-state mutation API. Do not expose these as implemented capabilities.
+
+### 5. WASM, SDK/CLI, Store, and Mod Menu
+
+- The Rust Wasmi runtime is an interpreter and enforces per-instance linear memory, aggregate reserved memory/module-byte limits, fuel, bounded host imports, bounded log queues, and instance/concurrency ceilings. Swift rejects nonzero wall-clock deadlines because the current backend cannot interrupt a running guest by deadline; this limitation must remain visible.
+- Runtime host API negotiation is exact-version and fail-closed for unknown required APIs. Snapshot access requires persisted permission; event subscription does not grant game-data access.
+- The package CLI source contains build/test/doctor paths and a WASM project template/mock host. The full requested author workflow (init, pack, inspect, validate, sign, publish, generated docs, compatibility fixtures, and end-to-end test tooling) must be audited command-by-command; do not infer completeness from the template or three existing commands.
+- Community Store source has signed catalogue parsing, artifact hash/size validation, metadata matching, and routes installs through the normal permission-review importer. A real catalogue URL and host-pinned public key are not configured in the shipped host package, so the live Store feed is not production-ready.
+- The built-in Mod Menu, Mods/Settings navigation, Store entry, and F3 page exist in source. Packaging and runtime behavior still require the blocked Apple SDK build and subsequent test-host/device validation.
+
+### 6. Performance, memory, startup, and stability
+
+- Event backlog is bounded by one pending snapshot per event type and a serial worker; entity samples are cached and refreshed at most once per ten ticks unless the world generation changes, with a maximum sample count of 32 in the dispatcher.
+- Snapshot JSON is size-bounded to 64 KiB, and HUD telemetry publication is throttled to 10 Hz. These are source-level controls, not measured performance results.
+- Tick snapshot reads still occur synchronously through the adapter boundary when snapshot consumers exist. The concrete adapter must demonstrate bounded game-thread cost; expensive enumeration or allocation must not be introduced into a hot game callback.
+- Render events can be produced at frame frequency. Coalescing bounds pending work but does not by itself prove low CPU cost, low latency, or no starvation. The event worker must be benchmarked with realistic MOD counts and worst-case guest fuel.
+- Memory reporting currently exposes process physical footprint, not per-MOD heap attribution. Aggregate Wasm reservations are accounting/guardrails, not a claim that the host process has committed all reserved bytes.
+- Required measurements after the freeze lifts: startup stage timings, peak and steady-state physical footprint, guest memory reservations, event queue coalescing/drop rate, tick callback duration, render callback duration, p50/p95/p99 worker latency, FPS/frame-time impact, thermal behavior, and long-session leak/crash checks.
+
+### Current source changes in this checkpoint
+
+- BeModGameEventDispatcher.swift: partial callback-registration rollback hardening (previous checkpoint).
+- BeModWasmRuntimeBridge.swift: atomic stop lifecycle against concurrent guest invocations.
+- BeModWasmRuntimeBridgeTests.swift: regression test added for the stop/invocation race; test execution remains prohibited by the current freeze.
+- No concrete Minecraft Tick/Render adapter, game-thread scheduler, verified hook evidence bundle, or renderer interception was added because the available IPA evidence does not yet prove safe callsites or ABI.
+
+### Next work gates
+
+1. Finish the target IPA indirect-call and queue producer/consumer analysis from the exact supplied evidence; produce an address-to-function/call-chain map with confidence and unresolved items.
+2. Define the adapter's game-thread scheduling and callback-drain state machine from proven Minecraft queue behavior, not the process main queue.
+3. Add fake-adapter tests for partial Tick/Render registration failure, callback-in-progress teardown, stale world-generation handles, and rollback idempotence.
+4. Audit each CLI subcommand and each Store/Mod Menu activation path against the documented acceptance criteria; close source gaps without weakening signatures, permission gates, or unsupported-build fail-closed behavior.
+5. Keep F3 live data and Entity Culling disabled/observation-only until exact-build adapter evidence and render integration are complete.
+6. After all source blockers are resolved, perform the previously frozen build/test/CI/Cargo/XCFramework and host integration validation as a distinct milestone.
+
+No build, compile, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed for this checkpoint.
