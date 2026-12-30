@@ -271,9 +271,35 @@ def main():
                         help="optional native MOD framework ZIP; repeat for each MOD")
     parser.add_argument("--output", required=True, help="new output IPA path")
     parser.add_argument("--minecraft-version", help="explicit Minecraft version to expose as BeModMinecraftVersion; omit to keep gameplay/runtime target identity unavailable")
+    parser.add_argument("--release-feed-url", help="HTTPS signed BeMod release feed URL; requires at least one --release-public-key")
+    parser.add_argument("--release-public-key", action="append", default=[],
+                        help="host-pinned Ed25519 public key as KEY_ID=BASE64 (repeat for key rotation overlap)")
     args = parser.parse_args()
     if args.minecraft_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.minecraft_version):
         raise PrepareError("--minecraft-version must be an exact dotted numeric version")
+    if bool(args.release_feed_url) != bool(args.release_public_key):
+        raise PrepareError("--release-feed-url and --release-public-key must be supplied together")
+    pinned_release_keys = {}
+    if args.release_feed_url:
+        parsed_feed = urlparse(args.release_feed_url)
+        if parsed_feed.scheme != "https" or not parsed_feed.hostname or parsed_feed.username or parsed_feed.password or parsed_feed.fragment:
+            raise PrepareError("--release-feed-url must be HTTPS without credentials or fragment")
+        for item in args.release_public_key:
+            if "=" not in item:
+                raise PrepareError("--release-public-key must use KEY_ID=BASE64")
+            key_id, encoded_key = item.split("=", 1)
+            if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,63}", key_id) or key_id in pinned_release_keys:
+                raise PrepareError("invalid or duplicate release signing key ID")
+            try:
+                raw_key = base64.b64decode(encoded_key, validate=True)
+            except Exception as error:
+                raise PrepareError("release public key is not valid Base64") from error
+            if len(raw_key) != 32:
+                raise PrepareError("Ed25519 release public keys must be exactly 32 bytes")
+            pinned_release_keys[key_id] = encoded_key
+        if not pinned_release_keys:
+            raise PrepareError("at least one host-pinned release public key is required")
+
 
     source = Path(args.ipa).expanduser().resolve()
     bootstrap_zip = Path(args.bootstrap_framework_zip).expanduser().resolve()
