@@ -12,6 +12,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
     public let worldTime: UInt64?
     public let entityCount: Int?
     public let entitySnapshotCount: Int?
+    public let entitySnapshotTickIndex: UInt64?
     public let visibleEntityCount: Int?
     public let memoryFootprintBytes: UInt64?
     public let gameVersion: String?
@@ -28,6 +29,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
         worldTime: UInt64? = nil,
         entityCount: Int? = nil,
         entitySnapshotCount: Int? = nil,
+        entitySnapshotTickIndex: UInt64? = nil,
         visibleEntityCount: Int? = nil,
         memoryFootprintBytes: UInt64? = nil,
         gameVersion: String? = nil,
@@ -43,6 +45,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
         self.worldTime = worldTime
         self.entityCount = entityCount
         self.entitySnapshotCount = entitySnapshotCount
+        self.entitySnapshotTickIndex = entitySnapshotTickIndex
         self.visibleEntityCount = visibleEntityCount
         self.memoryFootprintBytes = memoryFootprintBytes
         self.gameVersion = gameVersion
@@ -60,6 +63,7 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
             dimensionIdentifier: snapshot.world?.dimensionIdentifier,
             worldTime: snapshot.world?.gameTime,
             entitySnapshotCount: snapshot.entitySnapshotCount,
+            entitySnapshotTickIndex: snapshot.entitySnapshotTickIndex,
             gameVersion: snapshot.gameVersion,
             executableFingerprint: snapshot.executableFingerprint,
             activeMODCount: snapshot.activeMODCount,
@@ -187,6 +191,7 @@ public struct BeModDebugScreenView: View {
                     debugRow("Frame time", telemetry.frameTimeMilliseconds.map { String(format: "%.2f ms", $0) })
                     debugRow("Entities", telemetry.entityCount.map { String($0) })
                     debugRow("Entity snapshots", telemetry.entitySnapshotCount.map { String($0) })
+                    debugRow("Entity sample tick", telemetry.entitySnapshotTickIndex.map { String($0) })
                     debugRow("Visible entities", telemetry.visibleEntityCount.map { String($0) })
                     debugRow("Memory", telemetry.memoryFootprintBytes.map(Self.memoryString))
                 }
