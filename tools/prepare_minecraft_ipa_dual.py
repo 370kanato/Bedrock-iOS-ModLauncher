@@ -31,6 +31,9 @@ BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
 MODMENU_BOOTSTRAP_RPATH = "@loader_path/.."
 LC_LOAD_DYLIB = 0x0C
 LC_ID_DYLIB = 0x0D
+LC_BUILD_VERSION = 0x32
+LC_VERSION_MIN_IPHONEOS = 0x25
+LC_VERSION_MIN_IPHONESIMULATOR = 0x2F
 LC_RPATH = 0x8000001C
 LC_ENCRYPTION_INFO_64 = 0x2C
 
@@ -139,6 +142,7 @@ def macho_info(data):
         raise PrepareError("malformed Mach-O load-command table")
     cursor, dylibs, rpaths, cryptids = 32, [], [], []
     install_name = None
+    platforms = []
     for _ in range(ncmds):
         if cursor + 8 > end:
             raise PrepareError("truncated load command")
@@ -159,6 +163,18 @@ def macho_info(data):
                 install_name = decoded_name
             else:
                 dylibs.append(decoded_name)
+        elif cmd == LC_BUILD_VERSION:
+            if size < 24:
+                raise PrepareError("malformed LC_BUILD_VERSION")
+            platforms.append(le32(data, cursor + 8))
+        elif cmd == LC_VERSION_MIN_IPHONEOS:
+            if size < 16:
+                raise PrepareError("malformed LC_VERSION_MIN_IPHONEOS")
+            platforms.append(2)
+        elif cmd == LC_VERSION_MIN_IPHONESIMULATOR:
+            if size < 16:
+                raise PrepareError("malformed LC_VERSION_MIN_IPHONESIMULATOR")
+            platforms.append(7)
         elif cmd == LC_RPATH:
             if size < 12:
                 raise PrepareError("malformed LC_RPATH")
@@ -175,8 +191,15 @@ def macho_info(data):
     if cursor != end:
         raise PrepareError("load-command byte count mismatch")
     return {"filetype": filetype, "ncmds": ncmds, "sizeofcmds": sizeofcmds,
-            "dylibs": dylibs, "install_name": install_name, "rpaths": rpaths, "cryptids": cryptids,
+            "dylibs": dylibs, "install_name": install_name, "platforms": platforms, "rpaths": rpaths, "cryptids": cryptids,
             "command_end": end}
+
+
+def validate_ios_device_framework(binary_info, kind):
+    if binary_info["platforms"] != [2]:
+        raise PrepareError(
+            f"{kind} framework must target iOS device platform (LC_BUILD_VERSION platform 2)"
+        )
 
 
 def validate_modmenu_linkage(binary_info):
@@ -275,6 +298,7 @@ def extract_framework(zip_path, temp_root, expected, kind):
     binary_info = macho_info(binary_path.read_bytes())
     if binary_info["filetype"] != 6:
         raise PrepareError(f"{kind} executable is not MH_DYLIB")
+    validate_ios_device_framework(binary_info, kind)
     if binary_info["cryptids"] and any(x != 0 for x in binary_info["cryptids"]):
         raise PrepareError(f"{kind} framework binary is encrypted")
     expected_install_name = f"@rpath/{bundle_name}/{executable_name}"
@@ -328,6 +352,7 @@ def validate_mod_framework(zip_path, temp_root):
     binary_info = macho_info(binary_path.read_bytes())
     if binary_info["filetype"] != 6:
         raise PrepareError(f"{root_name} executable is not MH_DYLIB")
+    validate_ios_device_framework(binary_info, root_name)
     if binary_info["cryptids"] and any(x != 0 for x in binary_info["cryptids"]):
         raise PrepareError(f"{root_name} framework binary is encrypted")
     expected_install_name = f"@rpath/{root_name}/{executable}"
