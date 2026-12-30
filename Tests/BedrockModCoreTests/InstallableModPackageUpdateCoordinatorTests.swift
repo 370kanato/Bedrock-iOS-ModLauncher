@@ -460,6 +460,7 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
         let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
         let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+        let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("State/permissions.json"))
         let existing = try packageStore.install(archiveAt: archive)
         let beforeActivation = try activationStore.load()
         try journalStore.begin(.init(
@@ -470,7 +471,8 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertTrue(try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
             journalStore: journalStore,
             packageStore: packageStore,
-            activationStore: activationStore
+            activationStore: activationStore,
+            permissionStore: permissionStore
         ))
         XCTAssertTrue(try packageStore.containsInstalledPackage(
             modID: existing.manifest.id,
