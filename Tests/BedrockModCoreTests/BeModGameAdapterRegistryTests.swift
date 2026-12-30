@@ -5,7 +5,8 @@ private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
     let evidence: BeModGameAdapterEvidence
     let capabilities: Set<BeModGameAdapterCapability> = [.gameTick, .playerRead]
     let contract = BeModGameAdapterContract(
-        callbackThread: .game,
+        tickCallbackThread: .game,
+        renderCallbackThread: .render,
         callbacksMayReenter: false,
         callbacksMayBlock: false,
         teardownWaitsForCallbacks: true,
