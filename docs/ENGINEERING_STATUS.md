@@ -899,3 +899,8 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - The SwiftPM manifest knows how to consume `Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework` and defines `BEMOD_WASM_RUNTIME_LINKED` when that artifact exists. The manual `build-hello-mod.yml` swiftc pipeline currently does not mirror that conditional: it does not pass the define or link the iOS static-library slice.
 - Therefore the workflow source-list fix makes the diagnostic Core/ModMenu compilation complete, but it does **not** yet produce a WASM-enabled ModMenu. Before a production runtime build, the pipeline must either use the SwiftPM binary target or conditionally pass the iOS XCFramework slice include/library paths and `BEMOD_WASM_RUNTIME_LINKED` to the Core compile and ModMenu link.
 - This remains blocked by the missing `Cargo.lock` and absent XCFramework. No Cargo command or build was run.
+
+### Manual iOS pipeline runtime-link correction
+
+- Follow-up source edit now makes the manual workflow conditional: if the XCFramework exists, it requires the matching `Cargo.lock`, verifies the `ios-arm64/libbemod_wasm_runtime.a` and header, defines `BEMOD_WASM_RUNTIME_LINKED` for the full Core compile, and links the static library into ModMenu. If the XCFramework is absent, the workflow explicitly logs `WASM_RUNTIME=DIAGNOSTIC_ONLY` and builds without native WASM execution.
+- This closes the workflow-source wiring gap, but the production path remains blocked until a valid lockfile and XCFramework exist. No workflow was executed to validate the conditional command lines.
