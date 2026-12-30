@@ -6,11 +6,13 @@ public enum BeModHostGameFingerprintError: Error, Equatable {
     case executableUnavailable
     case unsafeExecutable
     case malformedExecutable
+    case missingCanonicalFingerprint
+    case canonicalFingerprintMismatch
 }
 
-/// Computes the exact running host executable identity. It deliberately uses a
-/// memory-mapped read for the Mach-O metadata and a streaming SHA-256 for the
-/// full executable, avoiding a second full-size heap copy of the game binary.
+/// Computes the exact running host executable identity using the canonical
+/// signature-independent digest emitted by the IPA packager. The canonical
+/// digest is compared with the value sealed into the signed app Info.plist.
 public enum BeModHostGameFingerprintProvider {
     public static let minecraftBundleIdentifier = "com.mojang.minecraftpe"
 
@@ -24,8 +26,13 @@ public enum BeModHostGameFingerprintProvider {
         guard let shortVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let buildVersion = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
               let minimumOSVersion = bundle.object(forInfoDictionaryKey: "MinimumOSVersion") as? String,
+              let expectedCanonicalDigest = bundle.object(forInfoDictionaryKey: "BeModCanonicalExecutableSHA256") as? String,
               let executableURL = bundle.executableURL else {
             throw BeModHostGameFingerprintError.missingBundleMetadata
+        }
+        guard expectedCanonicalDigest.count == 64,
+              expectedCanonicalDigest.allSatisfy({ $0.isHexDigit }) else {
+            throw BeModHostGameFingerprintError.missingCanonicalFingerprint
         }
         let standardized = executableURL.standardizedFileURL
         guard standardized.path.hasPrefix(bundle.bundleURL.standardizedFileURL.path + "/"),
@@ -40,7 +47,10 @@ public enum BeModHostGameFingerprintProvider {
         do {
             let mapped = try Data(contentsOf: standardized, options: [.mappedIfSafe])
             let inspection = try MachOFrameworkInspector.inspectExecutable(data: mapped)
-            let digest = try SHA256Hasher.hexDigest(fileAt: standardized)
+            let digest = try MachOCanonicalExecutableHasher.hexDigest(mapped)
+            guard digest == expectedCanonicalDigest.lowercased() else {
+                throw BeModHostGameFingerprintError.canonicalFingerprintMismatch
+            }
             let fingerprint = BeModGameBuildFingerprint(
                 bundleIdentifier: minecraftBundleIdentifier,
                 shortVersion: shortVersion,
