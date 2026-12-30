@@ -926,3 +926,13 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 
 - Made `BeModWasmRuntimeSession` construction internal so external callers must go through `BeModWasmModRuntimeManager`, which enforces the configured global instance ceiling. The manager prunes destroyed sessions before counting capacity.
 - The current bridge holds the session lock across synchronous guest calls, and Rust holds the instance mutex during Wasmi execution. This is safe for the current Rust-internal `bemod.log` import, but a future Swift host-import dispatcher must not re-enter the same session or call back into the same Rust instance while the guest call is in flight. A non-reentrant host-call contract or a redesigned in-flight call state machine is required before adding storage/game APIs.
+
+
+## Chained-fixup resolver and game-analysis continuation (2026-12-30)
+
+- Added `Tools/resolve_macho_chained_slot.py` to walk the actual page-start and chained-pointer sequence for a requested Mach-O VA. It supports arm64 `DYLD_CHAINED_PTR_64` (pointer format 2), including multi-start pages, and resolves an import ordinal only if the requested slot is encountered as a bind node.
+- The user-provided static output for stub VA `0x10fbc1418` decodes to ADRP/LDR/BR and computes GOT slot VA `0x111996960`. The raw slot word is `0x801000000000052b`; the fixups import table independently maps ordinal 0x52b to `_dispatch_async`, library ordinal 33 to `/usr/lib/libSystem.B.dylib`.
+- This slot-to-import mapping is **not yet chain-confirmed**: the earlier inspector selected the import by ordinal without following the page chain. The new resolver must be run by the user against the IPA; only its exact-slot output can close this evidence item. This is a dispatch trampoline candidate, not a Minecraft gameplay hook.
+- Existing lifecycle evidence still does not locate the final transfer of the erased `mCreateGame` result into `_minecraftGame`, prove the game-thread consumer of `enqueueForMainThread:`, or establish the vtable `+0xf8` target. Game API integration remains blocked.
+- Runtime source review confirms the Rust engine currently implements only the bounded `bemod.log` host import. The Swift authorization policy/registry and host-call budget primitives are not yet wired to a general Rust-to-Swift host dispatcher. No game-state/render/input API is exposed. The XCFramework and Cargo.lock are still absent; no runtime is app-linked.
+- All changes in this continuation are source/tool/documentation only. Build/test/CI/Cargo/XCFramework/IPA/device validation freeze remains active.
