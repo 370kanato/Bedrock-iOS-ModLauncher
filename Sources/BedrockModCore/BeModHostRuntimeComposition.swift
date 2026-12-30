@@ -127,8 +127,21 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
     /// Called for foreground/background and host termination. Preserves package
     /// selections while cancelling and releasing all current WASM instances.
     public func stopForHostSuspension(completion: @escaping @Sendable () -> Void = {}) {
+        // Invalidate event generations immediately. If another adapter lifecycle
+        // transition is in progress, retry teardown without blocking the main
+        // thread; the registry's nonblocking gate prevents cross-thread reentry
+        // from deadlocking the transition it is waiting on.
         gameEventDispatcher.deactivate()
-        gameAdapterRegistry.deactivate()
+        deactivateAdapterAndStopRuntime(completion: completion)
+    }
+
+    private func deactivateAdapterAndStopRuntime(completion: @escaping @Sendable () -> Void) {
+        guard gameAdapterRegistry.deactivate() else {
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .milliseconds(10)) { [self] in
+                deactivateAdapterAndStopRuntime(completion: completion)
+            }
+            return
+        }
         gameEventDispatcher.stopAllAfterPendingEvents(completion: completion)
     }
 
