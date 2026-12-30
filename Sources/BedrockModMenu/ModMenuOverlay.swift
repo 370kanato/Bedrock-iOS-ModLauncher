@@ -530,6 +530,9 @@ private final class ModMenuOverlayController: NSObject {
                     permissionStore: permissionStore,
                     consentedPermissions: consentedPermissions
                 )
+                runtimeCompositionReference.get()?.stopLiveSessionPreservingActivation(
+                    modID: outcome.update.installed.modID
+                )
                 return InstallableModMenuEntry(
                     modID: outcome.manifest.id,
                     displayName: outcome.manifest.name,
