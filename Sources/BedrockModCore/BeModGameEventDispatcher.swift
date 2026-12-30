@@ -198,9 +198,16 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
     /// Enqueues runtime teardown after all previously accepted event callbacks.
     /// This avoids blocking the UIKit/main thread while a bounded WASM call ends.
-    public func stopAllAfterPendingEvents(completion: @escaping @Sendable () -> Void = {}) {
+    public func stopAllAfterPendingEvents(
+        stop: (@Sendable () -> Void)? = nil,
+        completion: @escaping @Sendable () -> Void = {}
+    ) {
         workQueue.async { [runtimeManager] in
-            runtimeManager.stopAll()
+            if let stop {
+                stop()
+            } else {
+                runtimeManager.stopAll()
+            }
             completion()
         }
     }
