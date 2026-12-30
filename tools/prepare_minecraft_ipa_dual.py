@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 import plistlib
+import re
 import shutil
 import stat
 import struct
@@ -269,7 +270,7 @@ def main():
     parser.add_argument("--output", required=True, help="new output IPA path")
     parser.add_argument("--minecraft-version", help="explicit Minecraft version to expose as BeModMinecraftVersion; omit to keep gameplay/runtime target identity unavailable")
     args = parser.parse_args()
-    if args.minecraft_version and not __import__("re").fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?", args.minecraft_version):
+    if args.minecraft_version and not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?", args.minecraft_version):
         raise PrepareError("--minecraft-version must be an exact dotted numeric version")
 
     source = Path(args.ipa).expanduser().resolve()
