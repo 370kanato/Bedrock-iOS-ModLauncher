@@ -734,6 +734,7 @@ static bool bi_find_framework_for_mod_id(CFURLRef frameworks_url,
 
 #define BI_STARTUP_PENDING_FILE "bootstrap-startup-pending.txt"
 #define BI_STARTUP_RECOVERY_FILE "bootstrap-startup-recovery.txt"
+#define BI_SELECTION_PENDING_FILE "bootstrap-selection-pending.txt"
 #define BI_STARTUP_STATE_MAX_BYTES (BI_BOOTSTRAP_MAX_LOAD_ORDER_BYTES + 128u)
 
 static bool bi_startup_state_path(const char *name, char *path, size_t capacity) {
@@ -820,8 +821,21 @@ static bool bi_remove_startup_state(const char *name) {
 static bool bi_enter_startup_recovery_safe_mode(void) {
     bool pending_unsafe = false;
     bool recovery_unsafe = false;
+    bool selection_unsafe = false;
     bool pending = bi_startup_state_exists(BI_STARTUP_PENDING_FILE, &pending_unsafe);
     bool recovery = bi_startup_state_exists(BI_STARTUP_RECOVERY_FILE, &recovery_unsafe);
+    bool selection_pending = bi_startup_state_exists(BI_SELECTION_PENDING_FILE, &selection_unsafe);
+
+    if (selection_unsafe) {
+        bi_write_bootstrap_status("SELECTION_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
+        bi_host_log(&g_host_context, 0, "Native MOD selection transaction state is unsafe; native MODs are skipped");
+        return true;
+    }
+    if (selection_pending) {
+        bi_write_bootstrap_status("SELECTION_TRANSACTION_INCOMPLETE_MODS_SKIPPED");
+        bi_host_log(&g_host_context, 1, "Native MOD selection transaction is incomplete; native MODs are skipped until ModMenu repairs it");
+        return true;
+    }
 
     if (pending_unsafe || recovery_unsafe) {
         bi_write_bootstrap_status("STARTUP_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
