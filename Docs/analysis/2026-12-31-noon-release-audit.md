@@ -146,3 +146,14 @@ A first candidate implementation is now in source; this supersedes the earlier s
 
 
 The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory recommendation for this personal SideStore workflow: iOS code signing protects the packaged Info.plist and executable after signing. Ed25519 remains an optional independent publisher-provenance layer for third-party distribution, not a prerequisite for this user's own sideloaded build.
+
+
+## 2026-12-31 package recovery / lifecycle audit follow-up
+
+- Startup package-journal recovery now runs on a utility worker rather than the main actor. WASM startup is gated until recovery succeeds and the app is foregrounded.
+- While recovery is pending or failed, the Mod Menu does not expose package scanning/import, activation, or removal callbacks. Permission revocation remains available as a safety operation. Opening the menu retries recovery; after a successful recovery the menu should be reopened to refresh the gated controls.
+- Recovery now optionally reconciles persisted grants against the permissions requested by installed package manifests. This closes the crash window where explicit consent could be persisted immediately before a package transaction journal was created: stale grants not requested by any installed version are pruned before package startup.
+- Added `testStartupRecoveryPrunesStalePermissionGrantsNotRequestedByInstalledPackages`; unexecuted.
+- Repeated `UIApplication.willResignActive` notifications are coalesced while runtime suspension is in progress, and stale completion callbacks are ignored by a generation token. This prevents overlapping suspension completions from reopening startup while another stop is still pending.
+- Commits: `e0eed2cb23838ede5bbf57414e2eeaa745deaeb7`, `7f77515e57ce8f658f464ce55eb080919eac66c5`, `b90c9e5e1c44cc9c3dcb224b83f7d9057424846c`, `ba743755bb56ac912459b13cfaa197dc63d14a30`, `c72adb65f2eed02f4ee82ea9baaf3791cae9ec5a`, `590cab6b1de8c0af6ba51dadffda71741ea3260e`, `44976a86d3ffa6b840f92c1da8b74e6631ca9791`, `b477926dc507ec4a18122a15f56be6648ab1a3d7`, `a8112cafaefbae95368a72c02d5231a96df2234a`, `73b6d05ef472c2132c1ca1293b095bc56a65c574`, `c72adb65f2eed02f4ee82ea9baaf3791cae9ec5a`, `c3cceb01138b2c6263dc57e5425564ef7ca19cb6`, `52712d5c698f90088865fb7090a0b5f436b845c8`, `80d0172c694bd21a54ece50bb441e50665447cfe`, `81451181a78613b18021a1512ed8ae1bfb6b1cd4`.
+- Remaining proof: compiler validation of the new Sendable/Task code, the complete package-coordinator revoke integration test, failure injection for journal rollback and permission-store write errors, and foreground/background race execution. No tests run under the freeze.
