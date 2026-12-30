@@ -45,6 +45,11 @@ jobs:
           set -euo pipefail
           python3 -m py_compile tools/prepare_minecraft_ipa_dual.py
 
+      - name: Run isolated IPA packager unit tests
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s tools/tests -p 'test_*.py'
+
       - name: Build the shared Bootstrap framework
         shell: bash
         run: |
