@@ -737,6 +737,76 @@ def parse_macho(data) -> dict:
                 if len(selector_reference_candidates) >= 256:
                     break
 
+    # Broader fallback: collect ADRP references to the page containing the
+    # selector-reference slot, then inspect a short instruction window for
+    # ADD-immediate address formation or a later LDR. This intentionally
+    # reports page-level candidates, not exact references or call sites.
+    selector_reference_page_candidates = []
+    if target_selref_va is not None and text_section:
+        target_page = target_selref_va & ~0xFFF
+        text_off = text_section["file_offset"]
+        text_size = text_section["size"]
+        if 0 <= text_off and text_off + text_size <= len(data):
+            word_count = text_size // 4
+            for index in range(word_count):
+                off = text_off + index * 4
+                w0 = struct.unpack_from("<I", data, off)[0]
+                if (w0 & 0x9F000000) != 0x90000000:
+                    continue
+                pc = int(text_section["address"], 16) + index * 4
+                reg = w0 & 31
+                imm21 = (((w0 >> 5) & 0x7FFFF) << 2) | ((w0 >> 29) & 3)
+                if imm21 & (1 << 20):
+                    imm21 -= 1 << 21
+                page_va = (pc & ~0xFFF) + (imm21 << 12)
+                if page_va != target_page:
+                    continue
+                context = []
+                derived = []
+                for look in range(1, 9):
+                    if index + look >= word_count:
+                        break
+                    word = struct.unpack_from("<I", data, text_off + (index + look) * 4)[0]
+                    at = pc + look * 4
+                    item = {"address": hex(at), "word": hex(word)}
+                    # ADD Xd, Xn, #imm12{, LSL #12}
+                    if ((word & 0xFF000000) == 0x91000000
+                            and ((word >> 5) & 31) == reg):
+                        imm12 = (word >> 10) & 0xFFF
+                        if (word >> 22) & 1:
+                            imm12 <<= 12
+                        effective = page_va + imm12
+                        item["add_immediate_address"] = hex(effective)
+                        if effective == target_selref_va:
+                            derived.append({"kind": "ADD_immediate", "instruction_address": hex(at),
+                                            "effective_address": hex(effective), "register": "x" + str(word & 31)})
+                    # LDR Xt, [Xn, #imm12*8]
+                    if ((word & 0xFFC00000) == 0xF9400000
+                            and ((word >> 5) & 31) == reg):
+                        effective = page_va + (((word >> 10) & 0xFFF) * 8)
+                        item["ldr_effective_address"] = hex(effective)
+                        if effective == target_selref_va:
+                            derived.append({"kind": "LDR_unsigned_immediate", "instruction_address": hex(at),
+                                            "effective_address": hex(effective), "register": "x" + str(word & 31)})
+                    if (word & 0xFC000000) == 0x94000000:
+                        imm26 = word & 0x03FFFFFF
+                        if imm26 & (1 << 25):
+                            imm26 -= 1 << 26
+                        item["direct_branch"] = {"kind": "BL", "target": hex(at + (imm26 << 2))}
+                    context.append(item)
+                selector_reference_page_candidates.append({
+                    "selector": "getMinecraftGame",
+                    "selector_ref_slot_address": hex(target_selref_va),
+                    "target_page": hex(target_page),
+                    "adrp_address": hex(pc),
+                    "register": "x" + str(reg),
+                    "derived_exact_slot_candidates": derived,
+                    "following_instruction_context": context,
+                    "interpretation_limit": "ADRP only identifies the page containing the selector-reference slot. Nearby address calculations are heuristic; register liveness, control flow, selector dispatch and call semantics are not proven."
+                })
+                if len(selector_reference_page_candidates) >= 512:
+                    break
+
     symbols = set()
     if symtab:
         symoff, nsyms, stroff, strsize = symtab
@@ -812,6 +882,7 @@ def parse_macho(data) -> dict:
         "objc_class_metadata": objc_class_metadata,
         "code_windows": code_windows,
         "selector_reference_candidates": selector_reference_candidates,
+        "selector_reference_page_candidates": selector_reference_page_candidates,
         "dyld_chained_fixups": chained_fixups,
     }
 
