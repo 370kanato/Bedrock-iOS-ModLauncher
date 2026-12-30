@@ -203,7 +203,7 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
                     let store = InstallableModPackageActivationStore(fileURL: url)
                     _ = try store.setEnabled(
                         true,
-                        modID: "org.example.mod\\(index)",
+                        modID: "org.example.mod\(index)",
                         version: "1.0.0"
                     )
                 } catch {
@@ -213,7 +213,7 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         }
         group.wait()
 
-        XCTAssertTrue(errors.values.isEmpty, "Concurrent activation writes failed: \\(errors.values)")
+        XCTAssertTrue(errors.values.isEmpty, "Concurrent activation writes failed: \(errors.values)")
         let persisted = try InstallableModPackageActivationStore(fileURL: url).load()
         XCTAssertEqual(persisted.enabledPackages.count, count)
     }
