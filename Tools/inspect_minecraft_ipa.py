@@ -8,6 +8,9 @@ It does not infer private function semantics, layouts, or safe hook contracts.
 from __future__ import annotations
 
 import hashlib
+import mmap
+import shutil
+import tempfile
 import json
 import plistlib
 import struct
@@ -27,7 +30,7 @@ LC_DYLD_INFO_ONLY = 0x80000022
 LC_DYLD_EXPORTS_TRIE = 0x80000033
 
 
-def sha(data: bytes) -> str:
+def sha(data) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
@@ -39,7 +42,7 @@ def sha_file(path: str) -> str:
     return digest.hexdigest()
 
 
-def arm64_slice(data: bytes) -> bytes:
+def arm64_slice(data):
     if len(data) < 4:
         raise ValueError("executable is too small")
     magic_be = struct.unpack_from(">I", data, 0)[0]
@@ -59,11 +62,11 @@ def arm64_slice(data: bytes) -> bytes:
         if cpu == ARM64:
             if start + size > len(data):
                 raise ValueError("arm64 slice exceeds executable")
-            return data[start:start + size]
+            return memoryview(data)[start:start + size]
     raise ValueError("no arm64 slice found")
 
 
-def parse_macho(data: bytes) -> dict:
+def parse_macho(data) -> dict:
     if len(data) < 32:
         raise ValueError("Mach-O header truncated")
     magic = struct.unpack_from("<I", data, 0)[0]
@@ -86,12 +89,12 @@ def parse_macho(data: bytes) -> dict:
             raise ValueError("invalid load-command size")
         commands.append({"cmd": hex(cmd), "size": cmdsize})
         if cmd == LC_UUID and cmdsize >= 24:
-            uuid = data[pos + 8:pos + 24].hex().upper()
+            uuid = bytes(data[pos + 8:pos + 24]).hex().upper()
             uuid = "-".join((uuid[:8], uuid[8:12], uuid[12:16], uuid[16:20], uuid[20:]))
         elif cmd == LC_SYMTAB and cmdsize >= 24:
             symtab = struct.unpack_from("<IIII", data, pos + 8)
         elif cmd == LC_SEGMENT_64 and cmdsize >= 72:
-            segname = data[pos + 8:pos + 24].split(b"\\0", 1)[0].decode("ascii", "replace")
+            segname = bytes(data[pos + 8:pos + 24]).split(bytes([0]), 1)[0].decode("ascii", "replace")
             fileoff, filesize = struct.unpack_from("<QQ", data, pos + 40)
             if segname == "__TEXT" and fileoff + filesize <= len(data):
                 text_range = (fileoff, filesize)
@@ -110,11 +113,11 @@ def parse_macho(data: bytes) -> dict:
         symoff, nsyms, stroff, strsize = symtab
         if nsyms > 1000000 or symoff + nsyms * 16 > len(data) or stroff + strsize > len(data):
             raise ValueError("invalid symbol table bounds")
-        strings = data[stroff:stroff + strsize]
+        strings = bytes(data[stroff:stroff + strsize])
         for i in range(nsyms):
             strx, typ, sect, desc, value = struct.unpack_from("<IBBHQ", data, symoff + i * 16)
             if typ & 0x01 and (typ & 0x0E) != 0 and 0 < strx < len(strings):
-                end = strings.find(b"\\0", strx)
+                end = strings.find(bytes([0]), strx)
                 if end > strx:
                     symbols.add(strings[strx:end].decode("utf-8", "replace"))
 
@@ -161,7 +164,7 @@ def parse_macho(data: bytes) -> dict:
 
     if text_range:
         start, size = text_range
-        text_hash = sha(data[start:start + size])
+        text_hash = sha(memoryview(data)[start:start + size])
     else:
         text_hash = None
     return {
@@ -193,26 +196,36 @@ def main() -> int:
         if not executable_name:
             raise ValueError("CFBundleExecutable missing from Info.plist")
         executable_path = app + executable_name
-        executable = archive.read(executable_path)
-        arm = arm64_slice(executable)
-        report = {
-            "ipa_sha256": sha_file(ipa_path),
-            "ipa_member": executable_path,
-            "bundle_id": plist.get("CFBundleIdentifier"),
-            "bundle_version": plist.get("CFBundleShortVersionString"),
-            "bundle_build": plist.get("CFBundleVersion"),
-            "executable_size": len(executable),
-            "executable_sha256": sha(executable),
-            "arm64_slice_size": len(arm),
-            "arm64_slice_sha256": sha(arm),
-            "mach_o": parse_macho(arm),
-            "limitations": [
-                "Exported names do not prove function semantics or callable signatures.",
-                "No private-symbol recovery, object layout, thread, lifetime, or rollback-safety proof is produced.",
-                "A matching fingerprint alone must never enable game hooks."
-            ]
-        }
-        print(json.dumps(report, indent=2, ensure_ascii=False))
+        info = archive.getinfo(executable_path)
+        with tempfile.TemporaryDirectory(prefix="bemod-ipa-") as temp_dir:
+            executable_temp = temp_dir + "/minecraftpe"
+            with archive.open(executable_path, "r") as source, open(executable_temp, "wb") as target:
+                shutil.copyfileobj(source, target, length=1024 * 1024)
+            with open(executable_temp, "rb") as stream:
+                with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as executable:
+                    arm = arm64_slice(executable)
+                    try:
+                        report = {
+                            "ipa_sha256": sha_file(ipa_path),
+                            "ipa_member": executable_path,
+                            "bundle_id": plist.get("CFBundleIdentifier"),
+                            "bundle_version": plist.get("CFBundleShortVersionString"),
+                            "bundle_build": plist.get("CFBundleVersion"),
+                            "executable_size": info.file_size,
+                            "executable_sha256": sha(executable),
+                            "arm64_slice_size": len(arm),
+                            "arm64_slice_sha256": sha(arm),
+                            "mach_o": parse_macho(arm),
+                            "limitations": [
+                                "Exported names do not prove function semantics or callable signatures.",
+                                "No private-symbol recovery, object layout, thread, lifetime, or rollback-safety proof is produced.",
+                                "A matching fingerprint alone must never enable game hooks."
+                            ]
+                        }
+                    finally:
+                        if isinstance(arm, memoryview):
+                            arm.release()
+                    print(json.dumps(report, indent=2, ensure_ascii=False))
     return 0
 
 
