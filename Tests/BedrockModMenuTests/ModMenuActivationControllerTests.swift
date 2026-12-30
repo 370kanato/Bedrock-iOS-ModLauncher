@@ -179,6 +179,28 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: targetURL), Data("BEMOD_SELECTION_PENDING_V1\n".utf8))
     }
 
+    func testSelectionMarkerRejectsSharedParentDirectoryPermissions() throws {
+        let root = makeTemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let markerDirectory = root.appendingPathComponent("shared", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: markerDirectory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o755]
+        )
+        let manifest = ModManifest(id: "org.example.shared-marker", name: "Shared", version: "1.0.0")
+        let controller = ModMenuActivationController(
+            configurationURL: root.appendingPathComponent("activation.json"),
+            embeddedModIDs: [manifest.id],
+            installedManifests: [manifest.id: manifest],
+            activationOrderURL: root.appendingPathComponent("activation-order.txt"),
+            selectionTransactionMarkerURL: markerDirectory.appendingPathComponent("bootstrap-selection-pending.txt")
+        )
+        XCTAssertThrowsError(try controller.loadSelection()) { error in
+            XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
+        }
+    }
+
     func testInstallablePackageEntryExposesNextLaunchEnablement() {
         let enabled = InstallableModMenuEntry(
             modID: "org.example.package",
