@@ -953,3 +953,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Added the a-Shell workflow to `docs/A_SHELL_IPA_INSPECTION.md`, targeting the now-confirmed `_dispatch_async` stub at `0x10fbc1418`.
 - This is a deliberately bounded first pass: it does not detect indirect calls, tail branches, data pointers, or recover function boundaries. The resulting callsites must be disassembled with surrounding instructions before interpreting queue use/threading.
 - Script has not yet been run against the IPA by the user. It is static analysis tooling only; build/test/CI/Cargo/XCFramework/IPA/sign/install/device validation freeze remains active.
+
+
+## Dispatch direct-call scan result and GOT-reference follow-up (2026-12-30)
+
+- The user ran `Tools/find_macho_arm64_bl_xrefs.py` on the exact 1.26.71 IPA for target stub VA `0x10fbc1418`. Result: `match_count: 0` in `__TEXT,__text` (VA `0x10000c000`, size `0xfbb1050`). This only excludes direct `BL` immediate references in that section; it does not exclude indirect calls or other branch/reference forms.
+- Added `Tools/find_macho_arm64_got_slot_refs.py` to search for the confirmed GOT slot VA `0x111996960` via same-register `ADRP` + 64-bit unsigned-immediate `LDR` sequences and emit raw instruction windows.
+- Next evidence needed: user-run JSON from this GOT-slot scan. Any matches require disassembly and register-dataflow inspection; a slot reference alone does not prove invocation, queue semantics, or thread.
+- No runtime, test, build, CI, Cargo, XCFramework, IPA, signing, install, or device validation was performed. Build/test freeze remains active.
