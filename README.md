@@ -13,7 +13,7 @@
 
 ### 更新・保守方針
 
-BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独立してversioningし、署名付き更新情報・互換性検査・SHA-256・rollbackを使う設計を追加した。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) を参照。これは現時点では設計であり、更新クライアントは未実装。resource/data MODはruntime対応後にIPA再構築なしで更新することを目指すが、ネイティブFrameworkやホスト本体の更新はiOS署名制約により新しい署名済みIPAが必要。
+BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独立してversioningする設計に加え、署名付きfeed検証、Ed25519鍵ローテーション・失効、bounded artifact download、互換性検査、sequence anti-replay、.bemodのhealth-gated install/rollbackに対応する更新クライアントのソースを実装済み。詳細は [Update Architecture](docs/UPDATE_ARCHITECTURE.md) を参照。ただし、production trust rootの組み込み、Keychain等に固定したanti-rollback state、アプリ起動時の復旧ゲート接続、更新UI、ホストFramework/IPAの置換は未完了であり、更新クライアントはまだアプリに統合されていない。現状の更新ソースは.wasm/.bedatapackを含むinstallable .bemodパッケージ向けで、ホスト本体やネイティブFrameworkの更新はiOS署名制約により新しい署名済みIPAが必要。
 
 ### Filesアプリからの .bemod 取り込み（実装済みソース・未実機検証）
 
