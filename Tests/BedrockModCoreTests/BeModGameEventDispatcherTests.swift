@@ -385,6 +385,10 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         XCTAssertNil(revokeError.value)
         XCTAssertThrowsError(try permissions.authorize([ModPermissionID.gameSnapshotRead], for: identity.id))
         XCTAssertFalse(manager.activeMODIDs.contains(identity.id))
+        XCTAssertFalse(manager.gameSnapshotMODIDs.contains(identity.id),
+                       "Revocation must remove the MOD from future game-snapshot delivery.")
+        XCTAssertFalse(manager.gameEventMODIDs.contains(identity.id),
+                       "Revocation must remove the MOD from future game-event delivery.")
         XCTAssertFalse(bridge.exports.contains("bemod_on_stop"), "Revocation must not execute another guest export.")
         XCTAssertTrue(try activationStore.load().enabledPackages.isEmpty)
         XCTAssertFalse(try isolation.record(for: identity)?.desiredEnabled ?? true)
