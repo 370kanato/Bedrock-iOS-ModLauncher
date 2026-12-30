@@ -993,3 +993,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Commits: `5492d65d888e5828e9687e03d8cd561bea3132d2` (getter selector), `a195c1b40dfeb068cad27cbb40c433dbbc5c7688` (runner selector/limitations), `9c93dff55ff7f4d1841e631541d1941096458fed` (ivar metadata).
 - These changes are source-only and have not yet been executed against the IPA. The next user-run refreshed one-shot report should expose ivar names/offsets and exact function-start metadata. Do not infer any field identity from the old global-offset loads until the new report resolves matching offsets.
 - No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed. Build/test freeze remains active.
+
+
+## Getter ABI evidence from the current report (2026-12-30)
+
+- Objective-C metadata identifies `getMinecraftGame` at `0x10001d5dc` with type encoding `^v16@0:8`: an Objective-C method returning a pointer-to-void value, with `self` and `_cmd` arguments.
+- Its existing raw code window is consistent with loading a pointer from an ivar selected by a compiler-emitted offset global and returning it directly (`LDRSW` offset load, indexed `LDR x0`, `RET`). No retain/copy operation is visible in this tiny getter body. This does not establish whether the pointer is borrowed, retained elsewhere, or valid after lifecycle transitions.
+- The actual ivar offset global is not resolved in the uploaded report because ivar entries were not previously decoded. The new inspector now emits ivar names and offset values; rerun is required before mapping this getter to a named field or claiming a concrete offset.
+- Exported-symbol search did not reveal names such as `MinecraftGame`, `ClientInstance`, or `GameInstance`; absence from the exported-symbol table is not evidence that those internal types or functions do not exist.
