@@ -7,26 +7,44 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
     public let fps: Double?
     public let frameTimeMilliseconds: Double?
     public let playerPosition: BeModVector3?
+    public let playerRotation: BeModVector3?
     public let dimensionIdentifier: String?
+    public let worldTime: UInt64?
     public let entityCount: Int?
+    public let visibleEntityCount: Int?
     public let memoryFootprintBytes: UInt64?
+    public let gameVersion: String?
+    public let executableFingerprint: String?
+    public let activeMODCount: Int?
     public let adapterStatus: String
 
     public init(
         fps: Double? = nil,
         frameTimeMilliseconds: Double? = nil,
         playerPosition: BeModVector3? = nil,
+        playerRotation: BeModVector3? = nil,
         dimensionIdentifier: String? = nil,
+        worldTime: UInt64? = nil,
         entityCount: Int? = nil,
+        visibleEntityCount: Int? = nil,
         memoryFootprintBytes: UInt64? = nil,
+        gameVersion: String? = nil,
+        executableFingerprint: String? = nil,
+        activeMODCount: Int? = nil,
         adapterStatus: String = "Waiting for a verified Minecraft adapter"
     ) {
         self.fps = fps
         self.frameTimeMilliseconds = frameTimeMilliseconds
         self.playerPosition = playerPosition
+        self.playerRotation = playerRotation
         self.dimensionIdentifier = dimensionIdentifier
+        self.worldTime = worldTime
         self.entityCount = entityCount
+        self.visibleEntityCount = visibleEntityCount
         self.memoryFootprintBytes = memoryFootprintBytes
+        self.gameVersion = gameVersion
+        self.executableFingerprint = executableFingerprint
+        self.activeMODCount = activeMODCount
         self.adapterStatus = adapterStatus
     }
 }
@@ -99,5 +117,90 @@ public struct BeModHUDOverlayView: View {
     private static func memoryString(_ bytes: UInt64) -> String {
         String(format: "%.1f MiB", Double(bytes) / 1_048_576)
     }
+
+
+/// Expanded Java-style diagnostic page. It deliberately shows unavailable
+/// values instead of synthesizing Minecraft data when the adapter is absent.
+@MainActor
+public struct BeModDebugScreenView: View {
+    @ObservedObject private var state: BeModHUDState
+    @Environment(\.dismiss) private var dismiss
+
+    public init(state: BeModHUDState) {
+        self.state = state
+    }
+
+    private var telemetry: BeModHUDTelemetry { state.telemetry }
+
+    public var body: some View {
+        NavigationView {
+            List {
+                Section("Minecraft / BeMod") {
+                    debugRow("Minecraft", telemetry.gameVersion)
+                    debugRow("Executable", telemetry.executableFingerprint.map { String($0.prefix(16)) })
+                    debugRow("Adapter", telemetry.adapterStatus)
+                    debugRow("Active MODs", telemetry.activeMODCount.map(String.init))
+                }
+                Section("Player") {
+                    debugRow("XYZ", telemetry.playerPosition.map {
+                        String(format: "%.3f, %.3f, %.3f", $0.x, $0.y, $0.z)
+                    })
+                    debugRow("Block", telemetry.playerPosition.map {
+                        "\\(Int(floor($0.x))), \\(Int(floor($0.y))), \\(Int(floor($0.z)))"
+                    })
+                    debugRow("Chunk", telemetry.playerPosition.map {
+                        "\\(Int(floor($0.x / 16))), \\(Int(floor($0.z / 16)))"
+                    })
+                    debugRow("Rotation", telemetry.playerRotation.map {
+                        String(format: "Yaw %.2f · Pitch %.2f · Roll %.2f", $0.y, $0.x, $0.z)
+                    })
+                    debugRow("Dimension", telemetry.dimensionIdentifier)
+                }
+                Section("World") {
+                    debugRow("World time", telemetry.worldTime.map(String.init))
+                    debugRow("Biome", nil)
+                    debugRow("Targeted block", nil)
+                    debugRow("Targeted entity", nil)
+                }
+                Section("Performance") {
+                    debugRow("FPS", telemetry.fps.map { String(format: "%.1f", $0) })
+                    debugRow("Frame time", telemetry.frameTimeMilliseconds.map { String(format: "%.2f ms", $0) })
+                    debugRow("Entities", telemetry.entityCount.map(String.init))
+                    debugRow("Visible entities", telemetry.visibleEntityCount.map(String.init))
+                    debugRow("Memory", telemetry.memoryFootprintBytes.map(Self.memoryString))
+                }
+                Section("Availability") {
+                    Text("Values are shown only when supplied by a verified Minecraft adapter or a documented public iOS metric. Missing game values are not guessed.")
+                        .font(.footnote).foregroundColor(.secondary)
+                    Text(telemetry.adapterStatus)
+                        .font(.caption.monospaced()).foregroundColor(.secondary)
+                        .textSelection(.enabled)
+                }
+            }
+            .navigationTitle("F3 Debug")
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func debugRow(_ name: String, _ value: String?) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(name).foregroundColor(.secondary)
+            Spacer(minLength: 12)
+            Text(value ?? "Unavailable")
+                .font(.system(.body, design: .monospaced))
+                .multilineTextAlignment(.trailing)
+                .foregroundColor(value == nil ? .secondary : .primary)
+                .textSelection(.enabled)
+        }
+    }
+
+    private static func memoryString(_ bytes: UInt64) -> String {
+        String(format: "%.1f MiB", Double(bytes) / 1_048_576)
+    }
+}
 }
 #endif
