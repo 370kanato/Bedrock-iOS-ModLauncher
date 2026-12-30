@@ -20,7 +20,8 @@ initial Wasmi runtime ABI v1.
    `bemod-package inspect "dist/hello.bemod"`.
 
 The C starter exports `bemod_on_start` and `bemod_on_stop`, each with
-signature `() -> ()`. It uses only the built-in bounded `bemod.log(ptr, len) -> i32` diagnostic import.
+signature `() -> ()`. Its manifest declares the exact `bemod.logging` API
+version `1.0.0`; the guest uses only the bounded `bemod.log(ptr, len) -> i32` import.
 
 ## Mock Host
 
