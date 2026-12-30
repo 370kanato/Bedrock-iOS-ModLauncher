@@ -829,3 +829,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - This materially strengthens the interpretation that `getMinecraftGame` returns the raw pointer held by the `_minecraftGame` unique_ptr. It remains a static, target-build-specific conclusion. It does not prove runtime relocation behavior, nullability, initialization or teardown timing, thread affinity, pointer lifetime, or safe invocation of any `IMinecraftGame` method. Do not expose this pointer to MODs or call game methods yet.
 - Next read-only analysis: map selector references and enumerate code paths that invoke `getMinecraftGame` (including Objective-C message-send call sites), then trace lifecycle ordering around game creation, start, suspension, and shutdown. The current bounded window is not a caller analysis and its preceding BL instructions are outside the getter implementation.
 - No builds, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation were performed. Conditional build authorization remains inactive.
+
+
+## Candidate getMinecraftGame selector-load cross-reference tooling added (2026-12-30)
+
+- Extended `Tools/inspect_minecraft_ipa.py` to retain the selector string address and, for small-relative Objective-C method entries whose selector target lands in `__objc_selrefs`, the exact selector-reference slot VA.
+- Added a bounded scan of `__TEXT,__text` for ARM64 `ADRP + LDR X` pairs whose computed load address equals the `getMinecraftGame` selector-reference slot. For each candidate, the report includes the instruction addresses/register and up to eight following instruction words, annotating direct `BL` destinations where present.
+- The scan reports candidate slot loads only. It does not establish that a nearby `BL` is `objc_msgSend`, that the loaded selector reaches the receiver, or that the method is invoked on a particular object. Register dataflow, indirect branches, full disassembly, and control-flow/lifecycle analysis remain unimplemented.
+- Source commits: `305396538fb57d1e2a0c478caa770775c5866764` and output-field wiring `ccbf2a22a2b793f53e92983985797780b4054a3b`.
+- User must run this read-only inspector update against the same IPA and share `mach_o.selector_reference_candidates` plus any errors. Do not use the candidates to install hooks or call game APIs.
+- No builds, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation were performed. Conditional build authorization remains inactive.
