@@ -32,6 +32,7 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
     case runtime(status: Int32)
     case disabledOrQuarantined
     case invalidExportName
+    case destroyed
 }
 
 public final class BeModWasmRuntimeSession {
@@ -89,6 +90,9 @@ public final class BeModWasmRuntimeSession {
     /// Every guest lifecycle callback is routed through the per-package isolation store.
     @discardableResult
     public func invoke(_ exportName: String) throws -> UInt32 {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
         guard exportName.range(of: "^[A-Za-z0-9_]{1,96}$", options: .regularExpression) != nil else {
             throw BeModWasmRuntimeSessionError.invalidExportName
         }
