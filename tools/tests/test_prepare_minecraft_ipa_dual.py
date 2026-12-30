@@ -40,6 +40,36 @@ class MinecraftVersionMetadataTests(unittest.TestCase):
             None,
         )
 
+class AtomicOutputTests(unittest.TestCase):
+    def test_publishes_verified_temporary_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary = root / "verified.ipa.tmp"
+            output = root / "BeMod.ipa"
+            temporary.write_bytes(b"verified archive")
+
+            packager.commit_output_atomically(temporary, output)
+
+            self.assertEqual(output.read_bytes(), b"verified archive")
+            self.assertFalse(temporary.exists())
+
+    def test_refuses_to_overwrite_existing_destination(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            temporary = root / "verified.ipa.tmp"
+            output = root / "BeMod.ipa"
+            temporary.write_bytes(b"new archive")
+            output.write_bytes(b"preserve existing")
+
+            with self.assertRaises(FileExistsError):
+                packager.commit_output_atomically(temporary, output)
+
+            self.assertEqual(output.read_bytes(), b"preserve existing")
+            self.assertEqual(temporary.read_bytes(), b"new archive")
+
+
 class ModMenuLinkageTests(unittest.TestCase):
     def test_accepts_bootstrap_dependency_and_frameworks_runpath(self):
         packager.validate_modmenu_linkage({
