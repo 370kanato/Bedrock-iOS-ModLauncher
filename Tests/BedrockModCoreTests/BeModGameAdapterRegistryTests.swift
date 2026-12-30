@@ -50,6 +50,24 @@ private final class RegistryTransitionResult: @unchecked Sendable {
     }
 }
 
+
+private final class RegistryDeactivationResult: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedValue: Bool?
+
+    func record(_ value: Bool) {
+        lock.lock()
+        storedValue = value
+        lock.unlock()
+    }
+
+    func snapshot() -> Bool? {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedValue
+    }
+}
+
 final class BeModGameAdapterRegistryTests: XCTestCase {
     private func makeFingerprint() -> BeModGameBuildFingerprint {
         BeModGameBuildFingerprint(
@@ -223,6 +241,32 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
         XCTAssertFalse(second.isActive)
         XCTAssertEqual(registry.activeCapabilities, [.gameTick, .playerRead])
         registry.deactivate()
+    }
+
+
+    func testCrossThreadDeactivationDuringActivationReturnsWithoutBlocking() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+
+        let callbackFinished = DispatchSemaphore(value: 0)
+        let result = RegistryDeactivationResult()
+        var completedBeforeTimeout = false
+        adapter.onActivate = {
+            DispatchQueue.global(qos: .userInitiated).async {
+                result.record(registry.deactivate())
+                callbackFinished.signal()
+            }
+            completedBeforeTimeout = callbackFinished.wait(timeout: .now() + 1) == .success
+        }
+
+        try registry.activate(for: fingerprint)
+        XCTAssertTrue(completedBeforeTimeout, "Cross-thread deactivation must not block adapter activation")
+        XCTAssertEqual(result.snapshot(), false)
+        XCTAssertTrue(adapter.isActive)
+        XCTAssertTrue(registry.deactivate())
+        XCTAssertFalse(adapter.isActive)
     }
 
 }
