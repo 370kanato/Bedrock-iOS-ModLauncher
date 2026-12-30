@@ -91,6 +91,8 @@ The same pinned public key ring is used for signed MOD catalogues and the signed
       --bootstrap-framework-zip BedrockBootstrap-framework.zip \
       --modmenu-framework-zip BedrockModMenu-framework.zip \
       --minecraft-version 1.26.71.01 \
+      --bemod-version 0.1.0 \
+      --bemod-api-version 1.0.0 \
       --community-store-catalog-url https://raw.githubusercontent.com/OWNER/REPO/main/catalog.envelope.json \
       --release-public-key bemod-store-2026=BASE64_PUBLIC_KEY \
       --output Minecraft-BeMod.ipa
