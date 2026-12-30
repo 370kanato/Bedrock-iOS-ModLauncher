@@ -425,3 +425,16 @@
 - [ ] Obtain exact IPA bytes; calculate executable and __TEXT hashes; prove symbols, layouts, lifetimes, thread scheduling and reversible adapter behavior. Do not infer offsets.
 - [ ] Re-fetch and statically review all touched sources/tests/docs; resolve build/link/security issues before conditional build authorization can activate.
 - No Swift/Rust compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. All checkmarks above mean source additions only, not test/build passes.
+
+
+## ABI v2 and update transaction integration (2026-12-30)
+
+- [x] Version the Rust runtime boundary to ABI v2 and pass an explicit host API mask; require exact Swift API negotiation for `bemod.logging@1.0.0` before admitting the `bemod.log` import.
+- [x] Update the SDK WASM template to declare the versioned logging API and use the bounded diagnostic import.
+- [x] Make Package.swift conditionally include/link the generated Wasmi XCFramework and enable the native bridge compile condition only when the XCFramework exists.
+- [x] Add signed release-feed → bounded artifact download → compatibility/package/permission preflight → deferred sequence commit → health-gated MOD install/activate/rollback coordinator.
+- [x] Add exact executable + text/symbol/layout/thread/lifetime/positive-negative/reversible evidence completeness gate for trusted Game Adapter registrations.
+- [ ] Generate Cargo.lock and transitive license inventory; build the XCFramework; verify SwiftPM links the actual arm64/simulator archives.
+- [ ] Implement permission-bearing Host APIs, live Swift dispatch, game API adapter and startup recovery integration.
+- [ ] Obtain original target IPA bytes and independently reproduce the reported executable fingerprint; prove the resource adapter and Game Adapter on that build.
+- No compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. Checkmarks indicate source only.
