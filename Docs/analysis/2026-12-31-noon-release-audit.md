@@ -262,3 +262,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Added matching Python and Swift synthetic tests proving a changed LC_SEGMENT_64 field changes the canonical digest and a duplicate LC_CODE_SIGNATURE is rejected. Commits: 1934ee3ee90023df35521a6651f659116233b82d, a583383a197c75429169f94cf8d9edfb3aa376f0.
 - Corrected recoverIfNeeded so permissionStore is required, matching the unconditional stale-grant reconciliation performed inside the function. Commit: 9762290170c51b5e4ce3149c5d8e71682234bf1d.
 - These are static source/test changes only. Python tests and Swift tests remain unexecuted under the user's freeze. Real pre-sign / SideStore-signed binary comparison remains the fingerprint release gate.
+
+
+## 2026-12-31 08:50 JST — deterministic stopAll lock probe
+
+- Tightened the stopAll/start regression by probing manager.activeMODIDs while stopAll is blocked on the in-flight export. Because that read also needs the manager lifecycle lock, the test now asserts the lock is held by stopAll before it launches the competing start. Commit: 69d8d9779b25a1a165a2f6dfe34ec6f1811a64d1.
+- Still unexecuted; timing assertions require actual XCTest execution after the freeze is lifted.
