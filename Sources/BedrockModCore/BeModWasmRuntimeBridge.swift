@@ -112,17 +112,25 @@ public final class BeModWasmRuntimeSession {
         guard exportName.range(of: "^[A-Za-z0-9_]{1,96}$", options: .regularExpression) != nil else {
             throw BeModWasmRuntimeSessionError.invalidExportName
         }
-        return try isolationStore.invoke(identity, callback: exportName) {
-            let result = bridge.call(handle: handle, exportName: exportName)
-            guard result.status == BeModWasmRuntimeStatus.success.rawValue else {
-                let failure = Self.failure(for: result.status)
-                throw BeModRuntimeInvocationFailure(
-                    failureClass: failure.failureClass,
-                    stableCode: failure.stableCode,
-                    transient: failure.transient
-                )
+        do {
+            return try isolationStore.invoke(identity, callback: exportName) {
+                let result = bridge.call(handle: handle, exportName: exportName)
+                guard result.status == BeModWasmRuntimeStatus.success.rawValue else {
+                    let failure = Self.failure(for: result.status)
+                    throw BeModRuntimeInvocationFailure(
+                        failureClass: failure.failureClass,
+                        stableCode: failure.stableCode,
+                        transient: failure.transient
+                    )
+                }
+                return result.trapCode
             }
-            return result.trapCode
+        } catch {
+            if let current = try? isolationStore.record(for: identity),
+               current.observedState == .quarantined || current.observedState == .failed || !current.desiredEnabled {
+                destroyHandleLocked()
+            }
+            throw error
         }
     }
 
@@ -164,6 +172,11 @@ public final class BeModWasmRuntimeSession {
     public func destroy() {
         lock.lock()
         defer { lock.unlock() }
+        guard !destroyed else { return }
+        destroyHandleLocked()
+    }
+
+    private func destroyHandleLocked() {
         guard !destroyed else { return }
         _ = bridge.cancel(handle: handle)
         _ = bridge.destroy(handle: handle)
