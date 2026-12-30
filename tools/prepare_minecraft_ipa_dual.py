@@ -36,6 +36,22 @@ class PrepareError(Exception):
     pass
 
 
+def validate_minecraft_version_metadata(plist, requested_version):
+    """Reject caller-supplied game versions that do not match the source IPA."""
+    if requested_version is None:
+        return
+    actual_versions = {
+        value for key in ("CFBundleShortVersionString", "CFBundleVersion")
+        if isinstance((value := plist.get(key)), str) and value
+    }
+    if requested_version not in actual_versions:
+        rendered = ", ".join(sorted(actual_versions)) if actual_versions else "(missing)"
+        raise PrepareError(
+            f"--minecraft-version {requested_version} does not match source IPA "
+            f"bundle version metadata: {rendered}"
+        )
+
+
 def safe_member(info):
     name = info.filename
     if not name or "\\" in name or "\x00" in name:
@@ -372,6 +388,7 @@ def main():
             plist = plistlib.loads(read_member(zin, app_root + "Info.plist", 4 * 1024 * 1024))
             if plist.get("CFBundleIdentifier") != "com.mojang.minecraftpe":
                 raise PrepareError("IPA is not Minecraft Bedrock (bundle ID mismatch)")
+            validate_minecraft_version_metadata(plist, args.minecraft_version)
             # Expose the app-owned package inbox through the iOS Files app.
             # These keys belong on the main Minecraft app Info.plist, not a framework plist.
             plist["UIFileSharingEnabled"] = True
