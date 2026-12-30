@@ -208,7 +208,7 @@ def canonical_executable_sha256(data):
     in the digest. A real pre-sign/SideStore-signed pair is still required to
     validate this normalization profile before game-adapter admission.
     """
-    if len(data) < 32 or data[:4] != b"\\xcf\\xfa\\xed\\xfe":
+    if len(data) < 32 or data[:4] != b"\xcf\xfa\xed\xfe":
         raise PrepareError("canonical fingerprint requires a thin 64-bit little-endian Mach-O")
     if le32(data, 4) != 0x0100000C or le32(data, 12) != 2:
         raise PrepareError("canonical fingerprint requires an arm64 MH_EXECUTE image")
@@ -239,7 +239,7 @@ def canonical_executable_sha256(data):
         elif command == LC_SEGMENT_64:
             if command_size < 72:
                 raise PrepareError("malformed LC_SEGMENT_64 in canonical fingerprint")
-            segment_name = data[cursor + 8:cursor + 24].split(b"\\0", 1)[0].decode("ascii", "strict")
+            segment_name = data[cursor + 8:cursor + 24].split(b"\0", 1)[0].decode("ascii", "strict")
             if segment_name == "__LINKEDIT":
                 if linkedit_command is not None:
                     raise PrepareError("duplicate __LINKEDIT segment")
@@ -264,9 +264,9 @@ def canonical_executable_sha256(data):
     canonical = bytearray(data[:signature_offset])
     # Only these signing-dependent fields are normalized. Do not normalize
     # UUIDs, segments other than __LINKEDIT, dyld metadata, or any code bytes.
-    canonical[signature_command + 8:signature_command + 16] = b"\\0" * 8
-    canonical[linkedit_command + 32:linkedit_command + 40] = b"\\0" * 8
-    canonical[linkedit_command + 48:linkedit_command + 56] = b"\\0" * 8
+    canonical[signature_command + 8:signature_command + 16] = b"\0" * 8
+    canonical[linkedit_command + 32:linkedit_command + 40] = b"\0" * 8
+    canonical[linkedit_command + 48:linkedit_command + 56] = b"\0" * 8
     return hashlib.sha256(canonical).hexdigest()
 
 
