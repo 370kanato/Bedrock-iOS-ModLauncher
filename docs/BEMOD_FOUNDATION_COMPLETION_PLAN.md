@@ -182,3 +182,11 @@ Required next source work:
 5. Review dispatcher registration rollback so a partially successful adapter callback registration is always unregistered when a later registration step fails.
 
 No source build, compilation, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. The user's build/test freeze remains active.
+
+
+## Dispatcher partial-registration rollback hardening (2026-12-30)
+
+- Updated `BeModGameEventDispatcher.activate()` to mark each callback slot as requiring cleanup before invoking adapter-owned `setTickHandler` / `setRenderFrameHandler` code through the registry.
+- This covers the failure mode where an adapter setter installs a callback and then throws: the activation catch path calls `deactivate()`, which now attempts to set the affected callback to nil even though the setter did not return successfully.
+- The existing later-step failure path (Tick registration succeeds, Render registration fails) also continues to remove Tick and now attempts Render cleanup as well.
+- This is a source-level rollback hardening only. Adapter setters must still implement idempotent nil-handler removal and prove their callback-drain/lifetime behavior. No build or tests were run because the source-completion freeze remains active.
