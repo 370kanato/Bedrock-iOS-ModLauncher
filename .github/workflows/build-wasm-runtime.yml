@@ -26,6 +26,7 @@ jobs:
             --target aarch64-apple-ios \
             --target aarch64-apple-ios-sim
           rustup override set 1.86.0 --path Runtime/BeModWasmRuntime
+          cd Runtime/BeModWasmRuntime
           rustc --version
           cargo --version
           xcodebuild -version
