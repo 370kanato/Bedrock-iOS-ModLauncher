@@ -283,11 +283,15 @@ public final class BeModWasmRuntimeSession {
     /// Invokes the SDK stop hook before releasing the opaque runtime handle.
     public func stop() {
         lock.lock()
-        if !destroyed {
-            _ = bridge.setGameSnapshot(handle: handle, data: Data())
-        }
+        let clearStatus = destroyed
+            ? BeModWasmRuntimeStatus.invalidHandle.rawValue
+            : bridge.setGameSnapshot(handle: handle, data: Data())
         lock.unlock()
-        _ = try? invoke("bemod_on_stop")
+        let snapshotWasCleared = !requiresGameSnapshotAPI ||
+            clearStatus == BeModWasmRuntimeStatus.success.rawValue
+        if snapshotWasCleared {
+            _ = try? invoke("bemod_on_stop")
+        }
         destroy()
     }
 
