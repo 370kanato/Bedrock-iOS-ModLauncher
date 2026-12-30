@@ -111,3 +111,12 @@ Report each area as implemented, partially implemented, or blocked. Never call t
 - The IPA packager accepts `--release-feed-url` and repeatable `--release-public-key KEY_ID=BASE64`, validates HTTPS and 32-byte Ed25519 keys, embeds the trust configuration in the host Info.plist, and verifies the output metadata. This is check/presentation wiring; one-tap update application UI is still pending.
 - Added a fail-open distance-culling decision policy that protects local/targeted/critical entities, plus a transparent screen-space HUD renderer for trusted telemetry. These do not claim to intercept Minecraft rendering and are not yet attached to a real game adapter.
 - Remaining hard blockers: Cargo lock verification, XCFramework generation/linking, real exact-build Minecraft Tick/Render/game-thread evidence, concrete adapter, render-call interception, HUD data feed, and actual culling integration.
+
+
+## Signed update and HUD wiring follow-up (2026-12-30)
+
+- Settings now exposes both a signed-feed check and a one-tap MOD update action. The apply path only accepts signed `.bemod` artifacts in the `mod.<id>` namespace; host IPA releases are explicitly routed to SideStore/manual installation.
+- The one-tap path uses the Core release updater, checks host/API/Minecraft compatibility, validates the archive, refuses ungranted permissions, stops the current target MOD, installs/activates the candidate through the journal, starts the candidate runtime, and requires it to appear active before marking health success.
+- Anti-replay sequence commit now happens at the final release-trust health check rather than before installation, so failed package/runtime health checks do not consume the release sequence.
+- Crash recovery for pending `mod.<id>` update records restores the previous enabled package version when it is still installed; if no previous version existed, it removes the candidate from desired enablement. Unsupported component rollback remains fail-closed.
+- HUD Settings toggle mounts/removes a transparent screen-space SwiftUI HUD over the Minecraft host controller. The HUD state remains empty by default and says it is waiting for a verified adapter. No fabricated FPS/player/entity values are shown.
