@@ -72,6 +72,7 @@ public enum MachOFrameworkInspector {
     private static let lcRPath: UInt32 = 0x8000001c
     private static let lcCodeSignature: UInt32 = 0x1d
     private static let lcUUID: UInt32 = 0x1b
+    private static let maximumEvidenceSymbols = 100_000
 
 
     public static func inspect(data: Data, requiringExportedSymbol symbol: String? = nil) throws -> MachOFrameworkInspection {
@@ -167,6 +168,38 @@ public enum MachOFrameworkInspector {
             arm64RunPaths: firstArm64.runPaths,
             hasCodeSignature: firstArm64.hasCodeSignature
         )
+    }
+
+    /// Reads the common exported-symbol set from every arm64 main-executable slice.
+    /// This is symbol evidence only; it does not establish safe hook semantics or layouts.
+    public static func inspectExecutableExports(data: Data) throws -> [String] {
+        guard !data.isEmpty else { throw MachOInspectionError.emptyFile }
+        let magic = try readBE32(data, at: 0)
+        let slices: [(declaredCPU: UInt32?, declaredSubtype: UInt32?, data: Data)]
+        if magic == fatMagic || magic == fatMagic64 {
+            slices = try parseFat(data, is64: magic == fatMagic64)
+        } else {
+            slices = [(nil, nil, data)]
+        }
+        var arm64Exports: [Set<String>] = []
+        for slice in slices {
+            let parsed = try parseThin(slice.data, expectedFileType: 2)
+            if let declaredCPU = slice.declaredCPU,
+               let declaredSubtype = slice.declaredSubtype,
+               (declaredCPU != parsed.cpuType || declaredSubtype != parsed.cpuSubtype) {
+                throw MachOInspectionError.fatArchitectureMismatch
+            }
+            if parsed.cpuType == cpuTypeARM64 {
+                guard parsed.info.exportedSymbols.count <= maximumEvidenceSymbols else {
+                    throw MachOInspectionError.malformedSymbolTable
+                }
+                arm64Exports.append(parsed.info.exportedSymbols)
+            }
+        }
+        guard let first = arm64Exports.first else { throw MachOInspectionError.arm64SliceMissing }
+        var common = first
+        for exports in arm64Exports.dropFirst() { common.formIntersection(exports) }
+        return common.sorted()
     }
 
     private static func parseThinHeader(_ data: Data) throws -> (cpuType: UInt32, cpuSubtype: UInt32, fileType: UInt32, dependencies: [String], runPaths: [String], hasCodeSignature: Bool, buildUUID: String?) {
@@ -287,7 +320,7 @@ public enum MachOFrameworkInspector {
         return slices
     }
 
-    private static func parseThin(_ data: Data) throws -> (cpuType: UInt32, cpuSubtype: UInt32, info: MachODylibInfo, buildUUID: String?) {
+    private static func parseThin(_ data: Data, expectedFileType: UInt32 = fileTypeDylib) throws -> (cpuType: UInt32, cpuSubtype: UInt32, info: MachODylibInfo, buildUUID: String?) {
         guard data.count >= 32 else { throw MachOInspectionError.malformedSlice }
         let rawMagic = try readBE32(data, at: 0)
         let littleEndian: Bool
@@ -300,7 +333,9 @@ public enum MachOFrameworkInspector {
         let fileType = try read32(data, at: 12, littleEndian: littleEndian)
         let commandCount = Int(try read32(data, at: 16, littleEndian: littleEndian))
         let commandBytes = Int(try read32(data, at: 20, littleEndian: littleEndian))
-        guard fileType == fileTypeDylib else { throw MachOInspectionError.notDynamicLibrary }
+        guard fileType == expectedFileType else {
+            throw expectedFileType == 2 ? MachOInspectionError.notExecutable : MachOInspectionError.notDynamicLibrary
+        }
         guard commandCount <= 100_000, commandBytes <= data.count - 32 else {
             throw MachOInspectionError.malformedSlice
         }
@@ -410,7 +445,10 @@ public enum MachOFrameworkInspector {
                   let name = String(data: data[start..<terminator], encoding: .utf8) else {
                 throw MachOInspectionError.malformedSymbolTable
             }
-            if !name.isEmpty { result.insert(name) }
+            if !name.isEmpty {
+                result.insert(name)
+                guard result.count <= maximumEvidenceSymbols else { throw MachOInspectionError.malformedSymbolTable }
+            }
         }
         return result
     }
