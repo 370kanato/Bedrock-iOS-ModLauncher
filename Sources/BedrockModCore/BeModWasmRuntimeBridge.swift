@@ -24,6 +24,7 @@ public protocol BeModWasmRuntimeBridge: Sendable {
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64)
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32)
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data)
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32
     func cancel(handle: UInt64) -> Int32
     func destroy(handle: UInt64) -> Int32
 }
@@ -39,9 +40,10 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
 }
 
 public final class BeModWasmRuntimeSession {
-    public static let supportedABIVersion: UInt32 = 2
+    public static let supportedABIVersion: UInt32 = 3
     public static let maximumModuleBytes = 16 * 1024 * 1024
     public static let maximumLogBytes = 4 * 1024
+    public static let maximumGameSnapshotBytes = 64 * 1024
 
     public let identity: BeModRuntimeIdentity
     private let bridge: any BeModWasmRuntimeBridge
@@ -183,6 +185,30 @@ public final class BeModWasmRuntimeSession {
         return destroyed
     }
 
+    /// Replaces the bounded, per-instance read-only game snapshot. The native
+    /// runtime rejects this operation unless the manifest negotiated
+    /// bemod.game.snapshot@1.0.0 and its permission grant was accepted.
+    @discardableResult
+    public func updateGameSnapshot(_ data: Data) throws -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
+        guard data.count <= Self.maximumGameSnapshotBytes else {
+            throw BeModWasmRuntimeSessionError.runtime(status: BeModWasmRuntimeStatus.resourceLimit.rawValue)
+        }
+        guard let record = try isolationStore.record(for: identity), record.mayScheduleCallbacks else {
+            throw BeModWasmRuntimeSessionError.disabledOrQuarantined
+        }
+        let status = bridge.setGameSnapshot(handle: handle, data: data)
+        if status == BeModWasmRuntimeStatus.importRejected.rawValue {
+            return false
+        }
+        guard status == BeModWasmRuntimeStatus.success.rawValue else {
+            throw BeModWasmRuntimeSessionError.runtime(status: status)
+        }
+        return true
+    }
+
     /// Runs the SDK entry point after the host has marked this exact MOD identity running.
     public func start() throws {
         _ = try invoke("bemod_on_start")
@@ -273,6 +299,10 @@ private func bemod_instance_read_log(
     _ handle: UInt64, _ output: UnsafeMutablePointer<UInt8>?, _ capacity: Int,
     _ outputLength: UnsafeMutablePointer<Int>?
 ) -> Int32
+@_silgen_name("bemod_instance_set_game_snapshot")
+private func bemod_instance_set_game_snapshot(
+    _ handle: UInt64, _ snapshot: UnsafePointer<UInt8>?, _ snapshotLength: Int
+) -> Int32
 @_silgen_name("bemod_instance_cancel_between_calls")
 private func bemod_instance_cancel_between_calls(_ handle: UInt64) -> Int32
 @_silgen_name("bemod_instance_destroy")
@@ -312,6 +342,19 @@ public struct BeModWasmRuntimeNativeBridge: BeModWasmRuntimeBridge {
             return (status, Data())
         }
         return (status, Data(buffer.prefix(count)))
+    }
+
+    public func setGameSnapshot(handle: UInt64, data: Data) -> Int32 {
+        guard data.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes else {
+            return BeModWasmRuntimeStatus.resourceLimit.rawValue
+        }
+        return data.withUnsafeBytes { bytes in
+            bemod_instance_set_game_snapshot(
+                handle,
+                bytes.bindMemory(to: UInt8.self).baseAddress,
+                data.count
+            )
+        }
     }
 
     public func cancel(handle: UInt64) -> Int32 { bemod_instance_cancel_between_calls(handle) }
