@@ -10,7 +10,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var lastExportName: String?
     var destroyed = false
 
-    func abiVersion() -> UInt32 { 2 }
+    func abiVersion() -> UInt32 { 3 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         createCount += 1
         lastHostAPIMask = hostAPIMask
@@ -24,6 +24,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) {
         (BeModWasmRuntimeStatus.noLog.rawValue, Data())
     }
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 { 0 }
     func cancel(handle: UInt64) -> Int32 { 0 }
     func destroy(handle: UInt64) -> Int32 { destroyed = true; return 0 }
 }
@@ -37,7 +38,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
