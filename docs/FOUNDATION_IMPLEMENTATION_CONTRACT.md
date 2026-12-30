@@ -286,3 +286,11 @@ This checkpoint does not authorize builds. No Swift/Rust compilation, tests, Car
 - Signed MOD updates now have a source coordinator for feed verification, bounded download, compatibility/package/permission preflight, deferred sequence commit, health checks and rollback. App IPA/host framework installation still requires a separate authorized signing/install backend and mandatory startup recovery callsite.
 - .bedatapack application receipts preserve adapter evidence and phase transitions; adapter registration requires exact fingerprint and complete evidence metadata. The concrete Minecraft resource adapter is still absent.
 - The 1.26.71 target is partially identified by a prior static report, but the original IPA bytes and executable SHA-256 are missing. The evidence ledger records this gap; no symbols, offsets, layouts or thread contracts are fabricated.
+
+
+## 12. Runtime manager and Mach-O evidence tooling (2026-12-30)
+
+- `BeModWasmModRuntimeManager` owns one instance per MOD ID and requires `BeModHostStartupRecoveryGate` to complete update recovery before creating a Wasmi instance. Shutdown transitions and quarantine teardown are persisted; failed package identities are disabled.
+- The recovery gate passes the full pending update record to a component-aware restore callback, remains closed if restore fails, and is tested to execute before native bridge creation. The app's actual host startup still must instantiate this gate with real package/app restoration behavior.
+- IPA inspection now extracts the common arm64 main-executable exported symbols from LC_SYMTAB and the dyld export trie, bounded to 100,000 evidence symbols, and includes them in read-only JSON output. Exported symbols are not proof of safe API semantics or ABI compatibility.
+- The original target IPA remains unavailable in Library; the prior static report's IPA hash and Mach-O UUID are not a substitute for executable bytes and executable SHA-256.
