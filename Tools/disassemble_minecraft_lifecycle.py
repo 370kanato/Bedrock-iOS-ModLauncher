@@ -233,7 +233,7 @@ def main():
     ap.add_argument("ipa")
     ap.add_argument("evidence_json")
     ap.add_argument("--class-name", default="minecraftpeViewControllerBase")
-    ap.add_argument("--selectors", default="startApp,shutdownApp,.cxx_construct,.cxx_destruct")
+    ap.add_argument("--selectors", default="startApp,shutdownApp,getMinecraftGame,.cxx_construct,.cxx_destruct")
     ap.add_argument("--max-instructions", type=int, default=512)
     a=ap.parse_args()
     if not 1 <= a.max_instructions <= 4096: raise ValueError("max-instructions must be 1..4096")
