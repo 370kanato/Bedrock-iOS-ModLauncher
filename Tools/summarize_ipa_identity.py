@@ -188,7 +188,8 @@ def inspect_ipa(path):
         if not isinstance(info, dict):
             raise InspectError("Info.plist is not a dictionary")
         executable = info.get("CFBundleExecutable")
-        if not isinstance(executable, str) or not executable or "/" in executable or "\\" in executable:
+        if (not isinstance(executable, str) or not executable or executable in (".", "..")
+                or "/" in executable or "\\" in executable or "\0" in executable):
             raise InspectError("CFBundleExecutable is missing or unsafe")
         app_root = "/".join(PurePosixPath(info_entry.filename).parts[:2])
         executable_path = app_root + "/" + executable
