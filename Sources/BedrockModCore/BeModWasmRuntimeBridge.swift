@@ -53,7 +53,9 @@ public final class BeModWasmRuntimeSession {
     private let requiredHostPermissions: Set<String>
     private let requiredHostAPIs: Set<String>
     private let handle: UInt64
-    private let lock = NSLock()
+    // Recursive because stop() holds the lifecycle lock while invoking the
+    // stop export through invoke(); this makes stop atomic against new calls.
+    private let lock = NSRecursiveLock()
     private var destroyed = false
 
     /// Internal construction keeps the manager as the single owner of the global instance cap.
@@ -287,19 +289,22 @@ public final class BeModWasmRuntimeSession {
         _ = bridge.cancel(handle: handle)
     }
 
-    /// Invokes the SDK stop hook before releasing the opaque runtime handle.
+    /// Atomically prevents new guest calls, clears the last game snapshot,
+    /// invokes the stop hook when safe, and releases the opaque runtime handle.
+    /// The recursive lifecycle lock lets invoke() reuse the normal isolation
+    /// boundary while excluding concurrent calls between snapshot clearing and
+    /// destruction.
     public func stop() {
         lock.lock()
-        let clearStatus = destroyed
-            ? BeModWasmRuntimeStatus.invalidHandle.rawValue
-            : bridge.setGameSnapshot(handle: handle, data: Data())
-        lock.unlock()
+        defer { lock.unlock() }
+        guard !destroyed else { return }
+        let clearStatus = bridge.setGameSnapshot(handle: handle, data: Data())
         let snapshotWasCleared = !requiresGameSnapshotAPI ||
             clearStatus == BeModWasmRuntimeStatus.success.rawValue
         if snapshotWasCleared {
             _ = try? invoke("bemod_on_stop")
         }
-        destroy()
+        destroyHandleLocked()
     }
 
     public func destroy() {
