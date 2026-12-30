@@ -1,21 +1,13 @@
 import Foundation
 
-/// Capabilities are descriptive contracts, not promises that an adapter exists.
 /// A capability is usable only when an exact-build adapter has been registered
-/// after external evidence verification.
+/// after external evidence verification and activated for the current process.
 public enum BeModGameAdapterCapability: String, Codable, CaseIterable, Hashable, Sendable {
     case gameTick
     case renderFrame
     case playerRead
-    case playerModify
     case worldRead
-    case worldModify
     case entityRead
-    case entityModify
-    case inventoryRead
-    case inventoryModify
-    case input
-    case chat
 }
 
 public enum BeModGameThreadAffinity: String, Codable, Sendable {
@@ -25,8 +17,6 @@ public enum BeModGameThreadAffinity: String, Codable, Sendable {
     case worker
 }
 
-/// Concrete adapter implementations must document these contracts in the
-/// evidence bundle. The registry never infers a contract from a function offset.
 public struct BeModGameAdapterContract: Codable, Equatable, Sendable {
     public let callbackThread: BeModGameThreadAffinity
     public let callbacksMayReenter: Bool
@@ -34,13 +24,7 @@ public struct BeModGameAdapterContract: Codable, Equatable, Sendable {
     public let teardownWaitsForCallbacks: Bool
     public let objectHandlesAreGenerationChecked: Bool
 
-    public init(
-        callbackThread: BeModGameThreadAffinity,
-        callbacksMayReenter: Bool,
-        callbacksMayBlock: Bool,
-        teardownWaitsForCallbacks: Bool,
-        objectHandlesAreGenerationChecked: Bool
-    ) {
+    public init(callbackThread: BeModGameThreadAffinity, callbacksMayReenter: Bool, callbacksMayBlock: Bool, teardownWaitsForCallbacks: Bool, objectHandlesAreGenerationChecked: Bool) {
         self.callbackThread = callbackThread
         self.callbacksMayReenter = callbacksMayReenter
         self.callbacksMayBlock = callbacksMayBlock
@@ -49,20 +33,161 @@ public struct BeModGameAdapterContract: Codable, Equatable, Sendable {
     }
 
     public var isSafeForMODCallbacks: Bool {
-        !callbacksMayBlock && !callbacksMayReenter &&
-        teardownWaitsForCallbacks && objectHandlesAreGenerationChecked
+        !callbacksMayBlock && !callbacksMayReenter && teardownWaitsForCallbacks && objectHandlesAreGenerationChecked
     }
 }
 
-/// Adapter interface deliberately contains no guessed Minecraft offsets or
-/// direct game-object pointers. Implementations own their verified hooks and
-/// expose only generation-checked opaque handles through later capability APIs.
+public struct BeModVector3: Codable, Equatable, Sendable {
+    public let x: Double
+    public let y: Double
+    public let z: Double
+    public init(x: Double, y: Double, z: Double) { self.x = x; self.y = y; self.z = z }
+}
+
+/// Generation-checked opaque identity; never a raw Minecraft object pointer.
+public struct BeModGameObjectHandle: Codable, Hashable, Sendable {
+    public let slot: UInt64
+    public let generation: UInt64
+    public init(slot: UInt64, generation: UInt64) { self.slot = slot; self.generation = generation }
+}
+
+public struct BeModPlayerSnapshot: Codable, Equatable, Sendable {
+    public let handle: BeModGameObjectHandle
+    public let position: BeModVector3
+    public let rotation: BeModVector3
+    public let health: Double?
+    public let isAlive: Bool
+    public init(handle: BeModGameObjectHandle, position: BeModVector3, rotation: BeModVector3, health: Double?, isAlive: Bool) {
+        self.handle = handle; self.position = position; self.rotation = rotation; self.health = health; self.isAlive = isAlive
+    }
+}
+
+public struct BeModWorldSnapshot: Codable, Equatable, Sendable {
+    public let generation: UInt64
+    public let dimensionIdentifier: String
+    public let gameTime: UInt64?
+    public init(generation: UInt64, dimensionIdentifier: String, gameTime: UInt64?) {
+        self.generation = generation; self.dimensionIdentifier = dimensionIdentifier; self.gameTime = gameTime
+    }
+}
+
+public struct BeModEntitySnapshot: Codable, Equatable, Sendable {
+    public let handle: BeModGameObjectHandle
+    public let typeIdentifier: String
+    public let position: BeModVector3
+    public let isAlive: Bool
+    public init(handle: BeModGameObjectHandle, typeIdentifier: String, position: BeModVector3, isAlive: Bool) {
+        self.handle = handle; self.typeIdentifier = typeIdentifier; self.position = position; self.isAlive = isAlive
+    }
+}
+
+public struct BeModGameTickContext: Codable, Equatable, Sendable {
+    public let tickIndex: UInt64
+    public let deltaSeconds: Double
+    public let worldGeneration: UInt64
+}
+
+public struct BeModRenderFrameContext: Codable, Equatable, Sendable {
+    public let frameIndex: UInt64
+    public let interpolationAlpha: Double
+    public let worldGeneration: UInt64
+}
+
+/// Adapter contract. Implementations marshal callbacks onto the documented
+/// thread and return copied snapshots only; no borrowed engine pointers escape.
 public protocol BeModGameAdapter: AnyObject, Sendable {
     var evidence: BeModGameAdapterEvidence { get }
     var capabilities: Set<BeModGameAdapterCapability> { get }
     var contract: BeModGameAdapterContract { get }
     func activate() throws
     func deactivate()
+    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws
+    func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws
+    func readPlayerSnapshot() throws -> BeModPlayerSnapshot?
+    func readWorldSnapshot() throws -> BeModWorldSnapshot?
+    func readEntitySnapshots(maximumCount: Int) throws -> [BeModEntitySnapshot]
+}
+
+/// The verifier must check referenced symbol/layout/thread/lifetime artifacts,
+/// not merely the presence or syntax of their IDs. No adapter is accepted by
+/// default; the host supplies a verifier backed by its reviewed evidence bundle.
+public final class BeModGameAdapterRegistry: @unchecked Sendable {
+    public typealias EvidenceVerifier = @Sendable (BeModGameAdapterEvidence) -> Bool
+    private let verifier: EvidenceVerifier
+    private let lock = NSRecursiveLock()
+    private var adapters: [BeModGameBuildFingerprint: any BeModGameAdapter] = [:]
+    private var activeFingerprint: BeModGameBuildFingerprint?
+
+    public init(evidenceVerifier: @escaping EvidenceVerifier) { self.verifier = evidenceVerifier }
+
+    public func register(_ adapter: any BeModGameAdapter, for candidate: BeModGameBuildFingerprint) throws {
+        guard adapter.evidence.isComplete else { throw BeModGameAdapterRegistryError.incompleteEvidence }
+        guard adapter.evidence.fingerprint == candidate, candidate.isComplete else { throw BeModGameAdapterRegistryError.fingerprintMismatch }
+        guard verifier(adapter.evidence) else { throw BeModGameAdapterRegistryError.evidenceNotVerified }
+        guard adapter.contract.isSafeForMODCallbacks else { throw BeModGameAdapterRegistryError.unsafeCallbackContract }
+        lock.lock()
+        defer { lock.unlock() }
+        guard adapters[candidate] == nil else { throw BeModGameAdapterRegistryError.duplicateAdapter }
+        adapters[candidate] = adapter
+    }
+
+    public func activate(for candidate: BeModGameBuildFingerprint) throws {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let adapter = adapters[candidate] else { throw BeModGameAdapterRegistryError.adapterUnavailable }
+        if activeFingerprint == candidate { return }
+        if let activeFingerprint, let previous = adapters[activeFingerprint] { previous.deactivate() }
+        try adapter.activate()
+        activeFingerprint = candidate
+    }
+
+    public func deactivate() {
+        lock.lock()
+        let current = activeFingerprint.flatMap { adapters[$0] }
+        activeFingerprint = nil
+        lock.unlock()
+        current?.deactivate()
+    }
+
+    public func registerTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
+        try withActiveAdapter(required: .gameTick) { try $0.setTickHandler(handler) }
+    }
+
+    public func registerRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws {
+        try withActiveAdapter(required: .renderFrame) { try $0.setRenderFrameHandler(handler) }
+    }
+
+    public func playerSnapshot() throws -> BeModPlayerSnapshot? {
+        try withActiveAdapter(required: .playerRead) { try $0.readPlayerSnapshot() }
+    }
+
+    public func worldSnapshot() throws -> BeModWorldSnapshot? {
+        try withActiveAdapter(required: .worldRead) { try $0.readWorldSnapshot() }
+    }
+
+    public func entitySnapshots(maximumCount: Int = 256) throws -> [BeModEntitySnapshot] {
+        guard (1...4096).contains(maximumCount) else { throw BeModGameAdapterRegistryError.invalidEntityLimit }
+        return try withActiveAdapter(required: .entityRead) {
+            let values = try $0.readEntitySnapshots(maximumCount: maximumCount)
+            guard values.count <= maximumCount else { throw BeModGameAdapterRegistryError.invalidEntityLimit }
+            return values
+        }
+    }
+
+    public var activeCapabilities: Set<BeModGameAdapterCapability> {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let fingerprint = activeFingerprint, let adapter = adapters[fingerprint] else { return [] }
+        return adapter.capabilities
+    }
+
+    private func withActiveAdapter<T>(required capability: BeModGameAdapterCapability, operation: (any BeModGameAdapter) throws -> T) throws -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let fingerprint = activeFingerprint, let adapter = adapters[fingerprint] else { throw BeModGameAdapterRegistryError.adapterUnavailable }
+        guard adapter.capabilities.contains(capability) else { throw BeModGameAdapterRegistryError.capabilityUnavailable(capability) }
+        return try operation(adapter)
+    }
 }
 
 public enum BeModGameAdapterRegistryError: Error, Equatable {
@@ -71,64 +196,7 @@ public enum BeModGameAdapterRegistryError: Error, Equatable {
     case evidenceNotVerified
     case unsafeCallbackContract
     case duplicateAdapter
-}
-
-/// The verifier must check referenced symbol/layout/thread/lifetime artifacts,
-/// not merely the presence or syntax of their IDs. No adapter is accepted by
-/// default; the host supplies a verifier backed by its reviewed evidence bundle.
-public final class BeModGameAdapterRegistry: @unchecked Sendable {
-    public typealias EvidenceVerifier = @Sendable (BeModGameAdapterEvidence) -> Bool
-
-    private let verifier: EvidenceVerifier
-    private let lock = NSLock()
-    private var adapters: [BeModGameBuildFingerprint: any BeModGameAdapter] = [:]
-
-    public init(evidenceVerifier: @escaping EvidenceVerifier) {
-        self.verifier = evidenceVerifier
-    }
-
-    public func register(
-        _ adapter: any BeModGameAdapter,
-        for candidate: BeModGameBuildFingerprint
-    ) throws {
-        guard adapter.evidence.isComplete else {
-            throw BeModGameAdapterRegistryError.incompleteEvidence
-        }
-        guard adapter.evidence.fingerprint == candidate,
-              candidate.isComplete else {
-            throw BeModGameAdapterRegistryError.fingerprintMismatch
-        }
-        guard verifier(adapter.evidence) else {
-            throw BeModGameAdapterRegistryError.evidenceNotVerified
-        }
-        guard adapter.contract.isSafeForMODCallbacks else {
-            throw BeModGameAdapterRegistryError.unsafeCallbackContract
-        }
-        lock.lock()
-        defer { lock.unlock() }
-        guard adapters[candidate] == nil else {
-            throw BeModGameAdapterRegistryError.duplicateAdapter
-        }
-        adapters[candidate] = adapter
-    }
-
-    public func adapter(for candidate: BeModGameBuildFingerprint) -> (any BeModGameAdapter)? {
-        lock.lock()
-        defer { lock.unlock() }
-        return adapters[candidate]
-    }
-
-    public func availableCapabilities(
-        for candidate: BeModGameBuildFingerprint
-    ) -> Set<BeModGameAdapterCapability> {
-        adapter(for: candidate)?.capabilities ?? []
-    }
-
-    public func deactivateAll() {
-        lock.lock()
-        let values = Array(adapters.values)
-        adapters.removeAll()
-        lock.unlock()
-        values.forEach { $0.deactivate() }
-    }
+    case adapterUnavailable
+    case capabilityUnavailable(BeModGameAdapterCapability)
+    case invalidEntityLimit
 }
