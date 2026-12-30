@@ -819,3 +819,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Static arithmetic against the user-supplied instruction words yields data VA `0x11212daec` (ADRP page `0x11212d000` plus `0xaec`). The actual section and stored value remain unverified until the user runs the updated inspector against the target IPA.
 - The recognizer is not a general disassembler and does not establish runtime slide/relocation behavior, symbol identity, object lifetime, thread safety, or safe game API use.
 - No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
+
+
+## getMinecraftGame accessor storage mapping validated on target IPA (2026-12-30)
+
+- User ran the bounded accessor decoder from commit `6ab29ec400e1d21839961acab2805056ddd1b3f8` against the exact Minecraft 1.26.71 IPA and supplied the complete `mach_o.code_windows` output from `minecraft-evidence-accessor.json`.
+- The decoder maps the accessor's data reference VA `0x11212daec` to `__DATA,__objc_ivar`, section offset 172, file offset 303,225,580. The signed on-disk 32-bit value at that location is `16`.
+- The implementation sequence at `0x10001d5dc` is consistent with loading that runtime ivar-offset value and then loading a 64-bit field from `self + 16`, returning it. This matches the separately decoded `_minecraftGame` ivar at instance offset 16, declared as `unique_ptr<IMinecraftGame, std::default_delete<IMinecraftGame>>`.
+- This materially strengthens the interpretation that `getMinecraftGame` returns the raw pointer held by the `_minecraftGame` unique_ptr. It remains a static, target-build-specific conclusion. It does not prove runtime relocation behavior, nullability, initialization or teardown timing, thread affinity, pointer lifetime, or safe invocation of any `IMinecraftGame` method. Do not expose this pointer to MODs or call game methods yet.
+- Next read-only analysis: map selector references and enumerate code paths that invoke `getMinecraftGame` (including Objective-C message-send call sites), then trace lifecycle ordering around game creation, start, suspension, and shutdown. The current bounded window is not a caller analysis and its preceding BL instructions are outside the getter implementation.
+- No builds, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation were performed. Conditional build authorization remains inactive.
