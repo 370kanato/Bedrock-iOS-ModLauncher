@@ -15,9 +15,14 @@ private final class ModMenuOverlayController: NSObject {
     private var didRegisterObservers = false
     private var didAttemptPackageRecovery = false
     private var packageRecoveryError: String?
+    private var runtimeComposition: BeModHostRuntimeComposition?
+    private var runtimeStatusMessage = "WASM runtime startup has not been attempted."
+    private var didAttemptRuntimeStartup = false
 
     func installWhenReady() {
+        registerForWindowAvailability()
         recoverPackageUpdatesIfNeeded()
+        startInstallableWasmRuntimeIfPossible()
         guard let window = activeWindow() else {
             registerForWindowAvailability()
             return
@@ -97,10 +102,58 @@ private final class ModMenuOverlayController: NSObject {
             self, selector: #selector(windowDidBecomeVisible),
             name: UIWindow.didBecomeVisibleNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(appWillResignActive),
+            name: UIApplication.didEnterBackgroundNotification, object: nil
+        )
     }
 
     @objc private func appDidBecomeActive() { installWhenReady() }
     @objc private func windowDidBecomeVisible() { installWhenReady() }
+    @objc private func appWillResignActive() { runtimeComposition?.stopForHostSuspension() }
+
+    private func startInstallableWasmRuntimeIfPossible() {
+        guard !didAttemptRuntimeStartup else { return }
+        switch BeModWasmRuntimeBridgeFactory.availability {
+        case .unavailable(let reason):
+            runtimeStatusMessage = reason
+            return
+        case .linked(let abiVersion):
+            guard abiVersion == BeModWasmRuntimeSession.supportedABIVersion else {
+                runtimeStatusMessage = "WASM runtime ABI mismatch: expected \\(BeModWasmRuntimeSession.supportedABIVersion), found \\(abiVersion)."
+                return
+            }
+        }
+
+        // The host must explicitly provide a verified Minecraft version in its
+        // Info.plist. Bundle version strings are not silently treated as a game version.
+        guard let minecraftVersion = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String,
+              !minecraftVersion.isEmpty else {
+            runtimeStatusMessage = "WASM runtime is linked, but this host has not supplied the verified BeModMinecraftVersion identity. Gameplay MODs remain disabled."
+            return
+        }
+
+        do {
+            let composition = try BeModHostRuntimeComposition(
+                minecraftVersion: minecraftVersion,
+                restorePreviousUpdate: { _ in
+                    // No generic rollback implementation is safe to invent here.
+                    // If a health journal requires rollback, keep runtime startup closed.
+                    throw NSError(domain: "BeModHostRuntimeComposition", code: 1)
+                }
+            )
+            let failures = try composition.startEnabledPackages()
+            runtimeComposition = composition
+            didAttemptRuntimeStartup = true
+            let active = composition.activeMODIDs
+            runtimeStatusMessage = "WASM ABI \\(abiVersion) linked. Active diagnostic MODs: \\(active.count). Failed packages: \\(failures.count). Minecraft gameplay APIs remain unavailable until a verified exact-build adapter is installed."
+            if !failures.isEmpty {
+                runtimeStatusMessage += " Errors: " + failures.keys.sorted().joined(separator: ", ")
+            }
+        } catch {
+            runtimeStatusMessage = "WASM runtime startup was safely blocked: \\(error)"
+        }
+    }
 
     @objc private func openMenu() {
         guard let window = attachedWindow, let root = window.rootViewController else { return }
@@ -399,6 +452,7 @@ private final class ModMenuOverlayController: NSObject {
             onRemovePackage: onRemovePackage,
             configurationError: activationConfigurationError,
             packageRecoveryError: packageRecoveryError,
+            runtimeStatusMessage: runtimeStatusMessage,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
