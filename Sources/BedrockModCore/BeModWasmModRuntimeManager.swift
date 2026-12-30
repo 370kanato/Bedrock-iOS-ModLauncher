@@ -96,7 +96,7 @@ public final class BeModWasmModRuntimeManager {
     public var activeMODIDs: [String] {
         lock.lock()
         defer { lock.unlock() }
-        return sessions.filter { !$0.value.isDestroyed }.keys.sorted()
+        return sessions.keys.filter { sessions[$0]?.isDestroyed == false }.sorted()
     }
 
     private func pruneDestroyedSession(_ session: BeModWasmRuntimeSession, modID: String) {
