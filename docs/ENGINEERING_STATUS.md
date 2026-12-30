@@ -921,3 +921,8 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - The current Wasmi adapter has no interruptible wall-clock deadline. The conservative policy now explicitly uses `wallClockLimitMilliseconds = 0`; any nonzero requested deadline is rejected by `BeModWasmRuntimeSession` before native instance creation. This removes the previous false 1-second promise.
 - Added unexecuted regression-test source for engine-ceiling validation, pre-creation rejection of unsupported wall-clock policy, and manager instance-cap enforcement/reuse after stop.
 - Fuel remains the only per-call execution bound. Because guest calls are synchronous and cannot be interrupted mid-call, production integration must keep calls off the game/render thread or implement a real deadline/cancellation mechanism. No host dispatcher currently exists.
+
+### WASM manager ownership and callback-dispatch constraints
+
+- Made `BeModWasmRuntimeSession` construction internal so external callers must go through `BeModWasmModRuntimeManager`, which enforces the configured global instance ceiling. The manager prunes destroyed sessions before counting capacity.
+- The current bridge holds the session lock across synchronous guest calls, and Rust holds the instance mutex during Wasmi execution. This is safe for the current Rust-internal `bemod.log` import, but a future Swift host-import dispatcher must not re-enter the same session or call back into the same Rust instance while the guest call is in flight. A non-reentrant host-call contract or a redesigned in-flight call state machine is required before adding storage/game APIs.
