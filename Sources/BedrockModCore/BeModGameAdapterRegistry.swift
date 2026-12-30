@@ -357,10 +357,6 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             condition.unlock()
             throw BeModGameAdapterRegistryError.adapterUnavailable
         }
-        guard adapter.capabilities.contains(capability) else {
-            condition.unlock()
-            throw BeModGameAdapterRegistryError.capabilityUnavailable(capability)
-        }
         inFlightAdapterOperations += 1
         condition.unlock()
 
@@ -373,6 +369,12 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             condition.unlock()
         }
         return try withAdapterOperationContext {
+            // Capabilities is adapter-owned code just like the operation itself.
+            // Read it only after releasing the state lock and after acquiring a
+            // lease, so teardown cannot race the getter and reentry cannot deadlock.
+            guard adapter.capabilities.contains(capability) else {
+                throw BeModGameAdapterRegistryError.capabilityUnavailable(capability)
+            }
             try operation(adapter)
         }
     }
