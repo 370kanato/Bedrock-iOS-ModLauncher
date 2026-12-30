@@ -10,7 +10,6 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         case packageNotEnabled(String, String)
         case unsupportedRuntime(String)
         case incompatibleTarget(String)
-        case permissionsNotYetSupported(String)
         case unsafePayload(String)
         case payloadTooLarge(String)
         case invalidAPIRequirement(String)
@@ -25,8 +24,6 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 return "Package runtime is not executable by the WASM runtime: \(id)"
             case .incompatibleTarget(let id):
                 return "Package does not target this iOS Minecraft Bedrock version: \(id)"
-            case .permissionsNotYetSupported(let id):
-                return "Package requests permissions that are not yet wired to the WASM host-import dispatcher: \(id)"
             case .unsafePayload(let id):
                 return "WASM payload is not a safe regular file: \(id)"
             case .payloadTooLarge(let id):
@@ -41,6 +38,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     private let activationStore: InstallableModPackageActivationStore
     private let isolationStore: BeModRuntimeIsolationStore
     private let runtimeManager: BeModWasmModRuntimeManager
+    private let permissionStore: ModPermissionStore
     private let minecraftVersion: String
     private let fileManager: FileManager
 
@@ -49,6 +47,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         activationStore: InstallableModPackageActivationStore,
         isolationStore: BeModRuntimeIsolationStore,
         runtimeManager: BeModWasmModRuntimeManager,
+        permissionStore: ModPermissionStore,
         minecraftVersion: String,
         fileManager: FileManager = .default
     ) {
@@ -56,6 +55,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         self.activationStore = activationStore
         self.isolationStore = isolationStore
         self.runtimeManager = runtimeManager
+        self.permissionStore = permissionStore
         self.minecraftVersion = minecraftVersion
         self.fileManager = fileManager
     }
@@ -141,10 +141,17 @@ public final class BeModInstallableWasmRuntimeCoordinator {
               manifest.target.minecraftVersions.contains(minecraftVersion) else {
             throw CoordinatorError.incompatibleTarget(manifest.id)
         }
-        // The current runtime bridge only dispatches bemod.log. Do not silently
-        // bypass permission checks for future imports by accepting permissioned packages.
-        guard manifest.permissions.isEmpty else {
-            throw CoordinatorError.permissionsNotYetSupported(manifest.id)
+        // Manifest declarations are requests, never grants. Require every
+        // requested permission to be explicitly present in the durable consent store.
+        // The current WASM ABI exposes logging only; permissioned game/OS imports
+        // remain unavailable until a matching host dispatcher is registered.
+        do {
+            try permissionStore.authorize(manifest.permissions.map(\.id), for: manifest.id)
+        } catch {
+            throw BeModRuntimeInvocationFailure(
+                failureClass: .permissionDenied,
+                stableCode: "runtime.permission.denied"
+            )
         }
 
         let payloadURL = package.payloadURL.standardizedFileURL
