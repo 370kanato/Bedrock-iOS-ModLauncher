@@ -106,6 +106,25 @@ final class BeModRuntimeIsolationStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.invoke(id, callback: "on_tick") { true })
     }
 
+    func testPackageRejectionDisablesTheExactMODIdentity() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        try store.markRunning(id)
+        _ = try store.recordFailure(
+            BeModRuntimeFailure(
+                failureClass: .packageRejected,
+                stableCode: "wasm.package.rejected"
+            ),
+            for: id
+        )
+        let record = try XCTUnwrap(store.record(for: id))
+        XCTAssertFalse(record.desiredEnabled)
+        XCTAssertEqual(record.observedState, .failed)
+        XCTAssertThrowsError(try store.invoke(id, callback: "on_tick") { true })
+    }
+
     func testInvokeRunsOnlyWhenExactIdentityIsRunning() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
