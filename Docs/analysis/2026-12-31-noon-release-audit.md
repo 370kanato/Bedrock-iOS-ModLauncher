@@ -257,27 +257,37 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - This is a source-level correctness fix only. The full call-site search and compiler validation remain part of the post-freeze verification; no build/test was run.
 
 
-## 2026-12-31 08:45 JST — fingerprint tamper vectors and recovery API
+## 2026-12-31 08:38 JST — fingerprint tamper vectors and recovery API
 
 - Added matching Python and Swift synthetic tests proving a changed LC_SEGMENT_64 field changes the canonical digest and a duplicate LC_CODE_SIGNATURE is rejected. Commits: 1934ee3ee90023df35521a6651f659116233b82d, a583383a197c75429169f94cf8d9edfb3aa376f0.
 - Corrected recoverIfNeeded so permissionStore is required, matching the unconditional stale-grant reconciliation performed inside the function. Commit: 9762290170c51b5e4ce3149c5d8e71682234bf1d.
 - These are static source/test changes only. Python tests and Swift tests remain unexecuted under the user's freeze. Real pre-sign / SideStore-signed binary comparison remains the fingerprint release gate.
 
 
-## 2026-12-31 08:50 JST — deterministic stopAll lock probe
+## 2026-12-31 08:38 JST — deterministic stopAll lock probe
 
 - Tightened the stopAll/start regression by probing manager.activeMODIDs while stopAll is blocked on the in-flight export. Because that read also needs the manager lifecycle lock, the test now asserts the lock is held by stopAll before it launches the competing start. Commit: 69d8d9779b25a1a165a2f6dfe34ec6f1811a64d1.
 - Still unexecuted; timing assertions require actual XCTest execution after the freeze is lifted.
 
 
-## 2026-12-31 09:00 JST — signed-update UI responsiveness
+## 2026-12-31 08:39 JST — signed-update UI responsiveness
 
 - Static UI audit found signed-release update checks synchronously scanned installed packages after the feed request, and the MOD update action synchronously scanned packages and stopped the live WASM session from the menu actor before entering the async updater.
 - Moved those installed-package scans to utility detached tasks and moved live-session stop/guest teardown to a user-initiated detached task before the update transaction. The async health-check/update coordinator remains responsible for journaled install, runtime health proof, and rollback. Commits: 44e0201472a8f6cd04c3e7355f3cd81918f9b6a7, ffcd5adbd4cec2563b3ba0eae211716a3eeec227.
 - Source-only; actor/Sendable compiler validation and update failure-injection tests remain unrun.
 
 
-## 2026-12-31 09:05 JST — Mod Menu operation overlap guards
+## 2026-12-31 08:39 JST — Mod Menu operation overlap guards
 
 - Added defensive isWorking guards to file import, data-package import, executable-package import, permission approval/revocation, package removal, and community MOD download entry points. UI disabled states were already present on the corresponding controls; the guards now also reject stale/re-entrant callbacks instead of allowing overlapping tasks to race the shared progress state. Commit: ad19754b5e43fd9cc4c56df50605c8d61a30491c.
 - Source-only. UI interaction and state-refresh behavior still need simulator/device validation after Phase 4 exit.
+
+
+## 2026-12-31 08:39 JST — updated remaining-time forecast
+
+- Current time checked: 08:39 JST; 3 h 21 min remain to the requested noon cutoff.
+- 08:39–09:15: complete static review of revoke/event/stop ordering and inspect the new stopAll regression source.
+- 09:15–10:00: finish Python/Swift fingerprint parity and tamper-contract review; document exact real SideStore-pair requirements.
+- 10:00–10:40: final XAL redirect/coexistence evidence review; if no authorized alternate redirect or exact-build callback trace is found, keep the blocker explicit and preserve original app identity.
+- 10:40–11:30: finish remaining Mod Menu, package transaction, startup recovery and lifecycle source review; record any remaining source-side blockers.
+- 11:30–12:00: reconcile branch, roadmap and memo; Phase 4 exit only if all source-side blockers are closed. The external SideStore-pair and XAL callback gates remain release blockers unless new evidence arrives.
