@@ -7,6 +7,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var calls = 0
     var createCount = 0
     var lastHostAPIMask: UInt64 = 0
+    var lastExportName: String?
     var destroyed = false
 
     func abiVersion() -> UInt32 { 2 }
@@ -17,6 +18,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
         calls += 1
+        lastExportName = exportName
         return (callStatus, callStatus == BeModWasmRuntimeStatus.exportOrTrap.rawValue ? 1 : 0)
     }
     func readLog(handle: UInt64, maximumBytes: Int) -> (status: Int32, data: Data) {
@@ -79,6 +81,35 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         )
         XCTAssertEqual(bridge.lastHostAPIMask, 1)
         session.destroy()
+    }
+
+    func testSessionRunsStopHookAfterDisableRequest() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.bridge", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        let session = try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store
+        )
+
+        try session.start()
+        try store.setDesiredEnabled(false, for: identity)
+        session.stop()
+
+        XCTAssertEqual(bridge.calls, 2)
+        XCTAssertEqual(bridge.lastExportName, "bemod_on_stop")
+        XCTAssertTrue(bridge.destroyed)
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .discovered)
     }
 
     func testSessionRejectsUnknownRequiredHostAPIBeforeRuntimeCreation() throws {
