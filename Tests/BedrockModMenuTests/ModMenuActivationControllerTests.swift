@@ -31,7 +31,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             "\(core.id)\n\(addon.id)\n"
         )
         XCTAssertFalse(FileManager.default.fileExists(
-            atPath: root.appendingPathComponent("selection-pending.txt").path
+            atPath: root.appendingPathComponent("bootstrap-selection-pending.txt").path
         ))
     }
 
@@ -136,7 +136,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             embeddedIDs: [manifest.id]
         )
         let store = ModActivationStore(fileURL: root.appendingPathComponent("activation.json"))
-        let markerURL = root.appendingPathComponent("selection-pending.txt")
+        let markerURL = root.appendingPathComponent("bootstrap-selection-pending.txt")
 
         // Simulate a crash after the load-order file changed but before root JSON committed.
         try Data("\(manifest.id)\n".utf8).write(to: controller.activationOrderURL)
@@ -162,7 +162,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
         let root = makeTemporaryDirectory()
         defer { try? FileManager.default.removeItem(at: root) }
         let manifest = ModManifest(id: "org.example.marker-symlink", name: "Marker", version: "1.0.0")
-        let markerURL = root.appendingPathComponent("selection-pending.txt")
+        let markerURL = root.appendingPathComponent("bootstrap-selection-pending.txt")
         let targetURL = root.appendingPathComponent("outside.txt")
         try Data("BEMOD_SELECTION_PENDING_V1\n".utf8).write(to: targetURL)
         try FileManager.default.createSymbolicLink(at: markerURL, withDestinationURL: targetURL)
@@ -207,7 +207,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             configurationURL: root.appendingPathComponent("activation.json"),
             embeddedModIDs: embeddedIDs,
             installedManifests: manifests,
-            selectionTransactionMarkerURL: root.appendingPathComponent("selection-pending.txt")
+            selectionTransactionMarkerURL: root.appendingPathComponent("bootstrap-selection-pending.txt")
         )
     }
 
@@ -237,7 +237,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             embeddedModIDs: [manifest.id],
             installedManifests: [manifest.id: manifest],
             activationOrderURL: linkedParent.appendingPathComponent("activation-order.txt"),
-            selectionTransactionMarkerURL: root.appendingPathComponent("selection-pending.txt")
+            selectionTransactionMarkerURL: root.appendingPathComponent("bootstrap-selection-pending.txt")
         )
 
         XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
@@ -264,7 +264,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             embeddedModIDs: [manifest.id],
             installedManifests: [manifest.id: manifest],
             activationOrderURL: link,
-            selectionTransactionMarkerURL: root.appendingPathComponent("selection-pending.txt")
+            selectionTransactionMarkerURL: root.appendingPathComponent("bootstrap-selection-pending.txt")
         )
 
         XCTAssertThrowsError(try controller.setEnabled(true, for: manifest.id)) { error in
