@@ -183,7 +183,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             try $0.setTickHandler { context in
                 guard context.worldGeneration > 0,
                       context.deltaSeconds.isFinite,
-                      (0...10).contains(context.deltaSeconds) else { return }
+                      (0.0...10.0).contains(context.deltaSeconds) else { return }
                 handler?(context)
             }
         }
@@ -197,7 +197,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             try $0.setRenderFrameHandler { context in
                 guard context.worldGeneration > 0,
                       context.interpolationAlpha.isFinite,
-                      (0...1).contains(context.interpolationAlpha) else { return }
+                      (0.0...1.0).contains(context.interpolationAlpha) else { return }
                 handler?(context)
             }
         }
