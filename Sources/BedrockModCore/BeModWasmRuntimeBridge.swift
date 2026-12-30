@@ -134,6 +134,12 @@ public final class BeModWasmRuntimeSession {
         }
     }
 
+    public var isDestroyed: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return destroyed
+    }
+
     /// Runs the SDK entry point after the host has marked this exact MOD identity running.
     public func start() throws {
         _ = try invoke("bemod_on_start")
