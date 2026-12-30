@@ -1,4 +1,5 @@
 import XCTest
+import Dispatch
 @testable import BedrockModCore
 
 private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
@@ -14,11 +15,14 @@ private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
         objectHandlesAreGenerationChecked: true
     )
     private(set) var isActive = false
+    var onSetTickHandler: (() -> Void)?
 
     init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
     func activate() throws { isActive = true }
     func deactivate() { isActive = false }
-    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {}
+    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
+        onSetTickHandler?()
+    }
     func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws {}
     func readPlayerSnapshot() throws -> BeModPlayerSnapshot? { nil }
     func readWorldSnapshot() throws -> BeModWorldSnapshot? { nil }
@@ -61,6 +65,28 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
             XCTAssertEqual(error as? BeModGameAdapterRegistryError, .evidenceNotVerified)
         }
         XCTAssertTrue(registry.activeCapabilities.isEmpty)
+    }
+
+    func testHandlerRegistrationDoesNotHoldRegistryLockAcrossAdapterCallbackWait() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        let callbackFinished = DispatchSemaphore(value: 0)
+        var registrationWouldDeadlock = false
+        adapter.onSetTickHandler = {
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = try? registry.playerSnapshot()
+                callbackFinished.signal()
+            }
+            registrationWouldDeadlock = callbackFinished.wait(timeout: .now() + 1) == .timedOut
+        }
+
+        try registry.registerTickHandler(nil)
+        XCTAssertFalse(registrationWouldDeadlock)
+        registry.deactivate()
     }
 
     func testRegisteredAdapterExposesOnlyDeclaredCapabilitiesAfterActivation() throws {
