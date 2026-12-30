@@ -40,6 +40,28 @@ class MinecraftVersionMetadataTests(unittest.TestCase):
             None,
         )
 
+class ModMenuLinkageTests(unittest.TestCase):
+    def test_accepts_bootstrap_dependency_and_frameworks_runpath(self):
+        packager.validate_modmenu_linkage({
+            "dylibs": [packager.BOOTSTRAP_INSTALL_NAME],
+            "rpaths": [packager.MODMENU_BOOTSTRAP_RPATH],
+        })
+
+    def test_rejects_missing_bootstrap_dependency(self):
+        with self.assertRaisesRegex(packager.PrepareError, "does not link against"):
+            packager.validate_modmenu_linkage({
+                "dylibs": [],
+                "rpaths": [packager.MODMENU_BOOTSTRAP_RPATH],
+            })
+
+    def test_rejects_unresolvable_bootstrap_runpath(self):
+        with self.assertRaisesRegex(packager.PrepareError, "missing @loader_path/.."):
+            packager.validate_modmenu_linkage({
+                "dylibs": [packager.BOOTSTRAP_INSTALL_NAME],
+                "rpaths": [],
+            })
+
+
 
 if __name__ == "__main__":
     unittest.main()
