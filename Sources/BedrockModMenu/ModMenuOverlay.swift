@@ -995,9 +995,11 @@ private final class ModMenuOverlayController: NSObject {
                 return "Installed and health-checked MOD update: \(result.packageUpdate.installed.modID) v\(result.packageUpdate.installed.version). It is now active."
             } catch {
                 // Health rollback restores the previous activation set. Stop any
-                // candidate session and restart the restored version if possible.
-                try? runtimeComposition.runtimeManager.stop(modID: modID)
-                _ = try? runtimeComposition.wasmCoordinator.startEnabledPackages()
+                // candidate session and restart the restored version off the UI actor.
+                await Task.detached(priority: .userInitiated) {
+                    try? runtimeComposition.runtimeManager.stop(modID: modID)
+                    _ = try? runtimeComposition.wasmCoordinator.startEnabledPackages()
+                }.value
                 throw error
             }
         }
