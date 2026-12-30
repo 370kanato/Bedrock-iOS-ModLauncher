@@ -146,13 +146,13 @@ public struct BeModDebugScreenView: View {
                         String(format: "%.3f, %.3f, %.3f", $0.x, $0.y, $0.z)
                     })
                     debugRow("Block", telemetry.playerPosition.map {
-                        "\\(Int(floor($0.x))), \\(Int(floor($0.y))), \\(Int(floor($0.z)))"
+                        "\(Int(floor($0.x))), \(Int(floor($0.y))), \(Int(floor($0.z)))"
                     })
                     debugRow("Chunk", telemetry.playerPosition.map {
-                        "\\(Int(floor($0.x / 16))), \\(Int(floor($0.z / 16)))"
+                        "\(Int(floor($0.x / 16))), \(Int(floor($0.z / 16)))"
                     })
                     debugRow("Rotation", telemetry.playerRotation.map {
-                        String(format: "Yaw %.2f · Pitch %.2f · Roll %.2f", $0.y, $0.x, $0.z)
+                        String(format: "%.2f, %.2f, %.2f", $0.x, $0.y, $0.z)
                     })
                     debugRow("Dimension", telemetry.dimensionIdentifier)
                 }
