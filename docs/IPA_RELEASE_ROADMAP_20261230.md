@@ -785,3 +785,9 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Startup recovery requires permission-store reconciliation; journal tests now cover owned rollback, committed retention, and conservative pre-ownership recovery.
 - Disable now attempts live stop even if package-state persistence fails.
 - All tests unexecuted. Remaining release blockers: XAL callback/coexistence proof, real SideStore-signed fingerprint pair, then compiler/test/device validation after Phase 4 exit.
+
+
+## XAL coexistence gate — 08:25 JST
+- Minecraft IPA uses `ms-xal-000000004c17c01a`; public Minecraft iOS XAL configuration maps client ID `000000004c17c01a` to that redirect URI. Apple warns duplicate custom schemes have undefined target selection.
+- Separate Bundle ID alone does not eliminate scheme collision; same Bundle ID cannot coexist with the original.
+- Do not change identity or install over original until callback delivery is proven or an authorized distinct XAL client/redirect is available. This is currently an external blocker to a safe coexistence claim.
