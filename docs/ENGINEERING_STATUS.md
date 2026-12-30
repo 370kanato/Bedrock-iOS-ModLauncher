@@ -716,3 +716,10 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Updated `Tools/inspect_minecraft_ipa.py` to walk format-2 pointer chains using the `next` field (4-byte stride), handle page multi-start overflow entries, distinguish bind/rebase raw fields, cap traversal and samples, and report unsupported formats or bounds/cycle errors. It deliberately does not resolve runtime addresses or infer callable APIs.
 - Source commit: `0a2df1f6481ab6ec03426281950643abf02e7595`. This is a source-only change; it has not yet been run against the IPA. User should fetch this exact commit and share compact decode counts/status/errors and a few samples.
 - No BeMod build, tests, CI, Cargo compile, XCFramework, IPA packaging/signing, installation, or device validation was performed. All freeze gates remain open.
+
+## Objective-C pointer-slot evidence extraction added (2026-12-30)
+
+- User ran the format-2 decoder on the exact IPA. Result: `raw_pointer_words_decoded`; 779,585 total pointers (43,014 bind; 736,571 rebase); zero unsupported segments and zero errors. This validates the bounded raw-word traversal against this file, not semantic pointer resolution or API safety.
+- Extended the inspector to record raw chained-pointer words that land on aligned pointer slots inside Objective-C sections, with per-section counts and bounded samples (up to 512 per section). This is an evidence-collection step for classlist/const/data/selector/ivar/protocol metadata; values remain raw and are not treated as runtime addresses.
+- Source commit: `20a7ed08df7579f8fe0c878d777558d21f71f167` (blob `e873179d89bd64a763aa16ce492d44f6c62c652d`). This new extraction has not yet been run against the IPA.
+- No BeMod build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, install, or device validation was run. All freeze gates remain open.
