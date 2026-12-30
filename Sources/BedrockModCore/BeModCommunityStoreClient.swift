@@ -187,24 +187,26 @@ public struct BeModCommunityStoreClient {
             guard try Self.sha256(of: temporaryURL) == entry.sha256 else {
                 throw BeModCommunityStoreError.digestMismatch
             }
-            let parent = destination.deletingLastPathComponent()
-            guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
-                  parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
-                  (try? FileManager.default.destinationOfSymbolicLink(atPath: destination.path)) == nil else {
-                throw BeModCommunityStoreError.invalidArtifact
-            }
-            // Never delete an existing path here. In particular, removeItem(at:)
-            // would recursively delete a directory supplied as the destination.
-            // A unique caller-owned destination is required; this also avoids
-            // destroying a previously downloaded package if the final move fails.
-            guard !FileManager.default.fileExists(atPath: destination.path) else {
-                throw BeModCommunityStoreError.destinationAlreadyExists
-            }
+            try Self.validateDownloadDestination(destination)
             try FileManager.default.moveItem(at: temporaryURL, to: destination)
             return destination
         } catch let error as BeModCommunityStoreError { throw error }
         catch is CancellationError { throw CancellationError() }
         catch { throw BeModCommunityStoreError.transportFailure }
+    }
+
+    /// Validates a caller-provided destination without ever modifying an existing path.
+    /// Kept internal so source tests can verify that files and directories are preserved.
+    static func validateDownloadDestination(_ destination: URL, fileManager: FileManager = .default) throws {
+        let parent = destination.deletingLastPathComponent()
+        guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
+              (try? fileManager.destinationOfSymbolicLink(atPath: destination.path)) == nil else {
+            throw BeModCommunityStoreError.invalidArtifact
+        }
+        guard !fileManager.fileExists(atPath: destination.path) else {
+            throw BeModCommunityStoreError.destinationAlreadyExists
+        }
     }
 
     private static func isValidEntry(_ entry: BeModCommunityStoreEntry) -> Bool {
