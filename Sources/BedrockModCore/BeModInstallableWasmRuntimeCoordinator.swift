@@ -71,11 +71,15 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// A failed package does not prevent later selected packages from being attempted.
     @discardableResult
     public func startEnabledPackages() throws -> [String: String] {
+        // Reconcile against a fresh canonical package-store snapshot while holding
+        // the same transaction lock as install/remove. A scan performed before
+        // acquiring that lock could otherwise erase activation committed by a
+        // concurrent install using an older package snapshot.
+        let activation = try InstallableModPackageUpdateCoordinator.reconcileActivation(
+            packageStore: packageStore,
+            activationStore: activationStore
+        )
         let installed = try packageStore.installedPackages()
-        let installedReferences = Set(installed.map {
-            InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
-        })
-        let activation = try activationStore.reconcileInstalledPackages(installedReferences)
         let byReference = Dictionary(uniqueKeysWithValues: installed.map {
             (InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version), $0)
         })
