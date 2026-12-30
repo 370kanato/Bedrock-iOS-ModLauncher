@@ -4,7 +4,9 @@ import XCTest
 final class BeModWasmHostAPIRegistryTests: XCTestCase {
     func testAcceptsExactBuiltInLoggingAPIVersion() throws {
         let requirement = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
-        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.validate([requirement]), ["bemod.logging"])
+        let available = try BeModWasmHostAPIVersionRegistry.validate([requirement])
+        XCTAssertEqual(available, ["bemod.logging"])
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.mask(for: available), 1)
     }
 
     func testRejectsUnknownOrMismatchedRequiredAPI() throws {
