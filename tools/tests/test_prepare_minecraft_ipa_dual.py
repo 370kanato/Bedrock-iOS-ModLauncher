@@ -25,7 +25,7 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
         )
         # __LINKEDIT segment_command_64
         struct.pack_into("<II", data, 32, packager.LC_SEGMENT_64, 72)
-        data[40:56] = b"__LINKEDIT" + b"\\0" * 6
+        data[40:56] = b"__LINKEDIT" + b"\0" * 6
         struct.pack_into("<Q", data, 64, 0x4000)  # vmsize
         struct.pack_into("<Q", data, 72, 0x100)   # fileoff
         struct.pack_into("<Q", data, 80, len(data) - 0x100)  # filesize
@@ -33,7 +33,7 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
         struct.pack_into("<IIII", data, 104, packager.LC_CODE_SIGNATURE, 16,
                          signature_offset, signature_size)
         data[0x100:signature_offset] = bytes((index * 7) & 0xff for index in range(0x80))
-        data[signature_offset:] = b"\\xaa" * signature_size
+        data[signature_offset:] = b"\xaa" * signature_size
         if mutate_code:
             data[0x140] ^= 0x01
         return bytes(data)
