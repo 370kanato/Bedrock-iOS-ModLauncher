@@ -358,7 +358,7 @@ private final class ModMenuOverlayController: NSObject {
 
         // Retain the controller for as long as the presented view is alive.
         let retainedActivationController = activationController
-        let onSelectionChange: ((String, Bool) throws -> Set<String>)?
+        let onSelectionChange: (@Sendable (String, Bool) throws -> Set<String>)?
         if let selectionHandler {
             onSelectionChange = { modID, enabled in
                 _ = retainedActivationController
@@ -601,7 +601,7 @@ private final class ModMenuOverlayController: NSObject {
             startupRecoveryMessage = nil
         }
 
-        let onResolveStartupRecovery: (() throws -> Void)?
+        let onResolveStartupRecovery: (@Sendable () throws -> Void)?
         if let retainedActivationController, let recoveryURL = startupRecoveryURL {
             onResolveStartupRecovery = {
                 _ = try retainedActivationController.replaceSelection([])
