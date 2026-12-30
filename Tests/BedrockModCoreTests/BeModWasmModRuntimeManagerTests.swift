@@ -205,6 +205,50 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertFalse(try store.record(for: identity)?.desiredEnabled ?? true)
     }
 
+    func testCoordinatorRevokeStopsLiveSessionWhenPermissionStoreWriteFails() throws {
+        let (isolation, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.revoke-write-failure", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "6", count: 64), runtimeABI: 3
+        )
+        try isolation.setDesiredEnabled(true, for: identity)
+        let permissionsURL = root.appendingPathComponent("permissions.json")
+        let permissions = ModPermissionStore(fileURL: permissionsURL)
+        try permissions.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: isolation, permissionStore: permissions,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        let snapshotAPI = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        _ = try manager.start(
+            module: Data([0, 97, 115, 109]), identity: identity,
+            apiRequirements: [snapshotAPI]
+        )
+
+        let packageStore = InstallableModPackageStore(rootURL: root.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
+        _ = try activationStore.replaceEnabledPackages([
+            InstallableModPackageReference(modID: identity.id, version: identity.packageVersion)
+        ])
+        try FileManager.default.removeItem(at: permissionsURL)
+        try FileManager.default.createDirectory(at: permissionsURL, withIntermediateDirectories: false)
+
+        let coordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore,
+            activationStore: activationStore,
+            isolationStore: isolation,
+            runtimeManager: manager,
+            permissionStore: permissions,
+            minecraftVersion: "1.26.71"
+        )
+        XCTAssertThrowsError(try coordinator.revokePermission(ModPermissionID.gameSnapshotRead, from: identity.id))
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertTrue(try activationStore.load().enabledPackages.isEmpty)
+        XCTAssertFalse(try isolation.record(for: identity)?.desiredEnabled ?? true)
+    }
+
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
