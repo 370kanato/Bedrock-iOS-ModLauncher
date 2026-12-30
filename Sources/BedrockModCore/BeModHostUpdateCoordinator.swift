@@ -72,7 +72,12 @@ public struct BeModHostUpdateCoordinator {
             throw BeModHostUpdateError.incompatibleMinecraftBuild
         }
 
-        let destinationDirectory = try exportDirectory ?? Self.defaultExportDirectory(fileManager: fileManager)
+        let destinationDirectory: URL
+        if let exportDirectory {
+            destinationDirectory = exportDirectory
+        } else {
+            destinationDirectory = try Self.defaultExportDirectory(fileManager: fileManager)
+        }
         try Self.prepareSafeDirectory(destinationDirectory, fileManager: fileManager)
         let destination = destinationDirectory.appendingPathComponent("BeMod-\(release.version).ipa")
         guard !fileManager.fileExists(atPath: destination.path),
