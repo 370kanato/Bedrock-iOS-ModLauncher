@@ -1,8 +1,6 @@
 # BeMod Wasmi runtime boundary
 
-This crate is the first isolated Rust interpreter boundary. It pins Wasmi 2.0.6
-and builds a Rust staticlib/rlib; it is not yet linked into the iOS Swift
-package or IPA.
+This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and builds a Rust staticlib/rlib. SwiftPM now conditionally links its XCFramework into BedrockModCore when the artifact exists; the XCFramework has not yet been generated, so the current IPA does not contain the runtime.
 
 ## Deliberate ABI v2 admission policy
 
@@ -22,7 +20,7 @@ package or IPA.
 
 ## C ABI
 
-See include/bemod_wasm_runtime.h. ABI v2 carries an explicit host API mask at instance creation. The only admitted import is `bemod.log(ptr,len)->i32`, and only when the manifest's exact `bemod.logging@1.0.0` requirement is accepted by the Swift registry and translated to the logging bit. The permission-bearing game/OS Host API and general guest input/output buffer protocol are not implemented. Do not enable downloaded MOD execution from this crate until the native library is linked, all permission-bearing imports are dispatched through per-call policy, quarantine is active in the app, and iOS arm64 linking/ABI tests pass.
+See include/bemod_wasm_runtime.h. ABI v2 carries an explicit host API mask at instance creation. The only admitted import is `bemod.log(ptr,len)->i32`, and only when the manifest's exact `bemod.logging@1.0.0` requirement is accepted by the Swift registry and translated to the logging bit. The Swift package coordinator now checks every manifest-declared permission against the persisted user grant store before starting a package, and the API registry carries a permission policy per admitted API. This is an activation gate, not a per-import permission dispatcher. The only actual guest import remains permission-free logging; game/OS Host APIs and general guest input/output buffers are not implemented. Do not claim gameplay MOD execution until those imports are implemented and checked on every call.
 
 ## Toolchain and license
 
@@ -34,4 +32,13 @@ arm64/simulator linking evidence are still release gates.
 
 ## SwiftPM linking
 
-The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Until the XCFramework is generated, the Swift package compiles without the native C ABI implementation. Cargo.lock and the generated artifact are still required before this path can be validated.
+The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Set `BEMOD_REQUIRE_WASM_RUNTIME=1` for release host package resolution/builds; the manifest then fails rather than silently producing a host without WASM. The current repository still lacks Cargo.lock and the generated XCFramework. Neither has been generated during this source-only phase.
+
+
+## Host integration (2026-12-30)
+
+- `BeModWasmRuntimeBridgeFactory` selects the native ABI bridge only when `BEMOD_WASM_RUNTIME_LINKED` is defined and ABI v2 matches. Otherwise it reports an explicit unavailable state.
+- `BeModHostRuntimeComposition` wires package/activation/permission/isolation stores, recovery gate, runtime manager, package coordinator, and fail-closed game-adapter registry.
+- The built-in Mod Menu's host overlay invokes enabled-package startup on foreground and stops sessions on background. The host IPA must explicitly set `BeModMinecraftVersion`; the packager supports `--minecraft-version` and removes the key when omitted.
+- Package API requirements and user grants are checked before session creation. The Rust import linker still admits only `bemod.log`; there are no player/world/entity/tick/render imports.
+- The game adapter Swift contract now specifies evidence verification, thread/lifetime safety, Tick/Render callbacks, and copied read-only snapshots. No concrete adapter exists until exact executable callsites and object/thread contracts are proven.
