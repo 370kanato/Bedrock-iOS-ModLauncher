@@ -250,6 +250,32 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertFalse(try isolation.record(for: identity)?.desiredEnabled ?? true)
     }
 
+    func testCancelledPackageStartupReturnsBeforePackageStoreAccess() throws {
+        let (isolation, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let invalidPackageRoot = root.appendingPathComponent("Packages", isDirectory: true)
+        try Data([1]).write(to: invalidPackageRoot)
+        let packageStore = InstallableModPackageStore(rootURL: invalidPackageRoot)
+        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let manager = BeModWasmModRuntimeManager(
+            bridge: ManagerFakeBridge(),
+            isolationStore: isolation,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        let coordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore,
+            activationStore: activationStore,
+            isolationStore: isolation,
+            runtimeManager: manager,
+            permissionStore: permissionStore,
+            minecraftVersion: "1.26.71"
+        )
+
+        XCTAssertTrue(try coordinator.startEnabledPackages(shouldContinue: { false }).isEmpty)
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+    }
+
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
