@@ -75,3 +75,20 @@ A reproducibility/security issue was found in the one-shot orchestrator: it down
 This pins the dependency source revision; it does not replace independent hash verification or prove analyzer correctness. The report still needs a fresh run on the user's iPhone to produce additional IPA-specific evidence. No analyzer was executed, no IPA was processed, and no build/test/CI/compile/sign/package/install/device validation was performed in this pass. Build/test freeze remains active.
 
 Static-analysis boundary remains explicit: the current scripts can establish bounded metadata, raw words, and selected direct references, but do not yet provide full register reaching-definitions, complete indirect-call provenance, CFG recovery, C++ ABI proof, or thread/lifetime contracts. Do not use their output alone to authorize a hook or expose native objects to WASM.
+
+
+## Fresh iPhone one-shot report review (2026-12-30)
+
+Reviewed the newly supplied `BeMod_IPA_OneShot_Report(3).zip` from the user's a-Shell run. The archive contains `README_REPORT.md`, `report.json`, and `ipa_inspection.json`. All four bounded runs report `ok`: IPA inspection, chained-slot resolution, direct-BL xrefs, and lifecycle disassembly. The target IPA/executable SHA-256 values match the previously inspected 1.26.71.01 binary:
+- IPA: `9a99ef6b7aa00eb98c988038715330026cb03413652ca7dfab4261014cac4654`
+- executable: `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`
+
+The report again decodes 19 ivars on `minecraftpeViewControllerBase`. Relevant exact encodings/offsets: `_minecraftGame` unique_ptr at +16 (8 bytes), `_platform` unique_ptr at +24 (8 bytes), `mCreateGame` move_only_function returning `unique_ptr<IMinecraftGame>` at +32 (64 bytes), and `mMainQueue` as `MPMCQueue<std::function<void ()>>` at +184 (616 bytes). This confirms the declared type encodings and offsets, not a callable ABI or safe use contract.
+
+Lifecycle windows reproduce the key boundaries: `getMinecraftGame` at `0x10001d5dc` returns the pointer stored in `_minecraftGame`; `shutdownApp` spans `0x10001e2c8–0x10001e344` and clears the `_platform` and `_minecraftGame` storage before cleanup; `startApp` spans `0x10001e374–0x10001e40c` and contains the unresolved indirect call at `0x10001e3fc`, loading a function pointer through receiver offset +248. The separate function begins at `0x10001e410`; its call at `0x10001e468` must not be attributed to `startApp`.
+
+The chained slot at `0x111996960` binds `_dispatch_async` from `/usr/lib/libSystem.B.dylib`; this is an import binding only, not a proven callsite. Direct BL xrefs to `0x10fbc1418` remain zero. The known candidate at `0x105bb78b0` remains explicitly rejected because x8 is overwritten at `0x105bb78b4` before the later load.
+
+Two analyzer dependency digests differ from the prior report for lifecycle disassembly and IPA inspection, while chained-slot and direct-BL scanner digests are unchanged. This is a changed analyzer artifact, not evidence of changed IPA content; outputs remain bounded and do not resolve full register dataflow, indirect-call provenance, complete CFG, C++ ABI, or thread/lifetime contracts.
+
+Conclusion: this refresh strengthens the exact type/offset and lifecycle-boundary evidence but does not resolve the factory invocation, queue semantics, or +248 dispatch target. No safe Minecraft gameplay API or hook is established. Continue static-only work; build/test/CI/compile/sign/package/install/device-validation freeze remains active.
