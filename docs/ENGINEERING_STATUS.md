@@ -839,3 +839,12 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Source commits: `305396538fb57d1e2a0c478caa770775c5866764` and output-field wiring `ccbf2a22a2b793f53e92983985797780b4054a3b`.
 - User must run this read-only inspector update against the same IPA and share `mach_o.selector_reference_candidates` plus any errors. Do not use the candidates to install hooks or call game APIs.
 - No builds, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation were performed. Conditional build authorization remains inactive.
+
+
+### 2026-12-30 — Broader selector-reference page scan (static tooling only)
+
+- The exact adjacent `ADRP + LDR X` selector-slot scan returned zero candidates on the user's Minecraft 1.26.71 IPA; the Objective-C metadata parser reported zero errors.
+- Extended `Tools/inspect_minecraft_ipa.py` with a second, deliberately broader scan: find `ADRP` instructions targeting the 4 KiB page containing the `getMinecraftGame` selector-reference slot, then report a bounded following instruction window and heuristic `ADD` / `LDR` address calculations.
+- The new `mach_o.selector_reference_page_candidates` output is page-level evidence only. An `ADRP` targeting the same page does not prove it references the selector slot; nearby register use, control flow, selector dispatch, receiver identity, and lifecycle remain unproven.
+- Source change committed as `1013d92c68a864d25ce05f87a9ebbee42cadcb91`. It has not been run by the user or validated on the target IPA yet.
+- This is read-only inspection work. No build, test, CI, compilation, packaging, signing, installation, or device validation was performed. The conditional build freeze remains active.
