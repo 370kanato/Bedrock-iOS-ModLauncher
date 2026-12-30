@@ -30,6 +30,8 @@ int32_t bemod_instance_create(const uint8_t *wasm_ptr, size_t wasm_len,
                               size_t memory_limit_bytes, uint64_t *out_handle);
 int32_t bemod_instance_call(uint64_t handle, const uint8_t *export_name_ptr,
                             size_t export_name_len, uint32_t *out_trap_code);
+int32_t bemod_instance_set_game_snapshot(uint64_t handle, const uint8_t *snapshot_ptr,
+                                         size_t snapshot_len);
 int32_t bemod_instance_read_log(uint64_t handle, uint8_t *out_ptr, size_t out_capacity, size_t *out_length);
 int32_t bemod_instance_cancel_between_calls(uint64_t handle);
 int32_t bemod_instance_destroy(uint64_t handle);
