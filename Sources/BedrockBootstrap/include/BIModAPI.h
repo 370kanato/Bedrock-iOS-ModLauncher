@@ -49,7 +49,7 @@ typedef struct BIModHostAPI {
     void *user_data;
 
     void (*log)(void *user_data, int level, const char *message);
-    /* Reserved for a verified Minecraft game version; currently NULL. */
+    /* Optional exact Minecraft version supplied by the host as BeModMinecraftVersion. NULL means unknown. */
     const char *(*get_game_version)(void *user_data);
     /* Returns a host-owned per-MOD directory path; NULL means unavailable. Do not free it. */
     const char *(*get_mod_data_directory)(const BIModInstance *instance, void *user_data);
