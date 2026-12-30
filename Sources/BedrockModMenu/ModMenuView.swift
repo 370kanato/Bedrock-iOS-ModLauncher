@@ -147,6 +147,7 @@ public struct ModMenuView: View {
     @State private var packageReloadRequested = false
     @State private var updateCheckMessage: String?
     @State private var isCheckingForUpdates = false
+    @State private var hasPerformedAutomaticUpdateCheck = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
@@ -474,9 +475,28 @@ public struct ModMenuView: View {
         #else
         .listStyle(.automatic)
         #endif
-        .task { await loadInstalledPackages() }
+        .task {
+            await loadInstalledPackages()
+            if automaticUpdateCheck && !hasPerformedAutomaticUpdateCheck {
+                hasPerformedAutomaticUpdateCheck = true
+                await checkForUpdates()
+            }
+        }
         .searchable(text: $searchText, prompt: "Search MOD name or ID")
         .navigationTitle("Mods")
+    }
+
+    @MainActor
+    private func checkForUpdates() async {
+        guard let onCheckForUpdates, !isCheckingForUpdates else { return }
+        isCheckingForUpdates = true
+        updateCheckMessage = "Checking the signed release feed…"
+        do {
+            updateCheckMessage = try await onCheckForUpdates(updateChannel)
+        } catch {
+            updateCheckMessage = "Update check failed: \\(error.localizedDescription)"
+        }
+        isCheckingForUpdates = false
     }
 
     private var settingsContent: some View {
@@ -535,17 +555,7 @@ public struct ModMenuView: View {
                 }
                 Toggle("Check when opening Mod Menu", isOn: $automaticUpdateCheck)
                 Button {
-                    guard let onCheckForUpdates, !isCheckingForUpdates else { return }
-                    isCheckingForUpdates = true
-                    updateCheckMessage = "Checking the signed release feed…"
-                    Task { @MainActor in
-                        do {
-                            updateCheckMessage = try await onCheckForUpdates(updateChannel)
-                        } catch {
-                            updateCheckMessage = "Update check failed: \\(error.localizedDescription)"
-                        }
-                        isCheckingForUpdates = false
-                    }
+                    Task { @MainActor in await checkForUpdates() }
                 } label: {
                     HStack {
                         Label("Check for updates", systemImage: "arrow.clockwise")
