@@ -1,6 +1,7 @@
 import stat
 import sys
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
