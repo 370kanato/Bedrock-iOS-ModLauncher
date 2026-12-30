@@ -117,7 +117,7 @@ public final class BeModDataPackageApplicationReceiptStore {
                   receipt.packageID.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil &&
                   receipt.packageVersion.range(of: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil &&
                   (receipt.adapterToken == nil || (receipt.adapterToken!.utf8.count <= 128 && receipt.adapterToken!.range(of: "^[A-Za-z0-9._:-]+$", options: .regularExpression) != nil)) &&
-                  ([.staged, .applied, .active].contains(receipt.status) == (receipt.adapterToken != nil)) &&
+                  (![.staged, .applied, .active].contains(receipt.status) || receipt.adapterToken != nil) &&
                   (receipt.failureCode == nil || receipt.failureCode!.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil) &&
                   ((receipt.status == .failed) == (receipt.failureCode != nil)) &&
                   (![.compatible, .staged, .applied, .active].contains(receipt.status) || (receipt.adapterEvidence?.isComplete == true && receipt.adapterEvidence?.fingerprint == receipt.gameFingerprint))
