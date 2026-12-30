@@ -642,7 +642,9 @@ def main():
     print(f"LOAD_ORDER_IDS={','.join(mod_ids) if mod_ids else '(empty)'}")
     print(f"MINECRAFT_VERSION={args.minecraft_version or '(not configured; game APIs fail closed)'}")
     print("SIGNING=REQUIRED (use authorized SideStore signing; output is not install-ready)")
-    print("ORIGINAL=UNCHANGED")
+    print("SOURCE_IPA=UNCHANGED")
+    print("BUNDLE_ID=com.mojang.minecraftpe (same identity as original Minecraft)")
+    print("INSTALL_WARNING=Do not install: this output cannot coexist with the original app and may replace/update it.")
 
 
 if __name__ == "__main__":
