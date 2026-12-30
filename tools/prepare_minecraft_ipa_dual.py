@@ -276,6 +276,8 @@ def main():
     parser.add_argument("--release-feed-url", help="HTTPS signed BeMod release feed URL; requires at least one --release-public-key")
     parser.add_argument("--release-public-key", action="append", default=[],
                         help="host-pinned Ed25519 public key as KEY_ID=BASE64 (repeat for key rotation overlap)")
+    parser.add_argument("--community-store-catalog-url",
+                        help="HTTPS signed BeMod community catalogue URL; reuses the host-pinned --release-public-key key ring")
     args = parser.parse_args()
     if args.minecraft_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+(?:\.[0-9]+)?", args.minecraft_version):
         raise PrepareError("--minecraft-version must be an exact dotted numeric version")
@@ -287,8 +289,14 @@ def main():
         raise PrepareError("--release-feed-url and --release-public-key must be supplied together")
     if args.release_feed_url and (not args.bemod_version or not args.bemod_api_version):
         raise PrepareError("signed update configuration also requires --bemod-version and --bemod-api-version")
+    if args.community_store_catalog_url:
+        parsed_catalog = urlparse(args.community_store_catalog_url)
+        if parsed_catalog.scheme != "https" or not parsed_catalog.hostname or parsed_catalog.username or parsed_catalog.password or parsed_catalog.fragment:
+            raise PrepareError("--community-store-catalog-url must be HTTPS without credentials or fragment")
+        if not args.release_public_key:
+            raise PrepareError("--community-store-catalog-url requires at least one --release-public-key")
     pinned_release_keys = {}
-    if args.release_feed_url:
+    if args.release_feed_url or args.community_store_catalog_url:
         parsed_feed = urlparse(args.release_feed_url)
         if parsed_feed.scheme != "https" or not parsed_feed.hostname or parsed_feed.username or parsed_feed.password or parsed_feed.fragment:
             raise PrepareError("--release-feed-url must be HTTPS without credentials or fragment")
@@ -371,11 +379,16 @@ def main():
             plist.pop("BeModReleasePublicKeys", None)
             plist.pop("BeModHostVersion", None)
             plist.pop("BeModHostAPIVersion", None)
+            plist.pop("BeModCommunityStoreCatalogURL", None)
+            plist.pop("BeModCommunityStorePublicKeys", None)
             if args.release_feed_url:
                 plist["BeModReleaseFeedURL"] = args.release_feed_url
                 plist["BeModReleasePublicKeys"] = pinned_release_keys
                 plist["BeModHostVersion"] = args.bemod_version
                 plist["BeModHostAPIVersion"] = args.bemod_api_version
+            if args.community_store_catalog_url:
+                plist["BeModCommunityStoreCatalogURL"] = args.community_store_catalog_url
+                plist["BeModCommunityStorePublicKeys"] = pinned_release_keys
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
@@ -427,6 +440,11 @@ def main():
                 raise PrepareError("output app Info.plist does not expose Documents to the iOS Files app")
             if output_plist.get("BeModMinecraftVersion") != args.minecraft_version:
                 raise PrepareError("output app BeModMinecraftVersion metadata does not match the explicit packager argument")
+            if args.community_store_catalog_url:
+                if output_plist.get("BeModCommunityStoreCatalogURL") != args.community_store_catalog_url or output_plist.get("BeModCommunityStorePublicKeys") != pinned_release_keys:
+                    raise PrepareError("output app community store configuration does not match the explicit packager arguments")
+            elif any(key in output_plist for key in ("BeModCommunityStoreCatalogURL", "BeModCommunityStorePublicKeys")):
+                raise PrepareError("output app unexpectedly retained stale community store configuration")
             if args.release_feed_url:
                 if output_plist.get("BeModReleaseFeedURL") != args.release_feed_url or output_plist.get("BeModReleasePublicKeys") != pinned_release_keys:
                     raise PrepareError("output app signed update configuration does not match the explicit packager arguments")
