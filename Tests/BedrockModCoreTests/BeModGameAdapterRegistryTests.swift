@@ -4,7 +4,11 @@ import Dispatch
 
 private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
     let evidence: BeModGameAdapterEvidence
-    let capabilities: Set<BeModGameAdapterCapability> = [.gameTick, .playerRead]
+    var onReadCapabilities: (() -> Void)?
+    var capabilities: Set<BeModGameAdapterCapability> {
+        onReadCapabilities?()
+        return [.gameTick, .playerRead]
+    }
     let contract = BeModGameAdapterContract(
         tickCallbackThread: .game,
         renderCallbackThread: .render,
@@ -125,6 +129,28 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
 
         try registry.registerTickHandler(nil)
         XCTAssertFalse(registrationWouldDeadlock)
+        registry.deactivate()
+    }
+
+    func testCapabilityGetterRunsWithoutRegistryStateLock() throws {
+        let fingerprint = makeFingerprint()
+        let adapter = RegistryTestAdapter(evidence: makeEvidence(fingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(adapter, for: fingerprint)
+        try registry.activate(for: fingerprint)
+
+        let callbackFinished = DispatchSemaphore(value: 0)
+        var getterWouldDeadlock = false
+        adapter.onReadCapabilities = {
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = registry.activeCapabilities
+                callbackFinished.signal()
+            }
+            getterWouldDeadlock = callbackFinished.wait(timeout: .now() + 1) == .timedOut
+        }
+
+        _ = try registry.playerSnapshot()
+        XCTAssertFalse(getterWouldDeadlock, "Adapter capability getters must run outside the registry state lock")
         registry.deactivate()
     }
 
