@@ -163,3 +163,10 @@
 - 脱獄や非公開APIを前提にしない。方式変更にはユーザーの明示的な選択が必要。
 - 未検証機能を実装済みと表現しない。
 - GitHub Actionsは通常使用しない。IPA作成段階で必要になった場合だけ、ユーザーへ事前通知して一度だけ使用する。それまでは利用枠を温存する。iOS SDK / Xcode buildを実行できない場合は未検証と明記する。
+
+
+## 2026-12-31 WASM manager teardown race audit
+- Found a second lifecycle race in `BeModWasmModRuntimeManager.stop(modID:)`: it removed the old session from the manager and released the manager lock before `session.stop()` completed. A concurrent `start()` could therefore admit a replacement session for the same MOD while the previous session was still running its stop export and native-handle destruction.
+- Fixed stop/stopAll to retain the manager lifecycle lock through session teardown, serializing replacement starts against completion of the prior generation. Source-only commit: `04c4831370ac94d4b6751fa74acd3a7dd4ee8c99`.
+- This fix does not close the separate live-permission-revocation gap: the permission coordinator/UI still needs a guaranteed host callback that stops the matching active session and clears its snapshot before reporting revocation complete. Keep that P1 open.
+- Regression coverage for stop/start races and concurrent stopAll remains required after Phase 4 exits. No tests/build/CI/Cargo/XCFramework/IPA/sign/install/device validation were run. Phase 4 remains OPEN; Phase 5 freeze remains unchanged; preserve original Minecraft app/worlds.
