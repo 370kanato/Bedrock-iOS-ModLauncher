@@ -529,3 +529,11 @@ Source-only decoder commit: `0a2df1f6481ab6ec03426281950643abf02e7595`. No build
 - [ ] Confirm exact ownership/ABI/thread/lifetime/reversibility before approving any Game Adapter hook.
 
 Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unvalidated. The user's successful raw-chain run does not satisfy build/test freeze gates.
+## Objective-C class metadata extraction checkpoint (2026-12-30)
+
+- [x] User confirmed full raw chain decode and Objective-C pointer-slot counts with zero decoder errors.
+- [x] Add bounded classlist → class_t → class_ro_t static metadata/name extraction and absolute-VM-address mapping.
+- [ ] Run source commit `5343451e8abe19867f257d728c09a32874e46916` on the exact IPA; inspect class count, names, and mapping errors.
+- [ ] Resolve method-list encodings and associate selectors/type strings with owning classes; separately validate relative method-list formats.
+- [ ] Establish real ABI/thread/lifetime/reversibility contracts before any Game Adapter hook.
+
