@@ -328,3 +328,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - The signed MOD update failure path also stops a candidate WASM session and restarts the restored package. Moved both operations into a user-initiated detached task so guest lifecycle exports and native teardown cannot block the menu actor. The startup-recovery callback type is already Sendable end-to-end for its detached invocation. Commit: 0cc7db71c4cc95ee0195ac92c997d2ceda8f01dc.
 - No compiler/test run; actor and lifecycle validation remain pending.
+
+
+## 2026-12-31 08:50 JST — final Mod Menu source pass
+
+- Async menu preparation now retains the Bootstrap snapshot's required main-thread copy, while all filesystem catalog/manifest/activation reads are off-main. Duplicate sheet preparation is gated. The signed-update rollback restart/stop is also off-main.
+- Selection-marker tests now use the exact C Bootstrap filename bootstrap-selection-pending.txt. Commits: 0cc7db71c4cc95ee0195ac92c997d2ceda8f01dc, f0e3079f4466af01475d4da95174db4cec98aa50.
+- Remaining UI work is compiler/actor validation and actual iOS interaction testing; no build/test has run.
