@@ -195,7 +195,10 @@ public final class ModMenuActivationController: @unchecked Sendable {
                 // Keep the marker so Bootstrap skips native MODs until recovery.
                 throw ModMenuActivationError.activationOrderRollbackFailed
             }
-            try? removeSelectionTransactionMarker()
+            // Keep the marker after any failed two-file transaction. The JSON
+            // store may itself have failed while rolling back; next launch stays
+            // fail-closed and recovery derives the order from whichever JSON state
+            // actually survived.
             throw error
         }
     }
