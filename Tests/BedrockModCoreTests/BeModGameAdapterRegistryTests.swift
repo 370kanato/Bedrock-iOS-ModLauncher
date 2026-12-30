@@ -202,13 +202,13 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
         var completedBeforeTimeout = false
         first.onActivate = {
             DispatchQueue.global(qos: .userInitiated).async {
-                var error: BeModGameAdapterRegistryError?
+                var capturedError: BeModGameAdapterRegistryError?
                 do {
                     try registry.activate(for: secondFingerprint)
-                } catch {
-                    error = error as? BeModGameAdapterRegistryError
+                } catch let caught {
+                    capturedError = caught as? BeModGameAdapterRegistryError
                 }
-                result.record(error)
+                result.record(capturedError)
                 callbackFinished.signal()
             }
             completedBeforeTimeout = callbackFinished.wait(timeout: .now() + 1) == .success
