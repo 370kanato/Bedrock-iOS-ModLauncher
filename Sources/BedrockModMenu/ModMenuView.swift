@@ -711,7 +711,9 @@ public struct ModMenuView: View {
                     throw NSError(domain: "BeModCommunityStore", code: 1,
                         userInfo: [NSLocalizedDescriptionKey: "The package importer is unavailable."])
                 }
-                let prompt = try await Task.detached(priority: .userInitiated) { try inspector(archiveURL) }.value
+                let prompt = try await Task.detached(priority: .userInitiated) {
+                    try Self.withSecurityScopedAccess(to: archiveURL) { try inspector(archiveURL) }
+                }.value
                 isWorking = false
                 downloadingStoreMODID = nil
                 guard prompt.modID == entry.modID, prompt.version == entry.version,
@@ -1202,7 +1204,9 @@ public struct ModMenuView: View {
         actionError = nil
         Task {
             do {
-                let prompt = try await Task.detached(priority: .userInitiated) { try inspector(url) }.value
+                let prompt = try await Task.detached(priority: .userInitiated) {
+                    try Self.withSecurityScopedAccess(to: url) { try inspector(url) }
+                }.value
                 isWorking = false
                 if prompt.permissions.isEmpty {
                     importPackage(url, consentedPermissions: [])
@@ -1227,7 +1231,7 @@ public struct ModMenuView: View {
         Task {
             do {
                 let package = try await Task.detached(priority: .userInitiated) {
-                    try importer(url)
+                    try Self.withSecurityScopedAccess(to: url) { try importer(url) }
                 }.value
                 installedPackages = Self.sortedPackages(installedPackages.filter { $0.id != package.id } + [package])
             } catch {
@@ -1255,7 +1259,7 @@ public struct ModMenuView: View {
         Task {
             do {
                 let package = try await Task.detached(priority: .userInitiated) {
-                    try importer(url, consentedPermissions)
+                    try Self.withSecurityScopedAccess(to: url) { try importer(url, consentedPermissions) }
                 }.value
                 installedPackages = Self.sortedPackages(installedPackages.filter { $0.id != package.id } + [package])
                 cleanupDownloadedArchive(url)
@@ -1269,6 +1273,17 @@ public struct ModMenuView: View {
             await loadInstalledPackages()
             await loadPermissionGrants()
         }
+    }
+
+    /// File-importer URLs carry a security scope. Acquire it on the worker that
+    /// actually reads the archive and release it after inspection/import completes.
+    /// App-owned download URLs simply return false and continue under the app sandbox.
+    private static func withSecurityScopedAccess<T>(to url: URL, operation: () throws -> T) rethrows -> T {
+        let didStart = url.startAccessingSecurityScopedResource()
+        defer {
+            if didStart { url.stopAccessingSecurityScopedResource() }
+        }
+        return try operation()
     }
 
     private func cleanupDownloadedArchive(_ url: URL) {
