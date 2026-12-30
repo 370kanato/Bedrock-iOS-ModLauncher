@@ -16,7 +16,7 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
         maximumStackBytes: UInt64 = 1024 * 1024,
         fuelPerInvocation: UInt64 = 10_000_000,
         wallClockLimitMilliseconds: UInt64 = 1_000,
-        maximumHostCallPayloadBytes: UInt64 = 64 * 1024,
+        maximumHostCallPayloadBytes: UInt64 = 4 * 1024,
         maximumInstances: UInt32 = 16
     ) throws {
         guard maximumLinearMemoryBytes > 0,
@@ -28,7 +28,7 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
               wallClockLimitMilliseconds > 0,
               wallClockLimitMilliseconds <= 10_000,
               maximumHostCallPayloadBytes > 0,
-              maximumHostCallPayloadBytes <= 1024 * 1024,
+              maximumHostCallPayloadBytes <= 4 * 1024,
               maximumInstances > 0,
               maximumInstances <= 64 else {
             throw BeModWasmPolicyError.invalidLimits
@@ -57,7 +57,7 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
             stackBytes: 1024 * 1024,
             fuel: 10_000_000,
             wallClockMilliseconds: 1_000,
-            hostPayloadBytes: 64 * 1024,
+            hostPayloadBytes: 4 * 1024,
             instances: 16
         )
     }
