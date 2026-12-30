@@ -40,13 +40,19 @@ public struct BeModArtifactDownloader {
     public let fileManager: FileManager
     // Keep the redirect delegate private and retained for the URLSession lifetime.
     private let redirectDelegate: BeModSameOriginHTTPSRedirectDelegate
+    private let allowGitHubArtifactRedirects: Bool
 
     /// Always creates an ephemeral session that blocks cross-origin and HTTPS
-    /// downgrade redirects before the redirected request is sent.
-    public init(fileManager: FileManager = .default) {
+    /// downgrade redirects. GitHub asset CDN redirects are opt-in and still
+    /// constrained to the documented GitHub download host set.
+    public init(fileManager: FileManager = .default, allowGitHubArtifactRedirects: Bool = false) {
         self.fileManager = fileManager
+        self.allowGitHubArtifactRedirects = allowGitHubArtifactRedirects
         let delegate = BeModSameOriginHTTPSRedirectDelegate(
-            originCheck: BeModReleaseFeedClient.isSameSecureOrigin
+            originCheck: { source, destination in
+                BeModReleaseFeedClient.isSameSecureOrigin(source, destination) ||
+                (allowGitHubArtifactRedirects && Self.isGitHubArtifactRedirect(source, destination))
+            }
         )
         self.redirectDelegate = delegate
         self.session = URLSession(
@@ -54,6 +60,14 @@ public struct BeModArtifactDownloader {
             delegate: delegate,
             delegateQueue: nil
         )
+    }
+
+    private static func isGitHubArtifactRedirect(_ source: URL, _ destination: URL) -> Bool {
+        let allowed = Set(["github.com", "raw.githubusercontent.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"])
+        return source.scheme?.lowercased() == "https" &&
+            destination.scheme?.lowercased() == "https" &&
+            allowed.contains(source.host?.lowercased() ?? "") &&
+            allowed.contains(destination.host?.lowercased() ?? "")
     }
 
     public func download(
@@ -111,7 +125,8 @@ public struct BeModArtifactDownloader {
         do {
             let (bytes, response) = try await session.bytes(for: request)
             guard let finalURL = response.url,
-                  BeModReleaseFeedClient.isSameSecureOrigin(artifact.url, finalURL) else {
+                  (BeModReleaseFeedClient.isSameSecureOrigin(artifact.url, finalURL) ||
+                   (allowGitHubArtifactRedirects && Self.isGitHubArtifactRedirect(artifact.url, finalURL))) else {
                 throw BeModArtifactDownloadError.invalidArtifactURL
             }
             guard let http = response as? HTTPURLResponse else {
