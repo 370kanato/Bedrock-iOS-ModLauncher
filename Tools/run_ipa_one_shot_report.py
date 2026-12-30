@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-shot, read-only Minecraft IPA evidence bundle for a-Shell.
 
-Refreshes every analyzer dependency from the pinned project branch on each run,
+Refreshes every analyzer dependency from the pinned immutable project commit on each run,
 then aggregates their JSON. It never builds, signs, patches, installs, or
 executes the IPA.
 """
@@ -69,12 +69,13 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "145e0a7b47a96a853c49bc8416989b6bd11fcafe/Tools/")
+                "b0216e2af16ffbbabbd59c55041937a0dc28461f/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
         "resolve_macho_chained_slot.py",
         "find_macho_arm64_bl_xrefs.py",
+        "find_macho_arm64_ivar_offset_refs.py",
     ]
     # Always refresh: existing a-Shell copies may predate decoder fixes.
     dependency_versions = {
@@ -115,6 +116,26 @@ def main():
     bundle["runs"]["lifecycle_disassembly"] = run(
         "lifecycle_disassembly", [sys.executable, "disassemble_minecraft_lifecycle.py",
                                   str(ipa), str(evfile), "--selectors", a.selectors], tools)
+
+    # Resolve ivar offset globals from current IPA metadata, not hardcoded addresses.
+    wanted_ivars = {"_minecraftGame", "_platform", "mCreateGame", "mMainQueue"}
+    ivar_targets = []
+    for cls in evidence["data"].get("mach_o", {}).get("objc_class_metadata", {}).get("classes", []):
+        if cls.get("name") != "minecraftpeViewControllerBase":
+            continue
+        for ivar in cls.get("ivars", []):
+            if ivar.get("name") in wanted_ivars and ivar.get("offset_storage_address"):
+                ivar_targets.append((ivar["name"], ivar["offset_storage_address"]))
+    ivar_args = []
+    for name, address in ivar_targets:
+        ivar_args.extend(["--target", name + "=" + address])
+    if ivar_args:
+        bundle["runs"]["ivar_offset_refs"] = run(
+            "ivar_offset_refs", [sys.executable, "find_macho_arm64_ivar_offset_refs.py",
+                                 str(ipa)] + ivar_args, tools)
+    else:
+        bundle["runs"]["ivar_offset_refs"] = {
+            "status": "skipped", "reason": "requested ivar offset storage addresses not found"}
 
     bundle["known_unresolved_candidate"] = {
         "adrp_va": "0x105bb78b0",
