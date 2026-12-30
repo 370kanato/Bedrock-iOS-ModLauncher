@@ -206,6 +206,7 @@ public struct ModMenuView: View {
     @State private var downloadedArchiveURLs: Set<URL> = []
     @State private var hostUpdateMessage: String?
     @State private var isDownloadingHostUpdate = false
+    @State private var isDebugPresented = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
     @AppStorage("org.bedrockios.bemod.settings.confirmPackageRemoval") private var confirmPackageRemoval = true
@@ -389,6 +390,9 @@ public struct ModMenuView: View {
             }
         }
         .navigationViewStyle(StackNavigationViewStyle())
+        .sheet(isPresented: $isDebugPresented) {
+            BeModDebugScreenView(state: BeModHUDState.shared)
+        }
         .preferredColorScheme(selectedColorScheme)
     }
 
@@ -777,6 +781,15 @@ public struct ModMenuView: View {
                     Label("Open MOD Store", systemImage: "bag")
                 }
                 Text("Browse signed community listings, or import a .bemod downloaded from a creator's GitHub Releases page.")
+                    .font(.caption).foregroundColor(.secondary)
+            }
+            Section("Debug") {
+                Button {
+                    isDebugPresented = true
+                } label: {
+                    Label("Open Java-style F3 Debug", systemImage: "terminal")
+                }
+                Text("The screen displays verified telemetry only. Minecraft-specific values remain unavailable until the exact-build adapter supplies them.")
                     .font(.caption).foregroundColor(.secondary)
             }
             Section("Runtime status") {
