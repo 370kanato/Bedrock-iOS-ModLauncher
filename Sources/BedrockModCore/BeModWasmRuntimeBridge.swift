@@ -67,6 +67,9 @@ public final class BeModWasmRuntimeSession {
         } catch {
             throw BeModWasmRuntimeSessionError.unsupportedHostAPI
         }
+        guard let current = try isolationStore.record(for: identity), current.mayScheduleCallbacks else {
+            throw BeModWasmRuntimeSessionError.disabledOrQuarantined
+        }
         let actualABI = bridge.abiVersion()
         guard actualABI == Self.supportedABIVersion, identity.runtimeABI == actualABI else {
             throw BeModWasmRuntimeSessionError.abiMismatch(
