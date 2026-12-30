@@ -140,8 +140,15 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
         try registry.activate(for: fingerprint)
 
         let callbackFinished = DispatchSemaphore(value: 0)
+        let probeLock = NSLock()
+        var didProbe = false
         var getterWouldDeadlock = false
         adapter.onReadCapabilities = {
+            probeLock.lock()
+            let shouldProbe = !didProbe
+            didProbe = true
+            probeLock.unlock()
+            guard shouldProbe else { return }
             DispatchQueue.global(qos: .userInitiated).async {
                 _ = registry.activeCapabilities
                 callbackFinished.signal()
