@@ -111,6 +111,11 @@ public final class BeModWasmRuntimeSession {
         }
     }
 
+    /// Runs the SDK entry point after the host has marked this exact MOD identity running.
+    public func start() throws {
+        _ = try invoke("bemod_on_start")
+    }
+
     /// Reads bounded UTF-8 diagnostic records. Log text is data, never interpreted as commands.
     public func drainLogs(maximumRecords: Int = 16) -> [String] {
         guard maximumRecords > 0 else { return [] }
