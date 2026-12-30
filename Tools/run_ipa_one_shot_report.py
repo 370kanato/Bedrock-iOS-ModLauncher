@@ -220,7 +220,7 @@ def main():
     stub_addresses = [
         "0x10fbbee2c", "0x10fbc0c8c", "0x10fbc1418", "0x10fbc1eb0",
         "0x10fbc1ebc", "0x10fbc4960", "0x10fbc4e40", "0x10fbc70c0",
-        "0x10fbc71c0"
+        "0x10fbc71c0", "0x10fae6c00", "0x10fbc2348"
     ]
     stub_args = [sys.executable, "inspect_macho_stubs.py", str(ipa)]
     for address in stub_addresses:
