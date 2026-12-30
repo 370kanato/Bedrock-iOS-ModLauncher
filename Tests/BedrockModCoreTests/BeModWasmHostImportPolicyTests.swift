@@ -6,6 +6,7 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
         XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumLinearMemoryBytes: UInt64.max))
         XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumInstances: 0))
         XCTAssertEqual(BeModWasmExecutionPolicy.conservativeDefault().maximumLinearMemoryBytes, 64 * 1024 * 1024)
+        XCTAssertEqual(BeModWasmExecutionPolicy.conservativeDefault().maximumHostCallPayloadBytes, 4 * 1024)
     }
 
     func testUnknownAndDuplicateImportsAreRejected() throws {
