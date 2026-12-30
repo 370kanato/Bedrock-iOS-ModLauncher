@@ -155,7 +155,7 @@ private func run() throws {
             "created": true,
             "template": "wasm-v1",
             "projectDirectory": destination.path,
-            "nextStep": "Edit mod.json, then run sh build.sh"
+            "nextStep": "Edit mod.json, then run bemod-package build . and bemod-package test ."
         ]
         let data = try JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])
         guard let output = String(data: data, encoding: .utf8) else {
