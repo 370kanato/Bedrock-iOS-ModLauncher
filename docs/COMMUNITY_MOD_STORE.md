@@ -108,4 +108,14 @@ Host updates use a separate signed feed and anti-replay state from MOD updates:
 
 The signed release manifest must use componentID: "bemod.host", artifact.format: "ipa", and a signed HTTPS artifact URL/size/SHA-256. The IPA is downloaded to Documents/BedrockIOSMods/HostUpdates; the user installs it explicitly using SideStore or another authorized installer. The running app bundle is never replaced by BeMod itself.
 
+Create the signed envelope with tools/sign_bemod_release_manifest.py. For a host update payload, set componentID to bemod.host, channel to stable/beta, increment sequence monotonically, set version to the new BeMod SemVer, include the exact supportedMinecraftBuilds, and set artifact to the IPA URL, exact byte size, SHA-256, and format ipa. Example:
+
+    python3 tools/sign_bemod_release_manifest.py \
+      --key-id bemod-host-2026 \
+      --private-key-file bemod-store-private.key \
+      --input bemod-host-release.json \
+      --output bemod-host-release.envelope.json
+
+The host release key ring is embedded separately as BeModHostReleasePublicKeys, and host anti-replay state is stored separately from MOD release state.
+
 See COMMUNITY_MOD_ECOSYSTEM.md for the broader product contract.
