@@ -296,10 +296,11 @@ def main():
         if not args.release_public_key:
             raise PrepareError("--community-store-catalog-url requires at least one --release-public-key")
     pinned_release_keys = {}
-    if args.release_feed_url or args.community_store_catalog_url:
+    if args.release_feed_url:
         parsed_feed = urlparse(args.release_feed_url)
         if parsed_feed.scheme != "https" or not parsed_feed.hostname or parsed_feed.username or parsed_feed.password or parsed_feed.fragment:
             raise PrepareError("--release-feed-url must be HTTPS without credentials or fragment")
+    if args.release_feed_url or args.community_store_catalog_url:
         for item in args.release_public_key:
             if "=" not in item:
                 raise PrepareError("--release-public-key must use KEY_ID=BASE64")
