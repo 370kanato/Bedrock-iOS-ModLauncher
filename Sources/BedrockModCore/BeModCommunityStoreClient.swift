@@ -58,6 +58,7 @@ public enum BeModCommunityStoreError: Error, Equatable, LocalizedError {
     case invalidCatalog
     case staleCatalog
     case invalidArtifact
+    case destinationAlreadyExists
     case artifactTooLarge
     case digestMismatch
     case unsupportedPlatform
@@ -73,6 +74,7 @@ public enum BeModCommunityStoreError: Error, Equatable, LocalizedError {
         case .invalidCatalog: return "The community store catalog contains invalid metadata."
         case .staleCatalog: return "The community store catalog is older than a catalog already accepted on this device."
         case .invalidArtifact: return "The MOD download URL or metadata is invalid."
+        case .destinationAlreadyExists: return "The MOD download destination already exists; it was left untouched."
         case .artifactTooLarge: return "The MOD package exceeds the configured download size limit."
         case .digestMismatch: return "The downloaded MOD package failed its SHA-256 integrity check."
         case .unsupportedPlatform: return "Signature verification is unavailable on this platform."
@@ -165,6 +167,10 @@ public struct BeModCommunityStoreClient {
             request.timeoutInterval = 120
             request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
             let (temporaryURL, response) = try await session.download(for: request)
+            // URLSession owns this temporary file only until this method returns.
+            // Remove it on every validation/error path; after a successful move
+            // this cleanup is harmless because the original path no longer exists.
+            defer { try? FileManager.default.removeItem(at: temporaryURL) }
             if response.expectedContentLength > 0 {
                 guard UInt64(response.expectedContentLength) == entry.artifactSize else {
                     throw BeModCommunityStoreError.invalidArtifact
@@ -187,8 +193,12 @@ public struct BeModCommunityStoreClient {
                   (try? FileManager.default.destinationOfSymbolicLink(atPath: destination.path)) == nil else {
                 throw BeModCommunityStoreError.invalidArtifact
             }
-            if FileManager.default.fileExists(atPath: destination.path) {
-                try FileManager.default.removeItem(at: destination)
+            // Never delete an existing path here. In particular, removeItem(at:)
+            // would recursively delete a directory supplied as the destination.
+            // A unique caller-owned destination is required; this also avoids
+            // destroying a previously downloaded package if the final move fails.
+            guard !FileManager.default.fileExists(atPath: destination.path) else {
+                throw BeModCommunityStoreError.destinationAlreadyExists
             }
             try FileManager.default.moveItem(at: temporaryURL, to: destination)
             return destination
