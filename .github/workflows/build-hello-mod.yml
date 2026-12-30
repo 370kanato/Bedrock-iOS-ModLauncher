@@ -155,6 +155,7 @@ jobs:
             "$RUNNER_TEMP/libZIPFoundation.a" \
             "${WASM_RUNTIME_LINK_FLAGS[@]}" \
             Sources/BedrockModMenu/ModMenuView.swift \
+            Sources/BedrockModMenu/BeModHUDOverlayView.swift \
             Sources/BedrockModMenu/ModMenuPresentation.swift \
             Sources/BedrockModMenu/BootstrapSnapshotBridge.swift \
             Sources/BedrockModMenu/ModMenuActivationController.swift \
