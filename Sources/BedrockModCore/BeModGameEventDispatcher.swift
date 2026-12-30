@@ -163,11 +163,13 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 $0.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes ? $0 : nil
             } ?? Data()
 
-            for modID in self.runtimeManager.activeMODIDs {
+            // Tick/Render callbacks are delivered only to MODs that explicitly
+            // negotiated the game snapshot API and currently retain its read grant.
+            for modID in self.runtimeManager.gameSnapshotMODIDs {
                 guard self.isActive else { break }
-                // Returns false for MODs that did not negotiate the game snapshot
-                // API bit. The Rust linker independently rejects the import too.
-                _ = try? self.runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
+                guard (try? self.runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)) == true else {
+                    continue
+                }
                 _ = try? self.runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
             }
         }
