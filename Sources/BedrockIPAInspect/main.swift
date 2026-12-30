@@ -34,6 +34,8 @@ struct IPAInspectionReport: Encodable {
     let buildVersion: String?
     let minimumOSVersion: String?
     let mainExecutableSHA256: String
+    let mainExecutableExportedSymbolCount: Int
+    let mainExecutableExportedSymbols: [String]
     let architectures: [String]
     let arm64SliceIdentities: [Arm64SliceIdentityReport]
     let arm64Dependencies: [String]
@@ -79,6 +81,8 @@ enum BedrockIPAInspect {
                 buildVersion: result.buildVersion,
                 minimumOSVersion: result.minimumOSVersion,
                 mainExecutableSHA256: result.mainExecutableSHA256,
+                mainExecutableExportedSymbolCount: result.mainExecutableExportedSymbols.count,
+                mainExecutableExportedSymbols: result.mainExecutableExportedSymbols,
                 architectures: result.mainExecutable.architectures,
                 arm64SliceIdentities: result.mainExecutable.arm64Slices.map {
                     Arm64SliceIdentityReport(cpuSubtype: $0.cpuSubtype, buildUUID: $0.buildUUID)
