@@ -147,7 +147,10 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
             return
         }
         gameEventDispatcher.stopAllAfterPendingEvents(
-            stop: { [weak self] in self?.wasmCoordinator.stopAll() },
+            stop: { [weak self] in
+                guard let self else { return }
+                self.wasmCoordinator.stopAll()
+            },
             completion: completion
         )
     }
