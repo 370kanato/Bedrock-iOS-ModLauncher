@@ -921,9 +921,9 @@ public struct ModMenuView: View {
                 }
             }
             Section("Runtime and compatibility") {
-                settingsValueRow("WASM runtime", value: "Not available")
-                settingsValueRow("Minecraft Game API", value: "Draft / not available")
-                settingsValueRow("External package execution", value: "Not available")
+                settingsValueRow("WASM runtime", value: runtimeStatusMessage ?? "Not checked this session")
+                settingsValueRow("Minecraft Game API", value: "Unavailable until an exact-build adapter is verified")
+                settingsValueRow("MOD execution", value: "WASM packages require the linked runtime; native MODs must be embedded in the IPA")
             }
             Section("Diagnostics") {
                 settingsValueRow("Native MODs", value: String(snapshot.entries.count))
