@@ -64,9 +64,13 @@ def sx(v, bits):
 
 def decode_uleb(data, offset, end):
     value = shift = 0
-    while offset < end and shift < 64:
+    for _ in range(10):
+        if offset >= end:
+            break
         byte = data[offset]
         offset += 1
+        if shift == 63 and (byte & 0x7e):
+            raise ValueError("ULEB128 value exceeds 64 bits")
         value |= (byte & 0x7f) << shift
         if not byte & 0x80:
             return value, offset
@@ -109,10 +113,13 @@ def macho_function_starts(m):
         if delta == 0:
             break
         address += delta
+        if address & 3:
+            raise ValueError("LC_FUNCTION_STARTS contains an unaligned function address")
         starts.append(address)
         if len(starts) > 2_000_000:
             raise ValueError("LC_FUNCTION_STARTS entry limit exceeded")
-    return {"status": "ok", "text_vmaddr": hex(text_vmaddr), "starts": starts}
+    return {"status": "ok" if starts else "empty_lc_function_starts",
+            "text_vmaddr": hex(text_vmaddr), "starts": starts}
 
 
 def reg(n, width=64, sp=False):
@@ -263,6 +270,8 @@ def main():
                     function_info = macho_function_starts(m)
                     function_starts = function_info.get("starts", [])
                     for va,cls,sel in selected:
+                        function_start_match = va in set(function_starts)
+                        previous_function = next((x for x in reversed(function_starts) if x <= va), None)
                         next_function = next((x for x in function_starts if x > va), None)
                         if next_function is None:
                             nxt = va + a.max_instructions * 4
@@ -283,6 +292,9 @@ def main():
                             w=struct.unpack_from("<I",m,off)[0]
                             rows.append({"va":hex(cur),"word":f"0x{w:08x}","asm":decode(w,cur)})
                         out.append({"class":cls,"selector":sel,"implementation":hex(va),
+                                    "is_exact_function_start":function_start_match,
+                                    "containing_function_start":hex(previous_function) if previous_function is not None else None,
+                                    "next_function_start":hex(next_function) if next_function is not None else None,
                                     "estimated_end":hex(end),"boundary_basis":boundary_basis,
                                     "instructions":rows})
                     print(json.dumps({"function_starts": {
