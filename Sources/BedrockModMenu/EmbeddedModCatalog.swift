@@ -5,7 +5,7 @@ import BedrockModCore
 /// A framework is exposed to the menu only when it carries a valid mod.json
 /// whose ID matches its CFBundleIdentifier.
 enum EmbeddedModCatalog {
-    struct Result {
+    struct Result: Sendable {
         let manifests: [String: ModManifest]
         let frameworkURLs: [String: URL]
     }
