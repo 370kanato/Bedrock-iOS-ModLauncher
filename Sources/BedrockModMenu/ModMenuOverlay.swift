@@ -42,6 +42,7 @@ private final class ModMenuOverlayController: NSObject {
     private var didAttemptRuntimeStartup = false
     private var isCheckingRuntimeStartup = false
     private var isStoppingRuntime = false
+    private var runtimeSuspensionGeneration: UInt64 = 0
     private var hudHostingController: UIHostingController<BeModHUDOverlayView>?
     private weak var hudParentViewController: UIViewController?
 
@@ -199,11 +200,16 @@ private final class ModMenuOverlayController: NSObject {
     @objc private func windowDidBecomeVisible() { installWhenReady() }
     @objc private func appWillResignActive() {
         didAttemptRuntimeStartup = false
-        guard let runtimeComposition else { return }
+        runtimeSuspensionGeneration &+= 1
+        let generation = runtimeSuspensionGeneration
+        guard let runtimeComposition else {
+            isStoppingRuntime = false
+            return
+        }
         isStoppingRuntime = true
         runtimeComposition.stopForHostSuspension { [weak self] in
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.runtimeSuspensionGeneration == generation else { return }
                 self.isStoppingRuntime = false
                 if UIApplication.shared.applicationState == .active {
                     self.startInstallableWasmRuntimeIfPossible()
