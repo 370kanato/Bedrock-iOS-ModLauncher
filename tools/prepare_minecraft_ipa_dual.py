@@ -111,7 +111,7 @@ def validate_zip_member_set(entries, label):
         if entry_kinds[path] == "file" and index + 1 < len(ordered_paths):
             if ordered_paths[index + 1].startswith(path + "/"):
                 raise PrepareError(f"{label} has descendants beneath a regular file: {path}")
-    return exact_paths
+    return None
 
 
 def read_member(zf, name, limit=MAX_SINGLE_FILE):
@@ -253,13 +253,12 @@ def patch_main_executable(data):
 def extract_framework(zip_path, temp_root, expected, kind):
     bundle_name, executable_name, bundle_id = expected
     target = Path(temp_root) / bundle_name
-    names, total = set(), 0
+    total = 0
     with zipfile.ZipFile(zip_path, "r") as zf:
         entries = zf.infolist()
         validate_zip_member_set(entries, f"framework archive {zip_path}")
         for entry in entries:
             name = entry.filename
-            names.add(name)
             total += entry.file_size
             if total > MAX_FRAMEWORK_UNCOMPRESSED:
                 raise PrepareError("framework ZIP expands beyond 256 MiB")
@@ -325,7 +324,7 @@ def validate_mod_framework(zip_path, temp_root):
             raise PrepareError("each --mod-framework-zip must contain exactly one .framework")
         root_name = next(iter(roots))
         target = Path(temp_root) / root_name
-        for entry in zf.infolist():
+        for entry in entries:
             destination = Path(temp_root).joinpath(*PurePosixPath(entry.filename).parts)
             if entry.filename.endswith("/"):
                 destination.mkdir(parents=True, exist_ok=True)
@@ -474,7 +473,7 @@ def main():
 
         with zipfile.ZipFile(source, "r") as zin:
             entries, total, app_roots = zin.infolist(), 0, set()
-            seen = validate_zip_member_set(entries, "source IPA")
+            validate_zip_member_set(entries, "source IPA")
             for entry in entries:
                 name = entry.filename
                 total += entry.file_size
