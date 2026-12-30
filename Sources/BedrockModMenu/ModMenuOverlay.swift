@@ -181,7 +181,7 @@ private final class ModMenuOverlayController: NSObject {
         )
         NotificationCenter.default.addObserver(
             self, selector: #selector(appWillResignActive),
-            name: UIApplication.didEnterBackgroundNotification, object: nil
+            name: UIApplication.willResignActiveNotification, object: nil
         )
     }
 
