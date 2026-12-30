@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Read-only, low-storage IPA evidence extractor for a-Shell / Python 3.
+
+It streams the IPA member to memory (not to disk), selects the arm64 Mach-O
+slice, and reports hashes, UUID, load commands, and exported symbol names.
+It does not infer private function semantics, layouts, or safe hook contracts.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import plistlib
+import struct
+import sys
+import zipfile
+from pathlib import PurePosixPath
+
+ARM64 = 0x0100000C
+FAT_MAGIC = 0xCAFEBABE
+FAT_MAGIC_64 = 0xCAFEBABF
+MH_MAGIC_64 = 0xFEEDFACF
+LC_SEGMENT_64 = 0x19
+LC_SYMTAB = 0x02
+LC_UUID = 0x1B
+LC_DYLD_INFO = 0x22
+LC_DYLD_INFO_ONLY = 0x80000022
+LC_DYLD_EXPORTS_TRIE = 0x80000033
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def arm64_slice(data: bytes) -> bytes:
+    if len(data) < 4:
+        raise ValueError("executable is too small")
+    magic_be = struct.unpack_from(">I", data, 0)[0]
+    if magic_be not in (FAT_MAGIC, FAT_MAGIC_64):
+        return data
+    is64 = magic_be == FAT_MAGIC_64
+    nfat = struct.unpack_from(">I", data, 4)[0]
+    entry_size = 32 if is64 else 20
+    if nfat > 128 or 8 + nfat * entry_size > len(data):
+        raise ValueError("invalid fat header")
+    for i in range(nfat):
+        off = 8 + i * entry_size
+        if is64:
+            cpu, _sub, start, size, _align, _reserved = struct.unpack_from(">IIQQII", data, off)
+        else:
+            cpu, _sub, start, size, _align = struct.unpack_from(">IIIII", data, off)
+        if cpu == ARM64:
+            if start + size > len(data):
+                raise ValueError("arm64 slice exceeds executable")
+            return data[start:start + size]
+    raise ValueError("no arm64 slice found")
+
+
+def parse_macho(data: bytes) -> dict:
+    if len(data) < 32:
+        raise ValueError("Mach-O header truncated")
+    magic = struct.unpack_from("<I", data, 0)[0]
+    if magic != MH_MAGIC_64:
+        raise ValueError("arm64 slice is not little-endian 64-bit Mach-O")
+    _magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags = struct.unpack_from("<IiiIIIII", data, 0)
+    if ncmds > 100000 or 32 + sizeofcmds > len(data):
+        raise ValueError("invalid Mach-O load-command table")
+    uuid = None
+    symtab = None
+    export_range = None
+    text_range = None
+    commands = []
+    pos = 32
+    for _ in range(ncmds):
+        if pos + 8 > len(data):
+            raise ValueError("truncated load command")
+        cmd, cmdsize = struct.unpack_from("<II", data, pos)
+        if cmdsize < 8 or pos + cmdsize > len(data):
+            raise ValueError("invalid load-command size")
+        commands.append({"cmd": hex(cmd), "size": cmdsize})
+        if cmd == LC_UUID and cmdsize >= 24:
+            uuid = data[pos + 8:pos + 24].hex().upper()
+            uuid = "-".join((uuid[:8], uuid[8:12], uuid[12:16], uuid[16:20], uuid[20:]))
+        elif cmd == LC_SYMTAB and cmdsize >= 24:
+            symtab = struct.unpack_from("<IIII", data, pos + 8)
+        elif cmd == LC_SEGMENT_64 and cmdsize >= 72:
+            segname = data[pos + 8:pos + 24].split(b"\\0", 1)[0].decode("ascii", "replace")
+            fileoff, filesize = struct.unpack_from("<QQ", data, pos + 40)
+            if segname == "__TEXT" and fileoff + filesize <= len(data):
+                text_range = (fileoff, filesize)
+        elif cmd in (LC_DYLD_INFO, LC_DYLD_INFO_ONLY) and cmdsize >= 48:
+            export_off, export_size = struct.unpack_from("<II", data, pos + 40)
+            if export_size:
+                export_range = (export_off, export_size)
+        elif cmd == LC_DYLD_EXPORTS_TRIE and cmdsize >= 16:
+            export_off, export_size = struct.unpack_from("<II", data, pos + 8)
+            if export_size:
+                export_range = (export_off, export_size)
+        pos += cmdsize
+
+    symbols = set()
+    if symtab:
+        symoff, nsyms, stroff, strsize = symtab
+        if nsyms > 1000000 or symoff + nsyms * 16 > len(data) or stroff + strsize > len(data):
+            raise ValueError("invalid symbol table bounds")
+        strings = data[stroff:stroff + strsize]
+        for i in range(nsyms):
+            strx, typ, sect, desc, value = struct.unpack_from("<IBBHQ", data, symoff + i * 16)
+            if typ & 0x01 and (typ & 0x0E) != 0 and 0 < strx < len(strings):
+                end = strings.find(b"\\0", strx)
+                if end > strx:
+                    symbols.add(strings[strx:end].decode("utf-8", "replace"))
+
+    if export_range:
+        off, size = export_range
+        if off + size > len(data):
+            raise ValueError("export trie exceeds executable")
+        trie = data[off:off + size]
+
+        def uleb(buf: bytes, p: int):
+            value = shift = 0
+            while p < len(buf) and shift <= 63:
+                b = buf[p]; p += 1
+                value |= (b & 0x7f) << shift
+                if not b & 0x80:
+                    return value, p
+                shift += 7
+            raise ValueError("invalid ULEB128 in export trie")
+
+        todo = [(0, "")]
+        visited = set()
+        while todo and len(symbols) < 100000:
+            node, prefix = todo.pop()
+            if node in visited or node >= len(trie):
+                continue
+            visited.add(node)
+            terminal_size, p = uleb(trie, node)
+            terminal_end = p + terminal_size
+            if terminal_end > len(trie):
+                raise ValueError("invalid export-trie terminal")
+            if terminal_size:
+                symbols.add(prefix)
+            p = terminal_end
+            if p >= len(trie):
+                continue
+            child_count = trie[p]; p += 1
+            for _ in range(child_count):
+                end = trie.find(b"\\0", p)
+                if end < 0:
+                    raise ValueError("unterminated export-trie edge")
+                edge = trie[p:end].decode("utf-8", "replace")
+                child, p = uleb(trie, end + 1)
+                todo.append((child, prefix + edge))
+
+    if text_range:
+        start, size = text_range
+        text_hash = sha(data[start:start + size])
+    else:
+        text_hash = None
+    return {
+        "cputype": hex(cputype), "cpusubtype": cpusubtype,
+        "filetype": filetype, "flags": hex(flags), "uuid": uuid,
+        "text_segment_sha256": text_hash,
+        "exported_symbol_count": len(symbols),
+        "exported_symbols": sorted(symbols)[:100000],
+        "load_commands": commands,
+    }
+
+
+def main() -> int:
+    if len(sys.argv) != 2:
+        print("Usage: python3 inspect_minecraft_ipa.py /path/to/Minecraft.ipa", file=sys.stderr)
+        return 2
+    ipa_path = sys.argv[1]
+    with zipfile.ZipFile(ipa_path) as archive:
+        names = archive.namelist()
+        apps = sorted({str(PurePosixPath(n).parts[1]) for n in names
+                       if len(PurePosixPath(n).parts) >= 3
+                       and PurePosixPath(n).parts[0] == "Payload"
+                       and PurePosixPath(n).parts[1].endswith(".app")})
+        if len(apps) != 1:
+            raise ValueError("expected exactly one Payload/*.app, found: " + repr(apps))
+        app = "Payload/" + apps[0] + "/"
+        plist = plistlib.loads(archive.read(app + "Info.plist"))
+        executable_name = plist.get("CFBundleExecutable")
+        if not executable_name:
+            raise ValueError("CFBundleExecutable missing from Info.plist")
+        executable_path = app + executable_name
+        executable = archive.read(executable_path)
+        arm = arm64_slice(executable)
+        report = {
+            "ipa_sha256": sha(open(ipa_path, "rb").read()),
+            "ipa_member": executable_path,
+            "bundle_id": plist.get("CFBundleIdentifier"),
+            "bundle_version": plist.get("CFBundleShortVersionString"),
+            "bundle_build": plist.get("CFBundleVersion"),
+            "executable_size": len(executable),
+            "executable_sha256": sha(executable),
+            "arm64_slice_size": len(arm),
+            "arm64_slice_sha256": sha(arm),
+            "mach_o": parse_macho(arm),
+            "limitations": [
+                "Exported names do not prove function semantics or callable signatures.",
+                "No private-symbol recovery, object layout, thread, lifetime, or rollback-safety proof is produced.",
+                "A matching fingerprint alone must never enable game hooks."
+            ]
+        }
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        raise SystemExit(main())
+    except Exception as exc:
+        print("inspection failed: " + str(exc), file=sys.stderr)
+        raise SystemExit(1)
