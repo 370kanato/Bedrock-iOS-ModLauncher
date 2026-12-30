@@ -288,8 +288,8 @@ def main():
         raise PrepareError("--bemod-api-version must be MAJOR.MINOR.PATCH")
     if bool(args.release_feed_url or args.host_release_feed_url or args.community_store_catalog_url) != bool(args.release_public_key):
         raise PrepareError("a signed feed or community catalogue URL requires at least one --release-public-key")
-    if args.release_feed_url and (not args.bemod_version or not args.bemod_api_version):
-        raise PrepareError("signed update configuration also requires --bemod-version and --bemod-api-version")
+    if (args.release_feed_url or args.host_release_feed_url) and (not args.bemod_version or not args.bemod_api_version):
+        raise PrepareError("signed host/MOD update configuration also requires --bemod-version and --bemod-api-version")
     if args.host_release_feed_url:
         parsed_host_feed = urlparse(args.host_release_feed_url)
         if parsed_host_feed.scheme != "https" or not parsed_host_feed.hostname or parsed_host_feed.username or parsed_host_feed.password or parsed_host_feed.fragment:
@@ -388,6 +388,7 @@ def main():
             plist.pop("BeModCommunityStoreCatalogURL", None)
             plist.pop("BeModCommunityStorePublicKeys", None)
             plist.pop("BeModHostReleaseFeedURL", None)
+            plist.pop("BeModHostReleasePublicKeys", None)
             if args.release_feed_url:
                 plist["BeModReleaseFeedURL"] = args.release_feed_url
                 plist["BeModReleasePublicKeys"] = pinned_release_keys
@@ -395,6 +396,9 @@ def main():
                 plist["BeModHostAPIVersion"] = args.bemod_api_version
             if args.host_release_feed_url:
                 plist["BeModHostReleaseFeedURL"] = args.host_release_feed_url
+                plist["BeModHostReleasePublicKeys"] = pinned_release_keys
+                plist["BeModHostVersion"] = args.bemod_version
+                plist["BeModHostAPIVersion"] = args.bemod_api_version
             if args.community_store_catalog_url:
                 plist["BeModCommunityStoreCatalogURL"] = args.community_store_catalog_url
                 plist["BeModCommunityStorePublicKeys"] = pinned_release_keys
@@ -450,9 +454,11 @@ def main():
             if output_plist.get("BeModMinecraftVersion") != args.minecraft_version:
                 raise PrepareError("output app BeModMinecraftVersion metadata does not match the explicit packager argument")
             if args.host_release_feed_url:
-                if output_plist.get("BeModHostReleaseFeedURL") != args.host_release_feed_url:
-                    raise PrepareError("output app host update feed does not match the explicit packager argument")
-            elif "BeModHostReleaseFeedURL" in output_plist:
+                if output_plist.get("BeModHostReleaseFeedURL") != args.host_release_feed_url or output_plist.get("BeModHostReleasePublicKeys") != pinned_release_keys:
+                    raise PrepareError("output app host update feed/key configuration does not match the explicit packager arguments")
+                if output_plist.get("BeModHostVersion") != args.bemod_version or output_plist.get("BeModHostAPIVersion") != args.bemod_api_version:
+                    raise PrepareError("output app BeMod host/API version metadata does not match the explicit host update arguments")
+            elif any(key in output_plist for key in ("BeModHostReleaseFeedURL", "BeModHostReleasePublicKeys")):
                 raise PrepareError("output app unexpectedly retained stale host update feed configuration")
             if args.community_store_catalog_url:
                 if output_plist.get("BeModCommunityStoreCatalogURL") != args.community_store_catalog_url or output_plist.get("BeModCommunityStorePublicKeys") != pinned_release_keys:
