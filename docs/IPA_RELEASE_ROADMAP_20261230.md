@@ -618,3 +618,10 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 
 
 - Identity-summary tests are now under `tools/tests/test_summarize_ipa_identity.py`, matching the existing Python unittest discovery path; helper remains under `Tools/summarize_ipa_identity.py`. Source-only, not run. Commits: `0da9a56d1c0e05461b88b83957f0444e399a7c6f`, `7c5b51a083334c7f9930503fd158e1d99ca12ec7`.
+
+
+### Exact-build fingerprint after injection/signing
+- The packager can insert a Bootstrap `LC_LOAD_DYLIB` into the main Mach-O, changing the full executable SHA-256 from the pristine source IPA. The later SideStore signing operation rewrites the embedded signature blob and changes the full-file hash again.
+- `BeModHostGameFingerprintProvider` currently hashes the entire running executable. The default evidence verifier remains deny-all and no adapter is registered, so no unsafe game API is enabled.
+- Before enabling Tick/Render/game APIs, add a signature-independent identity that binds the pristine source hash and UUID/version to the exact BeMod patch transformation. Do not weaken exact-build verification or accept version-only matches.
+- This is not a blocker for WASM-only package execution, but it remains a Phase 1/2 blocker for game API capabilities.
