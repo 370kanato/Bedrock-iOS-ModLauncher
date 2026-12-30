@@ -123,6 +123,7 @@ public struct ModMenuView: View {
     private let packageRecoveryError: String?
     private let runtimeStatusMessage: String?
     private let onCheckForUpdates: ((String) async throws -> String)?
+    private let onApplyMODUpdate: ((String) async throws -> String)?
     private let onSetHUDVisible: ((Bool) -> Void)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
@@ -148,6 +149,7 @@ public struct ModMenuView: View {
     @State private var packageReloadRequested = false
     @State private var updateCheckMessage: String?
     @State private var isCheckingForUpdates = false
+    @State private var isApplyingMODUpdate = false
     @State private var hasPerformedAutomaticUpdateCheck = false
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("org.bedrockios.bemod.settings.showAdvancedDiagnostics") private var showAdvancedDiagnostics = false
@@ -184,6 +186,7 @@ public struct ModMenuView: View {
         packageRecoveryError: String? = nil,
         runtimeStatusMessage: String? = nil,
         onCheckForUpdates: ((String) async throws -> String)? = nil,
+        onApplyMODUpdate: ((String) async throws -> String)? = nil,
         onSetHUDVisible: ((Bool) -> Void)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
@@ -206,6 +209,7 @@ public struct ModMenuView: View {
         self.packageRecoveryError = packageRecoveryError
         self.runtimeStatusMessage = runtimeStatusMessage
         self.onCheckForUpdates = onCheckForUpdates
+        self.onApplyMODUpdate = onApplyMODUpdate
         self.onSetHUDVisible = onSetHUDVisible
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
@@ -491,6 +495,20 @@ public struct ModMenuView: View {
     }
 
     @MainActor
+    private func applyMODUpdate() async {
+        guard let onApplyMODUpdate, !isApplyingMODUpdate else { return }
+        isApplyingMODUpdate = true
+        updateCheckMessage = "Downloading, verifying, and health-checking the signed MOD update…"
+        do {
+            updateCheckMessage = try await onApplyMODUpdate(updateChannel)
+            await loadInstalledPackages()
+        } catch {
+            updateCheckMessage = "MOD update was not applied: \\(error.localizedDescription)"
+        }
+        isApplyingMODUpdate = false
+    }
+
+    @MainActor
     private func checkForUpdates() async {
         guard let onCheckForUpdates, !isCheckingForUpdates else { return }
         isCheckingForUpdates = true
@@ -575,6 +593,16 @@ public struct ModMenuView: View {
                         .font(.caption).foregroundColor(.secondary)
                         .textSelection(.enabled)
                 }
+                Button {
+                    Task { @MainActor in await applyMODUpdate() }
+                } label: {
+                    HStack {
+                        Label("Download and install signed MOD update", systemImage: "arrow.down.circle")
+                        Spacer()
+                        if isApplyingMODUpdate { ProgressView() }
+                    }
+                }
+                .disabled(onApplyMODUpdate == nil || isApplyingMODUpdate || isCheckingForUpdates)
                 Text("Only signed releases from the host-pinned key ring are accepted. MOD updates can be staged and rolled back; updating BeMod itself requires installing a newly signed IPA through SideStore or another supported installer.")
                     .font(.caption).foregroundColor(.secondary)
             }
