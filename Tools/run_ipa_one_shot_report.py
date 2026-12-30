@@ -81,7 +81,7 @@ def main():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
-                "fc7f9919ce7d57253c90a907326a730e99bbfacc/Tools/")
+                "53dd1211320ee379b523c8519312fbf12576b4b7/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
@@ -89,6 +89,7 @@ def main():
         "find_macho_arm64_bl_xrefs.py",
         "find_macho_arm64_ivar_offset_refs.py",
         "disassemble_macho_functions.py",
+        "find_macho_import_callers.py",
         "inspect_macho_stubs.py",
         "trace_minecraft_indirect_branches.py",
     ]
@@ -154,6 +155,15 @@ def main():
     bundle["runs"]["lifecycle_disassembly"] = run(
         "lifecycle_disassembly", [sys.executable, "disassemble_minecraft_lifecycle.py",
                                   str(ipa), str(evfile), "--selectors", a.selectors], tools)
+
+    # Resolve pthread_create through the Mach-O indirect-symbol table, then
+    # inspect only its direct BL callers and the x2 start-routine argument.
+    bundle["runs"]["pthread_create_callers"] = run(
+        "pthread_create_callers",
+        [sys.executable, "find_macho_import_callers.py", str(ipa),
+         "--symbol", "_pthread_create", "--before", "32", "--after", "12",
+         "--max-callsites", "64"],
+        tools)
 
     # Resolve ivar offset globals from current IPA metadata, not hardcoded addresses.
     wanted_ivars = {"_minecraftGame", "_platform", "mCreateGame", "mMainQueue"}
