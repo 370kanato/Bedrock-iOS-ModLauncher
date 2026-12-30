@@ -202,10 +202,38 @@ private final class ModMenuOverlayController: NSObject {
                 let composition = try BeModHostRuntimeComposition(
                     minecraftVersion: minecraftVersion,
                     gameFingerprint: fingerprint,
-                    restorePreviousUpdate: { _ in
-                        // No generic rollback implementation is safe to invent here.
-                        // If a health journal requires rollback, keep runtime startup closed.
-                        throw NSError(domain: "BeModHostRuntimeComposition", code: 1)
+                    restorePreviousUpdate: { record in
+                        // Crash recovery supports only the MOD package transaction domain.
+                        // Host IPA/framework rollback remains a user-installed signed IPA.
+                        guard record.componentID.hasPrefix("mod.") else {
+                            throw NSError(domain: "BeModHostRuntimeComposition", code: 2)
+                        }
+                        let modID = String(record.componentID.dropFirst(4))
+                        guard !modID.isEmpty else {
+                            throw NSError(domain: "BeModHostRuntimeComposition", code: 3)
+                        }
+                        let packageStore = InstallableModPackageStore(
+                            rootURL: try InstallableModPackageStore.defaultRootURL()
+                        )
+                        let activationStore = InstallableModPackageActivationStore(
+                            fileURL: try InstallableModPackageActivationStore.defaultFileURL()
+                        )
+                        let current = try activationStore.load().enabledPackages
+                        let retained = current.filter { $0.modID != modID }
+                        if try packageStore.containsInstalledPackage(
+                            modID: modID,
+                            version: record.previousVersion
+                        ) {
+                            let previous = InstallableModPackageReference(
+                                modID: modID,
+                                version: record.previousVersion
+                            )
+                            _ = try activationStore.replaceEnabledPackages(retained + [previous])
+                        } else {
+                            // No previous package existed: remove the candidate from
+                            // desired enablement and leave the downloaded package inert.
+                            _ = try activationStore.replaceEnabledPackages(retained)
+                        }
                     }
                 )
                 let failures = try composition.startEnabledPackages()
