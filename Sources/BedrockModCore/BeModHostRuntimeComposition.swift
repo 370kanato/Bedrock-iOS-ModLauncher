@@ -1,0 +1,103 @@
+import Foundation
+
+/// Single composition root for installable WASM MOD execution inside the host.
+/// The host must provide a verified Minecraft version and the same atomic
+/// rollback operation used by its package updater. Unknown identity must not
+/// be replaced with a guessed version string.
+public final class BeModHostRuntimeComposition {
+    public let packageStore: InstallableModPackageStore
+    public let activationStore: InstallableModPackageActivationStore
+    public let permissionStore: ModPermissionStore
+    public let isolationStore: BeModRuntimeIsolationStore
+    public let runtimeManager: BeModWasmModRuntimeManager
+    public let wasmCoordinator: BeModInstallableWasmRuntimeCoordinator
+
+    private let startupRecoveryGate: BeModHostStartupRecoveryGate
+
+    public enum CompositionError: Error, Equatable {
+        case invalidMinecraftVersion
+        case runtimeUnavailable(String)
+    }
+
+    public init(
+        minecraftVersion: String,
+        restorePreviousUpdate: @escaping (BeModUpdateHealthRecord) throws -> Void,
+        packageRootURL: URL? = nil,
+        activationFileURL: URL? = nil,
+        permissionFileURL: URL? = nil,
+        isolationFileURL: URL? = nil,
+        updateHealthFileURL: URL? = nil,
+        bridge: (any BeModWasmRuntimeBridge)? = nil,
+        policy: BeModWasmExecutionPolicy = .conservativeDefault()
+    ) throws {
+        guard minecraftVersion.range(
+            of: "^[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?$",
+            options: .regularExpression
+        ) != nil else {
+            throw CompositionError.invalidMinecraftVersion
+        }
+
+        let packagesURL = try packageRootURL ?? InstallableModPackageStore.defaultRootURL()
+        let activationURL = try activationFileURL ?? InstallableModPackageActivationStore.defaultFileURL()
+        let permissionURL = try permissionFileURL ?? ModPermissionStore.defaultFileURL()
+        let isolationURL = try isolationFileURL ?? BeModRuntimeIsolationStore.defaultFileURL()
+        let healthURL = try updateHealthFileURL ?? BeModUpdateHealthStore.defaultFileURL()
+
+        let packageStore = InstallableModPackageStore(rootURL: packagesURL)
+        let activationStore = InstallableModPackageActivationStore(fileURL: activationURL)
+        let permissionStore = ModPermissionStore(fileURL: permissionURL)
+        let isolationStore = BeModRuntimeIsolationStore(fileURL: isolationURL)
+        let healthStore = BeModUpdateHealthStore(fileURL: healthURL)
+        let recoveryGate = BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: healthStore),
+            restorePrevious: restorePreviousUpdate
+        )
+
+        let selectedBridge = bridge ?? BeModWasmRuntimeBridgeFactory.makeBridge()
+        let runtimeManager = BeModWasmModRuntimeManager(
+            bridge: selectedBridge,
+            isolationStore: isolationStore,
+            startupRecoveryGate: recoveryGate,
+            policy: policy
+        )
+        let wasmCoordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore,
+            activationStore: activationStore,
+            isolationStore: isolationStore,
+            runtimeManager: runtimeManager,
+            permissionStore: permissionStore,
+            minecraftVersion: minecraftVersion
+        )
+
+        self.packageStore = packageStore
+        self.activationStore = activationStore
+        self.permissionStore = permissionStore
+        self.isolationStore = isolationStore
+        self.runtimeManager = runtimeManager
+        self.wasmCoordinator = wasmCoordinator
+        self.startupRecoveryGate = recoveryGate
+    }
+
+    /// Called once the host has completed its own startup recovery and the exact
+    /// Minecraft version has been established by trusted host metadata.
+    @discardableResult
+    public func startEnabledPackages() throws -> [String: String] {
+        try startupRecoveryGate.ensureRecovered()
+        return try wasmCoordinator.startEnabledPackages()
+    }
+
+    /// Called for foreground/background and host termination. Preserves package
+    /// selections while cancelling and releasing all current WASM instances.
+    public func stopForHostSuspension() {
+        wasmCoordinator.stopAll()
+    }
+
+    public func stop(modID: String) throws {
+        try wasmCoordinator.stop(modID: modID)
+    }
+
+    public var activeMODIDs: [String] { wasmCoordinator.activeMODIDs }
+    public var runtimeAvailability: BeModWasmRuntimeAvailability {
+        BeModWasmRuntimeBridgeFactory.availability
+    }
+}
