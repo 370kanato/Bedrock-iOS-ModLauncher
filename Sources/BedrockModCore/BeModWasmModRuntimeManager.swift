@@ -75,6 +75,19 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         }
     }
 
+    /// Updates the instance's bounded game snapshot. The Rust bridge rejects
+    /// this for MODs that did not negotiate the game.snapshot API bit.
+    @discardableResult
+    public func updateGameSnapshot(modID: String, data: Data) throws -> Bool {
+        let session = try session(for: modID)
+        do {
+            return try session.updateGameSnapshot(data)
+        } catch {
+            pruneDestroyedSession(session, modID: modID)
+            throw error
+        }
+    }
+
     /// Calls an optional lifecycle export. An absent export is not a runtime failure.
     @discardableResult
     public func invokeIfPresent(modID: String, exportName: String) throws -> UInt32? {
