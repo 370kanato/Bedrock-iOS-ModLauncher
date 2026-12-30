@@ -38,22 +38,28 @@ TOKENS = (
 )
 
 
-def matching_strings(data):
-    """Return printable strings containing one of the case-insensitive tokens."""
+def matching_strings(data, limit=80):
+    """Return bounded printable-string evidence containing relevant tokens."""
     lowered = tuple(token.casefold() for token in TOKENS)
     matches = []
+    total = 0
     for found in re.finditer(rb"[\x20-\x7e]{4,}", data):
         value = found.group().decode("ascii", errors="replace")
         folded = value.casefold()
         matched = [token for token, key in zip(TOKENS, lowered) if key in folded]
         if matched:
-            matches.append({
-                "offset": hex(found.start()),
-                "tokens": matched,
-                "string": value[:240],
-            })
-    return matches
-
+            total += 1
+            if len(matches) < limit:
+                matches.append({
+                    "offset": hex(found.start()),
+                    "tokens": matched,
+                    "string": value[:240],
+                })
+    return {
+        "totalMatches": total,
+        "truncated": total > len(matches),
+        "items": matches,
+    }
 
 def find_app_info(archive):
     candidates = [
