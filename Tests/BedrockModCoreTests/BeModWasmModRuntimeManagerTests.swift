@@ -114,6 +114,61 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertTrue(bridge.destroyedHandles.contains(1))
     }
 
+    func testReplacementStartWaitsUntilPreviousSessionIsDestroyed() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.stop-start-race", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "8", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        bridge.blockNextCall = true
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+
+        let invokeFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? manager.invoke(modID: identity.id, exportName: "on_tick")
+            invokeFinished.signal()
+        }
+        XCTAssertEqual(bridge.callEntered.wait(timeout: .now() + 2), .success)
+
+        let stopStarted = DispatchSemaphore(value: 0)
+        let stopFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            stopStarted.signal()
+            _ = manager.stopIfRunning(modID: identity.id)
+            stopFinished.signal()
+        }
+        XCTAssertEqual(stopStarted.wait(timeout: .now() + 2), .success)
+
+        let replacementStarted = DispatchSemaphore(value: 0)
+        let replacementFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            replacementStarted.signal()
+            _ = try? manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+            replacementFinished.signal()
+        }
+        XCTAssertEqual(replacementStarted.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(
+            replacementFinished.wait(timeout: .now() + .milliseconds(100)),
+            .timedOut,
+            "A replacement session must not be admitted while the prior native handle is still stopping."
+        )
+
+        bridge.releaseCall.signal()
+        XCTAssertEqual(invokeFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(replacementFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(manager.activeMODIDs, [identity.id])
+        XCTAssertTrue(bridge.destroyedHandles.contains(1))
+        XCTAssertFalse(bridge.destroyedHandles.contains(2))
+    }
+
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
