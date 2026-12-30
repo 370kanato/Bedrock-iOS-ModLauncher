@@ -108,12 +108,15 @@ public struct InstallableModPermissionPrompt: Identifiable, Equatable, Sendable 
     public let displayName: String
     public let version: String
     public let permissions: [RequestedPermission]
+    public let minecraftVersions: [String]
 
-    public init(modID: String, displayName: String, version: String, permissions: [RequestedPermission]) {
+    public init(modID: String, displayName: String, version: String, permissions: [RequestedPermission],
+                minecraftVersions: [String] = []) {
         self.modID = modID
         self.displayName = displayName
         self.version = version
         self.permissions = permissions
+        self.minecraftVersions = minecraftVersions
     }
 }
 
@@ -696,11 +699,12 @@ public struct ModMenuView: View {
                 let prompt = try await Task.detached(priority: .userInitiated) { try inspector(archiveURL) }.value
                 isWorking = false
                 downloadingStoreMODID = nil
-                guard prompt.modID == entry.modID, prompt.version == entry.version else {
+                guard prompt.modID == entry.modID, prompt.version == entry.version,
+                      entry.minecraftVersions.allSatisfy(prompt.minecraftVersions.contains) else {
                     try? FileManager.default.removeItem(at: archiveURL)
                     downloadedArchiveURLs.remove(archiveURL)
                     throw NSError(domain: "BeModCommunityStore", code: 2,
-                        userInfo: [NSLocalizedDescriptionKey: "The downloaded package identity does not match the signed catalogue entry."])
+                        userInfo: [NSLocalizedDescriptionKey: "The downloaded package identity or Minecraft compatibility does not match the signed catalogue entry."])
                 }
                 if prompt.permissions.isEmpty {
                     importPackage(archiveURL, consentedPermissions: [])
