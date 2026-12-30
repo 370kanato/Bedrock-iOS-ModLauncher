@@ -252,12 +252,14 @@ def patch_main_executable(data):
 
 def validate_minimum_os_version(plist, kind):
     value = plist.get("MinimumOSVersion")
-    if not isinstance(value, str) or re.fullmatch(r"\\d+(?:\\.\\d+)*", value) is None:
+    if not isinstance(value, str) or len(value) > 16 or re.fullmatch(r"\d+(?:\.\d+)*", value) is None:
         raise PrepareError(f"invalid {kind} MinimumOSVersion")
-    minimum = tuple(int(component) for component in value.split("."))
+    components = value.split(".")
+    if len(components) > 3:
+        raise PrepareError(f"invalid {kind} MinimumOSVersion")
+    minimum = tuple(int(component) for component in components)
     if minimum > (27, 2, 1):
         raise PrepareError(f"{kind} minimum OS is newer than target device")
-
 
 def extract_framework(zip_path, temp_root, expected, kind):
     bundle_name, executable_name, bundle_id = expected
