@@ -230,14 +230,22 @@ public final class BeModWasmRuntimeSession {
             // the previous snapshot before any subsequent guest callback can read it.
             try permissionStore.authorize([ModPermissionID.gameSnapshotRead], for: identity.id)
         } catch {
-            _ = bridge.setGameSnapshot(handle: handle, data: Data())
+            let clearStatus = bridge.setGameSnapshot(handle: handle, data: Data())
+            guard clearStatus == BeModWasmRuntimeStatus.success.rawValue else {
+                destroyHandleLocked()
+                throw BeModWasmRuntimeSessionError.runtime(status: clearStatus)
+            }
             return false
         }
         let status = bridge.setGameSnapshot(handle: handle, data: data)
         if status == BeModWasmRuntimeStatus.importRejected.rawValue {
-            return false
+            // A negotiated API unexpectedly rejected its update; destroy the
+            // instance rather than leave a previous authorized snapshot readable.
+            destroyHandleLocked()
+            throw BeModWasmRuntimeSessionError.unsupportedHostAPI
         }
         guard status == BeModWasmRuntimeStatus.success.rawValue else {
+            destroyHandleLocked()
             throw BeModWasmRuntimeSessionError.runtime(status: status)
         }
         return true
