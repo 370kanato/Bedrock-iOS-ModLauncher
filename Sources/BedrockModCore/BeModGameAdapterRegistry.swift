@@ -147,6 +147,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         defer { transitionLock.unlock() }
         condition.lock()
         defer { condition.unlock() }
+        guard !isTransitioning else { throw BeModGameAdapterRegistryError.transitionInProgress }
         guard adapters[candidate] == nil else { throw BeModGameAdapterRegistryError.duplicateAdapter }
         adapters[candidate] = adapter
     }
@@ -156,6 +157,12 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         defer { transitionLock.unlock() }
 
         condition.lock()
+        // The recursive transition lock lets same-thread reentrancy be rejected
+        // explicitly instead of deadlocking or allowing nested adapter activation.
+        guard !isTransitioning else {
+            condition.unlock()
+            throw BeModGameAdapterRegistryError.transitionInProgress
+        }
         guard let adapter = adapters[candidate] else {
             condition.unlock()
             throw BeModGameAdapterRegistryError.adapterUnavailable
@@ -206,6 +213,12 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         defer { transitionLock.unlock() }
 
         condition.lock()
+        // A lifecycle method must not recursively transition the registry while
+        // another adapter-owned activate/deactivate call is in progress.
+        guard !isTransitioning else {
+            condition.unlock()
+            return
+        }
         let current = activeFingerprint.flatMap { adapters[$0] }
         activeFingerprint = nil
         isTransitioning = true
@@ -360,6 +373,7 @@ public enum BeModGameAdapterRegistryError: Error, Equatable {
     case evidenceNotVerified
     case unsafeCallbackContract
     case duplicateAdapter
+    case transitionInProgress
     case adapterUnavailable
     case capabilityUnavailable(BeModGameAdapterCapability)
     case invalidEntityLimit
