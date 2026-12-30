@@ -450,3 +450,14 @@
 - [ ] Supply exact Minecraft IPA bytes; reproduce executable SHA-256 and UUID; review exported symbols and binary sections, then prove hook addresses/layout/thread/lifetime/reversibility.
 - [ ] Generate Cargo.lock/licenses, build and link XCFramework, implement remaining Host APIs, and run full source/build/test/device validation after all blockers are resolved.
 - No build, test, Cargo, CI, IPA packaging/signing/install or device validation was run.
+
+
+## 2026-12-30 exact target IPA evidence checkpoint
+
+- [x] Run the read-only inspector against the exact local Minecraft 1.26.71 IPA and validate the generated JSON on-device.
+- [x] Record exact archive and executable SHA-256, arm64 identity, Mach-O UUID, and __TEXT SHA-256.
+- [x] Extract dylib dependencies, RPATH, build-version fields, segment/section inventory, and exported names.
+- [x] Perform a first bounded keyword classification of exported names; record that it does not identify callable gameplay APIs.
+- [ ] Inspect bounded Objective-C class/protocol/selector metadata and string/reference relationships; distinguish app-owned classes from platform and embedded SDK surfaces.
+- [ ] Establish callable gameplay API contracts, ABI/layout, game-thread scheduling, lifetime, and reversible hook evidence for the exact binary. Until then, keep Game Adapter activation disabled.
+- The checked items above mean read-only IPA evidence was collected and reviewed, not that BeMod runtime behavior was built or tested. No compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, install, or BeMod device validation was performed.
