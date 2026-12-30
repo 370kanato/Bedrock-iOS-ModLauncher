@@ -909,3 +909,8 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 
 - The conditional argument arrays are initialized non-empty to remain safe under macOS's possible Bash 3.2 default with `set -u`; optional flags are appended only when the XCFramework exists.
 - The Rust static library search/link flags are placed after `libBedrockModCore.a` and `libZIPFoundation.a`, so the static linker sees the unresolved Core references before scanning the Rust archive. This is a source-level link-order correction, not a verified link.
+
+## WASM host-payload policy alignment (2026-12-30)
+
+- Tightened `BeModWasmExecutionPolicy.maximumHostCallPayloadBytes` to a 4 KiB default and maximum, matching the only current Rust host import (`bemod.log`) limit. Added a source regression assertion for the default.
+- This does not imply a general host dispatcher exists: `authorizeCall` and `BeModWasmHostCallBudget` are still not wired into Rust imports. The wall-clock field remains unenforced, while stack and instance ceilings are fixed in Rust rather than configurable through the C ABI; these remain production-readiness blockers.
