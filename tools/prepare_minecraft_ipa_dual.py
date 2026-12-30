@@ -29,6 +29,7 @@ MAX_FRAMEWORK_UNCOMPRESSED = 256 * 1024**2
 BOOTSTRAP = ("BedrockBootstrap.framework", "BedrockBootstrap", "org.bedrockios.BedrockBootstrap")
 MODMENU = ("BedrockModMenu.framework", "BedrockModMenu", "org.bedrockios.BedrockModMenu")
 BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+MINECRAFT_XAL_REDIRECT_SCHEME = "ms-xal-000000004c17c01a"
 MODMENU_BOOTSTRAP_RPATH = "@loader_path/.."
 LC_LOAD_DYLIB = 0x0C
 LC_ID_DYLIB = 0x0D
@@ -43,6 +44,25 @@ LC_SEGMENT_64 = 0x19
 
 class PrepareError(Exception):
     pass
+
+
+def validate_minecraft_xal_redirect(plist):
+    """Keep the exact Minecraft 1.26.71 XAL callback scheme intact."""
+    url_types = plist.get("CFBundleURLTypes")
+    if not isinstance(url_types, list):
+        raise PrepareError("Minecraft IPA is missing CFBundleURLTypes")
+    schemes = set()
+    for entry in url_types:
+        if not isinstance(entry, dict):
+            continue
+        values = entry.get("CFBundleURLSchemes")
+        if isinstance(values, list):
+            schemes.update(value for value in values if isinstance(value, str))
+    if MINECRAFT_XAL_REDIRECT_SCHEME not in schemes:
+        raise PrepareError(
+            "Minecraft IPA is missing the exact-build XAL callback scheme "
+            + MINECRAFT_XAL_REDIRECT_SCHEME
+        )
 
 
 def validate_minecraft_version_metadata(plist, requested_version):
@@ -581,6 +601,7 @@ def main():
             plist = plistlib.loads(read_member(zin, app_root + "Info.plist", 4 * 1024 * 1024))
             if plist.get("CFBundleIdentifier") != "com.mojang.minecraftpe":
                 raise PrepareError("IPA is not Minecraft Bedrock (bundle ID mismatch)")
+            validate_minecraft_xal_redirect(plist)
             validate_minecraft_version_metadata(plist, args.minecraft_version)
             # Expose the app-owned package inbox through the iOS Files app.
             # These keys belong on the main Minecraft app Info.plist, not a framework plist.
