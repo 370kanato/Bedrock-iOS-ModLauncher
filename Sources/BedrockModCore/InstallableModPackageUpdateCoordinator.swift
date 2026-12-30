@@ -43,8 +43,11 @@ public enum InstallableModPackageUpdateCoordinator {
         transactionLock.lock()
         defer { transactionLock.unlock() }
         try packageStore.withExclusiveAccess {
-            if enabled && !(try packageStore.containsInstalledPackage(modID: modID, version: version)) {
-                throw InstallableModPackageStoreError.invalidPackageDirectory
+            if enabled {
+                let isInstalled = try packageStore.containsInstalledPackage(modID: modID, version: version)
+                guard isInstalled else {
+                    throw InstallableModPackageStoreError.invalidPackageDirectory
+                }
             }
             _ = try activationStore.setEnabled(enabled, modID: modID, version: version)
         }
