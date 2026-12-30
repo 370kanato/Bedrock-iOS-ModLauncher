@@ -424,16 +424,35 @@ public enum InstallableModPackageUpdateCoordinator {
     public static func recoverIfNeeded(
         journalStore: InstallableModPackageUpdateJournalStore,
         packageStore: InstallableModPackageStore,
-        activationStore: InstallableModPackageActivationStore
+        activationStore: InstallableModPackageActivationStore,
+        permissionStore: ModPermissionStore? = nil
     ) throws -> Bool {
         transactionLock.lock()
         defer { transactionLock.unlock() }
-        return try packageStore.withExclusiveAccess {
+        let recovered = try packageStore.withExclusiveAccess {
             try journalStore.recover(
                 activationStore: activationStore,
                 packageStore: packageStore
             )
         }
+        if let permissionStore {
+            // Consent can be persisted immediately before the package journal is
+            // created. If the process crashes in that narrow window, prune grants
+            // that no installed manifest currently requests before package startup.
+            let installed = try packageStore.installedPackagesWithoutIncomingImport()
+            var requestedByMOD: [String: Set<String>] = [:]
+            for package in installed {
+                requestedByMOD[package.manifest.id, default: []]
+                    .formUnion(package.manifest.permissions.map(\\.id))
+            }
+            for (modID, grants) in try permissionStore.allGrantedPermissions() {
+                let retained = grants.intersection(requestedByMOD[modID] ?? [])
+                if retained != grants {
+                    try permissionStore.setGrantedPermissions(retained, for: modID)
+                }
+            }
+        }
+        return recovered
     }
 
     @discardableResult
