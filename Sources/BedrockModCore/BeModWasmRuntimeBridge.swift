@@ -127,7 +127,7 @@ public final class BeModWasmRuntimeSession {
             }
         } catch {
             if let current = try? isolationStore.record(for: identity),
-               current.observedState == .quarantined || current.observedState == .failed || !current.desiredEnabled {
+               (current.observedState == .quarantined || current.observedState == .failed || !current.desiredEnabled) {
                 destroyHandleLocked()
             }
             throw error
