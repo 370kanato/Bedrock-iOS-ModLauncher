@@ -8,8 +8,11 @@ to the requested implementation address.
 """
 import argparse
 import json
+import mmap
 import plistlib
+import shutil
 import struct
+import tempfile
 import zipfile
 from pathlib import PurePosixPath
 
@@ -28,7 +31,7 @@ def arm64_slice(blob):
         else:
             cputype, subtype, offset, size, align = struct.unpack_from(">iiIII", blob, off)
         if cputype == 0x0100000C:
-            return blob[offset:offset + size]
+            return memoryview(blob)[offset:offset + size]
     raise ValueError("arm64 slice not found")
 
 
@@ -42,13 +45,13 @@ def locate_text(m):
     for _ in range(ncmds):
         cmd, cmdsize = struct.unpack_from("<II", m, pos)
         if cmd == 0x19:  # LC_SEGMENT_64
-            segname = m[pos + 8:pos + 24].split(b"\0", 1)[0].decode("ascii", "replace")
+            segname = bytes(m[pos + 8:pos + 24]).split(b"\0", 1)[0].decode("ascii", "replace")
             vmaddr, vmsize, fileoff, filesize = struct.unpack_from("<QQQQ", m, pos + 24)
             nsects = struct.unpack_from("<I", m, pos + 64)[0]
             for j in range(nsects):
                 q = pos + 72 + j * 80
-                sect = m[q:q + 16].split(b"\0", 1)[0].decode("ascii", "replace")
-                seg = m[q + 16:q + 32].split(b"\0", 1)[0].decode("ascii", "replace")
+                sect = bytes(m[q:q + 16]).split(b"\0", 1)[0].decode("ascii", "replace")
+                seg = bytes(m[q + 16:q + 32]).split(b"\0", 1)[0].decode("ascii", "replace")
                 addr, size = struct.unpack_from("<QQ", m, q + 32)
                 offset = struct.unpack_from("<I", m, q + 48)[0]
                 if seg == "__TEXT" and sect == "__text":
@@ -72,10 +75,11 @@ def scan(m, slot, implementation):
     text_va, text_off, text_size = locate_text(m)
     if text_off + text_size > len(m):
         raise ValueError("text section exceeds Mach-O bounds")
-    words = struct.unpack_from("<" + "I" * (text_size // 4), m, text_off)
+    # Iterate directly over a memory view; never create a giant format string or tuple.
+    words = struct.iter_unpack("<I", memoryview(m)[text_off:text_off + (text_size // 4) * 4])
     refs, branches = [], []
     regs = {}
-    for i, w in enumerate(words):
+    for i, (w,) in enumerate(words):
         pc = text_va + i * 4
         adrp = decode_adrp(w, pc)
         if adrp:
@@ -159,6 +163,8 @@ def main():
     ap.add_argument("--implementation", required=True, help="method implementation VA, e.g. 0x10001d5dc")
     args = ap.parse_args()
     slot, impl = int(args.selector_slot, 0), int(args.implementation, 0)
+    # Stream the large executable to a temporary file, then memory-map it.
+    # This avoids holding a second ~300 MB byte string plus a huge Python tuple.
     with zipfile.ZipFile(args.ipa) as z:
         apps = sorted({PurePosixPath(n).parts[1] for n in z.namelist()
                        if len(PurePosixPath(n).parts) >= 3
@@ -169,8 +175,16 @@ def main():
         root = "Payload/" + apps[0] + "/"
         info = plistlib.loads(z.read(root + "Info.plist"))
         exe = root + info["CFBundleExecutable"]
-        m = arm64_slice(z.read(exe))
-    print(json.dumps(scan(m, slot, impl), indent=2))
+        with tempfile.TemporaryFile() as executable_file:
+            with z.open(exe) as source:
+                shutil.copyfileobj(source, executable_file, length=1024 * 1024)
+            executable_file.flush()
+            with mmap.mmap(executable_file.fileno(), 0, access=mmap.ACCESS_READ) as mapped:
+                m = arm64_slice(mapped)
+                result = scan(m, slot, impl)
+                if isinstance(m, memoryview):
+                    m.release()
+    print(json.dumps(result, indent=2))
 
 
 if __name__ == "__main__":
