@@ -4,11 +4,13 @@ import XCTest
 
 private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     var trapTick = false
+    var onCreate: (() -> Void)?
     var destroyedHandles = Set<UInt64>()
 
     func abiVersion() -> UInt32 { 2 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
-        (0, 1)
+        onCreate?()
+        return (0, 1)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
         if trapTick && exportName == "on_tick" { return (7, 1) }
@@ -51,6 +53,36 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         try manager.stop(modID: identity.id)
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
         XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
+    }
+
+    func testStartupRecoveryRunsBeforeAnyWasmInstanceCreation() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let healthStore = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+        _ = try healthStore.begin(componentID: "bemod.host", previousVersion: "1.0.0", candidateVersion: "1.1.0")
+        var restored = false
+        let gate = BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: healthStore),
+            restorePrevious: { record in
+                XCTAssertEqual(record.componentID, "bemod.host")
+                restored = true
+            }
+        )
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.manager", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        bridge.onCreate = { XCTAssertTrue(restored) }
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge,
+            isolationStore: store,
+            startupRecoveryGate: gate
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        XCTAssertTrue(gate.isOpen)
+        try manager.stop(modID: identity.id)
     }
 
     func testManagerPrunesAndDestroysAQuarantinedSession() throws {
