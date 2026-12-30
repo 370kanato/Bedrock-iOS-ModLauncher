@@ -67,8 +67,8 @@ def parse_mach_tables(mach):
                 raise ValueError("section table exceeds segment command")
             for index in range(nsects):
                 off = cursor + 72 + index * 80
-                sect = bytes(mach[off:off + 16]).split(b"\\0", 1)[0].decode("ascii", "replace")
-                seg = bytes(mach[off + 16:off + 32]).split(b"\\0", 1)[0].decode("ascii", "replace")
+                sect = bytes(mach[off:off + 16]).split(b"\0", 1)[0].decode("ascii", "replace")
+                seg = bytes(mach[off + 16:off + 32]).split(b"\0", 1)[0].decode("ascii", "replace")
                 addr, size = struct.unpack_from("<QQ", mach, off + 32)
                 fileoff = struct.unpack_from("<I", mach, off + 48)[0]
                 flags = struct.unpack_from("<I", mach, off + 64)[0]
@@ -99,7 +99,7 @@ def parse_mach_tables(mach):
         strx, n_type, _, _, _ = struct.unpack_from("<IBBHQ", mach, symoff + index * 16)
         name = ""
         if 0 < strx < len(strings):
-            end = strings.find(b"\\0", strx)
+            end = strings.find(b"\0", strx)
             if end > strx:
                 name = strings[strx:end].decode("utf-8", "replace")
         symbols.append(name)
