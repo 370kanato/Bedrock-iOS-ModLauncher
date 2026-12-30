@@ -904,3 +904,8 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 
 - Follow-up source edit now makes the manual workflow conditional: if the XCFramework exists, it requires the matching `Cargo.lock`, verifies the `ios-arm64/libbemod_wasm_runtime.a` and header, defines `BEMOD_WASM_RUNTIME_LINKED` for the full Core compile, and links the static library into ModMenu. If the XCFramework is absent, the workflow explicitly logs `WASM_RUNTIME=DIAGNOSTIC_ONLY` and builds without native WASM execution.
 - This closes the workflow-source wiring gap, but the production path remains blocked until a valid lockfile and XCFramework exist. No workflow was executed to validate the conditional command lines.
+
+### iOS workflow shell/link-order hardening
+
+- The conditional argument arrays are initialized non-empty to remain safe under macOS's possible Bash 3.2 default with `set -u`; optional flags are appended only when the XCFramework exists.
+- The Rust static library search/link flags are placed after `libBedrockModCore.a` and `libZIPFoundation.a`, so the static linker sees the unresolved Core references before scanning the Rust archive. This is a source-level link-order correction, not a verified link.
