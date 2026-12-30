@@ -350,7 +350,7 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
         def relative_target(field_va, field_off, indirect=False):
             rel = struct.unpack_from("<i", data, field_off)[0]
             target_va = field_va + rel
-            if indirect:
+            if indirect and (target_va & 1):
                 target_off = va_to_file(target_va & ~1)
                 if target_off is None:
                     return None
