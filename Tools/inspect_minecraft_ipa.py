@@ -125,7 +125,7 @@ def parse_macho(data) -> dict:
         off, size = export_range
         if off + size > len(data):
             raise ValueError("export trie exceeds executable")
-        trie = data[off:off + size]
+        trie = bytes(data[off:off + size])
 
         def uleb(buf: bytes, p: int):
             value = shift = 0
@@ -155,7 +155,7 @@ def parse_macho(data) -> dict:
                 continue
             child_count = trie[p]; p += 1
             for _ in range(child_count):
-                end = trie.find(b"\\0", p)
+                end = trie.find(bytes([0]), p)
                 if end < 0:
                     raise ValueError("unterminated export-trie edge")
                 edge = trie[p:end].decode("utf-8", "replace")
