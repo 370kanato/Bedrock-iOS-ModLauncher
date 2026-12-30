@@ -79,12 +79,14 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
-        bridge.blockNextCall = true
         let manager = BeModWasmModRuntimeManager(
             bridge: bridge, isolationStore: store,
             startupRecoveryGate: makeGate(in: root)
         )
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        // Arm the gate only after startup so an optional on_start export cannot
+        // consume the single blocked call intended for the concurrent invoke.
+        bridge.blockNextCall = true
 
         let invokeFinished = DispatchSemaphore(value: 0)
         let stopStarted = DispatchSemaphore(value: 0)
