@@ -71,6 +71,26 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
             adapterStatus: snapshot.adapterStatus
         )
     }
+
+    public func replacingMemoryFootprint(_ bytes: UInt64?) -> BeModHUDTelemetry {
+        BeModHUDTelemetry(
+            fps: fps,
+            frameTimeMilliseconds: frameTimeMilliseconds,
+            playerPosition: playerPosition,
+            playerRotation: playerRotation,
+            dimensionIdentifier: dimensionIdentifier,
+            worldTime: worldTime,
+            entityCount: entityCount,
+            entitySnapshotCount: entitySnapshotCount,
+            entitySnapshotTickIndex: entitySnapshotTickIndex,
+            visibleEntityCount: visibleEntityCount,
+            memoryFootprintBytes: bytes,
+            gameVersion: gameVersion,
+            executableFingerprint: executableFingerprint,
+            activeMODCount: activeMODCount,
+            adapterStatus: adapterStatus
+        )
+    }
 }
 
 @MainActor
@@ -85,6 +105,10 @@ public final class BeModHUDState: ObservableObject {
 
     public func update(_ value: BeModHUDTelemetry) {
         telemetry = value
+    }
+
+    public func updateProcessMemoryFootprint(_ bytes: UInt64?) {
+        telemetry = telemetry.replacingMemoryFootprint(bytes)
     }
 
     public func reset(adapterStatus: String = "Waiting for a verified Minecraft adapter") {
