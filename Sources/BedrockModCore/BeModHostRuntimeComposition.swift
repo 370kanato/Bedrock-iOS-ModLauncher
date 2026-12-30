@@ -182,6 +182,10 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         try wasmCoordinator.stop(modID: modID)
     }
 
+    public func stopLiveSessionPreservingActivation(modID: String) {
+        wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+    }
+
     /// Revokes one grant and guarantees that the affected live WASM session
     /// has been stopped (including cached snapshot clearing) before returning.
     public func revokePermission(_ permissionID: String, from modID: String) throws {
