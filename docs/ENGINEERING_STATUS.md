@@ -961,3 +961,12 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Added `Tools/find_macho_arm64_got_slot_refs.py` to search for the confirmed GOT slot VA `0x111996960` via same-register `ADRP` + 64-bit unsigned-immediate `LDR` sequences and emit raw instruction windows.
 - Next evidence needed: user-run JSON from this GOT-slot scan. Any matches require disassembly and register-dataflow inspection; a slot reference alone does not prove invocation, queue semantics, or thread.
 - No runtime, test, build, CI, Cargo, XCFramework, IPA, signing, install, or device validation was performed. Build/test freeze remains active.
+
+
+## GOT reference candidate rejected after register-liveness review (2026-12-30)
+
+- The user's first GOT scan returned one syntactic candidate: ADRP at `0x105bb78b0` into `x8`, then LDR at `0x105bb78d0` nominally using `x8` and loading `x19`.
+- Raw instruction review shows the immediately following instruction at `0x105bb78b4` (`0xf943f508`) is an LDR whose destination is also `x8`. It overwrites the ADRP page register before the purported slot LDR. Consequently, the later LDR cannot be attributed to slot VA `0x111996960`; the scan result is a false positive caused by missing register-liveness checks.
+- The later direct BL at `0x105bb78ec` targets `0x103769898`; it is not a BLR through the GOT value. This window does not establish a call to `_dispatch_async`.
+- Corrected `Tools/find_macho_arm64_got_slot_refs.py` to reject candidates when recognized intervening instructions write the ADRP base register. The check recognizes common ARM64 instruction classes only; it is not full symbolic execution. User must re-download and rerun before accepting any match.
+- No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
