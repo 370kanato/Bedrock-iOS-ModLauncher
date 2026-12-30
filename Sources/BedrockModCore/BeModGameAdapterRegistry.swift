@@ -107,6 +107,9 @@ public struct BeModRenderFrameContext: Codable, Equatable, Sendable {
 
 /// Adapter contract. Implementations marshal callbacks onto the documented
 /// thread and return copied snapshots only; no borrowed engine pointers escape.
+/// Adapter methods must not synchronously reenter registry lifecycle APIs; the
+/// registry rejects same-thread lifecycle reentry to avoid nested transitions
+/// and self-waiting on an in-flight adapter lease.
 public protocol BeModGameAdapter: AnyObject, Sendable {
     var evidence: BeModGameAdapterEvidence { get }
     var capabilities: Set<BeModGameAdapterCapability> { get }
