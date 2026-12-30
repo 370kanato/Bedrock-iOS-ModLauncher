@@ -215,8 +215,9 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         }
     }
 
-    public func deactivate() {
-        guard transitionLock.try() else { return }
+    @discardableResult
+    public func deactivate() -> Bool {
+        guard transitionLock.try() else { return false }
         defer { transitionLock.unlock() }
 
         condition.lock()
@@ -224,7 +225,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         // another adapter-owned activate/deactivate call is in progress.
         guard !isTransitioning, !isInsideAdapterOperationOnCurrentThread else {
             condition.unlock()
-            return
+            return false
         }
         let current = activeFingerprint.flatMap { adapters[$0] }
         activeFingerprint = nil
@@ -242,6 +243,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         isTransitioning = false
         condition.broadcast()
         condition.unlock()
+        return true
     }
 
     public func registerTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
