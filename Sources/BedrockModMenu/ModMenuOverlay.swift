@@ -537,7 +537,8 @@ private final class ModMenuOverlayController: NSObject {
             } else {
                 onImportPackage = nil
             }
-            onImportDataPackage = { archiveURL in
+            if packageRecoveryReady {
+                onImportDataPackage = { archiveURL in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
                 let installed = try BeModDataPackageStore(rootURL: dataPackageRootURL).install(archiveAt: archiveURL)
@@ -549,6 +550,9 @@ private final class ModMenuOverlayController: NSObject {
                     enabledForNextLaunch: false,
                     isDataPackage: true
                 )
+                }
+            } else {
+                onImportDataPackage = nil
             }
             onLoadPermissionGrants = {
                 let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
@@ -578,7 +582,7 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRemovePackage = { package in
-                if !package.isDataPackage && !packageRecoveryReady {
+                if !packageRecoveryReady {
                     throw NSError(
                         domain: "BeModPackageRecovery",
                         code: 1,
