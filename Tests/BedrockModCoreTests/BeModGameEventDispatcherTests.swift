@@ -360,6 +360,10 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
         adapter.emitTick()
         XCTAssertEqual(bridge.tickCallEntered.wait(timeout: .now() + 2), .success)
+        // Queue another accepted host event behind the blocked guest export.
+        // After revocation tears the session down, this stale queued event must
+        // drain without invoking the revoked MOD.
+        adapter.emitTick()
 
         // Exercise the production coordinator: it persists the deny/deactivation,
         // then blocks on session teardown until the already-running guest tick exits.
