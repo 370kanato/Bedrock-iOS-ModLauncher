@@ -285,6 +285,8 @@ def main():
     parser.add_argument("--before", type=int, default=24)
     parser.add_argument("--after", type=int, default=8)
     parser.add_argument("--max-callsites", type=int, default=32)
+    parser.add_argument("--summary-only", action="store_true",
+                        help="emit compact callsite/provenance summary without instruction windows")
     args = parser.parse_args()
     if not 1 <= args.before <= 128 or not 0 <= args.after <= 64 or not 1 <= args.max_callsites <= 256:
         parser.error("context/callsite limits are out of range")
@@ -310,8 +312,26 @@ def main():
             with mmap.mmap(stream.fileno(), 0, access=mmap.ACCESS_READ) as blob:
                 mach = arm64_slice(blob)
                 try:
-                    print(json.dumps(inspect(mach, args.symbol, args.before, args.after,
-                                             args.max_callsites), indent=2))
+                    result = inspect(mach, args.symbol, args.before, args.after,
+                                     args.max_callsites)
+                    if args.summary_only:
+                        compact = {
+                            "symbol": result["symbol"],
+                            "stub_count": result["stub_count"],
+                            "stubs": result["stubs"],
+                            "callsite_count": result["callsite_count"],
+                            "callsites": [{
+                                "callsite_va": item["callsite_va"],
+                                "caller_start": item["caller_start"],
+                                "caller_end_exclusive": item["caller_end_exclusive"],
+                                "third_argument_x2_provenance": item["third_argument_x2_provenance"],
+                            } for item in result["callsites"]],
+                            "abi_note": result["abi_note"],
+                            "limitations": result["limitations"],
+                        }
+                        print(json.dumps(compact, indent=2))
+                    else:
+                        print(json.dumps(result, indent=2))
                 finally:
                     if isinstance(mach, memoryview):
                         mach.release()
