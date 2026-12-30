@@ -33,6 +33,7 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
     case runtime(status: Int32)
     case disabledOrQuarantined
     case invalidExportName
+    case unsupportedHostAPI
     case destroyed
 }
 
@@ -53,10 +54,16 @@ public final class BeModWasmRuntimeSession {
         identity: BeModRuntimeIdentity,
         bridge: any BeModWasmRuntimeBridge,
         isolationStore: BeModRuntimeIsolationStore,
+        apiRequirements: [BeModWasmAPIRequirement] = [],
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) throws {
         guard module.isEmpty == false, module.count <= Self.maximumModuleBytes else {
             throw BeModWasmRuntimeSessionError.runtime(status: BeModWasmRuntimeStatus.invalidArgument.rawValue)
+        }
+        do {
+            _ = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
+        } catch {
+            throw BeModWasmRuntimeSessionError.unsupportedHostAPI
         }
         let actualABI = bridge.abiVersion()
         guard actualABI == Self.supportedABIVersion, identity.runtimeABI == actualABI else {
