@@ -14,8 +14,9 @@ public enum ModMenuActivationError: Error, Equatable {
 
 /// Persists the user's root selections and a dependency-first plain-text order
 /// consumed by the native Bootstrap on the next Minecraft launch.
-public final class ModMenuActivationController {
+public final class ModMenuActivationController: @unchecked Sendable {
     private let store: ModActivationStore
+    private let selectionChangeLock = NSRecursiveLock()
     private let embeddedModIDs: Set<String>
     private let installedManifests: [String: ModManifest]
     private let permissionStore: ModPermissionStore?
@@ -73,8 +74,10 @@ public final class ModMenuActivationController {
 
     /// Adapter for ModMenuView. Each successful change updates both the JSON
     /// preference and the dependency-first order consumed by native Bootstrap.
-    public func selectionChangeHandler() -> (String, Bool) throws -> Set<String> {
+    public func selectionChangeHandler() -> @Sendable (String, Bool) throws -> Set<String> {
         { [self] modID, enabled in
+            selectionChangeLock.lock()
+            defer { selectionChangeLock.unlock() }
             _ = try self.setEnabled(enabled, for: modID)
             return try self.loadRequiredDependencyIDs()
         }
