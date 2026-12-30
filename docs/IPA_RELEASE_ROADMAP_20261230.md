@@ -429,7 +429,7 @@ The user explicitly confirmed: “Java版のSimple Voice Chatを導入してい�
 
 Session baseline:
 - Branch: `feature/bemod-foundation-integration-20261230`
-- Latest source commit at session close: `19c2b875eecebe620c3c1936127cc6fec4e02d76`
+- Latest source commit at session close: `d2545a69d7a599758497460e93c96135eb2d3ea5`
 - Work performed was repository inspection and source/document edits only. No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signing, install, or device validation was run.
 
 ### Release pipeline blocker found and corrected in source
@@ -443,7 +443,8 @@ Source correction:
 - Added a pinned Rust 1.86.0 toolchain installation and iOS arm64 + simulator target installation to `build-hello-mod.yml`.
 - The workflow now runs the repository's `build-xcframework.sh` before `swift package resolve`, then checks the XCFramework plist, both static-library slices, and both public headers.
 - This is a workflow source correction only. It has not been executed; Cargo lock reproducibility and actual link compatibility remain unverified until the freeze is lifted.
-- Commit: `2edbf29bc2eab1746d91d5dc23612bff0e9a7944`.
+- Increased the combined build job timeout from 30 to 45 minutes to accommodate the additional two-target Rust build and framework steps. Commit: `b3cb7c3eaa9aedacf905962a3ae3cadeff32b713`.
+- Workflow integration commit: `2edbf29bc2eab1746d91d5dc23612bff0e9a7944`.
 
 ### IPA packager dependency-resolution hardening
 
@@ -466,10 +467,10 @@ Finding:
 - An adapter method invoked under an in-flight lease could also synchronously call registry deactivation; the registry would wait for the lease that the current thread itself was holding.
 
 Source correction:
-- Added an explicit `transitionInProgress` rejection for nested register/activate operations and a safe no-op for nested deactivation.
+- Added an explicit `transitionInProgress` rejection for nested register/activate operations and a safe no-op for nested deactivation. Documented the adapter-side no-reentry contract in the public protocol comment.
 - Added a thread-local adapter-operation marker around adapter capability and leased adapter method calls. Registry lifecycle entry points reject same-thread lifecycle reentry from those adapter operations rather than self-waiting.
 - Added tests for nested activation/deactivation during adapter activation and for a lifecycle request from within a leased adapter method.
-- Commits: registry `7c0493a6d4904ff1da3faf0a2813f2379fa5d9b8`, follow-up lease guard `c6a849fff9b07987935943f9b6980d60d78cc65e`; tests `a7954671387261e2f7a6b8a884137f6eefe7a48b` and `19c2b875eecebe620c3c1936127cc6fec4e02d76`.
+- Commits: registry `7c0493a6d4904ff1da3faf0a2813f2379fa5d9b8`, follow-up lease guard `c6a849fff9b07987935943f9b6980d60d78cc65e`, protocol contract comment `d2545a69d7a599758497460e93c96135eb2d3ea5`; tests `a7954671387261e2f7a6b8a884137f6eefe7a48b` and `19c2b875eecebe620c3c1936127cc6fec4e02d76`.
 - Tests were authored but not run. Cross-thread callback quiescence and adapter teardown behavior still require further source review and later runtime validation.
 
 ### Settings capability-reporting correction
