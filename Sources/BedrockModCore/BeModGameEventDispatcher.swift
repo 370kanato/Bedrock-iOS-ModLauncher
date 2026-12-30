@@ -7,6 +7,8 @@ private struct BeModCapturedGameSnapshot: Sendable {
     let player: BeModPlayerSnapshot?
     let world: BeModWorldSnapshot?
     let entities: [BeModEntitySnapshot]?
+    let fps: Double?
+    let frameTimeMilliseconds: Double?
 }
 
 public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
@@ -31,6 +33,9 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let lifecycleLock = NSRecursiveLock()
     private let lock = NSLock()
     private let snapshotHandler: (@Sendable (BeModGameSnapshotPayload) -> Void)?
+    private let gameVersion: String?
+    private let executableFingerprint: String?
+    private var lastRenderTimestamp: TimeInterval?
     private var active = false
     private var tickRegistered = false
     private var renderRegistered = false
@@ -39,9 +44,12 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private var latestGameSnapshot: BeModCapturedGameSnapshot?
 
     public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager,
+                gameVersion: String? = nil, executableFingerprint: String? = nil,
                 onSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil) {
         self.adapterRegistry = adapterRegistry
         self.runtimeManager = runtimeManager
+        self.gameVersion = gameVersion
+        self.executableFingerprint = executableFingerprint
         self.snapshotHandler = onSnapshot
     }
 
@@ -74,7 +82,9 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                         render: nil,
                         player: needsSnapshot ? (try? self.adapterRegistry.playerSnapshot()) : nil,
                         world: needsSnapshot ? (try? self.adapterRegistry.worldSnapshot()) : nil,
-                        entities: needsSnapshot ? (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) : nil
+                        entities: needsSnapshot ? (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) : nil,
+                        fps: nil,
+                        frameTimeMilliseconds: nil
                     )
                     self.lock.lock()
                     self.latestGameSnapshot = snapshot
@@ -88,15 +98,21 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             if capabilities.contains(.renderFrame) {
                 try adapterRegistry.registerRenderFrameHandler { [weak self] context in
                     guard let self else { return }
+                    let now = ProcessInfo.processInfo.systemUptime
                     self.lock.lock()
                     let previous = self.latestGameSnapshot
+                    let frameTime = self.lastRenderTimestamp.map { (now - $0) * 1_000 }
+                    self.lastRenderTimestamp = now
                     self.lock.unlock()
+                    let validFrameTime = frameTime.flatMap { $0.isFinite && $0 > 0 && $0 <= 10_000 ? $0 : nil }
                     let snapshot = BeModCapturedGameSnapshot(
                         tick: previous?.tick,
                         render: context,
                         player: previous?.player,
                         world: previous?.world,
-                        entities: previous?.entities
+                        entities: previous?.entities,
+                        fps: validFrameTime.map { 1_000 / $0 },
+                        frameTimeMilliseconds: validFrameTime
                     )
                     self.enqueue(exportName: "bemod_on_render", snapshot: snapshot)
                 }
@@ -126,6 +142,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         tickRegistered = false
         renderRegistered = false
         latestGameSnapshot = nil
+        lastRenderTimestamp = nil
         pendingSnapshots.removeAll()
         lock.unlock()
 
@@ -198,7 +215,14 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 renderFrame: snapshot.render,
                 player: snapshot.player,
                 world: snapshot.world,
-                entities: entities
+                entities: entities,
+                gameVersion: gameVersion,
+                executableFingerprint: executableFingerprint,
+                activeMODCount: runtimeManager.activeMODIDs.count,
+                entitySnapshotCount: entities?.count,
+                fps: snapshot.fps,
+                frameTimeMilliseconds: snapshot.frameTimeMilliseconds,
+                adapterStatus: "Verified exact-build adapter active"
             )
             if let encoded = try? JSONEncoder().encode(payload),
                encoded.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes {
