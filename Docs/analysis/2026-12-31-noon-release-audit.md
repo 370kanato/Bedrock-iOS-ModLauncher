@@ -353,3 +353,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - The IPA packager now rejects a Minecraft source IPA that lacks the exact 1.26.71 XAL redirect scheme ms-xal-000000004c17c01a. This prevents accidental loss or substitution of the title's callback during repackaging; it does not solve the duplicate-scheme routing conflict when both apps are installed. Added Python tests for the correct scheme and wrong/missing client schemes. Commits: b11f53b0167779f6591387cf41cbdb9956a662b8, ea994d8c8cc19ed4d30789f4db242a20a0a37ad1.
 - XAL coexistence remains a hard release gate until an authorized alternate client redirect or exact-build internal callback trace is available.
+
+
+## 2026-12-31 08:54 JST — menu recovery status freshness
+
+- Package-recovery readiness/message is now sampled after asynchronous catalog preparation completes, preventing a stale “recovery incomplete” warning if the recovery task finished while the menu was loading. Commit: 281870d9604088552b0f01b3af3a049050481e8b.
+- Source-only; UI behavior remains untested.
