@@ -1,6 +1,6 @@
 # Entity Culling and Performance MOD — Functional Specification (Draft)
 
-Status: policy and HUD presentation scaffolding added; actual render integration remains blocked. A pure distance-culling decision policy and transparent screen-space HUD view exist in source. No Minecraft render hook, entity visibility API, camera frustum/bounds feed, or engine-level performance API is available. Do not expose a toggle that claims to cull entities until the render workload is actually changed.
+Status: policy and HUD presentation scaffolding added; actual render integration remains blocked. A pure distance-culling decision policy and transparent screen-space HUD view exist in source; the HUD can be mounted/unmounted through the Settings toggle but receives no live game telemetry until an exact-build adapter is registered. No Minecraft render hook, entity visibility API, camera frustum/bounds feed, or engine-level performance API is available. Do not expose a toggle that claims to cull entities until the render workload is actually changed.
 
 ## Goals
 
