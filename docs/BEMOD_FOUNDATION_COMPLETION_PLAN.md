@@ -310,3 +310,12 @@ The supplied IPA analysis report records the following additional metadata and i
 - Updated Tools/run_ipa_one_shot_report.py to refresh analyzer dependencies from immutable decoder-fix commit fc7f9919ce7d57253c90a907326a730e99bbfacc. This ensures the user's a-Shell rerun receives the corrected shared decoder rather than the older pinned version.
 - Source correction only. No analyzer rerun, unit test, build, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
 - Next step: rerun the same one-shot command from Documents and inspect the new runs.indirect_branches status and results. If it fails again, use the exact stderr to fix the next decoder coverage gap; do not infer any game-thread or hook semantics from a successful inventory alone.
+
+
+## Follow-up: a-Shell still executed the pre-fix decoder (2026-12-30)
+
+- After the decoder fix was committed and the runner dependency pin was updated, the user's next one-shot execution still failed with the identical KeyError at the old line 174 expression `{0:"str",1:"ldr",2:"ldrs"}[opc]`.
+- Re-fetched the decoder from both immutable commit fc7f9919ce7d57253c90a907326a730e99bbfacc and the active development branch; both contain the corrected opc handling. This confirms the repository source is fixed, while the user's local run did not load that corrected dependency.
+- Most likely explanation: the user's root-level `run_ipa_one_shot_report.py` is still an older copy whose pinned raw_base points to d381bb1d463ba74cde3491704279bbdb028bf4f4. The previous branch update of the runner does not automatically update the already downloaded root-level a-Shell copy.
+- Recovery: download the current branch's `Tools/run_ipa_one_shot_report.py` into the same Documents root path as the user's command, then rerun it. That runner pins the analyzer dependency refresh to the decoder-fix commit. Do not change or re-extract the IPA.
+- The next run must inspect `analyzer_dependencies["disassemble_minecraft_lifecycle.py"].sha256` and the refreshed file's decoder body if the error persists. No test/build/CI/device validation was performed; freeze remains active.
