@@ -529,31 +529,28 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRevokePermission = { modID, permissionID in
-                if let currentComposition = runtimeCompositionReference.get(),
-                   currentComposition.activeMODIDs.contains(modID) {
-                    try currentComposition.stop(modID: modID)
+                try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+                    if let currentComposition = runtimeCompositionReference.get(),
+                       currentComposition.activeMODIDs.contains(modID) {
+                        try currentComposition.stop(modID: modID)
+                    }
+                    let stateRoot = packageRootURL.deletingLastPathComponent()
+                        .appendingPathComponent("State", isDirectory: true)
+                    let activationStore = InstallableModPackageActivationStore(
+                        fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                    )
+                    let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
+                    let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
+                    try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+                        permissionID,
+                        from: modID,
+                        packageStore: packageStore,
+                        activationStore: activationStore,
+                        permissionStore: permissionStore
+                    )
                 }
-                let stateRoot = packageRootURL.deletingLastPathComponent()
-                    .appendingPathComponent("State", isDirectory: true)
-                let activationStore = InstallableModPackageActivationStore(
-                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
-                )
-                let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
-                let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
-                try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
-                    permissionID,
-                    from: modID,
-                    packageStore: packageStore,
-                    activationStore: activationStore,
-                    permissionStore: permissionStore
-                )
             }
             onRemovePackage = { package in
-                if !package.isDataPackage,
-                   let currentComposition = runtimeCompositionReference.get(),
-                   currentComposition.activeMODIDs.contains(package.modID) {
-                    try currentComposition.stop(modID: package.modID)
-                }
                 if package.isDataPackage {
                     try BeModDataPackageStore(rootURL: dataPackageRootURL).remove(
                         id: package.modID,
@@ -561,20 +558,26 @@ private final class ModMenuOverlayController: NSObject {
                     )
                     return
                 }
-                let store = InstallableModPackageStore(rootURL: packageRootURL)
-                let stateRoot = packageRootURL.deletingLastPathComponent()
-                    .appendingPathComponent("State", isDirectory: true)
-                let activationStore = InstallableModPackageActivationStore(
-                    fileURL: stateRoot.appendingPathComponent("package-activation.json")
-                )
-                let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
-                try InstallableModPackageUpdateCoordinator.removeAndDeactivate(
-                    modID: package.modID,
-                    version: package.version,
-                    packageStore: store,
-                    activationStore: activationStore,
-                    permissionStore: permissionStore
-                )
+                try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+                    if let currentComposition = runtimeCompositionReference.get(),
+                       currentComposition.activeMODIDs.contains(package.modID) {
+                        try currentComposition.stop(modID: package.modID)
+                    }
+                    let store = InstallableModPackageStore(rootURL: packageRootURL)
+                    let stateRoot = packageRootURL.deletingLastPathComponent()
+                        .appendingPathComponent("State", isDirectory: true)
+                    let activationStore = InstallableModPackageActivationStore(
+                        fileURL: stateRoot.appendingPathComponent("package-activation.json")
+                    )
+                    let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
+                    try InstallableModPackageUpdateCoordinator.removeAndDeactivate(
+                        modID: package.modID,
+                        version: package.version,
+                        packageStore: store,
+                        activationStore: activationStore,
+                        permissionStore: permissionStore
+                    )
+                }
             }
         } else {
             onInspectPackage = nil
