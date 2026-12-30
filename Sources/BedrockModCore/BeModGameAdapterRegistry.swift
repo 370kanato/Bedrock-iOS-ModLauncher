@@ -130,8 +130,9 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     public typealias EvidenceVerifier = @Sendable (BeModGameAdapterEvidence) -> Bool
     private let verifier: EvidenceVerifier
     // State locks are never held while invoking adapter-owned code. The
-    // transition lock serializes lifecycle changes; the condition tracks
-    // in-flight adapter leases so teardown cannot invalidate borrowed state.
+    // transition lock is acquired non-blockingly so cross-thread lifecycle
+    // reentry cannot wait on an adapter call that is itself waiting for that thread.
+    // The condition tracks in-flight adapter leases so teardown cannot invalidate borrowed state.
     private let condition = NSCondition()
     private let transitionLock = NSRecursiveLock()
     private static let adapterOperationThreadKey = "org.bedrockios.bemod.adapter-operation"
@@ -147,7 +148,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
         guard adapter.evidence.fingerprint == candidate, candidate.isComplete else { throw BeModGameAdapterRegistryError.fingerprintMismatch }
         guard verifier(adapter.evidence) else { throw BeModGameAdapterRegistryError.evidenceNotVerified }
         guard adapter.contract.isSafeForMODCallbacks else { throw BeModGameAdapterRegistryError.unsafeCallbackContract }
-        transitionLock.lock()
+        guard transitionLock.try() else { throw BeModGameAdapterRegistryError.transitionInProgress }
         defer { transitionLock.unlock() }
         condition.lock()
         defer { condition.unlock() }
@@ -159,7 +160,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     }
 
     public func activate(for candidate: BeModGameBuildFingerprint) throws {
-        transitionLock.lock()
+        guard transitionLock.try() else { throw BeModGameAdapterRegistryError.transitionInProgress }
         defer { transitionLock.unlock() }
 
         condition.lock()
@@ -215,7 +216,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
     }
 
     public func deactivate() {
-        transitionLock.lock()
+        guard transitionLock.try() else { return }
         defer { transitionLock.unlock() }
 
         condition.lock()
