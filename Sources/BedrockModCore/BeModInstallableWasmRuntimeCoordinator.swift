@@ -14,6 +14,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         case payloadTooLarge(String)
         case invalidAPIRequirement(String)
         case permissionDenied(String, [String])
+        case apiPermissionNotDeclared(String, [String])
 
         public var errorDescription: String? {
             switch self {
@@ -33,6 +34,8 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 return "Package contains an invalid host API requirement: \(id)"
             case .permissionDenied(let id, let permissions):
                 return "MOD \(id) is missing explicit grants: \(permissions.joined(separator: \", \"))"
+            case .apiPermissionNotDeclared(let id, let permissions):
+                return "MOD \(id) does not declare permissions required by its host APIs: \(permissions.joined(separator: \", \"))"
             }
         }
     }
@@ -144,12 +147,29 @@ public final class BeModInstallableWasmRuntimeCoordinator {
               manifest.target.minecraftVersions.contains(minecraftVersion) else {
             throw CoordinatorError.incompatibleTarget(manifest.id)
         }
-        // Manifest declarations are requests, never grants. Require every
-        // requested permission to be explicitly present in the durable consent store.
-        // The current WASM ABI exposes logging only; permissioned game/OS imports
-        // remain unavailable until a matching host dispatcher is registered.
+        let requirements: [BeModWasmAPIRequirement]
+        let availableAPIs: Set<String>
+        let apiPermissions: Set<String>
         do {
-            try permissionStore.authorize(manifest.permissions.map(\.id), for: manifest.id)
+            requirements = try manifest.apiRequirements.map {
+                try BeModWasmAPIRequirement(id: $0.id, version: $0.version, optional: $0.optional)
+            }
+            availableAPIs = try BeModWasmHostAPIVersionRegistry.validate(requirements)
+            apiPermissions = try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: availableAPIs)
+        } catch {
+            throw CoordinatorError.invalidAPIRequirement(manifest.id)
+        }
+
+        // Manifest declarations are requests, never grants. Each admitted host
+        // API must have its required permissions declared, and every declared
+        // permission must have an explicit durable user grant.
+        let declaredPermissions = Set(manifest.permissions.map(\.id))
+        let undeclared = apiPermissions.subtracting(declaredPermissions).sorted()
+        guard undeclared.isEmpty else {
+            throw CoordinatorError.apiPermissionNotDeclared(manifest.id, undeclared)
+        }
+        do {
+            try permissionStore.authorize(Array(declaredPermissions.union(apiPermissions)), for: manifest.id)
         } catch let error as ModPermissionError {
             if case .denied(_, let permissions) = error {
                 throw CoordinatorError.permissionDenied(manifest.id, permissions)
@@ -197,14 +217,6 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         )
         try isolationStore.setDesiredEnabled(true, for: identity)
 
-        let requirements: [BeModWasmAPIRequirement]
-        do {
-            requirements = try manifest.apiRequirements.map {
-                try BeModWasmAPIRequirement(id: $0.id, version: $0.version, optional: $0.optional)
-            }
-        } catch {
-            throw CoordinatorError.invalidAPIRequirement(manifest.id)
-        }
         return try runtimeManager.start(
             module: module,
             identity: identity,
