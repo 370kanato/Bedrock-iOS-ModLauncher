@@ -146,7 +146,10 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
             }
             return
         }
-        gameEventDispatcher.stopAllAfterPendingEvents(completion: completion)
+        gameEventDispatcher.stopAllAfterPendingEvents(
+            stop: { [weak self] in self?.wasmCoordinator.stopAll() },
+            completion: completion
+        )
     }
 
     /// Activates only an adapter registered against a complete exact-build
