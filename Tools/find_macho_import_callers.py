@@ -191,6 +191,11 @@ def trace_register(words, text_va, function_start_index, before_index, register,
             source = (word >> 16) & 31
             return {"status": "register_move", **row, "source_provenance":
                     trace_register(words, text_va, function_start_index, index, source, depth + 1)}
+        # LDR Xt, label: identify the literal-pool address without dereferencing it.
+        if (word & 0xFF000000) == 0x58000000:
+            immediate = sx((word >> 5) & 0x7FFFF, 19) << 2
+            return {"status": "loaded_from_literal", **row,
+                    "literal_va": hex(pc + immediate)}
         # LDR Xt, [Xn, #imm12*8]: identify the exact candidate slot, not its contents.
         if (word & 0xFFC00000) == 0xF9400000:
             base_reg = (word >> 5) & 31
