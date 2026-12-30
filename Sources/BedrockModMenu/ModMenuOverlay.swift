@@ -578,7 +578,7 @@ private final class ModMenuOverlayController: NSObject {
                     throw NSError(
                         domain: "BeModReleaseConfiguration",
                         code: 2,
-                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\\(keyID)' is invalid."]
+                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\(keyID)' is invalid."]
                     )
                 }
                 pinnedKeys[keyID] = data
@@ -597,7 +597,7 @@ private final class ModMenuOverlayController: NSObject {
             let compatibility = manifest.supportedMinecraftBuilds.contains(currentGameBuild)
                 ? "Minecraft build compatible"
                 : "Minecraft build compatibility not confirmed"
-            return "Verified signed release: \\(manifest.componentID) v\\(manifest.version) (\\(manifest.channel), sequence \\(manifest.sequence)). \\(compatibility). Artifact: \\(manifest.artifact.format), \\(manifest.artifact.size) bytes. The signed feed was checked; installation is not automatic."
+            return "Verified signed release: \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. The signed feed was checked; installation is not automatic."
         }
 
         let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self, weak presenter] channel in
@@ -628,7 +628,7 @@ private final class ModMenuOverlayController: NSObject {
                     throw NSError(
                         domain: "BeModUpdateConfiguration",
                         code: 12,
-                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\\(keyID)' is invalid."]
+                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\(keyID)' is invalid."]
                     )
                 }
                 pinnedKeys[keyID] = data
@@ -679,7 +679,7 @@ private final class ModMenuOverlayController: NSObject {
                     currentHostAPIVersion: hostAPIVersion,
                     currentMinecraftBuild: minecraftBuild,
                     stagingDirectory: FileManager.default.temporaryDirectory
-                        .appendingPathComponent("BeModUpdate-\\(UUID().uuidString)", isDirectory: true),
+                        .appendingPathComponent("BeModUpdate-\(UUID().uuidString)", isDirectory: true),
                     packageStore: packageStore,
                     activationStore: activationStore,
                     journalStore: journalStore,
@@ -715,7 +715,7 @@ private final class ModMenuOverlayController: NSObject {
                         }
                     }
                 )
-                return "Installed and health-checked MOD update: \\(result.packageUpdate.installed.modID) v\\(result.packageUpdate.installed.version). It is now active."
+                return "Installed and health-checked MOD update: \(result.packageUpdate.installed.modID) v\(result.packageUpdate.installed.version). It is now active."
             } catch {
                 // Health rollback restores the previous activation set. Stop any
                 // candidate session and restart the restored version if possible.
