@@ -28,6 +28,13 @@ LC_UUID = 0x1B
 LC_DYLD_INFO = 0x22
 LC_DYLD_INFO_ONLY = 0x80000022
 LC_DYLD_EXPORTS_TRIE = 0x80000033
+LC_LOAD_DYLIB = 0x0C
+LC_LOAD_WEAK_DYLIB = 0x80000018
+LC_REEXPORT_DYLIB = 0x8000001F
+LC_LOAD_UPWARD_DYLIB = 0x80000023
+LC_LAZY_LOAD_DYLIB = 0x20
+LC_RPATH = 0x8000001C
+LC_BUILD_VERSION = 0x32
 
 
 def sha(data) -> str:
@@ -80,6 +87,10 @@ def parse_macho(data) -> dict:
     export_range = None
     text_range = None
     commands = []
+    dylibs = []
+    rpaths = []
+    segments = []
+    build_version = None
     pos = 32
     for _ in range(ncmds):
         if pos + 8 > len(data):
@@ -88,6 +99,21 @@ def parse_macho(data) -> dict:
         if cmdsize < 8 or pos + cmdsize > len(data):
             raise ValueError("invalid load-command size")
         commands.append({"cmd": hex(cmd), "size": cmdsize})
+        if cmd in (LC_LOAD_DYLIB, LC_LOAD_WEAK_DYLIB, LC_REEXPORT_DYLIB,
+                   LC_LOAD_UPWARD_DYLIB, LC_LAZY_LOAD_DYLIB) and cmdsize >= 24:
+            name_offset = struct.unpack_from("<I", data, pos + 8)[0]
+            if 0 < name_offset < cmdsize:
+                raw = bytes(data[pos + name_offset:pos + cmdsize])
+                name = raw.split(bytes([0]), 1)[0].decode("utf-8", "replace")
+                dylibs.append({"command": hex(cmd), "name": name})
+        elif cmd == LC_RPATH and cmdsize >= 12:
+            path_offset = struct.unpack_from("<I", data, pos + 8)[0]
+            if 0 < path_offset < cmdsize:
+                raw = bytes(data[pos + path_offset:pos + cmdsize])
+                rpaths.append(raw.split(bytes([0]), 1)[0].decode("utf-8", "replace"))
+        elif cmd == LC_BUILD_VERSION and cmdsize >= 24:
+            platform, minos, sdk, ntools = struct.unpack_from("<IIII", data, pos + 8)
+            build_version = {"platform": platform, "minos": minos, "sdk": sdk, "tool_count": ntools}
         if cmd == LC_UUID and cmdsize >= 24:
             uuid = bytes(data[pos + 8:pos + 24]).hex().upper()
             uuid = "-".join((uuid[:8], uuid[8:12], uuid[12:16], uuid[16:20], uuid[20:]))
@@ -96,6 +122,30 @@ def parse_macho(data) -> dict:
         elif cmd == LC_SEGMENT_64 and cmdsize >= 72:
             segname = bytes(data[pos + 8:pos + 24]).split(bytes([0]), 1)[0].decode("ascii", "replace")
             fileoff, filesize = struct.unpack_from("<QQ", data, pos + 40)
+            vmaddr, vmsize = struct.unpack_from("<QQ", data, pos + 24)
+            maxprot, initprot, nsects, segflags = struct.unpack_from("<IIII", data, pos + 56)
+            section_rows = []
+            section_base = pos + 72
+            if nsects > 10000 or 72 + nsects * 80 > cmdsize:
+                raise ValueError("invalid section table in " + segname)
+            for section_index in range(nsects):
+                so = section_base + section_index * 80
+                sectname = bytes(data[so:so + 16]).split(bytes([0]), 1)[0].decode("ascii", "replace")
+                section_segname = bytes(data[so + 16:so + 32]).split(bytes([0]), 1)[0].decode("ascii", "replace")
+                section_addr, section_size = struct.unpack_from("<QQ", data, so + 32)
+                section_offset, section_align, section_reloff, section_nreloc, section_flags = struct.unpack_from("<IIIII", data, so + 48)
+                section_rows.append({
+                    "name": section_segname + "," + sectname,
+                    "address": hex(section_addr), "size": section_size,
+                    "file_offset": section_offset, "alignment": section_align,
+                    "relocation_count": section_nreloc, "flags": hex(section_flags)
+                })
+            segments.append({
+                "name": segname, "vm_address": hex(vmaddr), "vm_size": vmsize,
+                "file_offset": fileoff, "file_size": filesize,
+                "max_protection": maxprot, "initial_protection": initprot,
+                "flags": hex(segflags), "sections": section_rows
+            })
             if segname == "__TEXT" and fileoff + filesize <= len(data):
                 text_range = (fileoff, filesize)
         elif cmd in (LC_DYLD_INFO, LC_DYLD_INFO_ONLY) and cmdsize >= 48:
@@ -174,6 +224,10 @@ def parse_macho(data) -> dict:
         "exported_symbol_count": len(symbols),
         "exported_symbols": sorted(symbols)[:100000],
         "load_commands": commands,
+        "dylib_dependencies": dylibs,
+        "rpaths": rpaths,
+        "build_version": build_version,
+        "segments": segments,
     }
 
 
