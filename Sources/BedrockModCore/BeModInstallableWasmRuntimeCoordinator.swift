@@ -127,23 +127,34 @@ public final class BeModInstallableWasmRuntimeCoordinator {
 
     public func stop(modID: String) throws {
         try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-            // Read desired runtime state only after excluding concurrent startup.
-            let records = try isolationStore.allRecords().filter {
-                $0.identity.id == modID && $0.desiredEnabled &&
-                ($0.observedState == .running || $0.observedState == .starting)
+            // Persist the disable intent first, but never let a corrupt isolation
+            // record prevent the live native handle from being torn down.
+            var firstError: Error?
+            do {
+                try InstallableModPackageUpdateCoordinator.deactivate(
+                    modID: modID,
+                    packageStore: packageStore,
+                    activationStore: activationStore
+                )
+            } catch {
+                firstError = error
             }
-            // Clear durable activation before invoking the guest stop hook.
-            // The recursive transaction lock keeps this and session teardown
-            // atomic relative to startup, update, revoke, and removal.
-            try InstallableModPackageUpdateCoordinator.deactivate(
-                modID: modID,
-                packageStore: packageStore,
-                activationStore: activationStore
-            )
-            for record in records {
-                try isolationStore.setDesiredEnabled(false, for: record.identity)
+            do {
+                let records = try isolationStore.allRecords().filter {
+                    $0.identity.id == modID && $0.desiredEnabled
+                }
+                for record in records {
+                    do {
+                        try isolationStore.setDesiredEnabled(false, for: record.identity)
+                    } catch {
+                        if firstError == nil { firstError = error }
+                    }
+                }
+            } catch {
+                if firstError == nil { firstError = error }
             }
             _ = runtimeManager.stopIfRunning(modID: modID)
+            if let firstError { throw firstError }
         }
     }
 
@@ -153,18 +164,35 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// snapshot and destroys the handle before this method reports completion.
     public func revokePermission(_ permissionID: String, from modID: String) throws {
         try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-            try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
-                permissionID,
-                from: modID,
-                packageStore: packageStore,
-                activationStore: activationStore,
-                permissionStore: permissionStore
-            )
-            _ = runtimeManager.stopIfRunning(modID: modID)
-            for record in try isolationStore.allRecords()
-                where record.identity.id == modID && record.desiredEnabled {
-                try isolationStore.setDesiredEnabled(false, for: record.identity)
+            var firstError: Error?
+            do {
+                try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+                    permissionID,
+                    from: modID,
+                    packageStore: packageStore,
+                    activationStore: activationStore,
+                    permissionStore: permissionStore
+                )
+            } catch {
+                firstError = error
             }
+
+            // Teardown is unconditional: even if persistence fails, the current
+            // process must not keep executing a session after a revoke request.
+            _ = runtimeManager.stopIfRunning(modID: modID)
+            do {
+                for record in try isolationStore.allRecords()
+                    where record.identity.id == modID && record.desiredEnabled {
+                    do {
+                        try isolationStore.setDesiredEnabled(false, for: record.identity)
+                    } catch {
+                        if firstError == nil { firstError = error }
+                    }
+                }
+            } catch {
+                if firstError == nil { firstError = error }
+            }
+            if let firstError { throw firstError }
         }
     }
 
