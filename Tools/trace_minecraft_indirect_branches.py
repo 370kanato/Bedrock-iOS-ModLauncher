@@ -148,7 +148,7 @@ def inspect(mach, before, after, maximum):
         raise RuntimeError("this scanner requires a little-endian 32-bit array")
     words.frombytes(mach[text_off:text_off + text_size])
     info = macho_function_starts(mach)
-    starts = sorted(set(info.get("starts", [])))
+    starts = sorted(info.get("starts", []))
     if not starts:
         raise ValueError("LC_FUNCTION_STARTS contains no function starts")
     text_end = text_va + text_size
@@ -210,7 +210,7 @@ def main():
     parser.add_argument("ipa")
     parser.add_argument("--before", type=int, default=32, help="instructions of context before each branch")
     parser.add_argument("--after", type=int, default=12, help="instructions of context after each branch")
-    parser.add_argument("--max-results", type=int, default=20000)
+    parser.add_argument("--max-results", type=int, default=5000)
     args = parser.parse_args()
     if not 0 <= args.before <= 512 or not 0 <= args.after <= 128:
         parser.error("context bounds are outside the supported range")
