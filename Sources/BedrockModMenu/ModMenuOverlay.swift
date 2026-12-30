@@ -110,7 +110,10 @@ private final class ModMenuOverlayController: NSObject {
 
     @objc private func appDidBecomeActive() { installWhenReady() }
     @objc private func windowDidBecomeVisible() { installWhenReady() }
-    @objc private func appWillResignActive() { runtimeComposition?.stopForHostSuspension() }
+    @objc private func appWillResignActive() {
+        runtimeComposition?.stopForHostSuspension()
+        didAttemptRuntimeStartup = false
+    }
 
     private func startInstallableWasmRuntimeIfPossible() {
         guard !didAttemptRuntimeStartup else { return }
