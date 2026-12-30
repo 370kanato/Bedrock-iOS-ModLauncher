@@ -242,3 +242,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Added testStopAllSerializesNewStartsUntilInFlightExportAndTeardownFinish. It blocks a guest export, starts stopAll, then attempts to start a different MOD and asserts the new session is not admitted until the in-flight call exits and the old handle is destroyed. Commit: 0b8f5288c7138e2d3f2a4f86e1f55e2e010281e3. The test is source-only and unexecuted.
 - Static review of the existing replacement-start regression found its fake bridge gate was armed before initial session startup, so an optional on_start export could consume the gate. Moved gate arming after manager.start to make the intended invoke/stop race deterministic. Commit: f14b6fc576469a59efe878711ed226b2556f4029.
 - The stopAll/start test uses the same semaphore-based scheduling approach as the existing stop/start regression; its concurrency behavior still requires execution after Phase 4 exit. Do not treat test source as proof of runtime behavior.
+
+
+## 2026-12-31 08:35 JST — stopAll race test follow-up
+
+- Added a separate stopAll/in-flight-export/new-start regression. Commit: 0b8f5288c7138e2d3f2a4f86e1f55e2e010281e3.
+- Corrected the existing per-MOD replacement-start test's fake bridge gate to arm after the initial start, so it blocks the intended on_tick invoke rather than a possible startup export. Commit: f14b6fc576469a59efe878711ed226b2556f4029.
+- The stopAll test is an additional scheduling regression and remains unexecuted; the short semaphore windows still need actual test-run validation. No source-level proof is claimed from an unrun test.
