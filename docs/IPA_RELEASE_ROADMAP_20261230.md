@@ -760,3 +760,12 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Startup recovery prunes permission grants not requested by any installed package version, covering the crash window between consent persistence and journal creation. Regression test added but unexecuted.
 - Repeated app-suspension notifications are coalesced and stale completions ignored.
 - The remaining Phase 4 blockers are still the actual SideStore signed-binary fingerprint comparison, XAL callback/coexistence proof, compiler/test execution after freeze exit, and full package coordinator integration coverage.
+
+
+## 08:15 JST execution update
+- Permission-revocation event test now covers the real coordinator path; stop/start race regression test added.
+- Stop/revoke tears down live sessions even when persistence paths fail, with direct permission/activation fallback. Host suspension drains event queue and stops under the activation transaction lock; retry uses exponential backoff.
+- Successful package update stops the previous live session while preserving the new next-launch selection.
+- Activation controller store access is serialized; archive cleanup moved off main thread.
+- Canonical fingerprint hashing is now streaming/bounded-memory and runtime requires exact Bootstrap dependency + Frameworks RPATH. Synthetic tests cover signature changes, code tampering, and linkedit vmsize integrity.
+- Still blocked from release sign-off by the real SideStore signed-binary comparison and XAL callback/coexistence proof. All tests remain unexecuted under the freeze.
