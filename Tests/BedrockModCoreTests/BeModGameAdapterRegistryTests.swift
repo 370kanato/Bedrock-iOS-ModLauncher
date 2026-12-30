@@ -30,6 +30,26 @@ private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
     func readEntitySnapshots(maximumCount: Int) throws -> [BeModEntitySnapshot] { [] }
 }
 
+
+private final class RegistryTransitionResult: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedError: BeModGameAdapterRegistryError?
+    private var didFinish = false
+
+    func record(_ error: BeModGameAdapterRegistryError?) {
+        lock.lock()
+        storedError = error
+        didFinish = true
+        lock.unlock()
+    }
+
+    func snapshot() -> (finished: Bool, error: BeModGameAdapterRegistryError?) {
+        lock.lock()
+        defer { lock.unlock() }
+        return (didFinish, storedError)
+    }
+}
+
 final class BeModGameAdapterRegistryTests: XCTestCase {
     private func makeFingerprint() -> BeModGameBuildFingerprint {
         BeModGameBuildFingerprint(
@@ -159,4 +179,50 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
         XCTAssertFalse(adapter.isActive)
         XCTAssertTrue(registry.activeCapabilities.isEmpty)
     }
+
+    func testCrossThreadLifecycleReentryIsRejectedWithoutBlockingAdapterActivation() throws {
+        let firstFingerprint = makeFingerprint()
+        let secondFingerprint = BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe",
+            shortVersion: "1.26.72",
+            buildVersion: "1267200",
+            minimumOSVersion: "15.0",
+            architectures: ["arm64"],
+            arm64BuildUUIDs: ["87654321-4321-4321-4321-BA0987654321"],
+            executableSHA256: String(repeating: "d", count: 64)
+        )
+        let first = RegistryTestAdapter(evidence: makeEvidence(firstFingerprint))
+        let second = RegistryTestAdapter(evidence: makeEvidence(secondFingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(first, for: firstFingerprint)
+        try registry.register(second, for: secondFingerprint)
+
+        let callbackFinished = DispatchSemaphore(value: 0)
+        let result = RegistryTransitionResult()
+        var completedBeforeTimeout = false
+        first.onActivate = {
+            DispatchQueue.global(qos: .userInitiated).async {
+                var error: BeModGameAdapterRegistryError?
+                do {
+                    try registry.activate(for: secondFingerprint)
+                } catch {
+                    error = error as? BeModGameAdapterRegistryError
+                }
+                result.record(error)
+                callbackFinished.signal()
+            }
+            completedBeforeTimeout = callbackFinished.wait(timeout: .now() + 1) == .success
+        }
+
+        try registry.activate(for: firstFingerprint)
+        let observation = result.snapshot()
+        XCTAssertTrue(completedBeforeTimeout, "Cross-thread lifecycle reentry must not block the adapter's activation callback")
+        XCTAssertTrue(observation.finished)
+        XCTAssertEqual(observation.error, .transitionInProgress)
+        XCTAssertTrue(first.isActive)
+        XCTAssertFalse(second.isActive)
+        XCTAssertEqual(registry.activeCapabilities, [.gameTick, .playerRead])
+        registry.deactivate()
+    }
+
 }
