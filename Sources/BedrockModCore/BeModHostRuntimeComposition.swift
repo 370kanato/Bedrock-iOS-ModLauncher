@@ -12,6 +12,7 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
     public let runtimeManager: BeModWasmModRuntimeManager
     public let wasmCoordinator: BeModInstallableWasmRuntimeCoordinator
     public let gameAdapterRegistry: BeModGameAdapterRegistry
+    public let gameEventDispatcher: BeModGameEventDispatcher
     public let gameFingerprint: BeModGameBuildFingerprint
 
     private let startupRecoveryGate: BeModHostStartupRecoveryGate
@@ -83,8 +84,13 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         self.permissionStore = permissionStore
         self.isolationStore = isolationStore
         self.runtimeManager = runtimeManager
+        let gameAdapterRegistry = BeModGameAdapterRegistry(evidenceVerifier: gameAdapterEvidenceVerifier)
         self.wasmCoordinator = wasmCoordinator
-        self.gameAdapterRegistry = BeModGameAdapterRegistry(evidenceVerifier: gameAdapterEvidenceVerifier)
+        self.gameAdapterRegistry = gameAdapterRegistry
+        self.gameEventDispatcher = BeModGameEventDispatcher(
+            adapterRegistry: gameAdapterRegistry,
+            runtimeManager: runtimeManager
+        )
         self.gameFingerprint = gameFingerprint
         self.startupRecoveryGate = recoveryGate
     }
@@ -100,8 +106,9 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
     /// Called for foreground/background and host termination. Preserves package
     /// selections while cancelling and releasing all current WASM instances.
     public func stopForHostSuspension() {
-        wasmCoordinator.stopAll()
+        gameEventDispatcher.deactivate()
         gameAdapterRegistry.deactivate()
+        gameEventDispatcher.stopAllAfterPendingEvents()
     }
 
     /// Activates only an adapter registered against a complete exact-build
@@ -113,6 +120,12 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
 
     public func activateGameAdapter() throws {
         try gameAdapterRegistry.activate(for: gameFingerprint)
+        do {
+            try gameEventDispatcher.activate()
+        } catch {
+            gameAdapterRegistry.deactivate()
+            throw error
+        }
     }
 
     public func stop(modID: String) throws {
