@@ -777,3 +777,11 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Successful update stops the previous live MOD session while preserving next-launch selection.
 - Host suspension now drains events and uses coordinated stop under activation transaction lock; adapter deactivation retries back off.
 - Remaining proof: real SideStore-signed fingerprint pair, XAL callback route, compiler/test execution after freeze exit, update-journal phase failure injection, and device lifecycle validation.
+
+
+## 08:22 JST update
+- Revoke destroys the live WASM handle without calling guest stop export; persistence failure cannot leave guest code running. Added permission-store write-failure coverage.
+- Callback unregistration failure forces adapter teardown off-main-thread and blocks reactivation until teardown completes.
+- Startup recovery requires permission-store reconciliation; journal tests now cover owned rollback, committed retention, and conservative pre-ownership recovery.
+- Disable now attempts live stop even if package-state persistence fails.
+- All tests unexecuted. Remaining release blockers: XAL callback/coexistence proof, real SideStore-signed fingerprint pair, then compiler/test/device validation after Phase 4 exit.
