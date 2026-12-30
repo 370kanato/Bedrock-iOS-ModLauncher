@@ -161,6 +161,15 @@ def inspect_macho(stream, file_size):
     return {"cpuType": cpu_type, "embeddedSignature": parsed}
 
 
+def bounded_strings(value, maximum_items=128, maximum_length=256):
+    if not isinstance(value, list):
+        return []
+    return sorted({
+        item for item in value
+        if isinstance(item, str) and 0 < len(item) <= maximum_length
+    })[:maximum_items]
+
+
 def inspect_ipa(path):
     with zipfile.ZipFile(path, "r") as archive:
         app_infos = [
@@ -206,7 +215,9 @@ def inspect_ipa(path):
             "LSApplicationQueriesSchemes",
         )
         selected_info = {key: info[key] for key in app_group_keys if key in info and key != "CFBundleURLTypes"}
-        selected_info["CFBundleURLSchemes"] = sorted(set(url_schemes))
+        selected_info["CFBundleURLSchemes"] = bounded_strings(url_schemes)
+        if "LSApplicationQueriesSchemes" in info:
+            selected_info["LSApplicationQueriesSchemes"] = bounded_strings(info["LSApplicationQueriesSchemes"])
         selected_info["embeddedProvisioningProfilePresent"] = (
             app_root + "/embedded.mobileprovision" in archive.namelist()
         )
@@ -227,7 +238,7 @@ def main():
     try:
         report = inspect_ipa(args.ipa)
         print(json.dumps(report, ensure_ascii=False, sort_keys=True, separators=(",", ":")))
-    except (OSError, zipfile.BadZipFile, plistlib.InvalidFileException, InspectError, KeyError, ValueError) as error:
+    except (OSError, zipfile.BadZipFile, plistlib.InvalidFileException, InspectError, KeyError, ValueError, UnicodeError, struct.error, OverflowError) as error:
         print(f"STOP: {error}", file=sys.stderr)
         raise SystemExit(2)
 
