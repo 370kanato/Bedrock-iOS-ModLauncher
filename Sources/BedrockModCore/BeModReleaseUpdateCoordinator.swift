@@ -25,7 +25,7 @@ public struct BeModReleaseUpdateCoordinator {
 
     public init(
         feedClient: BeModReleaseFeedClient = BeModReleaseFeedClient(),
-        artifactDownloader: BeModArtifactDownloader = BeModArtifactDownloader(),
+        artifactDownloader: BeModArtifactDownloader = BeModArtifactDownloader(allowGitHubArtifactRedirects: true),
         fileManager: FileManager = .default
     ) {
         self.feedClient = feedClient
