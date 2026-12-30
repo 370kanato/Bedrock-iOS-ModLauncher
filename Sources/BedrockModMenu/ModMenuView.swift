@@ -123,6 +123,7 @@ public struct ModMenuView: View {
     private let packageRecoveryError: String?
     private let runtimeStatusMessage: String?
     private let onCheckForUpdates: ((String) async throws -> String)?
+    private let onSetHUDVisible: ((Bool) -> Void)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -156,6 +157,7 @@ public struct ModMenuView: View {
     @AppStorage("org.bedrockios.bemod.settings.appearance") private var appearance = "system"
     @AppStorage("org.bedrockios.bemod.updates.channel") private var updateChannel = "stable"
     @AppStorage("org.bedrockios.bemod.updates.automaticCheck") private var automaticUpdateCheck = true
+    @AppStorage("org.bedrockios.bemod.hud.enabled") private var showHUD = false
 
     private enum ModMenuSection: String, CaseIterable {
         case mods = "Mods"
@@ -182,6 +184,7 @@ public struct ModMenuView: View {
         packageRecoveryError: String? = nil,
         runtimeStatusMessage: String? = nil,
         onCheckForUpdates: ((String) async throws -> String)? = nil,
+        onSetHUDVisible: ((Bool) -> Void)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -203,6 +206,7 @@ public struct ModMenuView: View {
         self.packageRecoveryError = packageRecoveryError
         self.runtimeStatusMessage = runtimeStatusMessage
         self.onCheckForUpdates = onCheckForUpdates
+        self.onSetHUDVisible = onSetHUDVisible
         _requiredDependencyIDs = State(initialValue: requiredDependencyIDs)
         self.onClose = onClose
         _enabledForNextLaunch = State(initialValue: enabledForNextLaunch)
@@ -502,6 +506,8 @@ public struct ModMenuView: View {
     private var settingsContent: some View {
         List {
             Section("Runtime status") {
+                Toggle("Show BeMod HUD overlay", isOn: $showHUD)
+                    .onChange(of: showHUD) { enabled in onSetHUDVisible?(enabled) }
                 Text(runtimeStatusMessage ?? "Runtime status has not been checked in this session.")
                     .font(.footnote)
                     .foregroundColor(runtimeStatusMessage == nil ? .secondary : .primary)
