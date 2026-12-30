@@ -111,16 +111,34 @@ public enum MachOCanonicalExecutableHasher {
             throw MachOCanonicalExecutableHashError.malformedLinkedit
         }
 
-        var canonical = data.subdata(in: 0..<signatureOffset)
-        canonical.replaceSubrange(
+        let normalizedRanges = [
             (signatureCommandOffset + 8)..<(signatureCommandOffset + 16),
-            with: Data(repeating: 0, count: 8)
-        )
-        canonical.replaceSubrange(
-            (linkeditCommandOffset + 48)..<(linkeditCommandOffset + 56),
-            with: Data(repeating: 0, count: 8)
-        )
-        return SHA256Hasher.hexDigest(canonical)
+            (linkeditCommandOffset + 48)..<(linkeditCommandOffset + 56)
+        ].sorted { $0.lowerBound < $1.lowerBound }
+        var hasher = SHA256Hasher()
+        var hashCursor = 0
+        for range in normalizedRanges {
+            guard range.lowerBound >= hashCursor, range.upperBound <= signatureOffset else {
+                throw MachOCanonicalExecutableHashError.malformedLoadCommands
+            }
+            update(data, range: hashCursor..<range.lowerBound, into: &hasher)
+            hasher.update(Data(repeating: 0, count: range.count))
+            hashCursor = range.upperBound
+        }
+        update(data, range: hashCursor..<signatureOffset, into: &hasher)
+        return hasher.finalizeHexDigest()
+    }
+
+    /// Stream bounded slices from the memory-mapped executable. Never create a
+    /// second heap copy of the full Minecraft binary (which can exceed 600 MB).
+    private static func update(_ data: Data, range: Range<Int>, into hasher: inout SHA256Hasher) {
+        let chunkSize = 64 * 1_024
+        var cursor = range.lowerBound
+        while cursor < range.upperBound {
+            let end = min(cursor + chunkSize, range.upperBound)
+            hasher.update(data.subdata(in: cursor..<end))
+            cursor = end
+        }
     }
 
     private static func readLE32(_ data: Data, _ offset: Int) throws -> UInt32 {
