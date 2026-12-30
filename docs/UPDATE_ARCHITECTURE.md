@@ -1,6 +1,6 @@
 # BeMod Update Architecture
 
-Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement state, an install-then-switch coordinator, manual rollback, and a persistent single-transaction recovery journal are present as source components. Journal recovery is called during ModMenu startup. Both the ModMenu file-picker import and Files Incoming-folder import now route through the coordinator and journal; successful imports persist desired enablement for the imported version. Package removal clears desired enablement before deleting package files. This is source-level integration and has not yet been built or device-tested. Package enablement is persisted as desired state only; the built-in ModMenu now displays whether each stored package is selected for the next launch, but does not expose a package toggle or activate a runtime. Network feed retrieval, downloader-to-store integration, runtime execution, startup health checks, crash-safe data migration, and end-to-end update UI remain unimplemented.
+Status: partially implemented. Shared SemVer and compatibility planning, signed release-manifest verification, bounded artifact download, durable package enablement, install-then-switch, manual rollback, and a persistent recovery journal are source components. The WASM coordinator is connected to host startup and Mod Menu enable/disable actions. Settings now provides Stable/Beta selection, manual signed-feed check, and optional check-on-menu-open. The IPA packager can embed an HTTPS feed endpoint and host-pinned Ed25519 public keys. No production endpoint/key is configured here; the check UI therefore fails closed until the release operator supplies them. Core can download, inspect, and install signed MOD artifacts through the update coordinator, but the Settings UI does not yet provide one-tap apply for an offered release. Host IPA/Bootstrap/ModMenu updates remain a new signed IPA installed through SideStore or another supported installer. Source changes are not built or device-tested.
 
 ## Goals
 
@@ -88,7 +88,7 @@ A normal iOS app cannot replace its own signed executable or embedded Frameworks
 - [x] Wire journal recovery into the built-in ModMenu overlay startup path before package enablement is consumed. Recovery is exercised for transactions written by the two integrated import paths; end-to-end behavior remains unverified until build/device testing.
 - [x] Display persisted package next-launch enablement state in ModMenu (read-only; package toggling and runtime activation remain unimplemented).
 - [ ] Connect package enablement to the future runtime.
-- [ ] Add host IPA release notification separately from in-app MOD updates.
+- [x] Add signed feed checking UI with Stable/Beta channel selection and opt-in check-on-menu-open. The endpoint and public keys are provisioned by the IPA packager; no production configuration is included by default.\n- [ ] Add one-tap apply/update UI for a verified MOD release, with permission-diff confirmation and health-gated rollback.\n- [ ] Add host IPA release notification separately from in-app MOD updates.
 - [ ] Test tampered feed/artifact, downgrade, interrupted download, disk-full, incompatible update, failed migration, crash during commit, rollback, and offline startup.
 
 No update component is considered complete until its tests and device behavior are verified.
@@ -116,7 +116,7 @@ No update component is considered complete until its tests and device behavior a
 - Preserves verifier diagnostics and cooperative cancellation rather than collapsing them into transport errors.
 - Added source-level tests for endpoint validation, cross-origin/downgrade/port redirect rejection, and the envelope byte cap. Tests are not executed.
 - Added the new feed client to the explicit manual BedrockModCore Framework source list.
-- Not complete: no production endpoint, trusted public-key provisioning/rotation, channel UI, scheduled checks, feed cache, update presentation, download-to-install integration, or device test. The UI now describes this as a transport foundation, not a connected updater.
+- The packager now provisions a configured HTTPS feed URL and host-pinned Ed25519 public-key ring into the main app Info.plist. Settings exposes Stable/Beta selection, manual signed-feed checks, and opt-in checks when opening Mod Menu. The updater refuses to run without a valid endpoint and pinned keys. One-tap application of an offered MOD update, feed caching, and production release infrastructure remain pending.
 
 
 ## Redirect handling hardening (2026-12-29)
@@ -125,3 +125,11 @@ No update component is considered complete until its tests and device behavior a
 - The existing post-response origin check remains as defense in depth. A caller-supplied URLSession is a custom transport and must enforce the same redirect policy; the default production path is protected.
 - Artifact URLs containing embedded credentials or fragments are rejected before download. Source regression coverage was added for credential-bearing artifact URLs; tests remain unexecuted.
 - This does not complete trust-root provisioning/rotation/revocation, release channel configuration, update UI, install/activation integration, or post-update health/rollback verification.
+
+
+## Update UI and host trust provisioning (2026-12-30)
+
+- Added Settings channel selection (`stable` / `beta`), manual check, and opt-in check-on-menu-open. No background task is promised; iOS does not guarantee arbitrary background execution.
+- Added IPA packager arguments `--release-feed-url https://...` and repeatable `--release-public-key KEY_ID=BASE64`. The packager validates HTTPS origin shape, key IDs, Base64 encoding, and exact 32-byte Ed25519 public-key length, then writes `BeModReleaseFeedURL` and `BeModReleasePublicKeys` to the app Info.plist. It strips stale values if no new configuration is provided.
+- ModMenu reads trust roots only from the host Info.plist and uses the persistent trust store to verify the signed feed without committing the anti-replay sequence during a read-only check. The UI reports the signed component/version/channel/sequence and whether the configured Minecraft version appears in the release compatibility list.
+- The UI currently checks and presents releases; it does not yet invoke the Core update coordinator to download/install with permission-diff review. Host IPA replacement is never self-applied: the user installs a new signed IPA through SideStore or an equivalent authorized installer.
