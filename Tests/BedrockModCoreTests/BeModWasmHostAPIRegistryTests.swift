@@ -32,6 +32,13 @@ final class BeModWasmHostAPIRegistryTests: XCTestCase {
         )
     }
 
+    func testGameEventsAPIEnablesHostDispatchedCallbacksWithoutGameReadPermission() throws {
+        let events = try BeModWasmAPIRequirement(id: "bemod.game.events", version: "1.0.0")
+        let available = try BeModWasmHostAPIVersionRegistry.validate([events])
+        XCTAssertEqual(try BeModWasmHostAPIVersionRegistry.mask(for: available), 4)
+        XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: available).isEmpty)
+    }
+
     func testUnknownOptionalAPIIsIgnoredButDuplicatesAreRejected() throws {
         let optional = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0", optional: true)
         XCTAssertTrue(try BeModWasmHostAPIVersionRegistry.validate([optional]).isEmpty)
