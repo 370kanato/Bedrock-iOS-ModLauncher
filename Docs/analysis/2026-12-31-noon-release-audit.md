@@ -204,3 +204,34 @@ The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory reco
 - Therefore a separate BeMod Bundle ID does not by itself solve XAL routing: the XAL client ID/redirect scheme is independent of the Bundle ID and duplicates the scheme used by the original Minecraft app. Conversely, keeping `com.mojang.minecraftpe` prevents side-by-side installation and risks replacing the original app.
 - What remains unknown is whether Minecraft 1.26.71's XAL flow captures the redirect internally through its authentication web session or asks iOS to deliver the custom scheme through UIApplication/UIScene URL handling. The static IPA metadata alone cannot prove that.
 - Decision: do not change the scheme or Bundle ID and do not install/overwrite the original app. A safe coexistence claim requires either (a) a trace of the actual XAL callback path on the target iOS build, or (b) an authorized distinct Microsoft/XAL client registration with its own redirect URI. This is an external integration blocker, not something that can be safely guessed in source.
+
+
+## 2026-12-31 08:31 JST — latest execution plan and additional regression hardening
+
+### New source commits
+
+- Added manager-level stop/in-flight-export regression testStopWaitsForInFlightGuestCallBeforeDestroyingSession. It verifies stop waits until the blocked guest call exits and then destroys/removes the session. The test gate is armed only after session startup so an optional on_start export cannot consume the blocked call. Commits: d86fd47ebd9a83aa9a181a0fbd0f5b75e6b410db, b708a23b94efa04e1986cb691eca8738b6211084.
+- Strengthened the existing coordinator-level permission/event race test to assert a revoked MOD is removed from both future game-event and game-snapshot routing sets. Commit: 1d33df82dc667846a40852a7dfc2c41d7cbc7fd1.
+- Moved native MOD selection persistence off the SwiftUI callback thread. The handler is Sendable, controller selection writes are serialized, UI state changes only after successful persistence, and controls are disabled during the operation. Commits: 1ad5ddb698017fe6e3505cd291f255943cfc7463, c52c5e7092802f2b46eb8ed91cf3013d1bcc317f.
+- No tests or builds have been run; these changes remain source-only.
+
+### Reconciled status of the four requested workstreams
+
+1. Permission revocation / event delivery / stop races: the repository already contains a coordinator-level test that blocks an in-flight guest tick, invokes the production revoke coordinator, verifies durable deny/deactivation, and confirms a later tick is not delivered. The new assertions additionally verify the revoked MOD is no longer in event/snapshot routing. A separate manager test covers stop waiting for an in-flight export. Remaining: run these tests after the freeze, add/execute broader stopAll/start and queued-event permutations, and compiler-check the test concurrency code.
+2. Post-signing fingerprint / tamper detection: source implementation already exists in both Python packager and Swift runtime. It hashes the patched arm64 MH_EXECUTE image, excludes the code-signature payload, normalizes only LC_CODE_SIGNATURE dataoff/datasize and __LINKEDIT filesize, and leaves UUID, load commands, code, __LINKEDIT vmsize, and other bytes covered. Runtime checks the signed Info.plist digest and the exact Bootstrap dependency plus Frameworks RPATH. For this personal SideStore workflow, the iOS code signature protects the executable and Info.plist after signing; this is an integrity pin, not independent publisher provenance. A dedicated Ed25519 signature is optional for third-party publisher authenticity, not a substitute for iOS code signing. Remaining blocker: a real patched pre-sign executable and its SideStore-signed counterpart are needed to prove that SideStore changes no additional bytes/fields. Do not widen normalization based on guesses.
+3. XAL / app coexistence: still externally blocked. Microsoft's XAL published sign-in example uses ms-xal-<clientId>://auth; the supplied IPA has ms-xal-000000004c17c01a. Apple says duplicate custom schemes can route to an undefined app. A distinct Bundle ID does not resolve the shared XAL scheme; the same Bundle ID cannot coexist. No safe source-only fix can be claimed without an exact-build callback trace or an authorized alternate XAL client/redirect. Preserve the original app and worlds.
+4. UI / package / crash recovery: source audit covers background package scan/import/enable/disable/remove/revoke/recovery operations, scoped file access, transaction serialization, install/update journaling, startup recovery gating, stale-grant reconciliation, and safe-mode recovery after interrupted native-MOD startup. Native selection persistence is now also off-main-thread. Remaining: inspect all failure paths once more, compiler-check actor/Sendable boundaries, and execute failure-injection/relaunch tests after Phase 4 exit.
+
+### Remaining schedule to 12:00 JST (as of 08:31; 3 h 29 min available)
+
+| JST | Focus | Deliverable / exit criterion |
+|---|---|---|
+| 08:31–09:15 | Revoke/event/stop ordering | Review queued-vs-running callback behavior, stop/start and stopAll/start lock order; complete test source and record exact unexecuted cases |
+| 09:15–10:00 | Fingerprint/tamper contract | Finish static review of Python/Swift parity, load-command validation, signature-range rejection, trust boundary, and synthetic vectors; keep real SideStore pair as an explicit external gate |
+| 10:00–10:40 | XAL/app identity | Finalize only evidence-supported decision; search repository and public docs for a supported alternate callback; if no authorized redirect or exact-build trace exists, record as a hard release blocker and do not change app identity |
+| 10:40–11:30 | UI/package/crash recovery | Audit every menu file operation and journal phase; add source fixes/tests only where a concrete gap is found |
+| 11:30–12:00 | Phase 4 closeout | Update roadmap/memo, enumerate unresolved blockers, and decide whether Phase 4 exit criteria are genuinely met |
+
+### Noon forecast
+
+A source-audit and documentation closeout by noon is achievable if the remaining static reviews find no new critical source defects. A validated, installable IPA by noon is not currently a responsible forecast: the actual SideStore-signed fingerprint comparison is unavailable, the exact Minecraft 1.26.71 XAL callback path is unproven, and the user's freeze still prohibits running the tests/builds that would validate the new code. Phase 4 must remain OPEN if either external evidence gate or a known source-side blocker remains. Phase 5 remains frozen until Phase 4 exit is explicitly documented. Original Minecraft and worlds remain untouched.
