@@ -155,7 +155,7 @@ public final class BeModReleaseTrustStore {
         try Self.lock.synchronized {
             var state = try Self.load(fileURL)
             let last = state.highestSequenceByChannel[manifest.channel] ?? 0
-            guard manifest.sequence > last else {
+            guard last < UInt64.max, manifest.sequence > last else {
                 throw BeModReleaseVerificationError.sequenceRollback(minimum: last + 1, received: manifest.sequence)
             }
             state.highestSequenceByChannel[manifest.channel] = manifest.sequence
