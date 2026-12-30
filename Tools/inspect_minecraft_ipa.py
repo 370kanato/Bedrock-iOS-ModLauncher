@@ -257,6 +257,84 @@ def decode_chained_pointer_chains(data, fixups_offset: int, metadata: dict, segm
     status = "raw_pointer_words_decoded" if not unsupported and not errors else "partially_decoded_with_limits"
     return {"decode_status": status, "pointer_count": total, "bind_count": binds, "rebase_count": rebases, "sample_limit": 128, "samples": samples, "objc_pointer_slot_counts": objc_pointer_counts, "objc_pointer_slot_samples": objc_pointer_samples, "unsupported_segments": unsupported, "errors": errors, "interpretation_limit": "Raw fields only; no runtime address or callable API is established."}
 
+def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
+    """Resolve bounded Objective-C class metadata through validated Mach-O mappings."""
+    if pointer_format != 2:
+        return {"status": "unsupported_pointer_format", "classes": []}
+    image_base = min(int(seg["vm_address"], 16) for seg in segments if seg["name"] == "__TEXT")
+
+    def va_to_file(address):
+        for seg in segments:
+            vm = int(seg["vm_address"], 16)
+            if vm <= address < vm + seg["file_size"]:
+                off = seg["file_offset"] + address - vm
+                if 0 <= off < len(data):
+                    return off
+        return None
+
+    def ptr_at(off):
+        if off is None or off < 0 or off + 8 > len(data):
+            return None
+        word = struct.unpack_from("<Q", data, off)[0]
+        if (word >> 63) & 1:
+            return {"kind": "bind", "ordinal": word & 0xFFFFFF, "address": None}
+        target = image_base + (word & ((1 << 36) - 1)) + (((word >> 36) & 0xFF) << 56)
+        return {"kind": "rebase", "address": target}
+
+    def string_at(address):
+        off = va_to_file(address) if address is not None else None
+        if off is None:
+            return None
+        end = min(len(data), off + 513)
+        raw = bytes(data[off:end]).split(bytes([0]), 1)[0]
+        return raw.decode("utf-8", "replace") if raw else None
+
+    classlist = next((sec for seg in segments for sec in seg.get("sections", [])
+                      if sec["name"] == "__DATA_CONST,__objc_classlist"), None)
+    if not classlist:
+        return {"status": "classlist_missing", "classes": []}
+    start, size = classlist["file_offset"], classlist["size"]
+    classes, errors = [], []
+    count = min(size // 8, 4096)
+    for i in range(count):
+        class_ptr = ptr_at(start + i * 8)
+        if not class_ptr or class_ptr["kind"] != "rebase":
+            errors.append({"index": i, "error": "class_pointer_unresolved"})
+            continue
+        class_va = class_ptr["address"]
+        class_off = va_to_file(class_va)
+        if class_off is None or class_off + 40 > len(data):
+            errors.append({"index": i, "error": "class_object_outside_file_backed_segment"})
+            continue
+        isa = ptr_at(class_off)
+        superclass = ptr_at(class_off + 8)
+        data_bits = ptr_at(class_off + 32)
+        data_va = data_bits.get("address") if data_bits and data_bits["kind"] == "rebase" else None
+        data_off = va_to_file(data_va & ~7) if data_va is not None else None
+        row = {"index": i, "class_address": hex(class_va), "class_file_offset": class_off,
+               "isa": isa, "superclass": superclass, "class_data": data_bits,
+               "name": None, "method_list": None, "protocol_list": None, "ivar_list": None}
+        if data_off is not None and data_off + 56 <= len(data):
+            name_ptr = ptr_at(data_off + 24)
+            methods_ptr = ptr_at(data_off + 32)
+            protocols_ptr = ptr_at(data_off + 40)
+            ivars_ptr = ptr_at(data_off + 48)
+            name_va = name_ptr.get("address") if name_ptr and name_ptr["kind"] == "rebase" else None
+            row["name"] = string_at(name_va)
+            row["name_pointer"] = name_ptr
+            row["method_list"] = methods_ptr
+            row["protocol_list"] = protocols_ptr
+            row["ivar_list"] = ivars_ptr
+        else:
+            errors.append({"index": i, "error": "class_ro_unresolved_or_truncated"})
+        classes.append(row)
+    named = [c for c in classes if c.get("name")]
+    return {"status": "class_ro_names_extracted" if named else "no_class_names_resolved",
+            "classlist_entries": count, "class_records": len(classes), "named_class_count": len(named),
+            "errors": errors[:256], "classes": classes,
+            "interpretation_limit": "Static Objective-C metadata only; method implementations, ABI, ownership, thread/lifetime safety and hook reversibility are not established."}
+
+
 def parse_macho(data) -> dict:
     if len(data) < 32:
         raise ValueError("Mach-O header truncated")
@@ -368,6 +446,7 @@ def parse_macho(data) -> dict:
         chained_fixups["decoded_chains"] = decode_chained_pointer_chains(
             data, chained_fixups["file_offset"], chained_fixups["metadata"], segments
         )
+    objc_class_metadata = decode_objc_class_metadata(data, segments)
 
     symbols = set()
     if symtab:
@@ -441,6 +520,7 @@ def parse_macho(data) -> dict:
         "segments": segments,
         "objc_metadata": objc_metadata,
         "objc_sections": objc_sections,
+        "objc_class_metadata": objc_class_metadata,
         "dyld_chained_fixups": chained_fixups,
     }
 
