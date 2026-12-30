@@ -543,3 +543,49 @@ Latest source branch tip at close: `12d3c484cefcb80f5e9a4d62bc9e086fc4b353ef`.
 
 - No build, compile, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was run in this session. Added tests are source only. No final Minecraft IPA exists.
 - Continue Phase 4 source audit: complete framework load/dependency graph and signing assumptions; review adapter cross-thread reentrancy, dispatcher callback drain, Bootstrap lifecycle and app suspension; trace all Mods/Settings actions; then continue bounded pthread/Tick/Render/game-pointer evidence. Do not start Phase 5 until all Phase 4 exit criteria are genuinely met.
+
+
+## Parallel source-only continuation — 2026-12-31 (latest closeout)
+
+Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a026fc69c9d3`.
+
+### Workstream B — lifecycle hardening
+
+- ModMenu starts WASM suspension on `UIApplication.willResignActiveNotification` rather than after the app has entered the background.
+- Registry lifecycle transitions use nonblocking transition-lock acquisition. Cross-thread lifecycle reentry during adapter-owned transition methods is rejected rather than waiting on a lock held by the adapter call.
+- Registry `deactivate()` reports completion; host suspension retries asynchronously while another lifecycle transition is active, and queues WASM teardown only after adapter deactivation completes. Event generation invalidation still occurs immediately.
+- Added cross-thread activation reentry coverage. Tests authored, not run.
+
+### Workstream C — release packaging hardening
+
+- ZIP entry count capped at 50,000 per archive. Source IPA and all framework ZIPs reject duplicate/case-folded paths, special file types, and file/directory prefix conflicts.
+- Framework placement rejects case-insensitive collisions and file blockers.
+- Packager parses `LC_ID_DYLIB` and validates exact expected install names for Bootstrap, ModMenu, and each embedded native MOD framework. ModMenu's Bootstrap dependency and `@loader_path/..` run path remain mandatory.
+- Added source-only tests for archive defenses and Mach-O install-name parsing.
+- Static project/workflow review confirms Bootstrap's configured `@rpath` install name, ModMenu's configured install name/rpath, and the device-arm64 WASM static library link path. No workflow or build was executed.
+
+### Workstream D — product action trace
+
+- Import path: inspect manifest and requested permissions, then require explicit consent before install/enable.
+- Package enable/disable is durable and documented as next-launch selection; disabling an active package stops the current session.
+- Permission revoke persists grant removal and next-launch disablement before attempting guest stop.
+- Removal/update/rollback are serialized through the package transaction coordinator.
+- Data-only packages are stored/validated but not applied to Minecraft.
+- Settings exposes actual runtime status and continues to report Minecraft Game API unavailable without a verified exact-build adapter.
+
+### Phase status
+
+- Phase 0 inventory: substantially consolidated; final dependency/artifact manifest still needs reconciliation.
+- Phase 1 binary evidence: **blocked/in progress**. pthread start routine, Tick/Render implementation/callers, game-pointer publication, and engine thread/lifetime proof remain unresolved. No adapter may be enabled.
+- Phase 2 host/runtime: source hardening advanced; cross-thread teardown retry and native callback drain remain unexecuted/unverified.
+- Phase 3 product/package: source paths reviewed and packager hardened; runtime and device behavior not validated.
+- Phase 4 static audit: **OPEN**. Remaining work includes complete final link/load graph reconciliation, lifecycle/callback-drain review, and exact-build evidence disposition. No Phase 5 authorization yet.
+- Phase 5–6: not started. No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation occurred. No final Minecraft IPA exists.
+
+### Next actions
+
+1. Finish static audit of registry deactivation retry, dispatcher drain, and app lifecycle ordering; ensure no path can leave guest calls running after suspension.
+2. Finish complete framework load-command/rpath/dependency and signing/entitlement assumptions matrix.
+3. Reconcile all Mods/Settings actions and package rollback/recovery against the actual coordinator.
+4. Continue bounded pthread/Tick/Render/game-pointer evidence using existing results; do not request the user's large JSON dump again.
+5. Only after all Phase 4 exit criteria are documented may the single consolidated Phase 5 validation/build pass begin.
