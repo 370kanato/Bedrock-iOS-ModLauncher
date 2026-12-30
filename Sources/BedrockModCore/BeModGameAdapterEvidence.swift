@@ -1,7 +1,8 @@
 import Foundation
 
-/// Machine-verifiable evidence required before trusted host code may expose
-/// game-specific hooks or resource registration to any MOD.
+/// Reviewed evidence manifest required before trusted host code may expose
+/// game-specific hooks or resource registration to any MOD. This type checks
+/// completeness and identity; release review must verify the referenced artifacts.
 public struct BeModGameAdapterEvidence: Codable, Equatable, Sendable {
     public let adapterVersion: String
     public let fingerprint: BeModGameBuildFingerprint
