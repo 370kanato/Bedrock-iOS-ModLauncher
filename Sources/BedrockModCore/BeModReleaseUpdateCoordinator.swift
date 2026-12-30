@@ -91,7 +91,7 @@ public struct BeModReleaseUpdateCoordinator {
             guard release.version == preview.version else {
                 throw BeModReleaseUpdateCoordinatorError.versionMismatch
             }
-            guard preview.manifest.target.minecraftVersions.contains(currentMinecraftBuild) else {
+            guard preview.target.minecraftVersions.contains(currentMinecraftBuild) else {
                 throw BeModReleaseUpdateCoordinatorError.incompatibleMinecraftBuild
             }
 
