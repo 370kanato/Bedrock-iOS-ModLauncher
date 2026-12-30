@@ -39,7 +39,7 @@ The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public 
 
 ## Host integration (2026-12-30)
 
-- `BeModWasmRuntimeBridgeFactory` selects the native ABI bridge only when `BEMOD_WASM_RUNTIME_LINKED` is defined and ABI v2 matches. Otherwise it reports an explicit unavailable state.
+- `BeModWasmRuntimeBridgeFactory` selects the native ABI bridge only when `BEMOD_WASM_RUNTIME_LINKED` is defined and ABI v3 matches. Otherwise it reports an explicit unavailable state.
 - `BeModHostRuntimeComposition` wires package/activation/permission/isolation stores, recovery gate, runtime manager, package coordinator, and fail-closed game-adapter registry.
 - The built-in Mod Menu's host overlay invokes enabled-package startup on foreground and stops sessions on background. The host IPA must explicitly set `BeModMinecraftVersion`; the packager supports `--minecraft-version` and removes the key when omitted.
 - Package API requirements and user grants are checked before session creation. The Rust import linker still admits only `bemod.log`; there are no player/world/entity/tick/render imports.
