@@ -271,7 +271,8 @@ private final class ModMenuOverlayController: NSObject {
             return
         }
 
-        let startupToken = runtimeStartupGeneration.current()
+        let startupGenerationGate = runtimeStartupGeneration
+        let startupToken = startupGenerationGate.current()
         isCheckingRuntimeStartup = true
         runtimeStatusMessage = "Checking the running Minecraft executable fingerprint…"
         Task { @MainActor in
@@ -350,7 +351,7 @@ private final class ModMenuOverlayController: NSObject {
                 runtimeCompositionReference.set(composition)
                 let failures = try await Task.detached(priority: .utility) {
                     try composition.startEnabledPackages(
-                        shouldContinue: { runtimeStartupGeneration.isCurrent(startupToken) }
+                        shouldContinue: { startupGenerationGate.isCurrent(startupToken) }
                     )
                 }.value
 
