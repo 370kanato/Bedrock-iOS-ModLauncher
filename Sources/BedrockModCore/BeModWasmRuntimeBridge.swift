@@ -135,6 +135,12 @@ public final class BeModWasmRuntimeSession {
         _ = bridge.cancel(handle: handle)
     }
 
+    /// Invokes the SDK stop hook before releasing the opaque runtime handle.
+    public func stop() {
+        _ = try? invoke("bemod_on_stop")
+        destroy()
+    }
+
     public func destroy() {
         lock.lock()
         defer { lock.unlock() }
@@ -145,7 +151,7 @@ public final class BeModWasmRuntimeSession {
     }
 
     deinit {
-        destroy()
+        stop()
     }
 
     private static func failure(for status: Int32) -> BeModRuntimeFailure {
