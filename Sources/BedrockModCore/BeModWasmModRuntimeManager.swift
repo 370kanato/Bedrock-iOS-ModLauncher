@@ -1,0 +1,100 @@
+import Foundation
+
+public enum BeModWasmModRuntimeManagerError: Error, Equatable {
+    case alreadyRunning(String)
+    case notRunning(String)
+}
+
+/// Owns one active WASM instance per MOD ID and serializes lifecycle ownership.
+/// All guest calls still pass through the session's persistent isolation boundary.
+public final class BeModWasmModRuntimeManager {
+    private let bridge: any BeModWasmRuntimeBridge
+    private let isolationStore: BeModRuntimeIsolationStore
+    private let policy: BeModWasmExecutionPolicy
+    private let lock = NSRecursiveLock()
+    private var sessions: [String: BeModWasmRuntimeSession] = [:]
+
+    public init(
+        bridge: any BeModWasmRuntimeBridge,
+        isolationStore: BeModRuntimeIsolationStore,
+        policy: BeModWasmExecutionPolicy = .conservativeDefault()
+    ) {
+        self.bridge = bridge
+        self.isolationStore = isolationStore
+        self.policy = policy
+    }
+
+    @discardableResult
+    public func start(
+        module: Data,
+        identity: BeModRuntimeIdentity,
+        apiRequirements: [BeModWasmAPIRequirement] = []
+    ) throws -> BeModWasmRuntimeSession {
+        lock.lock()
+        defer { lock.unlock() }
+        guard sessions[identity.id] == nil else {
+            throw BeModWasmModRuntimeManagerError.alreadyRunning(identity.id)
+        }
+        let session = try BeModWasmRuntimeSession(
+            module: module,
+            identity: identity,
+            bridge: bridge,
+            isolationStore: isolationStore,
+            apiRequirements: apiRequirements,
+            policy: policy
+        )
+        do {
+            try session.start()
+        } catch {
+            session.stop()
+            throw error
+        }
+        sessions[identity.id] = session
+        return session
+    }
+
+    public func invoke(modID: String, exportName: String) throws -> UInt32 {
+        let session = try session(for: modID)
+        return try session.invoke(exportName)
+    }
+
+    public func drainLogs(modID: String, maximumRecords: Int = 16) throws -> [String] {
+        let session = try session(for: modID)
+        return session.drainLogs(maximumRecords: maximumRecords)
+    }
+
+    public func stop(modID: String) throws {
+        let session: BeModWasmRuntimeSession
+        lock.lock()
+        guard let current = sessions.removeValue(forKey: modID) else {
+            lock.unlock()
+            throw BeModWasmModRuntimeManagerError.notRunning(modID)
+        }
+        session = current
+        lock.unlock()
+        session.stop()
+    }
+
+    public func stopAll() {
+        lock.lock()
+        let active = Array(sessions.values)
+        sessions.removeAll()
+        lock.unlock()
+        active.forEach { $0.stop() }
+    }
+
+    public var activeMODIDs: [String] {
+        lock.lock()
+        defer { lock.unlock() }
+        return sessions.keys.sorted()
+    }
+
+    private func session(for modID: String) throws -> BeModWasmRuntimeSession {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let session = sessions[modID] else {
+            throw BeModWasmModRuntimeManagerError.notRunning(modID)
+        }
+        return session
+    }
+}
