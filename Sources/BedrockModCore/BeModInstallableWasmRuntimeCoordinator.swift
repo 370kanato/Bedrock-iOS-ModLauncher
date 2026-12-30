@@ -78,11 +78,12 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         // package resolution. This avoids both stale activation writes and lock-order
         // inversion between Incoming import and package transactions.
         _ = try packageStore.installedPackages()
-        let activation = try InstallableModPackageUpdateCoordinator.reconcileActivation(
+        let snapshot = try InstallableModPackageUpdateCoordinator.reconcileActivationAndLoadPackages(
             packageStore: packageStore,
             activationStore: activationStore
         )
-        let installed = try packageStore.installedPackagesWithoutIncomingImport()
+        let activation = snapshot.activation
+        let installed = snapshot.installedPackages
         let byReference = Dictionary(uniqueKeysWithValues: installed.map {
             (InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version), $0)
         })
