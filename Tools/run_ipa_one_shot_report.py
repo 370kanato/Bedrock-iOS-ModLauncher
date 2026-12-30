@@ -30,6 +30,18 @@ def run(label, argv, cwd):
                 "stdout_tail": p.stdout[-12000:]}
 
 
+def status_summary(result):
+    """Return a readable status for both leaf runs and grouped sub-runs."""
+    if isinstance(result, dict) and "status" in result:
+        return result["status"]
+    if isinstance(result, dict):
+        return ", ".join(
+            f"{key}={value.get('status', 'missing-status')}"
+            for key, value in result.items() if isinstance(value, dict)
+        ) or "no-status"
+    return "invalid-result"
+
+
 def refresh_dependency(raw_base, tools, name):
     """Download to a temporary sibling and atomically replace stale local code."""
     request = urllib.request.Request(
@@ -238,8 +250,9 @@ def main():
         lines.append(f"- `{name}`: `{metadata['sha256']}`")
     lines += ["", "## Run status", ""]
     for name, result in bundle["runs"].items():
-        lines.append(f"- **{name}:** {result['status']}")
-        if result["status"] == "error":
+        status = status_summary(result)
+        lines.append(f"- **{name}:** {status}")
+        if isinstance(result, dict) and result.get("status") == "error":
             lines.append("  - Error: " + result.get("stderr", "unknown")[:500].replace("\n", " "))
     lines += ["", "## Confirmed interpretation guard", "",
               "The candidate at 0x105bb78b0 is rejected as proof of a GOT reference because x8 is overwritten at 0x105bb78b4 before the reported LDR. Do not infer a dispatch call from it.",
@@ -255,7 +268,7 @@ def main():
     print(json.dumps({"status": "complete", "output_dir": str(outdir),
                       "archive": str(archive_path),
                       "files": ["report.json", "ipa_inspection.json", "README_REPORT.md"],
-                      "runs": {k: v["status"] for k, v in bundle["runs"].items()}},
+                      "runs": {k: status_summary(v) for k, v in bundle["runs"].items()}},
                      indent=2))
 
 
