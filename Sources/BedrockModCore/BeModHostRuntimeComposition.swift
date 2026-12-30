@@ -135,14 +135,20 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         // Adapter deactivation waits for in-flight host leases to drain. Never
         // perform that wait on the UIKit/main thread during willResignActive.
         DispatchQueue.global(qos: .utility).async { [self] in
-            deactivateAdapterAndStopRuntime(completion: completion)
+            deactivateAdapterAndStopRuntime(retryDelay: 0.01, completion: completion)
         }
     }
 
-    private func deactivateAdapterAndStopRuntime(completion: @escaping @Sendable () -> Void) {
+    private func deactivateAdapterAndStopRuntime(
+        retryDelay: TimeInterval,
+        completion: @escaping @Sendable () -> Void
+    ) {
         guard gameAdapterRegistry.deactivate() else {
-            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + .milliseconds(10)) { [self] in
-                deactivateAdapterAndStopRuntime(completion: completion)
+            // Keep waiting for callback quiescence, but back off rather than
+            // polling the registry at 100 Hz if another lifecycle transition stalls.
+            let nextDelay = min(retryDelay * 2, 0.25)
+            DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + retryDelay) { [self] in
+                deactivateAdapterAndStopRuntime(retryDelay: nextDelay, completion: completion)
             }
             return
         }
