@@ -14,6 +14,53 @@ import prepare_minecraft_ipa_dual as packager
 
 
 
+class CanonicalExecutableFingerprintTests(unittest.TestCase):
+    @staticmethod
+    def make_signed_executable(signature_size=32, mutate_code=False):
+        signature_offset = 0x180
+        data = bytearray(signature_offset + signature_size)
+        struct.pack_into(
+            "<IiiIIIII", data, 0,
+            0xFEEDFACF, 0x0100000C, 0, 2, 2, 88, 0, 0
+        )
+        # __LINKEDIT segment_command_64
+        struct.pack_into("<II", data, 32, packager.LC_SEGMENT_64, 72)
+        data[40:56] = b"__LINKEDIT" + b"\\0" * 6
+        struct.pack_into("<Q", data, 64, 0x4000)  # vmsize
+        struct.pack_into("<Q", data, 72, 0x100)   # fileoff
+        struct.pack_into("<Q", data, 80, len(data) - 0x100)  # filesize
+        # LC_CODE_SIGNATURE
+        struct.pack_into("<IIII", data, 104, packager.LC_CODE_SIGNATURE, 16,
+                         signature_offset, signature_size)
+        data[0x100:signature_offset] = bytes((index * 7) & 0xff for index in range(0x80))
+        data[signature_offset:] = b"\\xaa" * signature_size
+        if mutate_code:
+            data[0x140] ^= 0x01
+        return bytes(data)
+
+    def test_signature_payload_and_signing_size_fields_do_not_change_identity(self):
+        first = self.make_signed_executable(signature_size=32)
+        resigned = self.make_signed_executable(signature_size=96)
+        self.assertEqual(
+            packager.canonical_executable_sha256(first),
+            packager.canonical_executable_sha256(resigned)
+        )
+
+    def test_executable_byte_tampering_changes_identity(self):
+        original = self.make_signed_executable()
+        tampered = self.make_signed_executable(mutate_code=True)
+        self.assertNotEqual(
+            packager.canonical_executable_sha256(original),
+            packager.canonical_executable_sha256(tampered)
+        )
+
+    def test_rejects_signature_range_that_does_not_end_at_eof(self):
+        image = bytearray(self.make_signed_executable())
+        image[108:112] = struct.pack("<I", 8)
+        with self.assertRaisesRegex(packager.PrepareError, "end of the executable"):
+            packager.canonical_executable_sha256(bytes(image))
+
+
 class MachOInstallNameTests(unittest.TestCase):
     @staticmethod
     def make_dylib(name, platform=2):
