@@ -75,6 +75,7 @@ private func initializeWasmProject(at destination: URL) throws {
 }
 
 
+#if !os(iOS)
 private func runTool(_ executable: String, arguments: [String], directory: URL? = nil) throws -> Int32 {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
@@ -87,6 +88,10 @@ private func runTool(_ executable: String, arguments: [String], directory: URL? 
     process.waitUntilExit()
     return process.terminationStatus
 }
+
+#else
+private func runTool(_ executable: String, arguments: [String], directory: URL? = nil) throws -> Int32 { 1 }
+#endif
 
 private func validatedProjectDirectory(_ rawPath: String) throws -> URL {
     let directory = URL(fileURLWithPath: rawPath).standardizedFileURL
