@@ -8,6 +8,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var createCount = 0
     var lastHostAPIMask: UInt64 = 0
     var lastExportName: String?
+    var lastGameSnapshot = Data()
     var destroyed = false
 
     func abiVersion() -> UInt32 { 3 }
@@ -25,6 +26,11 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
         (BeModWasmRuntimeStatus.noLog.rawValue, Data())
     }
     func setGameSnapshot(handle: UInt64, data: Data) -> Int32 { 0 }
+    func setGameSnapshot(handle: UInt64, data: Data) -> Int32 {
+        guard lastHostAPIMask & 2 != 0 else { return BeModWasmRuntimeStatus.importRejected.rawValue }
+        lastGameSnapshot = data
+        return BeModWasmRuntimeStatus.success.rawValue
+    }
     func cancel(handle: UInt64) -> Int32 { 0 }
     func destroy(handle: UInt64) -> Int32 { destroyed = true; return 0 }
 }
@@ -111,6 +117,34 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         XCTAssertEqual(bridge.lastExportName, "bemod_on_stop")
         XCTAssertTrue(bridge.destroyed)
         XCTAssertEqual(try store.record(for: identity)?.observedState, .discovered)
+    }
+
+    func testGameSnapshotAPIRequiresNegotiationAndUsesBoundedTransport() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmSnapshotTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.snapshot", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "9", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        let requirement = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        let session = try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store,
+            apiRequirements: [requirement]
+        )
+        let snapshot = Data(#"{"schemaVersion":1,"event":"tick"}"#.utf8)
+        XCTAssertTrue(try session.updateGameSnapshot(snapshot))
+        XCTAssertEqual(bridge.lastHostAPIMask, 2)
+        XCTAssertEqual(bridge.lastGameSnapshot, snapshot)
+        XCTAssertThrowsError(try session.updateGameSnapshot(Data(repeating: 0, count: 64 * 1024 + 1)))
+        session.destroy()
     }
 
     func testSessionRejectsUnsupportedWallClockDeadlineBeforeRuntimeCreation() throws {
