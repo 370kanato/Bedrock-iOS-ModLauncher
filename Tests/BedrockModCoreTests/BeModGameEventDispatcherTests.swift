@@ -74,12 +74,13 @@ private final class EventDispatcherFakeAdapter: BeModGameAdapter, @unchecked Sen
     var throwAfterInstallingRenderHandler = false
     var throwWhenClearingTickHandler = false
     var throwWhenClearingRenderHandler = false
+    let deactivationFinished = DispatchSemaphore(value: 0)
     var hasTickHandler: Bool { lock.lock(); defer { lock.unlock() }; return tickHandler != nil }
     var hasRenderHandler: Bool { lock.lock(); defer { lock.unlock() }; return renderHandler != nil }
 
     init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
     func activate() throws {}
-    func deactivate() { lock.lock(); tickHandler = nil; renderHandler = nil; lock.unlock() }
+    func deactivate() { lock.lock(); tickHandler = nil; renderHandler = nil; lock.unlock(); deactivationFinished.signal() }
     func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
         lock.lock()
         let rejectClear = handler == nil && throwWhenClearingTickHandler
@@ -219,6 +220,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
         adapter.throwWhenClearingTickHandler = true
         dispatcher.deactivate()
+        XCTAssertEqual(adapter.deactivationFinished.wait(timeout: .now() + 2), .success)
 
         XCTAssertFalse(adapter.hasTickHandler)
         XCTAssertFalse(adapter.hasRenderHandler)
