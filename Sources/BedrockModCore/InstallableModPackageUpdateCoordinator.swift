@@ -68,7 +68,7 @@ public enum InstallableModPackageUpdateCoordinator {
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
         journalStore: InstallableModPackageUpdateJournalStore,
-        permissionStore: ModPermissionStore? = nil
+        permissionStore: ModPermissionStore
     ) throws -> InstallableModPackageUpdateResult {
         transactionLock.lock()
         defer { transactionLock.unlock() }
@@ -457,21 +457,19 @@ public enum InstallableModPackageUpdateCoordinator {
                 packageStore: packageStore
             )
         }
-        if let permissionStore {
-            // Consent can be persisted immediately before the package journal is
-            // created. If the process crashes in that narrow window, prune grants
-            // that no installed manifest currently requests before package startup.
-            let installed = try packageStore.installedPackagesWithoutIncomingImport()
-            var requestedByMOD: [String: Set<String>] = [:]
-            for package in installed {
-                requestedByMOD[package.manifest.id, default: []]
-                    .formUnion(package.manifest.permissions.map(\.id))
-            }
-            for (modID, grants) in try permissionStore.allGrantedPermissions() {
-                let retained = grants.intersection(requestedByMOD[modID] ?? [])
-                if retained != grants {
-                    try permissionStore.setGrantedPermissions(retained, for: modID)
-                }
+        // Consent can be persisted immediately before the package journal is
+        // created. If the process crashes in that narrow window, prune grants
+        // that no installed manifest currently requests before package startup.
+        let installed = try packageStore.installedPackagesWithoutIncomingImport()
+        var requestedByMOD: [String: Set<String>] = [:]
+        for package in installed {
+            requestedByMOD[package.manifest.id, default: []]
+                .formUnion(package.manifest.permissions.map(\.id))
+        }
+        for (modID, grants) in try permissionStore.allGrantedPermissions() {
+            let retained = grants.intersection(requestedByMOD[modID] ?? [])
+            if retained != grants {
+                try permissionStore.setGrantedPermissions(retained, for: modID)
             }
         }
         return recovered
