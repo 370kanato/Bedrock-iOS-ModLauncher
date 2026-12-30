@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Trace direct ARM64 BL callers and emit full caller-function windows.
+
+This read-only IPA tool is intended for exact-build dispatch and lifecycle
+research. It uses LC_FUNCTION_STARTS for caller boundaries and Capstone for
+instruction decoding. It deliberately does not infer indirect-call targets,
+Objective-C message dispatch, queue consumer threads, or hook safety.
+"""
+import argparse
+import bisect
+import json
+import mmap
+import plistlib
+import shutil
+import struct
+import tempfile
+import zipfile
+from pathlib import PurePosixPath
+
+from capstone import CS_ARCH_ARM64, CS_MODE_ARM, Cs
+
+from disassemble_minecraft_lifecycle import arm64_slice, macho_function_starts, text_section
+
+
+def parse_address(value):
+    try:
+        address = int(value, 0)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("address must be an integer such as 0x10001e628") from exc
+    if address < 0 or address & 3:
+        raise argparse.ArgumentTypeError("address must be non-negative and 4-byte aligned")
+    return address
+
+
+def direct_bl_target(instruction):
+    if instruction.mnemonic.lower() != "bl" or not instruction.operands:
+        return None
+    operand = instruction.operands[0]
+    return operand.imm if operand.type == 2 else None
+
+
+def containing_function(address, starts, text_end):
+    index = bisect.bisect_right(starts, address) - 1
+    if index < 0:
+        return None
+    start = starts[index]
+    end = starts[index + 1] if index + 1 < len(starts) else text_end
+    if not start <= address < end:
+        return None
+    return start, end
+
+
+def disassemble_function(mach, text_va, text_off, text_end, start, end, capstone, maximum):
+    bounded_end = min(end, start + maximum * 4, text_end)
+    file_offset = text_off + (start - text_va)
+    code = bytes(mach[file_offset:file_offset + (bounded_end - start)])
+    rows = []
+    for insn in capstone.disasm(code, start):
+        try:
+            reads, writes = insn.regs_access()
+            read_names = [insn.reg_name(reg) for reg in reads]
+            write_names = [insn.reg_name(reg) for reg in writes]
+        except Exception:
+            read_names, write_names = [], []
+        rows.append({
+            "va": hex(insn.address),
+            "bytes": insn.bytes.hex(),
+            "mnemonic": insn.mnemonic,
+            "operands": insn.op_str,
+            "registers_read": read_names,
+            "registers_written": write_names,
+        })
+    return {
+        "function_start": hex(start),
+        "function_end_exclusive": hex(end),
+        "emitted_end_exclusive": hex(bounded_end),
+        "truncated_by_instruction_cap": bounded_end < end,
+        "instructions": rows,
+    }
+
+
+def inspect(mach, targets, maximum_instructions, maximum_callers):
+    text_va, text_off, text_size = text_section(mach)
+    text_end = text_va + text_size
+    starts_info = macho_function_starts(mach)
+    starts = sorted(set(starts_info.get("starts", [])))
+    if not starts:
+        raise ValueError("LC_FUNCTION_STARTS contains no function starts")
+
+    disassembler = Cs(CS_ARCH_ARM64, CS_MODE_ARM)
+    disassembler.detail = True
+    callers = {}
+    target_results = {target: [] for target in targets}
+
+    for offset in range(0, text_size, 4):
+        pc = text_va + offset
+        word = struct.unpack_from("<I", mach, text_off + offset)[0]
+        # ARM64 BL immediate: opcode 100101 in bits 31..26.
+        if (word & 0xFC000000) != 0x94000000:
+            continue
+        immediate = word & 0x03FFFFFF
+        if immediate & (1 << 25):
+            immediate -= 1 << 26
+        destination = pc + (immediate << 2)
+        if destination not in target_results:
+            continue
+        owner = containing_function(pc, starts, text_end)
+        if owner is None:
+            continue
+        function_start, function_end = owner
+        target_results[destination].append({
+            "callsite_va": hex(pc),
+            "caller_function_start": hex(function_start),
+            "caller_function_end_exclusive": hex(function_end),
+            "instruction_word": f"0x{word:08x}",
+        })
+        callers.setdefault(function_start, {
+            "start": function_start,
+            "end": function_end,
+            "calls": [],
+        })["calls"].append({
+            "callsite_va": hex(pc),
+            "target_va": hex(destination),
+        })
+
+    emitted_callers = []
+    for function_start in sorted(callers):
+        caller = callers[function_start]
+        if len(emitted_callers) >= maximum_callers:
+            break
+        body = disassemble_function(
+            mach, text_va, text_off, text_end, caller["start"], caller["end"],
+            disassembler, maximum_instructions
+        )
+        body["calls_to_requested_targets"] = caller["calls"]
+        emitted_callers.append(body)
+
+    results = []
+    for target in targets:
+        calls = target_results[target]
+        results.append({
+            "target_va": hex(target),
+            "match_count": len(calls),
+            "callsites": calls,
+        })
+
+    return {
+        "text_section": {
+            "vm_address": hex(text_va),
+            "file_offset": hex(text_off),
+            "size": hex(text_size),
+        },
+        "function_starts": {
+            "status": starts_info.get("status"),
+            "count": len(starts),
+        },
+        "requested_targets": results,
+        "caller_function_count": len(callers),
+        "emitted_caller_function_count": len(emitted_callers),
+        "caller_functions": emitted_callers,
+        "limitations": [
+            "Only direct BL-immediate callsites in __TEXT,__text are found.",
+            "BLR, BR, Objective-C objc_msgSend, vtable calls, tail calls, and data references are not resolved.",
+            "LC_FUNCTION_STARTS supplies function boundaries, not a recovered control-flow graph.",
+            "Register read/write annotations are instruction-local, not interprocedural dataflow.",
+            "A direct callsite does not prove runtime reachability, thread affinity, callback ordering, object lifetime, or reversibility.",
+            "No hook or game API is established by this report.",
+        ],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("ipa")
+    parser.add_argument("--target-va", action="append", type=parse_address, required=True,
+                        help="target VA; repeat for multiple functions/stubs")
+    parser.add_argument("--max-instructions", type=int, default=1024)
+    parser.add_argument("--max-callers", type=int, default=128)
+    args = parser.parse_args()
+    if not 1 <= args.max_instructions <= 16384:
+        raise ValueError("--max-instructions must be 1..16384")
+    if not 1 <= args.max_callers <= 4096:
+        raise ValueError("--max-callers must be 1..4096")
+
+    with zipfile.ZipFile(args.ipa) as archive:
+        apps = sorted({
+            PurePosixPath(name).parts[1]
+            for name in archive.namelist()
+            if len(PurePosixPath(name).parts) >= 3
+            and PurePosixPath(name).parts[0] == "Payload"
+            and PurePosixPath(name).parts[1].endswith(".app")
+        })
+        if len(apps) != 1:
+            raise ValueError("expected exactly one Payload/*.app")
+        root = f"Payload/{apps[0]}/"
+        info = plistlib.loads(archive.read(root + "Info.plist"))
+        with tempfile.TemporaryFile() as temporary:
+            with archive.open(root + info["CFBundleExecutable"]) as source:
+                shutil.copyfileobj(source, temporary, length=1024 * 1024)
+            temporary.flush()
+            with mmap.mmap(temporary.fileno(), 0, access=mmap.ACCESS_READ) as blob:
+                mach = arm64_slice(blob)
+                try:
+                    report = inspect(
+                        mach, sorted(set(args.target_va)),
+                        args.max_instructions, args.max_callers
+                    )
+                    report["executable"] = info["CFBundleExecutable"]
+                    report["requested_targets"] = [
+                        {**item, "target_va": item["target_va"]}
+                        for item in report["requested_targets"]
+                    ]
+                    print(json.dumps(report, indent=2))
+                finally:
+                    if isinstance(mach, memoryview):
+                        mach.release()
+
+
+if __name__ == "__main__":
+    main()
