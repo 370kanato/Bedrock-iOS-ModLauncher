@@ -156,6 +156,19 @@ def decode_chained_pointer_chains(data, fixups_offset: int, metadata: dict, segm
     segment_by_index = {i: seg for i, seg in enumerate(segments)}
     total = binds = rebases = 0
     samples, unsupported, errors = [], [], []
+    objc_ranges = []
+    objc_pointer_counts = {}
+    objc_pointer_samples = {}
+    for segment in segments:
+        for section in segment.get("sections", []):
+            name = section.get("name", "")
+            if name.startswith("__objc") or ",__objc" in name:
+                start = section.get("file_offset", 0)
+                size = section.get("size", 0)
+                if size and start >= 0 and start + size <= len(data):
+                    objc_ranges.append((start, start + size, name))
+                    objc_pointer_counts[name] = 0
+                    objc_pointer_samples[name] = []
     for index, record in enumerate(metadata["segments"]):
         if not record.get("present"):
             continue
@@ -212,6 +225,20 @@ def decode_chained_pointer_chains(data, fixups_offset: int, metadata: dict, segm
                         break
                     word = struct.unpack_from("<Q", data, file_pos)[0]
                     is_bind, nxt = (word >> 63) & 1, (word >> 51) & 0xFFF
+                    for range_start, range_end, section_name in objc_ranges:
+                        if range_start <= file_pos and file_pos + 8 <= range_end and (file_pos - range_start) % 8 == 0:
+                            objc_pointer_counts[section_name] += 1
+                            if len(objc_pointer_samples[section_name]) < 512:
+                                objc_pointer_samples[section_name].append({
+                                    "file_offset": file_pos,
+                                    "offset_in_section": file_pos - range_start,
+                                    "raw_word": hex(word),
+                                    "kind": "bind" if is_bind else "rebase",
+                                    "ordinal": word & 0xFFFFFF if is_bind else None,
+                                    "target36": word & ((1 << 36) - 1) if not is_bind else None,
+                                    "high8": (word >> 36) & 0xFF if not is_bind else None,
+                                })
+                            break
                     total += 1
                     if is_bind:
                         binds += 1
@@ -228,7 +255,7 @@ def decode_chained_pointer_chains(data, fixups_offset: int, metadata: dict, segm
                 else:
                     errors.append({"segment_index": index, "page_index": page_index, "error": "chain_step_limit"})
     status = "raw_pointer_words_decoded" if not unsupported and not errors else "partially_decoded_with_limits"
-    return {"decode_status": status, "pointer_count": total, "bind_count": binds, "rebase_count": rebases, "sample_limit": 128, "samples": samples, "unsupported_segments": unsupported, "errors": errors, "interpretation_limit": "Raw fields only; no runtime address or callable API is established."}
+    return {"decode_status": status, "pointer_count": total, "bind_count": binds, "rebase_count": rebases, "sample_limit": 128, "samples": samples, "objc_pointer_slot_counts": objc_pointer_counts, "objc_pointer_slot_samples": objc_pointer_samples, "unsupported_segments": unsupported, "errors": errors, "interpretation_limit": "Raw fields only; no runtime address or callable API is established."}
 
 def parse_macho(data) -> dict:
     if len(data) < 32:
