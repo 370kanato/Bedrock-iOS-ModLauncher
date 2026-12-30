@@ -118,3 +118,41 @@ The user ran `Tools/resolve_macho_chained_slot.py` against the target IPA and su
 **Conclusion:** the `__TEXT,__stubs` trampoline at `0x10fbc1418` reaches a GOT slot that is definitively bound to `_dispatch_async` in `/usr/lib/libSystem.B.dylib`. The previous provisional qualification is superseded by this exact-chain result. This is a system dispatch import, not a Minecraft game API and not a safe MOD hook target. It may help trace dispatch callsites and queue usage, but does not alone establish which queue is used or its consumer thread.
 
 The resolver is now user-executed on the target IPA; this validates this specific reported path. It does not substitute for independent automated test coverage of every malformed Mach-O edge case.
+
+
+## 2026-12-30 — Manus static analysis: platform correction and frame/queue evidence
+
+This section records the user's supplied Manus report for the exact executable SHA-256 `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`, Mach-O UUID `2420A368-8C38-342D-BB29-73DDDF3B0D73`. The report is static-only (Mach-O metadata, chained fixups, Capstone disassembly and strings); it does not include runtime thread traces. The findings have not been independently recomputed in this chat.
+
+### Corrected startApp interpretation
+
+- **Supersedes the earlier incorrect interpretation:** `0x10001e3fc` is a virtual call on `_platform`, not `_minecraftGame`.
+- Ivar offset cells resolve to `_minecraftGame = self+0x10`, `_platform = self+0x18`, `mCreateGame = self+0x20`, and `mMainQueue = self+0xb8`.
+- At `0x10001e3ec`, the code reads the `_platform` offset cell (`0x18`); `0x10001e3f0` loads `*(self+0x18)`; `0x10001e3f4` loads its vptr; `0x10001e3f8` loads vtable byte offset `+0xf8`; `0x10001e3fc` calls it. The target VA and semantic method remain unknown. Never use this call as a MinecraftGame Tick/Render hook.
+- `getMinecraftGame` at `0x10001d5dc` returns the borrowed pointer at `self+0x10`; it does not transfer ownership. Never retain it across callbacks or shutdown.
+- `shutdownApp` (body `0x10001e2c8`) clears the platform/game owner fields before destroying saved objects. Any adapter state tied to the game must be invalidated at shutdown entry, before destruction.
+
+### Main queue and frame callback
+
+- `mMainQueue` is reported as `MPMCQueue<std::function<void()>>` at `self+0xb8`; constructor `0x10002082c`, destructor `0x100020754`.
+- `enqueueForMainThread:` body `0x10001e628` reaches producer-side reserve candidate `0x100022418`; `drawFrame` body `0x10001d05c` calls `try_dequeue` at `0x100023524` and invokes a dequeued callback at `0x10001d104` through callable vtable byte offset `+0x30`.
+- This establishes the reported callback drain path in `drawFrame`; it does **not** prove UIKit main-thread identity, game-thread identity, Tick ordering, render-context safety, or a safe hook/reentrancy contract. The queue's concurrent design does not establish a game scheduler.
+- The report describes `drawFrame` as a frame-side observation candidate, but prior lifecycle review notes its global-state checks and virtual calls. Resolve this conservatively: do not hook or execute MOD code from `drawFrame` yet. At most, treat the call path as a static investigation lead until runtime thread/reentrancy/lifetime evidence exists.
+
+### Tick and Render remain unresolved
+
+- Strings identify `MinecraftGame::update()`, `_update()`, `onTick()`, `startFrame()`, `updateGraphics(...)`, and `endFrame()`; these are symbol-name strings, not implementation VAs or caller proof.
+- `pthread_create` imports and the string `RunPlatformThread` do not identify an actual create callsite/start routine. Tick implementation, Render implementation, game-thread scheduler and synchronization with `drawFrame` remain unproven.
+
+### Adapter implementation constraints
+
+- Exact-build gate: bundle `com.mojang.minecraftpe`, version `1.26.71`, build `1.26.71.01`, arm64, UUID and executable SHA-256 above.
+- A diagnostic accessor may only make a one-shot NULL/non-NULL observation through the known borrowed getter at a lifecycle point whose owning thread and shutdown ordering are established. Do not expose or persist the raw pointer, invoke its vtable, or pass it to WASM.
+- Keep `.gameTick`, `.renderFrame`, player/world/entity reads, F3 live game data, and entity draw suppression unavailable. Do not register fake callbacks to satisfy the existing dispatcher.
+- `enqueueForMainThread:` is not a verified game-thread scheduler. The `drawFrame` queue drain is not a proven Tick or safe Render hook.
+
+### Next efficient static-analysis target
+
+Prioritize only the missing proof chain: (1) find actual `pthread_create` callsites and resolve the start-routine pointer; (2) trace that routine to the C++ update/onTick implementation and back to its callers; (3) resolve the C++ frame path and caller chain for `startFrame/updateGraphics/endFrame`; (4) establish how the game object is published into `self+0x10` and invalidated on shutdown. Preserve raw instruction windows and xrefs. Stop broad BLR frequency scans and unrelated queue internals unless they directly close one of these proof gaps.
+
+No build, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
