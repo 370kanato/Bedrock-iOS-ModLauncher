@@ -438,7 +438,7 @@ private final class ModMenuOverlayController: NSObject {
         let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
         let onRevokePermission: (@Sendable (String, String) throws -> Void)?
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
-        let onSetPackageEnabled: ((String, String, Bool) throws -> Void)?
+        let onSetPackageEnabled: (@Sendable (String, String, Bool) throws -> Void)?
         if let packageRootURL, let dataPackageRootURL {
             let runtimeCompositionReference = self.runtimeCompositionReference
             let packageActivationStore = try? InstallableModPackageActivationStore(
