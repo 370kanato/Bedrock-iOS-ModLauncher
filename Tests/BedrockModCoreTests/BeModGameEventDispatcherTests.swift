@@ -9,6 +9,13 @@ private final class LockedSampleCounter: @unchecked Sendable {
     var value: Int { lock.lock(); defer { lock.unlock() }; return count }
 }
 
+private final class LockedErrorBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storedError: Error?
+    func set(_ error: Error) { lock.lock(); storedError = error; lock.unlock() }
+    var value: Error? { lock.lock(); defer { lock.unlock() }; return storedError }
+}
+
 private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     private let lock = NSLock()
     private var storedSnapshot = Data()
@@ -193,6 +200,8 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
         let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let packageStore = InstallableModPackageStore(rootURL: root.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
         let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
         let recovery = BeModHostStartupRecoveryGate(
             coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
@@ -279,31 +288,49 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             module: Data([0, 97, 115, 109]), identity: identity,
             apiRequirements: [snapshotAPI, eventsAPI]
         )
+        let coordinator = BeModInstallableWasmRuntimeCoordinator(
+            packageStore: packageStore,
+            activationStore: activationStore,
+            isolationStore: isolation,
+            runtimeManager: manager,
+            permissionStore: permissions,
+            minecraftVersion: "1.26.71"
+        )
+        _ = try activationStore.replaceEnabledPackages([
+            InstallableModPackageReference(modID: identity.id, version: identity.packageVersion)
+        ])
         let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
         try dispatcher.activate()
 
         adapter.emitTick()
         XCTAssertEqual(bridge.tickCallEntered.wait(timeout: .now() + 2), .success)
 
-        // Match the production ordering: durable deny first, then a stop barrier
-        // that waits for any already-running guest event export to leave its lock.
-        try permissions.revoke(ModPermissionID.gameSnapshotRead, from: identity.id)
-        let stopFinished = DispatchSemaphore(value: 0)
+        // Exercise the production coordinator: it persists the deny/deactivation,
+        // then blocks on session teardown until the already-running guest tick exits.
+        let revokeFinished = DispatchSemaphore(value: 0)
+        let revokeError = LockedErrorBox()
         DispatchQueue.global(qos: .userInitiated).async {
-            _ = manager.stopIfRunning(modID: identity.id)
-            stopFinished.signal()
+            do {
+                try coordinator.revokePermission(ModPermissionID.gameSnapshotRead, from: identity.id)
+            } catch {
+                revokeError.set(error)
+            }
+            revokeFinished.signal()
         }
         XCTAssertEqual(
-            stopFinished.wait(timeout: .now() + .milliseconds(100)),
+            revokeFinished.wait(timeout: .now() + .milliseconds(100)),
             .timedOut,
             "Revocation must not report completion while a previously accepted guest event is still running."
         )
 
         bridge.releaseTickCall.signal()
         wait(for: [callbackExpectation], timeout: 2)
-        XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(revokeFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertNil(revokeError.value)
         XCTAssertThrowsError(try permissions.authorize([ModPermissionID.gameSnapshotRead], for: identity.id))
         XCTAssertFalse(manager.activeMODIDs.contains(identity.id))
+        XCTAssertTrue(try activationStore.load().enabledPackages.isEmpty)
+        XCTAssertFalse(try isolation.record(for: identity)?.desiredEnabled ?? true)
 
         // A later host tick must not rediscover or deliver to the revoked session.
         adapter.emitTick()
