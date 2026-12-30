@@ -151,7 +151,7 @@ private final class ModMenuOverlayController: NSObject {
             let active = composition.activeMODIDs
             runtimeStatusMessage = "WASM ABI \(abiVersion) linked. Active diagnostic MODs: \(active.count). Failed packages: \(failures.count). Minecraft gameplay APIs remain unavailable until a verified exact-build adapter is installed."
             if !failures.isEmpty {
-                runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? \"unknown\")" }.joined(separator: "; ")
+                runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? "unknown")" }.joined(separator: "; ")
             }
         } catch {
             runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
