@@ -32,6 +32,27 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      - name: Build the pinned iOS WASM runtime XCFramework
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.86.0 --profile minimal \
+            --target aarch64-apple-ios \
+            --target aarch64-apple-ios-sim
+          rustup override set 1.86.0 --path Runtime/BeModWasmRuntime
+          (
+            cd Runtime/BeModWasmRuntime
+            rustc --version
+            cargo --version
+          )
+          sh Runtime/BeModWasmRuntime/build-xcframework.sh
+          XCFRAMEWORK="Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework"
+          plutil -lint "$XCFRAMEWORK/Info.plist"
+          test -s "$XCFRAMEWORK/ios-arm64/libbemod_wasm_runtime.a"
+          test -s "$XCFRAMEWORK/ios-arm64-simulator/libbemod_wasm_runtime.a"
+          test -s "$XCFRAMEWORK/ios-arm64/Headers/bemod_wasm_runtime.h"
+          test -s "$XCFRAMEWORK/ios-arm64-simulator/Headers/bemod_wasm_runtime.h"
+
       - name: Run full Swift package tests
         run: |
           set -euo pipefail
