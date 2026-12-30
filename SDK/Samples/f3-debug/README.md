@@ -1,13 +1,12 @@
-# F3 Debug sample — API consumer design
+# F3 Snapshot Observer sample
 
-This directory records the first community-facing example target for a Java Edition-inspired Debug screen. It is intentionally not advertised as a working gameplay MOD yet.
+This sample demonstrates the current event/snapshot API contract, not a complete Java F3 overlay.
 
-The sample should eventually demonstrate:
-- read-only game/build and player/world/entity snapshots;
-- FPS and frame-time metrics with provenance;
-- a configurable HUD group layout;
-- capability discovery and graceful fallback when an API is unavailable.
+- Requires bemod.game.events@1.0.0 to receive host-dispatched Tick and render-frame notifications.
+- Requires bemod.game.snapshot@1.0.0 and permission.game.snapshot.read to read copied JSON snapshots.
+- Exports bemod_on_tick and bemod_on_render. Both execute on BeMod's bounded serial worker queue; the render callback is a frame observer, not a drawing hook.
+- The sample logs the JSON snapshot. It never receives raw Minecraft pointers or C++ objects.
 
-Current blocker: the host has no verified Minecraft 1.26.71.01 Tick/Render hooks or concrete Game Adapter. Do not implement this sample against guessed offsets or display fabricated coordinates/FPS. The built-in host HUD currently has a presentation surface only; live game telemetry is not connected.
+Replace the Minecraft version placeholder, then run bemod-package build ., bemod-package pack dist/package dist/F3Observer.bemod, and bemod-package inspect dist/F3Observer.bemod.
 
-Once the adapter and stable UI/HUD API are available, this folder becomes a runnable project generated from Templates/wasm-v1 with explicit API requirements and permission review.
+The target Minecraft 1.26.71.01 Game Adapter and actual Tick/Render hooks are not yet implemented or registered. Until that exact-build adapter is verified, the MOD will not receive real game callbacks. A host-owned F3 Debug page is built separately in Settings and consumes the same telemetry sink.
