@@ -765,3 +765,13 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Sample type encodings are plausible, but this does not prove implementation semantics, complete ABI correctness, ownership/lifetime, thread affinity, or safe invocation. The sampled classes are app/controller/document/input-facing, not proof of player/world/gameplay APIs. Keep game-hook activation fail-closed.
 - Next evidence request: produce a compact all-class summary from the generated JSON (class name, method-list status/count, selector/type-encoding pairs for app/Bedrock-looking classes) so remaining candidates can be classified. Then extend bounded protocol/ivar cross-reference inspection where justified.
 - No BeMod build, compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was run. Conditional build freeze remains active.
+
+
+## Objective-C ivar/protocol metadata parser extension (2026-12-30)
+
+- Extended `Tools/inspect_minecraft_ipa.py` to decode bounded Objective-C ivar-list entries (name, type encoding, offset, alignment, size) and protocol-list names from validated chained-pointer mappings.
+- Added strict count, entry-size, and file-bound checks; unresolved or malformed lists are reported with explicit per-class status rather than guessed.
+- Source commit: `542806aab7f7929dbe2cf951b67dd2598b6c2347`.
+- **User-side IPA rerun is pending.** The new fields are not yet validated against the target binary. The parser is static metadata extraction only; ivar offsets do not prove object layout completeness or safe access, and protocol names do not prove callable game APIs.
+- Next: user reruns this exact source against the same IPA, then inspect ivars/protocols for `minecraftpeViewControllerBase`, `ApplicationInit_Apple`, and `minecraftpeAppDelegateBase`. Continue with read-only implementation/caller analysis only.
+- No build, tests, CI, Cargo compile, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
