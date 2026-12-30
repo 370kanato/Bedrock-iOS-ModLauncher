@@ -1,8 +1,8 @@
 import Foundation
+import BedrockModCore
 #if canImport(SwiftUI)
 import SwiftUI
 import UniformTypeIdentifiers
-import BedrockModCore
 #endif
 
 public enum ModMenuRuntimeState: String, Codable, Equatable, Sendable {
@@ -75,6 +75,14 @@ public struct ModMenuStoreEntry: Identifiable, Equatable, Sendable {
         artifactSize = entry.artifactSize
         sha256 = entry.sha256
         minecraftVersions = entry.minecraftVersions
+    }
+
+    public var coreEntry: BeModCommunityStoreEntry {
+        BeModCommunityStoreEntry(
+            id: modID, name: name, description: description, version: version,
+            publisher: publisher, repositoryURL: repositoryURL, artifactURL: artifactURL,
+            artifactSize: artifactSize, sha256: sha256, minecraftVersions: minecraftVersions
+        )
     }
 }
 
@@ -288,6 +296,15 @@ public struct ModMenuView: View {
         return installedPackages.filter {
             $0.displayName.localizedCaseInsensitiveContains(searchText) ||
             $0.modID.localizedCaseInsensitiveContains(searchText)
+        }
+    }
+
+    private var filteredCommunityStoreEntries: [ModMenuStoreEntry] {
+        guard !searchText.isEmpty else { return communityStoreEntries }
+        return communityStoreEntries.filter {
+            $0.name.localizedCaseInsensitiveContains(searchText) ||
+            $0.modID.localizedCaseInsensitiveContains(searchText) ||
+            $0.publisher.localizedCaseInsensitiveContains(searchText)
         }
     }
 
@@ -580,12 +597,12 @@ public struct ModMenuView: View {
             if let communityStoreMessage {
                 Section("Store status") { Text(communityStoreMessage).font(.caption).foregroundColor(.secondary).textSelection(.enabled) }
             }
-            Section("Available MODs · \(communityStoreEntries.count)") {
-                if communityStoreEntries.isEmpty && !isLoadingCommunityStore {
+            Section("Available MODs · \(filteredCommunityStoreEntries.count)") {
+                if filteredCommunityStoreEntries.isEmpty && !isLoadingCommunityStore {
                     Text("No MODs are currently listed. The host must be configured with a signed catalogue URL and pinned publisher key.")
                         .font(.caption).foregroundColor(.secondary)
                 }
-                ForEach(communityStoreEntries) { entry in
+                ForEach(filteredCommunityStoreEntries) { entry in
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(alignment: .firstTextBaseline) {
                             Text(entry.name).font(.headline)
