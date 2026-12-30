@@ -301,3 +301,12 @@ The supplied IPA analysis report records the following additional metadata and i
 - Next queue-specific work: decode remaining raw words, inspect 0x100022be4 and allocator/deallocator helpers 0x107c117c0 / 0x107c117c4, classify producer and consumer callsites, and identify the actual thread(s) that drain queued std::function objects. This must be tied to full caller dataflow and lifecycle paths.
 - The new all-BLR/BR scanner is intended to provide additional callsite/candidate-target inventory for these functions; it still requires a fresh run against the user's exact IPA.
 
+
+
+## Indirect-branch scanner decoder correction (2026-12-30)
+
+- The first exact-IPA one-shot run reached the new indirect-branch stage but exited because the shared partial ARM64 decoder indexed an unsigned-immediate load/store opcode table that omitted opc=3. The triggering instruction was a valid encoding in the scanned context; this was an analyzer decoder coverage bug, not an IPA parse failure.
+- Fixed Tools/disassemble_minecraft_lifecycle.py: opc=3 is now rendered as PRFM, opc=2 sign-extending loads are rendered as LDRSB/LDRSH/LDRSW with a 64-bit destination, and the previous invalid opcode dictionary lookup is removed. Unknown/reserved encodings remain safely represented as .word.
+- Updated Tools/run_ipa_one_shot_report.py to refresh analyzer dependencies from immutable decoder-fix commit fc7f9919ce7d57253c90a907326a730e99bbfacc. This ensures the user's a-Shell rerun receives the corrected shared decoder rather than the older pinned version.
+- Source correction only. No analyzer rerun, unit test, build, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
+- Next step: rerun the same one-shot command from Documents and inspect the new runs.indirect_branches status and results. If it fails again, use the exact stderr to fix the next decoder coverage gap; do not infer any game-thread or hook semantics from a successful inventory alone.
