@@ -1,0 +1,166 @@
+# BeMod IPA release roadmap
+
+Date: 2026-12-30 (JST)
+Implementation branch: `feature/bemod-foundation-integration-20261230`
+Target: Minecraft Bedrock iOS 1.26.71.01, arm64
+Target executable UUID: `2420A368-8C38-342D-BB29-73DDDF3B0D73`
+Target executable SHA-256: `a3fd046fb9eceec2efe52414d66eba75e6692304bcae0baf2ed1fcfbd0acd1f2`
+
+## Release objective
+
+Produce one reproducible, separately output IPA containing the Bootstrap, built-in Mod Menu (Mods + Settings), BedrockModCore, and linked Wasmi runtime. Preserve the original Minecraft IPA and existing test IPAs. The release must fail closed on unknown Minecraft builds and must not advertise game capabilities that have no verified implementation.
+
+This is a dependency-ordered plan, not a promise that every desired gameplay feature will exist in the first IPA. The first release target is a stable loader/runtime and truthful capability reporting. Tick/render/player/world/entity features are included only if their evidence and implementation gates pass.
+
+## Hard stop rule
+
+The user has explicitly frozen all builds and validation until every identified source-side blocker is resolved and source review is complete. Until the release gate in Phase 6 is met, do not run:
+- Swift/C/C++/Rust compilation, `swift test`, `cargo build/test`, Xcode builds, or local build scripts;
+- GitHub Actions/CI;
+- XCFramework generation;
+- IPA assembly, patching, signing, installation, or on-device validation.
+
+Static source inspection, documentation, repository edits, and read-only analysis are allowed. Once Phase 6 is demonstrably complete, build/test/CI use is authorized without another approval request. Do not interpret this as permission to delete/overwrite the App Store Minecraft app or its data.
+
+## Phase 0 — Freeze scope and inventory
+
+**Goal:** one authoritative checklist, no duplicate investigations.
+
+Tasks:
+1. Inventory current branch, build scripts/workflows, framework link graph, packaging scripts, existing tests, and device-verified milestones.
+2. Mark every item as `implemented-source-only`, `static-evidence-confirmed`, `test-defined-not-run`, `device-confirmed`, or `blocked`.
+3. Freeze first-IPA scope: Bootstrap + built-in Mods/Settings + package/runtime management + linked WASM runtime + exact-build fail-closed adapter boundary.
+4. Keep F3, entity culling, FPS hooks, gameplay/write APIs, and schematic features as capability-gated follow-on work unless safely proven and implemented before release.
+
+**Exit:** no unknown build/package path or duplicated source investigation; all release blockers have owners and evidence requirements.
+
+## Phase 1 — Close Minecraft binary evidence
+
+**Goal:** establish safe integration points for this exact executable without guessing.
+
+Tasks in priority order:
+1. Locate actual `pthread_create` callsites and trace the third argument to the platform-thread start routine.
+2. Trace the start routine into `MinecraftGame::update`, `_update`, and `onTick`; record exact function ranges, callers, register/data flow, and thread identity evidence.
+3. Locate implementations and callers of `startFrame`, `updateGraphics`, and `endFrame`; prove render-thread identity and callback ordering.
+4. Find the store/publication of `self+0x10` (`_minecraftGame`) and the exact lifecycle boundary where the owned game pointer becomes valid.
+5. Trace shutdown invalidation and prove callback quiescence/lifetime. Define a reversible install/uninstall strategy and reentrancy rules.
+6. Produce a machine-readable evidence manifest tied to UUID + executable hash, with confirmed facts separated from hypotheses.
+
+Already established and must not be re-investigated without contradictory evidence:
+- `startApp` call at `0x10001e3fc` is an `AppPlatform_apple` vtable dispatch at byte offset `+0xf8`, not a MinecraftGame Tick/Render call.
+- `getMinecraftGame` reads a borrowed pointer at `self+0x10`; it does not transfer ownership.
+- `shutdownApp` clears owner fields; raw game pointers must not outlive the lifecycle lease.
+- `drawFrame` drains `mMainQueue`, but this alone does not prove game-thread identity or render-context safety.
+- Strings naming Tick/Render methods are not implementation addresses.
+- No real Tick/Render/player/world/entity hook is currently established.
+
+**Exit:** exact thread, lifecycle, callback, object lifetime, and rollback contracts are proven for each capability to be enabled. If a capability cannot be proven, leave it disabled and continue with non-game-specific release work.
+
+## Phase 2 — Finish host/runtime integration
+
+**Goal:** make the app-side foundation complete without inventing engine access.
+
+Tasks:
+1. Audit the host composition root and idempotent bootstrap/foreground/background/shutdown/recovery paths.
+2. Close adapter registry lifecycle and callback-drain contracts, including lock ordering, transition serialization, partial registration rollback, and teardown races.
+3. Audit dispatcher generation invalidation, event coalescing, worker queue ordering, guest cancellation, and stop-all behavior.
+4. Complete Wasmi 2.0.6 iOS arm64 + simulator XCFramework reproducibility and link it into the actual embedded ModMenu framework.
+5. Ensure runtime unavailable/failed states are visible and never appear as running.
+6. Verify package enable/disable, permission revoke, update, uninstall, crash recovery, and quarantine all stop guest execution safely.
+7. Ensure no raw Minecraft pointers cross into Swift/WASM; expose only bounded copied snapshots through explicitly authorized capabilities.
+
+**Exit:** complete source-level ownership, error, resource, and shutdown paths; no unresolved lifecycle blocker.
+
+## Phase 3 — Finish product surface and package flow
+
+**Goal:** first IPA is usable and honest even with no game hooks.
+
+Tasks:
+1. Confirm built-in Mod Menu is always embedded and provides Mods and Settings navigation.
+2. Ensure Settings shows Minecraft fingerprint, adapter status, runtime availability, permissions, resource limits, logs, and recovery state.
+3. Complete safe package import/update/rollback/uninstall and clear compatibility/error messages.
+4. Confirm package validation rejects path traversal, malformed manifests, digest mismatch, unsupported ABI, and resource-limit violations.
+5. Finalize SDK/ABI documentation and a minimal logging-only WASM sample. Do not expose unimplemented game imports.
+6. Confirm first-run, empty state, disabled runtime, unsupported build, and failed MOD UI paths.
+
+**Exit:** the first IPA can be used to manage the built-in host and supported MOD packages without falsely claiming gameplay integration.
+
+## Phase 4 — Static release audit
+
+**Goal:** close all known source and packaging blockers before any executable validation.
+
+Checklist:
+- Every workflow input/path/module source exists and matches the intended framework composition.
+- Pinned Rust toolchain, Wasmi version, Cargo.lock, C ABI header, target triples, and link flags agree.
+- Framework identifiers, executable names, install names, dependencies, rpaths, minimum OS, arm64 slices, and load order agree.
+- IPA packager preserves source IPA, uses a separate output, and has path traversal / duplicate / symlink / archive-size defenses.
+- Mach-O encryption, load commands, bundle metadata, framework placement, signature order, and entitlement assumptions are documented.
+- The exact Minecraft fingerprint gate rejects any non-matching executable.
+- All source files are reviewed for lifecycle races, unbounded work, accidental network/filesystem access, and unsafe raw pointer exposure.
+- Tests are reviewed for meaningful coverage and known gaps; do not claim tests passed because they merely exist.
+- Build/sign/install strategy and rollback/data-preservation risks are documented.
+
+**Exit:** written audit says no known source-side blocker remains. Only then is Phase 5 authorized.
+
+## Phase 5 — One deliberate validation/build pass
+
+**Goal:** minimize expensive CI and avoid repeated diagnostic IPAs.
+
+Run in dependency order, preferably one consolidated CI batch:
+1. Swift source tests and static tooling checks.
+2. Pinned Rust locked build and runtime ABI checks.
+3. iOS arm64 and simulator XCFramework generation and slice inspection.
+4. Build Bootstrap and IPA-embeddable ModMenu/Core with WASM linked.
+5. Build a separate unsigned output IPA from a preserved copy of the original Minecraft IPA.
+6. Run read-only IPA inspection: archive integrity, framework placement, Mach-O slices, load commands, rpaths, UUID/hash gate, bundle metadata, signatures/entitlements, and load order.
+7. If a source/build defect appears, return to source phase, record it, fix it, and repeat only the affected validation before the final consolidated pass.
+
+Do not sign or install automatically as part of CI. Signing identity is user-controlled and should be handled as a separate, explicit stage.
+
+## Phase 6 — Device release gate
+
+**Goal:** install safely and verify the actual product.
+
+Before removing/replacing any installed Minecraft app:
+1. Preserve the original IPA and all existing test IPAs.
+2. Export/backup important Minecraft worlds and prove they can be restored. If backup cannot be confirmed, do not delete the original app.
+3. Confirm bundle ID, application identifier, Team ID, entitlements, Keychain behavior, and SideStore signing compatibility.
+4. Produce a signed copy as a separate artifact; never overwrite the source IPA.
+5. Install and verify in stages: app launch; Bootstrap load; built-in Mod Menu; Mods/Settings; runtime availability; logging-only WASM sample; package import/enable/disable/recovery.
+6. Verify Xbox/Microsoft sign-in separately; do not promise it from structural IPA validation.
+7. Record crashes, logs, performance, memory, and battery behavior. Only mark capabilities device-confirmed after observing their actual behavior.
+
+**Exit:** one reproducible IPA artifact, verified launch and supported features, documented limitations, and preserved recovery path.
+
+## Phase 7 — Post-release capabilities
+
+After the first stable IPA:
+1. Add Tick callback only after Phase 1 proves its exact contract.
+2. Add read-only player/world/entity snapshots individually, each with permissions, generation checks, bounds, and tests.
+3. Build F3 overlay on verified telemetry.
+4. Add entity culling only after safe render-thread integration and reversible draw suppression are proven.
+5. Add FPS optimizations only with measurement and rollback.
+6. Consider gameplay/write APIs and schematic placement only after read/write safety, multiplayer implications, and compatibility are established.
+
+## Current next action
+
+Continue Phase 1, in this order: (a) pthread_create callsite + start-routine dataflow; (b) start routine to update/onTick; (c) frame-function implementation/callers; (d) game-pointer publication and shutdown lifetime. Use existing Mach-O analysis scripts and the known IPA fingerprint. Keep outputs narrow (function ranges, 20–40 instruction windows, caller/callee, register dataflow, confidence labels); avoid broad disassembly dumps.
+
+## Progress ledger
+
+| Phase | Status | Notes |
+|---|---|---|
+| 0 Inventory | In progress | Core foundation and workflow paths inspected; consolidated inventory still required. |
+| 1 Binary evidence | Blocked / in progress | Platform vtable correction and lifecycle/queue facts recorded; game thread and Tick/Render remain unresolved. |
+| 2 Host/runtime | In progress | Registry and dispatcher source reviewed; lifecycle-method contract and native callback drain remain to close; WASM build not run. |
+| 3 Product/package | In progress | Built-in menu and package/runtime wiring exist in source; exact release readiness remains under review. |
+| 4 Static audit | Not started | Depends on phases 0–3. |
+| 5 Build/validation | Frozen | Explicitly prohibited until Phase 4 exit. |
+| 6 Device release | Frozen | Requires Phase 5 and world-data/signing safety checks. |
+| 7 Post-release APIs | Deferred | Feature gated on exact adapter evidence. |
+
+## Related records
+- `docs/BEMOD_FOUNDATION_COMPLETION_PLAN.md`
+- `docs/MINECRAFT_1_26_71_BINARY_EVIDENCE.md`
+- `Docs/analysis/2026-12-30-parallel-runtime-game-integration-audit.md`
+- `docs/ON_DEVICE_IPA_PIPELINE.md`
