@@ -797,6 +797,39 @@ private final class ModMenuOverlayController: NSObject {
             return try await client.download(entry.coreEntry, to: destination)
         }
 
+        let onDownloadHostUpdate: (() async throws -> String)? = {
+            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModReleaseFeedURL") as? String,
+                  let endpoint = URL(string: endpointText),
+                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModReleasePublicKeys") as? [String: String],
+                  !encodedKeys.isEmpty,
+                  let hostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String,
+                  let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String,
+                  let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String else {
+                throw NSError(domain: "BeModHostUpdateConfiguration", code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "Signed host updates require the HTTPS release feed, pinned Ed25519 keys, BeModHostVersion, BeModHostAPIVersion, and BeModMinecraftVersion in the host IPA."])
+            }
+            var keys: [String: Data] = [:]
+            for (keyID, encoded) in encodedKeys {
+                guard let key = Data(base64Encoded: encoded), key.count == 32 else {
+                    throw NSError(domain: "BeModHostUpdateConfiguration", code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid pinned release key: \(keyID)"])
+                }
+                keys[keyID] = key
+            }
+            let trustStore = try BeModReleaseTrustStore(
+                fileURL: BeModReleaseTrustStore.defaultFileURL(),
+                pinnedPublicKeys: keys
+            )
+            let result = try await BeModHostUpdateCoordinator().downloadLatestIPA(
+                from: endpoint,
+                trustStore: trustStore,
+                currentHostVersion: hostVersion,
+                currentHostAPIVersion: hostAPIVersion,
+                currentMinecraftBuild: minecraftBuild
+            )
+            return "Verified BeMod v\(result.release.version) IPA downloaded. Open Files → On My iPhone → BedrockIOSMods → HostUpdates, then install it explicitly with SideStore. The running app was not modified."
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: [],
@@ -820,6 +853,7 @@ private final class ModMenuOverlayController: NSObject {
             onSetHUDVisible: { [weak self] visible in self?.setHUDVisible(visible) },
             onLoadCommunityStore: onLoadCommunityStore,
             onDownloadCommunityMOD: onDownloadCommunityMOD,
+            onDownloadHostUpdate: onDownloadHostUpdate,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
