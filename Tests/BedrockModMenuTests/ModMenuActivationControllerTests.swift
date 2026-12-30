@@ -136,8 +136,8 @@ final class ModMenuActivationControllerTests: XCTestCase {
         let markerURL = root.appendingPathComponent("selection-pending.txt")
 
         // Simulate a crash after the load-order file changed but before root JSON committed.
-        try Data("\(manifest.id)\\n".utf8).write(to: controller.activationOrderURL)
-        try Data("BEMOD_SELECTION_PENDING_V1\\n".utf8).write(to: markerURL)
+        try Data("\(manifest.id)\n".utf8).write(to: controller.activationOrderURL)
+        try Data("BEMOD_SELECTION_PENDING_V1\n".utf8).write(to: markerURL)
         XCTAssertEqual(try store.load().enabledModIDs, [])
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, [])
         XCTAssertEqual(try Data(contentsOf: controller.activationOrderURL), Data())
@@ -145,12 +145,12 @@ final class ModMenuActivationControllerTests: XCTestCase {
 
         // Simulate a crash after root JSON committed but before the marker was removed.
         _ = try store.replaceEnabledModIDs([manifest.id])
-        try Data("BEMOD_SELECTION_PENDING_V1\\n".utf8).write(to: markerURL)
+        try Data("BEMOD_SELECTION_PENDING_V1\n".utf8).write(to: markerURL)
         try Data().write(to: controller.activationOrderURL)
         XCTAssertEqual(try controller.loadSelection().enabledModIDs, [manifest.id])
         XCTAssertEqual(
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
-            "\(manifest.id)\\n"
+            "\(manifest.id)\n"
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: markerURL.path))
     }
@@ -161,7 +161,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
         let manifest = ModManifest(id: "org.example.marker-symlink", name: "Marker", version: "1.0.0")
         let markerURL = root.appendingPathComponent("selection-pending.txt")
         let targetURL = root.appendingPathComponent("outside.txt")
-        try Data("BEMOD_SELECTION_PENDING_V1\\n".utf8).write(to: targetURL)
+        try Data("BEMOD_SELECTION_PENDING_V1\n".utf8).write(to: targetURL)
         try FileManager.default.createSymbolicLink(at: markerURL, withDestinationURL: targetURL)
         let controller = ModMenuActivationController(
             configurationURL: root.appendingPathComponent("activation.json"),
@@ -173,7 +173,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
         XCTAssertThrowsError(try controller.loadSelection()) { error in
             XCTAssertEqual(error as? ModMenuActivationError, .unsafeActivationOrderFile)
         }
-        XCTAssertEqual(try Data(contentsOf: targetURL), Data("BEMOD_SELECTION_PENDING_V1\\n".utf8))
+        XCTAssertEqual(try Data(contentsOf: targetURL), Data("BEMOD_SELECTION_PENDING_V1\n".utf8))
     }
 
     func testInstallablePackageEntryExposesNextLaunchEnablement() {
