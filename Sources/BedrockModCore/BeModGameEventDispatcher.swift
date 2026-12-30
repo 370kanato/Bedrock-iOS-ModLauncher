@@ -1,12 +1,29 @@
 import Foundation
 import Dispatch
 
+private struct BeModCapturedGameSnapshot: Sendable {
+    let tick: BeModGameTickContext?
+    let render: BeModRenderFrameContext?
+    let player: BeModPlayerSnapshot?
+    let world: BeModWorldSnapshot?
+    let entities: [BeModEntitySnapshot]
+}
+
+private struct BeModGuestGameSnapshot: Encodable {
+    let schemaVersion: Int
+    let event: String
+    let tick: BeModGameTickContext?
+    let render: BeModRenderFrameContext?
+    let player: BeModPlayerSnapshot?
+    let world: BeModWorldSnapshot?
+    let entities: [BeModEntitySnapshot]
+}
+
 /// Bridges verified adapter events to optional WASM lifecycle exports.
-/// Guest execution is serialized off the game/render threads; duplicate pending
-/// tick/render events are coalesced so slow MOD callbacks cannot build an
-/// unbounded queue. This version dispatches event notifications only; snapshot
-/// imports and event payload marshalling are separate API work and are not
-/// advertised to guests yet.
+/// Guest execution and JSON encoding run on a serial worker queue; duplicate
+/// pending tick/render events are coalesced. Player/world/entity values are
+/// copied during the game-tick callback (never retained as engine pointers),
+/// then exposed through the permission-gated bemod.game_snapshot import.
 public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let adapterRegistry: BeModGameAdapterRegistry
     private let runtimeManager: BeModWasmModRuntimeManager
@@ -16,6 +33,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private var tickRegistered = false
     private var renderRegistered = false
     private var pendingEvents = Set<String>()
+    private var latestGameSnapshot: BeModCapturedGameSnapshot?
 
     public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager) {
         self.adapterRegistry = adapterRegistry
@@ -41,16 +59,38 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
         do {
             if capabilities.contains(.gameTick) {
-                try adapterRegistry.registerTickHandler { [weak self] _ in
-                    self?.enqueue(exportName: "bemod_on_tick")
+                try adapterRegistry.registerTickHandler { [weak self] context in
+                    guard let self else { return }
+                    let snapshot = BeModCapturedGameSnapshot(
+                        tick: context,
+                        render: nil,
+                        player: try? self.adapterRegistry.playerSnapshot(),
+                        world: try? self.adapterRegistry.worldSnapshot(),
+                        entities: (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) ?? []
+                    )
+                    self.lock.lock()
+                    self.latestGameSnapshot = snapshot
+                    self.lock.unlock()
+                    self.enqueue(exportName: "bemod_on_tick", snapshot: snapshot)
                 }
                 lock.lock()
                 tickRegistered = true
                 lock.unlock()
             }
             if capabilities.contains(.renderFrame) {
-                try adapterRegistry.registerRenderFrameHandler { [weak self] _ in
-                    self?.enqueue(exportName: "bemod_on_render")
+                try adapterRegistry.registerRenderFrameHandler { [weak self] context in
+                    guard let self else { return }
+                    self.lock.lock()
+                    let previous = self.latestGameSnapshot
+                    self.lock.unlock()
+                    let snapshot = BeModCapturedGameSnapshot(
+                        tick: previous?.tick,
+                        render: context,
+                        player: previous?.player,
+                        world: previous?.world,
+                        entities: previous?.entities ?? []
+                    )
+                    self.enqueue(exportName: "bemod_on_render", snapshot: snapshot)
                 }
                 lock.lock()
                 renderRegistered = true
@@ -75,6 +115,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         let removeRender = renderRegistered
         tickRegistered = false
         renderRegistered = false
+        latestGameSnapshot = nil
         lock.unlock()
 
         if removeTick { try? adapterRegistry.registerTickHandler(nil) }
@@ -87,7 +128,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         workQueue.async { [runtimeManager] in runtimeManager.stopAll() }
     }
 
-    private func enqueue(exportName: String) {
+    private func enqueue(exportName: String, snapshot: BeModCapturedGameSnapshot) {
         lock.lock()
         guard active, pendingEvents.insert(exportName).inserted else {
             lock.unlock()
@@ -103,8 +144,26 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 self.lock.unlock()
             }
             guard self.isActive else { return }
+
+            let envelope = BeModGuestGameSnapshot(
+                schemaVersion: 1,
+                event: exportName == "bemod_on_tick" ? "tick" : "render",
+                tick: snapshot.tick,
+                render: snapshot.render,
+                player: snapshot.player,
+                world: snapshot.world,
+                entities: snapshot.entities
+            )
+            let encodedSnapshot = try? JSONEncoder().encode(envelope)
+            let boundedSnapshot = encodedSnapshot.flatMap {
+                $0.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes ? $0 : nil
+            } ?? Data()
+
             for modID in self.runtimeManager.activeMODIDs {
                 guard self.isActive else { break }
+                // Returns false for MODs that did not negotiate the game snapshot
+                // API bit. The Rust linker independently rejects the import too.
+                _ = try? self.runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
                 _ = try? self.runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
             }
         }
