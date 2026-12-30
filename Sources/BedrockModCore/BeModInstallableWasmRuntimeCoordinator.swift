@@ -143,7 +143,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             for record in records {
                 try isolationStore.setDesiredEnabled(false, for: record.identity)
             }
-            try runtimeManager.stop(modID: modID)
+            _ = runtimeManager.stopIfRunning(modID: modID)
         }
     }
 
