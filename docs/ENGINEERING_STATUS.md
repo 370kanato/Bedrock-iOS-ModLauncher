@@ -730,3 +730,10 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - Added a bounded static classlist-to-class_t/class_ro_t name extractor. It maps rebase targets as absolute VM addresses (consistent with observed classlist targets matching the `__DATA,__objc_data` VM range), then maps VM addresses through file-backed segment ranges.
 - Corrected the initial draft's target-address calculation before asking the user to run it. Source commit: `5343451e8abe19867f257d728c09a32874e46916` (blob `1d76d2a95b32fc6d8fd284607b7333e2b110111c`). This code has not been run against the IPA; its output must be reviewed before relying on it.
 - Static class names and metadata pointers do not establish method implementation semantics, ABI, ownership, thread/lifetime safety, or reversible hooks. No builds/tests/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation were performed.
+
+
+### Objective-C method-list extraction (source added; user validation pending)
+- Added bounded parsing for small relative and large pointer-form Objective-C method lists, including selector/type-encoding strings and implementation-address metadata.
+- Handles indirectable selector relative pointers and validates entry sizes/counts/file bounds before reading.
+- Latest parser commits: `ba0678667f46c198e0a982ae17fe9b2c844b66f1` and correction `b96376619892384a6fd030c4c7feff8a92c6b1f4`.
+- Not yet executed against the target IPA. No method ownership, ABI correctness, callable API, runtime safety, or hook safety is established until the output is reviewed and cross-checked.
