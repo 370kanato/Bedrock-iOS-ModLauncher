@@ -101,7 +101,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
     func testPartialTickAndRenderRegistrationFailuresAreRolledBack() throws {
         for failingStage in ["tick", "render"] {
             let root = FileManager.default.temporaryDirectory
-                .appendingPathComponent("BeModDispatcherRollback-\\(UUID().uuidString)", isDirectory: true)
+                .appendingPathComponent("BeModDispatcherRollback-\(UUID().uuidString)", isDirectory: true)
             try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
             defer { try? FileManager.default.removeItem(at: root) }
 
@@ -141,9 +141,9 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             )
             let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
 
-            XCTAssertThrowsError(try dispatcher.activate(), "Expected the \\(failingStage) setter to fail after installation")
-            XCTAssertFalse(adapter.hasTickHandler, "Tick handler must be removed after \\(failingStage) failure")
-            XCTAssertFalse(adapter.hasRenderHandler, "Render handler must be removed after \\(failingStage) failure")
+            XCTAssertThrowsError(try dispatcher.activate(), "Expected the \(failingStage) setter to fail after installation")
+            XCTAssertFalse(adapter.hasTickHandler, "Tick handler must be removed after \(failingStage) failure")
+            XCTAssertFalse(adapter.hasRenderHandler, "Render handler must be removed after \(failingStage) failure")
             registry.deactivate()
             manager.stopAll()
         }
