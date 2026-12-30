@@ -293,7 +293,25 @@ private final class ModMenuOverlayController: NSObject {
         let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
         let onRevokePermission: (@Sendable (String, String) throws -> Void)?
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
+        let onSetPackageEnabled: ((String, String, Bool) throws -> Void)?
         if let packageRootURL, let dataPackageRootURL {
+            let retainedRuntimeComposition = runtimeComposition
+            let packageActivationStore = try? InstallableModPackageActivationStore(
+                fileURL: InstallableModPackageActivationStore.defaultFileURL()
+            )
+            if let packageActivationStore {
+                onSetPackageEnabled = { modID, version, enabled in
+                    if !enabled,
+                       let retainedRuntimeComposition,
+                       retainedRuntimeComposition.activeMODIDs.contains(modID) {
+                        try retainedRuntimeComposition.stop(modID: modID)
+                    } else {
+                        _ = try packageActivationStore.setEnabled(enabled, modID: modID, version: version)
+                    }
+                }
+            } else {
+                onSetPackageEnabled = nil
+            }
             onInspectPackage = { archiveURL in
                 let didAccess = archiveURL.startAccessingSecurityScopedResource()
                 defer { if didAccess { archiveURL.stopAccessingSecurityScopedResource() } }
@@ -402,6 +420,7 @@ private final class ModMenuOverlayController: NSObject {
             onLoadPermissionGrants = nil
             onRevokePermission = nil
             onRemovePackage = nil
+            onSetPackageEnabled = nil
         }
 
         let startupRecoveryURL = packageRootURL?.deletingLastPathComponent()
@@ -444,6 +463,7 @@ private final class ModMenuOverlayController: NSObject {
             onLoadPackages: onLoadPackages,
             onInspectPackage: onInspectPackage,
             onImportPackage: onImportPackage,
+            onSetPackageEnabled: onSetPackageEnabled,
             onImportDataPackage: onImportDataPackage,
             onLoadPermissionGrants: onLoadPermissionGrants,
             onRevokePermission: onRevokePermission,
