@@ -29,6 +29,21 @@ public enum BeModWasmHostAPIVersionRegistry {
         "bemod.logging": "1.0.0"
     ]
 
+    public static func mask(for availableAPIs: Set<String>) throws -> UInt64 {
+        var mask: UInt64 = 0
+        for api in availableAPIs {
+            guard let bit = apiBits[api] else {
+                throw BeModWasmHostAPIError.unsupportedRequiredAPI(api, "unknown")
+            }
+            mask |= bit
+        }
+        return mask
+    }
+
+    private static let apiBits: [String: UInt64] = [
+        "bemod.logging": 1
+    ]
+
     @discardableResult
     public static func validate(_ requirements: [BeModWasmAPIRequirement]) throws -> Set<String> {
         guard requirements.count <= 128 else { throw BeModWasmHostAPIError.invalidRequirement }
