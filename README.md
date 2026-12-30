@@ -4,7 +4,7 @@
 
 このプロジェクトは、技術的にネイティブMODを動かすことだけが目的ではありません。拡張性や遊び方の選択肢が限られがちなMinecraft統合版プレイヤーの不自由を減らし、統合版でもより自由に遊べる環境を作ることを目指します。プレイヤーを置き去りにせず、安全性・互換性・導入のしやすさも含めて「統合版勢を救う」ための基盤を作ります。
 
-## 現状（2026-12-29）
+## 現状（2026-12-30）
 
 - BootstrapとModMenuを組み込んだ別テストIPAをiPhone 16e / iOS 27.2.1で起動し、Minecraft内のModsボタンとModMenu表示を確認済み。
 - HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。実機ではHelloModのregistration取得とload/enable callbackログを確認済み（ログ上で各callbackが複数回記録された理由は未確定）。disable/unloadや一般的なゲームAPIは未検証。
@@ -23,7 +23,7 @@ BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODを独�
 - 取り込み成功または同一ID・versionの重複ファイルは `BedrockIOSMods/Imported/` へ移動する。不正なファイルはIncomingに残す。
 - ModMenuからの直接Importと、保存済みパッケージの削除にも対応する。
 - **この経路はv2 resource/WASM packageの検証・保存まで。WASM実行やゲームプレイへの反映は未実装。** ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
-- PR最新head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）もGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程で成功。Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これはCI上の検証であり、最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功を意味しない。
+- 過去のPR head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）ではGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程が成功し、Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これは過去のCI検証であり、現在のfeature branchや今回の追加変更を検証したものではない。最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功も意味しない。今回のビルド凍結中は新たなCI・build・testを実行していない。
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
