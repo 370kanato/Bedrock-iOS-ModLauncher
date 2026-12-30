@@ -91,16 +91,23 @@ public final class InstallableModPackageStore {
         return InstallableModPackageScanResult(packages: packages, incomingIssues: incomingIssues)
     }
 
+    /// Returns installed packages without importing Incoming files. Transaction
+    /// coordinators use this after Incoming processing so filesystem scans can be
+    /// serialized without reversing the incoming-import/transaction lock order.
+    func installedPackagesWithoutIncomingImport() throws -> [InstalledModPackage] {
+        try withExclusiveAccess {
+            try prepareRoot()
+            return try discoverInstalledPackagesUnlocked()
+        }
+    }
+
     /// Returns current installed package identities without importing Incoming files.
     /// The coordinator uses this while holding its transaction lock so activation
     /// reconciliation cannot apply a stale package snapshot.
     func installedPackageReferencesWithoutIncomingImport() throws -> Set<InstallableModPackageReference> {
-        try withExclusiveAccess {
-            try prepareRoot()
-            return Set(try discoverInstalledPackagesUnlocked().map {
-                InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
-            })
-        }
+        Set(try installedPackagesWithoutIncomingImport().map {
+            InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
+        })
     }
 
     private func discoverInstalledPackagesUnlocked() throws -> [InstalledModPackage] {
