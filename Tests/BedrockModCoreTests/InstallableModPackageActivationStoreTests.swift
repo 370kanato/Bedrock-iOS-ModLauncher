@@ -1,6 +1,23 @@
 import XCTest
 @testable import BedrockModCore
 
+private final class ActivationStoreTestErrorBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var storage: [Error] = []
+
+    func append(_ error: Error) {
+        lock.lock()
+        storage.append(error)
+        lock.unlock()
+    }
+
+    var values: [Error] {
+        lock.lock()
+        defer { lock.unlock() }
+        return storage
+    }
+}
+
 final class InstallableModPackageActivationStoreTests: XCTestCase {
     func testEnablesAndDisablesExactPackageVersion() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
@@ -176,8 +193,7 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         let count = 24
         let queue = DispatchQueue(label: "bemod.activation.concurrent-test", attributes: .concurrent)
         let group = DispatchGroup()
-        let errorLock = NSLock()
-        var errors: [Error] = []
+        let errors = ActivationStoreTestErrorBox()
 
         for index in 0..<count {
             group.enter()
@@ -191,15 +207,13 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
                         version: "1.0.0"
                     )
                 } catch {
-                    errorLock.lock()
                     errors.append(error)
-                    errorLock.unlock()
                 }
             }
         }
         group.wait()
 
-        XCTAssertTrue(errors.isEmpty, "Concurrent activation writes failed: \\(errors)")
+        XCTAssertTrue(errors.values.isEmpty, "Concurrent activation writes failed: \\(errors.values)")
         let persisted = try InstallableModPackageActivationStore(fileURL: url).load()
         XCTAssertEqual(persisted.enabledPackages.count, count)
     }
