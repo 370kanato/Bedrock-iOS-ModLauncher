@@ -112,7 +112,8 @@ public final class BeModReleaseTrustStore {
 
     public func verifyRelease(
         _ envelope: BeModSignedReleaseEnvelope,
-        allowedChannels: Set<String> = ["stable"]
+        allowedChannels: Set<String> = ["stable"],
+        commitSequence: Bool = true
     ) throws -> BeModReleaseManifest {
         try Self.lock.synchronized {
             var state = try Self.load(fileURL)
@@ -139,9 +140,26 @@ public final class BeModReleaseTrustStore {
             guard manifest.channel == preview.channel else {
                 throw BeModReleaseTrustError.invalidSignature
             }
+            if commitSequence {
+                state.highestSequenceByChannel[manifest.channel] = manifest.sequence
+                try Self.save(state, to: fileURL)
+            }
+            return manifest
+        }
+    }
+
+    /// Commits a previously verified manifest sequence after its artifact has
+    /// passed download and package validation. The sequence is monotonic and
+    /// concurrent commits of the same release are rejected.
+    func commitAcceptedRelease(_ manifest: BeModReleaseManifest) throws {
+        try Self.lock.synchronized {
+            var state = try Self.load(fileURL)
+            let last = state.highestSequenceByChannel[manifest.channel] ?? 0
+            guard manifest.sequence > last else {
+                throw BeModReleaseVerificationError.sequenceRollback(minimum: last + 1, received: manifest.sequence)
+            }
             state.highestSequenceByChannel[manifest.channel] = manifest.sequence
             try Self.save(state, to: fileURL)
-            return manifest
         }
     }
 
