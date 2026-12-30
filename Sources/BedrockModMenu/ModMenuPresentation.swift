@@ -13,7 +13,7 @@ public enum ModMenuPresentation {
         onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
-        onSetPackageEnabled: ((String, String, Bool) throws -> Void)? = nil,
+        onSetPackageEnabled: (@Sendable (String, String, Bool) throws -> Void)? = nil,
         onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
         onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
