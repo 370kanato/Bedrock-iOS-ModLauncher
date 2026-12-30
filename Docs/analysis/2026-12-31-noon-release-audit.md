@@ -347,3 +347,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Added a regression asserting that a shared/non-private marker directory is rejected, matching the Bootstrap C helper's private-directory requirement. Fixture mode is explicitly set to 0755 so the test does not depend on process umask. Commits: 87ebe6e7547a0f1acc9f12b969e05552c193c8fa, 1065b56f751dd042b862bc9d403b842576bd7062.
 - This remains unexecuted; no Swift or C build has run.
+
+
+## 2026-12-31 08:53 JST — XAL source identity guard
+
+- The IPA packager now rejects a Minecraft source IPA that lacks the exact 1.26.71 XAL redirect scheme ms-xal-000000004c17c01a. This prevents accidental loss or substitution of the title's callback during repackaging; it does not solve the duplicate-scheme routing conflict when both apps are installed. Added Python tests for the correct scheme and wrong/missing client schemes. Commits: b11f53b0167779f6591387cf41cbdb9956a662b8, ea994d8c8cc19ed4d30789f4db242a20a0a37ad1.
+- XAL coexistence remains a hard release gate until an authorized alternate client redirect or exact-build internal callback trace is available.
