@@ -8,6 +8,7 @@ private struct BeModCapturedGameSnapshot: Sendable {
     let player: BeModPlayerSnapshot?
     let world: BeModWorldSnapshot?
     let entities: [BeModEntitySnapshot]?
+    let entitySnapshotTickIndex: UInt64?
     let fps: Double?
     let frameTimeMilliseconds: Double?
 }
@@ -24,6 +25,7 @@ public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
     public let executableFingerprint: String?
     public let activeMODCount: Int
     public let entitySnapshotCount: Int?
+    public let entitySnapshotTickIndex: UInt64?
     public let fps: Double?
     public let frameTimeMilliseconds: Double?
     public let adapterStatus: String
@@ -51,6 +53,8 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private var pendingEvents = Set<String>()
     private var pendingSnapshots: [String: BeModCapturedGameSnapshot] = [:]
     private var latestGameSnapshot: BeModCapturedGameSnapshot?
+    private var cachedEntities: [BeModEntitySnapshot]?
+    private var lastEntityRefreshTickIndex: UInt64?
 
     public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager,
                 gameVersion: String? = nil, executableFingerprint: String? = nil,
@@ -88,13 +92,15 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 try adapterRegistry.registerTickHandler { [weak self] context in
                     guard let self, self.isActive(generation: activationGeneration) else { return }
                     let needsSnapshot = self.snapshotHandler != nil || !self.runtimeManager.gameSnapshotMODIDs.isEmpty
+                    let entitySnapshot = needsSnapshot ? self.cachedEntitySnapshot(at: context.tickIndex, generation: activationGeneration) : (nil, nil)
                     let snapshot = BeModCapturedGameSnapshot(
                         generation: activationGeneration,
                         tick: context,
                         render: nil,
                         player: needsSnapshot ? (try? self.adapterRegistry.playerSnapshot()) : nil,
                         world: needsSnapshot ? (try? self.adapterRegistry.worldSnapshot()) : nil,
-                        entities: needsSnapshot ? (try? self.adapterRegistry.entitySnapshots(maximumCount: 128)) : nil,
+                        entities: entitySnapshot.entities,
+                        entitySnapshotTickIndex: entitySnapshot.tickIndex,
                         fps: nil,
                         frameTimeMilliseconds: nil
                     )
@@ -128,6 +134,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                         player: previous?.player,
                         world: previous?.world,
                         entities: previous?.entities,
+                        entitySnapshotTickIndex: previous?.entitySnapshotTickIndex,
                         fps: validFrameTime.map { 1_000 / $0 },
                         frameTimeMilliseconds: validFrameTime
                     )
@@ -161,6 +168,8 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         renderRegistered = false
         latestGameSnapshot = nil
         lastRenderTimestamp = nil
+        cachedEntities = nil
+        lastEntityRefreshTickIndex = nil
         pendingSnapshots.removeAll()
         pendingEvents.removeAll()
         lock.unlock()
@@ -226,6 +235,28 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         }
     }
 
+    private func cachedEntitySnapshot(at tickIndex: UInt64, generation expectedGeneration: UInt64) -> (entities: [BeModEntitySnapshot]?, tickIndex: UInt64?) {
+        guard adapterRegistry.activeCapabilities.contains(.entityRead) else { return (nil, nil) }
+        lock.lock()
+        let shouldRefresh = lastEntityRefreshTickIndex.map { tickIndex >= $0 && tickIndex - $0 >= 10 } ?? true
+        lock.unlock()
+        if shouldRefresh {
+            let refreshed = try? adapterRegistry.entitySnapshots(maximumCount: 32)
+            lock.lock()
+            if active && generation == expectedGeneration {
+                cachedEntities = refreshed
+                lastEntityRefreshTickIndex = tickIndex
+            }
+            let result = (cachedEntities, lastEntityRefreshTickIndex)
+            lock.unlock()
+            return result
+        }
+        lock.lock()
+        let result = (cachedEntities, lastEntityRefreshTickIndex)
+        lock.unlock()
+        return result
+    }
+
     private func encodeBoundedSnapshot(_ snapshot: BeModCapturedGameSnapshot, event: String) -> Data {
         var entities = snapshot.entities
         while true {
@@ -241,13 +272,16 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 executableFingerprint: executableFingerprint,
                 activeMODCount: runtimeManager.activeMODIDs.count,
                 entitySnapshotCount: entities?.count,
+                entitySnapshotTickIndex: snapshot.entitySnapshotTickIndex,
                 fps: snapshot.fps,
                 frameTimeMilliseconds: snapshot.frameTimeMilliseconds,
                 adapterStatus: "Verified exact-build adapter active"
             )
             if let encoded = try? JSONEncoder().encode(payload),
                encoded.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes {
-                snapshotHandler?(payload)
+                if isActive(generation: snapshot.generation) {
+                    snapshotHandler?(payload)
+                }
                 return encoded
             }
             guard let current = entities, !current.isEmpty else { return Data() }
