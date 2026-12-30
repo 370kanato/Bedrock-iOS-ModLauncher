@@ -13,6 +13,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         case unsafePayload(String)
         case payloadTooLarge(String)
         case invalidAPIRequirement(String)
+        case permissionDenied(String, [String])
 
         public var errorDescription: String? {
             switch self {
@@ -30,6 +31,8 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 return "WASM payload exceeds the runtime module limit: \(id)"
             case .invalidAPIRequirement(let id):
                 return "Package contains an invalid host API requirement: \(id)"
+            case .permissionDenied(let id, let permissions):
+                return "MOD \(id) is missing explicit grants: \(permissions.joined(separator: \", \"))"
             }
         }
     }
@@ -147,11 +150,11 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         // remain unavailable until a matching host dispatcher is registered.
         do {
             try permissionStore.authorize(manifest.permissions.map(\.id), for: manifest.id)
-        } catch {
-            throw BeModRuntimeInvocationFailure(
-                failureClass: .permissionDenied,
-                stableCode: "runtime.permission.denied"
-            )
+        } catch let error as ModPermissionError {
+            if case .denied(_, let permissions) = error {
+                throw CoordinatorError.permissionDenied(manifest.id, permissions)
+            }
+            throw error
         }
 
         let payloadURL = package.payloadURL.standardizedFileURL
