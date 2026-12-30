@@ -600,6 +600,129 @@ private final class ModMenuOverlayController: NSObject {
             return "Verified signed release: \\(manifest.componentID) v\\(manifest.version) (\\(manifest.channel), sequence \\(manifest.sequence)). \\(compatibility). Artifact: \\(manifest.artifact.format), \\(manifest.artifact.size) bytes. The signed feed was checked; installation is not automatic."
         }
 
+        let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self, weak presenter] channel in
+            guard let self, let presenter,
+                  let runtimeComposition = self.runtimeComposition else {
+                throw NSError(
+                    domain: "BeModUpdate",
+                    code: 10,
+                    userInfo: [NSLocalizedDescriptionKey: "The WASM host is not active. Launch Minecraft with the linked runtime before applying a MOD update."]
+                )
+            }
+            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModReleaseFeedURL") as? String,
+                  let endpoint = URL(string: endpointText),
+                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModReleasePublicKeys") as? [String: String],
+                  !encodedKeys.isEmpty,
+                  let hostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String,
+                  let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String,
+                  let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String else {
+                throw NSError(
+                    domain: "BeModUpdateConfiguration",
+                    code: 11,
+                    userInfo: [NSLocalizedDescriptionKey: "Signed MOD updates require the HTTPS feed, pinned keys, BeMod host/API versions, and explicit Minecraft build metadata in the host Info.plist."]
+                )
+            }
+            var pinnedKeys: [String: Data] = [:]
+            for (keyID, value) in encodedKeys {
+                guard let data = Data(base64Encoded: value), data.count == 32 else {
+                    throw NSError(
+                        domain: "BeModUpdateConfiguration",
+                        code: 12,
+                        userInfo: [NSLocalizedDescriptionKey: "The pinned release key '\\(keyID)' is invalid."]
+                    )
+                }
+                pinnedKeys[keyID] = data
+            }
+            let trustStore = try BeModReleaseTrustStore(
+                fileURL: BeModReleaseTrustStore.defaultFileURL(),
+                pinnedPublicKeys: pinnedKeys
+            )
+            let preview = try await BeModReleaseFeedClient().fetchLatest(
+                from: endpoint,
+                trustStore: trustStore,
+                allowedChannels: [channel],
+                commitSequence: false
+            )
+            guard preview.artifact.format == "bemod",
+                  preview.componentID.hasPrefix("mod.") else {
+                return "The latest signed release is not a MOD package. Host/Bootstrap/ModMenu updates require a new signed IPA installed through SideStore."
+            }
+            let modID = String(preview.componentID.dropFirst(4))
+            guard !modID.isEmpty else {
+                throw NSError(domain: "BeModUpdate", code: 13, userInfo: [NSLocalizedDescriptionKey: "The signed release component ID is invalid."])
+            }
+
+            let packageStore = runtimeComposition.packageStore
+            let activationStore = runtimeComposition.activationStore
+            let permissionStore = runtimeComposition.permissionStore
+            let journalStore = InstallableModPackageUpdateJournalStore(
+                fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+            )
+            let healthStore = BeModUpdateHealthStore(
+                fileURL: try BeModUpdateHealthStore.defaultFileURL()
+            )
+            let healthCoordinator = BeModUpdateHealthCoordinator(store: healthStore)
+            let wasHostActive = UIApplication.shared.applicationState == .active
+            let wasMenuReady = self.button?.window != nil
+            if runtimeComposition.runtimeManager.activeMODIDs.contains(modID) {
+                try? runtimeComposition.runtimeManager.stop(modID: modID)
+            }
+
+            do {
+                let result = try await BeModReleaseUpdateCoordinator().updateMOD(
+                    from: endpoint,
+                    trustStore: trustStore,
+                    allowedChannels: [channel],
+                    currentHostVersion: hostVersion,
+                    currentHostAPIVersion: hostAPIVersion,
+                    currentMinecraftBuild: minecraftBuild,
+                    stagingDirectory: FileManager.default.temporaryDirectory
+                        .appendingPathComponent("BeModUpdate-\\(UUID().uuidString)", isDirectory: true),
+                    packageStore: packageStore,
+                    activationStore: activationStore,
+                    journalStore: journalStore,
+                    healthCoordinator: healthCoordinator,
+                    permissionStore: permissionStore,
+                    runHealthCheck: { check in
+                        switch check {
+                        case .hostStarted:
+                            guard wasHostActive else { throw NSError(domain: "BeModUpdateHealth", code: 1) }
+                        case .settingsStoreReadable:
+                            _ = UserDefaults.standard.dictionaryRepresentation()
+                        case .packageStoreReadable:
+                            guard try packageStore.containsInstalledPackage(
+                                modID: modID,
+                                version: preview.version
+                            ) else { throw NSError(domain: "BeModUpdateHealth", code: 2) }
+                        case .modMenuReady:
+                            guard wasMenuReady else { throw NSError(domain: "BeModUpdateHealth", code: 3) }
+                        case .runtimeBridgeReady:
+                            guard case .linked(let abi) = BeModWasmRuntimeBridgeFactory.availability,
+                                  abi == BeModWasmRuntimeSession.supportedABIVersion else {
+                                throw NSError(domain: "BeModUpdateHealth", code: 4)
+                            }
+                            let failures = try runtimeComposition.wasmCoordinator.startEnabledPackages()
+                            guard failures[modID] == nil,
+                                  runtimeComposition.runtimeManager.activeMODIDs.contains(modID) else {
+                                throw NSError(domain: "BeModUpdateHealth", code: 5)
+                            }
+                        case .releaseTrustReady:
+                            guard !(try trustStore.currentKeyIDs()).isEmpty else {
+                                throw NSError(domain: "BeModUpdateHealth", code: 6)
+                            }
+                        }
+                    }
+                )
+                return "Installed and health-checked MOD update: \\(result.packageUpdate.installed.modID) v\\(result.packageUpdate.installed.version). It is now active."
+            } catch {
+                // Health rollback restores the previous activation set. Stop any
+                // candidate session and restart the restored version if possible.
+                try? runtimeComposition.runtimeManager.stop(modID: modID)
+                _ = try? runtimeComposition.wasmCoordinator.startEnabledPackages()
+                throw error
+            }
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: [],
@@ -619,6 +742,7 @@ private final class ModMenuOverlayController: NSObject {
             packageRecoveryError: packageRecoveryError,
             runtimeStatusMessage: runtimeStatusMessage,
             onCheckForUpdates: onCheckForUpdates,
+            onApplyMODUpdate: onApplyMODUpdate,
             onSetHUDVisible: { [weak self] visible in self?.setHUDVisible(visible) },
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
