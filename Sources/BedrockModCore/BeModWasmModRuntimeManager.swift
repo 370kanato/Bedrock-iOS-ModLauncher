@@ -112,23 +112,27 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     }
 
     public func stop(modID: String) throws {
-        let session: BeModWasmRuntimeSession
+        // Keep the manager lock until the old session has fully stopped. If we
+        // removed it and unlocked first, start() could create a replacement
+        // session for the same MOD while the old session was still executing
+        // its stop export / destroying the native handle.
         lock.lock()
-        guard let current = sessions.removeValue(forKey: modID) else {
-            lock.unlock()
+        defer { lock.unlock() }
+        guard let session = sessions[modID] else {
             throw BeModWasmModRuntimeManagerError.notRunning(modID)
         }
-        session = current
-        lock.unlock()
         session.stop()
+        sessions.removeValue(forKey: modID)
     }
 
     public func stopAll() {
+        // Serialize teardown against start() so no replacement can be admitted
+        // while the previous generation is still running its stop sequence.
         lock.lock()
+        defer { lock.unlock() }
         let active = Array(sessions.values)
-        sessions.removeAll()
-        lock.unlock()
         active.forEach { $0.stop() }
+        sessions.removeAll()
     }
 
     public var gameSnapshotMODIDs: [String] {
