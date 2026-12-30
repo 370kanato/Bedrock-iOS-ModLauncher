@@ -5,11 +5,13 @@ import XCTest
 private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     var callStatus: Int32 = BeModWasmRuntimeStatus.success.rawValue
     var calls = 0
+    var createCount = 0
     var destroyed = false
 
     func abiVersion() -> UInt32 { 1 }
     func create(module: Data, fuelPerCall: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
-        (BeModWasmRuntimeStatus.success.rawValue, 7)
+        createCount += 1
+        return (BeModWasmRuntimeStatus.success.rawValue, 7)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
         calls += 1
@@ -51,6 +53,28 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         session.destroy()
         XCTAssertTrue(bridge.destroyed)
         XCTAssertThrowsError(try session.invoke("on_tick"))
+    }
+
+    func testSessionRejectsUnknownRequiredHostAPIBeforeRuntimeCreation() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.bridge", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "e", count: 64), runtimeABI: 1
+        )
+        let bridge = FakeWasmBridge()
+        let requirement = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0")
+        XCTAssertThrowsError(try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store,
+            apiRequirements: [requirement]
+        ))
+        XCTAssertEqual(bridge.createCount, 0)
     }
 
     func testSessionRejectsABIMismatchBeforeCreatingInstance() throws {
