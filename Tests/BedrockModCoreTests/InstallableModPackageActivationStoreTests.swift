@@ -166,4 +166,42 @@ final class InstallableModPackageActivationStoreTests: XCTestCase {
         }
     }
 
+
+    func testSeparateStoreInstancesSerializeConcurrentActivationWrites() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: base, withIntermediateDirectories: false)
+        defer { try? fileManager.removeItem(at: base) }
+        let url = base.appendingPathComponent("package-activation.json")
+        let count = 24
+        let queue = DispatchQueue(label: "bemod.activation.concurrent-test", attributes: .concurrent)
+        let group = DispatchGroup()
+        let errorLock = NSLock()
+        var errors: [Error] = []
+
+        for index in 0..<count {
+            group.enter()
+            queue.async {
+                defer { group.leave() }
+                do {
+                    let store = InstallableModPackageActivationStore(fileURL: url)
+                    _ = try store.setEnabled(
+                        true,
+                        modID: "org.example.mod\\(index)",
+                        version: "1.0.0"
+                    )
+                } catch {
+                    errorLock.lock()
+                    errors.append(error)
+                    errorLock.unlock()
+                }
+            }
+        }
+        group.wait()
+
+        XCTAssertTrue(errors.isEmpty, "Concurrent activation writes failed: \\(errors)")
+        let persisted = try InstallableModPackageActivationStore(fileURL: url).load()
+        XCTAssertEqual(persisted.enabledPackages.count, count)
+    }
+
 }
