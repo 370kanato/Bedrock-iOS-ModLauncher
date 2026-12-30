@@ -444,6 +444,12 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
             row["methods"].append({
                 "index": method_index,
                 "selector": string_at(name_va),
+                "selector_address": hex(name_va) if name_va is not None else None,
+                "selector_ref_slot_address": (
+                    name_debug.get("computed_target")
+                    if is_small and name_debug and name_debug.get("indirect_reason") == "objc_selrefs_section"
+                    else None
+                ),
                 "type_encoding": string_at(types_va),
                 "implementation_address": hex(imp_va) if imp_va is not None else None,
                 "encoding": "small_relative" if is_small else "large_pointer",
@@ -670,6 +676,66 @@ def parse_macho(data) -> dict:
                                  "window_end": hex(impl_va + end - impl_off), "instructions": words,
                                  "decoded_accessor_pattern": decoded_accessor,
                                  "interpretation_limit": "Bounded ARM64 subset only; not full disassembly or semantic proof."})
+
+    # Find bounded ARM64 ADRP+LDR references to the getMinecraftGame
+    # selector-reference slot. These are candidate selector loads only; the
+    # following instructions are reported as context, not proven call sites.
+    selector_reference_candidates = []
+    target_selref_va = None
+    for cls in objc_class_metadata.get("classes", []):
+        if cls.get("name") != "minecraftpeViewControllerBase":
+            continue
+        for method in cls.get("methods", []):
+            if method.get("selector") == "getMinecraftGame" and method.get("selector_ref_slot_address"):
+                target_selref_va = int(method["selector_ref_slot_address"], 16)
+                break
+    text_section = next((sec for seg in segments for sec in seg.get("sections", [])
+                         if sec.get("name") == "__TEXT,__text"), None)
+    if target_selref_va is not None and text_section:
+        text_off = text_section["file_offset"]
+        text_size = text_section["size"]
+        if 0 <= text_off and text_off + text_size <= len(data):
+            words = text_size // 4
+            for index in range(max(0, words - 1)):
+                off = text_off + index * 4
+                w0, w1 = struct.unpack_from("<II", data, off)
+                pc = int(text_section["address"], 16) + index * 4
+                # ADRP Xd, page; LDR Xt, [Xd, #imm12*8]
+                if (w0 & 0x9F000000) != 0x90000000:
+                    continue
+                rd = w0 & 31
+                imm21 = (((w0 >> 5) & 0x7FFFF) << 2) | ((w0 >> 29) & 3)
+                if imm21 & (1 << 20):
+                    imm21 -= 1 << 21
+                page_va = (pc & ~0xFFF) + (imm21 << 12)
+                if (w1 & 0xFFC00000) != 0xF9400000 or ((w1 >> 5) & 31) != rd:
+                    continue
+                loaded_slot_va = page_va + (((w1 >> 10) & 0xFFF) * 8)
+                if loaded_slot_va != target_selref_va:
+                    continue
+                context = []
+                for look in range(2, 10):
+                    if index + look >= words:
+                        break
+                    word = struct.unpack_from("<I", data, text_off + (index + look) * 4)[0]
+                    item = {"address": hex(pc + look * 4), "word": hex(word)}
+                    if (word & 0xFC000000) == 0x94000000:
+                        imm26 = word & 0x03FFFFFF
+                        if imm26 & (1 << 25):
+                            imm26 -= 1 << 26
+                        item["direct_branch"] = {"kind": "BL", "target": hex(pc + look * 4 + (imm26 << 2))}
+                    context.append(item)
+                selector_reference_candidates.append({
+                    "selector": "getMinecraftGame",
+                    "selector_ref_slot_address": hex(target_selref_va),
+                    "adrp_address": hex(pc),
+                    "ldr_address": hex(pc + 4),
+                    "register": "x" + str(rd),
+                    "following_instruction_context": context,
+                    "interpretation_limit": "ADRP+LDR identifies a candidate load of this selector-reference slot. Nearby BL instructions are not proven to dispatch this selector; register dataflow and full control-flow analysis are not performed."
+                })
+                if len(selector_reference_candidates) >= 256:
+                    break
 
     symbols = set()
     if symtab:
