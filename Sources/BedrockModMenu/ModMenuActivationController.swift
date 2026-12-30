@@ -112,6 +112,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
     public func setEnabled(_ enabled: Bool, for modID: String) throws -> ModActivationConfiguration {
         selectionChangeLock.lock()
         defer { selectionChangeLock.unlock() }
+        try recoverPendingSelectionIfNeeded()
         try validateEmbedded([modID])
         var proposed = try store.load().enabledModIDs
         if enabled {
@@ -129,6 +130,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
     public func replaceSelection(_ modIDs: [String]) throws -> ModActivationConfiguration {
         selectionChangeLock.lock()
         defer { selectionChangeLock.unlock() }
+        try recoverPendingSelectionIfNeeded()
         try validateEmbedded(modIDs)
         return try persist(modIDs)
     }
