@@ -200,7 +200,7 @@ public struct BeModCommunityStoreClient {
         entry.sha256.count == 64 && entry.sha256.allSatisfy(\.isHexDigit) &&
         !entry.minecraftVersions.isEmpty && entry.minecraftVersions.count <= 32 &&
         entry.minecraftVersions.allSatisfy { $0.range(of: "^[0-9]+(\\.[0-9]+){2,3}$", options: .regularExpression) != nil } &&
-        (entry.requiredAPIVersion == nil || entry.requiredAPIVersion!.range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil)
+        (entry.requiredAPIVersion.map { $0.range(of: "^[0-9]+\\.[0-9]+\\.[0-9]+$", options: .regularExpression) != nil } ?? true)
     }
 
     private static func isHTTPS(_ url: URL) -> Bool {
