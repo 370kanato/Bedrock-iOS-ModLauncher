@@ -14,7 +14,9 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use wasmi::{Caller, CompilationMode, Config, Engine, EnforcedLimits, Extern, Instance, Linker, Module, Store, StoreLimits, StoreLimitsBuilder};
 
-const ABI_VERSION: u32 = 1;
+const ABI_VERSION: u32 = 2;
+const HOST_API_LOGGING: u64 = 1;
+const HOST_API_KNOWN_MASK: u64 = HOST_API_LOGGING;
 const STATUS_OK: i32 = 0;
 const STATUS_INVALID_ARGUMENT: i32 = 1;
 const STATUS_INVALID_MODULE: i32 = 2;
@@ -196,6 +198,7 @@ fn create_inner(
     wasm_ptr: *const u8,
     wasm_len: usize,
     fuel_per_call: u64,
+    host_api_mask: u64,
     memory_limit: usize,
     out_handle: *mut u64,
 ) -> i32 {
@@ -204,6 +207,7 @@ fn create_inner(
     }
     unsafe { *out_handle = 0; }
     if wasm_len > MAX_MODULE_BYTES || fuel_per_call == 0 || fuel_per_call > MAX_FUEL ||
+        host_api_mask & !HOST_API_KNOWN_MASK != 0 ||
         memory_limit == 0 || memory_limit > MAX_MEMORY_BYTES {
         return STATUS_INVALID_ARGUMENT;
     }
@@ -229,7 +233,9 @@ fn create_inner(
         return STATUS_IMPORT_REJECTED;
     }
 
-    if module.imports().any(|item| item.module() != "bemod" || item.name() != "log") {
+    if module.imports().any(|item| {
+        item.module() != "bemod" || item.name() != "log" || host_api_mask & HOST_API_LOGGING == 0
+    }) {
         return STATUS_IMPORT_REJECTED;
     }
     let limits = StoreLimitsBuilder::new()
@@ -328,11 +334,12 @@ pub extern "C" fn bemod_instance_create(
     wasm_ptr: *const u8,
     wasm_len: usize,
     fuel_per_call: u64,
+    host_api_mask: u64,
     memory_limit_bytes: usize,
     out_handle: *mut u64,
 ) -> i32 {
     catch_unwind(AssertUnwindSafe(|| {
-        create_inner(wasm_ptr, wasm_len, fuel_per_call, memory_limit_bytes, out_handle)
+        create_inner(wasm_ptr, wasm_len, fuel_per_call, host_api_mask, memory_limit_bytes, out_handle)
     })).unwrap_or(STATUS_INTERNAL)
 }
 
@@ -477,20 +484,20 @@ mod tests {
 
     #[test]
     fn abi_version_is_stable() {
-        assert_eq!(bemod_runtime_abi_version(), 1);
+        assert_eq!(bemod_runtime_abi_version(), 2);
     }
 
     #[test]
     fn rejects_null_and_oversized_inputs_before_reading() {
         let mut handle = 99;
         assert_eq!(
-            bemod_instance_create(std::ptr::null(), 8, DEFAULT_FUEL, 64 * 1024 * 1024, &mut handle),
+            bemod_instance_create(std::ptr::null(), 8, DEFAULT_FUEL, 0, 64 * 1024 * 1024, &mut handle),
             STATUS_INVALID_ARGUMENT
         );
         assert_eq!(handle, 0);
         assert_eq!(
             bemod_instance_create(1usize as *const u8, MAX_MODULE_BYTES + 1, DEFAULT_FUEL,
-                                  64 * 1024 * 1024, &mut handle),
+                                  0, 64 * 1024 * 1024, &mut handle),
             STATUS_INVALID_ARGUMENT
         );
     }
