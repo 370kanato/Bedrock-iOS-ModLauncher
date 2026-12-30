@@ -17,7 +17,7 @@ This starter follows the installable v2 .bemod package layout and uses Wasmi run
 5. Run bemod-package pack dist/package dist/hello.bemod.
 6. Run bemod-package inspect dist/hello.bemod.
 
-The C starter exports bemod_on_start and bemod_on_stop, each with signature () -> (). Its default manifest declares only bemod.logging@1.0.0. Optional bemod_on_tick and bemod_on_render exports are invoked only when a verified game adapter supplies those events; missing exports are harmless.
+The C starter exports bemod_on_start and bemod_on_stop, each with signature () -> (). Its default manifest declares only bemod.logging@1.0.0. To subscribe to host events, add bemod.game.events@1.0.0 to apiRequirements and export bemod_on_tick and/or bemod_on_render with signature () -> (). These callbacks run on BeMod's bounded serial worker queue; bemod_on_render is a frame observer, not a drawing hook. To read copied player/world/entity snapshots, also declare bemod.game.snapshot@1.0.0 and request permission.game.snapshot.read.
 
 ## Mock Host
 
