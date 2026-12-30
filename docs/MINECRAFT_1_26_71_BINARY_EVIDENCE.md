@@ -77,3 +77,7 @@ The earlier 15-page static analysis report adds these details for the same exact
 - `drawFrame` is not a first hook candidate: its body includes global-state checks and virtual calls, and rendering context/thread/reentrancy safety are not established.
 
 Implementation implication: the earliest viable diagnostic adapter remains exact-build fingerprinting plus a bounded read-only observation after `startApp` and before shutdown, with immediate invalidation at `shutdownApp` entry. Do not invoke the `+0xf8` virtual slot or use the main-thread queue as a game-thread contract until its target/consumer semantics are independently established.
+
+## Callable cleanup instruction refinement (2026-12-30)
+
+Raw words in the user-supplied factory-window JSON also show repeated exclusive atomic update loops. With ARM64 decoding corrected, the sequences at `0x10001e4c8`, `0x10001e578`, and `0x10001e5b4` decode as `LDAXR` / decrement / `STLXR` / retry patterns. They are consistent with reference-count release of internal callable/temporary state. Nearby indirect calls and direct helper calls perform additional cleanup. This reinforces that `[0x10001e410,0x10001e628)` is a complex callable/result/cleanup routine, not a safe single-purpose hook. The specific C++ wrapper types and exact ownership graph remain unresolved; do not attribute these counters to `IMinecraftGame` without further evidence.
