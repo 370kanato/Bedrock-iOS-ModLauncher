@@ -26,7 +26,8 @@ public enum BeModWasmHostAPIError: Error, Equatable {
 /// implemented. Unknown optional APIs are ignored; unknown required APIs fail closed.
 public enum BeModWasmHostAPIVersionRegistry {
     public static let supportedVersions: [String: String] = [
-        "bemod.logging": "1.0.0"
+        "bemod.logging": "1.0.0",
+        "bemod.game.snapshot": "1.0.0"
     ]
 
     public static func mask(for availableAPIs: Set<String>) throws -> UInt64 {
@@ -41,14 +42,16 @@ public enum BeModWasmHostAPIVersionRegistry {
     }
 
     private static let apiBits: [String: UInt64] = [
-        "bemod.logging": 1
+        "bemod.logging": 1,
+        "bemod.game.snapshot": 2
     ]
 
     /// Permissions required by each admitted API. Logging is deliberately
     /// permission-free because it has no access to files, network, or game state.
     /// Future APIs must be added here and to the native import dispatcher together.
     private static let apiPermissions: [String: Set<String>] = [
-        "bemod.logging": []
+        "bemod.logging": [],
+        "bemod.game.snapshot": [ModPermissionID.gameSnapshotRead]
     ]
 
     public static func requiredPermissions(for availableAPIs: Set<String>) throws -> Set<String> {
