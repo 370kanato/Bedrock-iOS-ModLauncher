@@ -660,3 +660,24 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Phase 4 remains OPEN. The ZIP iteration defect is fixed in source, and workflow pin format/load graph and several lifecycle/product paths have been reviewed, but the final cross-file static audit and a consolidated written exit decision are not complete.
 - Phase 5 remains frozen. Do not run tests, builds, CI, Cargo, XCFramework generation, IPA assembly/signing, install, or device validation until Phase 4 exit criteria are fully met and documented.
 - No final Minecraft IPA exists. The packaging-input ZIP and framework ZIPs remain intermediate artifacts, not the deliverable.
+
+
+## Static-audit continuation — adapter lock correction and app identity gate (2026-12-31)
+
+### Adapter registry lock defect found and corrected
+- Further source review found `withActiveAdapter` reading the adapter-owned `capabilities` property while holding the registry's `NSCondition` state lock. This contradicted the registry's own lock contract and could deadlock if a computed capability getter reentered or waited for another registry operation.
+- Moved the capability read inside the already-acquired in-flight lease and `withAdapterOperationContext`, after releasing the state lock. Lifecycle teardown still waits for that lease.
+- Added a regression test where the capability getter waits for another thread to read active capabilities; the test is source-only and not run.
+- Commits: implementation `b6c7a76a1ef29752eb80dd9c2a62fd69bedfc135`; test `6d4da4c16510fce49587561197474ba16cc6d812`.
+
+### Bundle identity / Microsoft sign-in feasibility gate
+- Apple defines a bundle ID as the unique identifier for one app; the current output keeps `com.mojang.minecraftpe`, so it cannot coexist as a second installed app under that same identifier.
+- Microsoft documents the default MSAL iOS redirect URI as `msauth.<Bundle_ID>://auth`, with the corresponding scheme registered in `CFBundleURLSchemes`. HyniSign's Minecraft sideloading instructions explicitly warn that changing Minecraft's bundle ID breaks Microsoft's OAuth redirect scheme.
+- Therefore, changing only `CFBundleIdentifier` to make a clone is not a safe fix. No alternate bundle ID has been implemented. Need the original IPA's actual URL-scheme and signing-entitlement summary, plus a verified auth callback compatibility path, before deciding whether a distinct app identity is viable.
+- The read-only helper `Tools/summarize_ipa_identity.py` already emits a compact single-line report with URL schemes, CodeDirectory ID/Team ID, selected entitlements, and profile presence. Existing device-side reports were not shown to contain these exact values.
+- P0 remains OPEN: do not install the current same-ID output over the original Minecraft app, and do not remove the original or touch its worlds. Replacement remains unauthorized unless the user explicitly changes that requirement and world backup/restore is proven.
+
+### Current phase decision
+- Phase 4 remains OPEN. The packager iteration bug and registry lock violation are corrected in source; tests have been added but not run. Workflow pins and the framework link/RPATH/device-platform checks were reviewed.
+- Remaining blockers are the app-identity/authentication decision, final end-to-end callback/lifecycle contract review, and final reconciliation of the release/entitlement matrix. Tick/Render/game APIs remain fail-closed and are not a first-IPA feature.
+- Phase 5 remains frozen. No tests/build/CI/Cargo/XCFramework/IPA/sign/install/device validation has run. No final Minecraft IPA exists.
