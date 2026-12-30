@@ -529,28 +529,23 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRevokePermission = { modID, permissionID in
-                try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-                    let stateRoot = packageRootURL.deletingLastPathComponent()
-                        .appendingPathComponent("State", isDirectory: true)
-                    let activationStore = InstallableModPackageActivationStore(
-                        fileURL: stateRoot.appendingPathComponent("package-activation.json")
-                    )
-                    let permissionStore = ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
-                    let packageStore = InstallableModPackageStore(rootURL: packageRootURL)
-                    // Persist revocation and disable next-launch selection first.
-                    // Even if a guest stop hook fails, subsequent host API calls
-                    // must already observe the revoked grant.
+                if let currentComposition = runtimeCompositionReference.get() {
+                    // The composition serializes revocation with package startup,
+                    // persists the deny, clears the live session snapshot, and
+                    // destroys the affected WASM instance before returning.
+                    try currentComposition.revokePermission(permissionID, from: modID)
+                } else {
+                    // No runtime composition means no BeMod WASM session can be
+                    // live. Still persist the revocation and disable next launch.
                     try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
                         permissionID,
                         from: modID,
-                        packageStore: packageStore,
-                        activationStore: activationStore,
-                        permissionStore: permissionStore
+                        packageStore: InstallableModPackageStore(rootURL: packageRootURL),
+                        activationStore: InstallableModPackageActivationStore(
+                            fileURL: InstallableModPackageActivationStore.defaultFileURL()
+                        ),
+                        permissionStore: ModPermissionStore(fileURL: try ModPermissionStore.defaultFileURL())
                     )
-                    if let currentComposition = runtimeCompositionReference.get(),
-                       currentComposition.activeMODIDs.contains(modID) {
-                        try currentComposition.stop(modID: modID)
-                    }
                 }
             }
             onRemovePackage = { package in
