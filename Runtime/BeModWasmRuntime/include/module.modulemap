@@ -1,0 +1,4 @@
+module BeModWasmRuntime {
+    header "bemod_wasm_runtime.h"
+    export *
+}
