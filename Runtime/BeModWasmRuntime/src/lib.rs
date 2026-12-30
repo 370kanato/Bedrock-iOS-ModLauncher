@@ -17,7 +17,10 @@ use wasmi::{Caller, CompilationMode, Config, Engine, EnforcedLimits, Extern, Ins
 const ABI_VERSION: u32 = 3;
 const HOST_API_LOGGING: u64 = 1;
 const HOST_API_GAME_SNAPSHOT: u64 = 2;
-const HOST_API_KNOWN_MASK: u64 = HOST_API_LOGGING | HOST_API_GAME_SNAPSHOT;
+// Event callbacks are host-invoked exports, not guest imports. The bit is
+// negotiated so the host can dispatch only to MODs that declared this API.
+const HOST_API_GAME_EVENTS: u64 = 4;
+const HOST_API_KNOWN_MASK: u64 = HOST_API_LOGGING | HOST_API_GAME_SNAPSHOT | HOST_API_GAME_EVENTS;
 const STATUS_OK: i32 = 0;
 const STATUS_INVALID_ARGUMENT: i32 = 1;
 const STATUS_INVALID_MODULE: i32 = 2;
