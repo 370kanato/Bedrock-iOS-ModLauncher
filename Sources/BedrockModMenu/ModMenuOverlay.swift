@@ -4,6 +4,26 @@ import SwiftUI
 import BedrockBootstrap
 import BedrockModCore
 
+/// Thread-safe indirection for menu actions created before asynchronous host
+/// fingerprinting/runtime startup has completed. Actions always resolve the
+/// current composition at execution time rather than retaining an early nil.
+private final class RuntimeCompositionReference: @unchecked Sendable {
+    private let lock = NSLock()
+    private var value: BeModHostRuntimeComposition?
+
+    func set(_ composition: BeModHostRuntimeComposition?) {
+        lock.lock()
+        value = composition
+        lock.unlock()
+    }
+
+    func get() -> BeModHostRuntimeComposition? {
+        lock.lock()
+        defer { lock.unlock() }
+        return value
+    }
+}
+
 /// Installs a small UIKit control above the active game window. This is a
 /// host-window integration, not a Minecraft-specific UI or input API.
 @MainActor
@@ -16,6 +36,7 @@ private final class ModMenuOverlayController: NSObject {
     private var didAttemptPackageRecovery = false
     private var packageRecoveryError: String?
     private var runtimeComposition: BeModHostRuntimeComposition?
+    private let runtimeCompositionReference = RuntimeCompositionReference()
     private var runtimeStatusMessage = "WASM runtime startup has not been attempted."
     private var didAttemptRuntimeStartup = false
     private var isCheckingRuntimeStartup = false
@@ -257,8 +278,12 @@ private final class ModMenuOverlayController: NSObject {
                         }
                     }
                 )
-                let failures = try composition.startEnabledPackages()
+                // Publish the composition before starting packages. Menu
+                // actions created while fingerprinting was in progress can now
+                // resolve this live instance through the thread-safe reference.
                 runtimeComposition = composition
+                runtimeCompositionReference.set(composition)
+                let failures = try composition.startEnabledPackages()
                 didAttemptRuntimeStartup = true
                 let active = composition.activeMODIDs
                 let shortHash = String(fingerprint.executableSHA256.prefix(12))
@@ -267,6 +292,8 @@ private final class ModMenuOverlayController: NSObject {
                     runtimeStatusMessage += " Errors: " + failures.keys.sorted().map { "\($0): \(failures[$0] ?? "unknown")" }.joined(separator: "; ")
                 }
             } catch {
+                runtimeComposition = nil
+                runtimeCompositionReference.set(nil)
                 runtimeStatusMessage = "WASM runtime startup was safely blocked: \(error)"
             }
             isCheckingRuntimeStartup = false
@@ -413,7 +440,7 @@ private final class ModMenuOverlayController: NSObject {
         let onRemovePackage: (@Sendable (InstallableModMenuEntry) throws -> Void)?
         let onSetPackageEnabled: ((String, String, Bool) throws -> Void)?
         if let packageRootURL, let dataPackageRootURL {
-            let retainedRuntimeComposition = runtimeComposition
+            let runtimeCompositionReference = self.runtimeCompositionReference
             let packageActivationStore = try? InstallableModPackageActivationStore(
                 fileURL: InstallableModPackageActivationStore.defaultFileURL()
             )
@@ -430,9 +457,9 @@ private final class ModMenuOverlayController: NSObject {
                         activationStore: packageActivationStore
                     )
                     if !enabled,
-                       let retainedRuntimeComposition,
-                       retainedRuntimeComposition.activeMODIDs.contains(modID) {
-                        try retainedRuntimeComposition.stop(modID: modID)
+                       let currentComposition = runtimeCompositionReference.get(),
+                       currentComposition.activeMODIDs.contains(modID) {
+                        try currentComposition.stop(modID: modID)
                     }
                 }
             } else {
@@ -502,9 +529,9 @@ private final class ModMenuOverlayController: NSObject {
                 }
             }
             onRevokePermission = { modID, permissionID in
-                if let retainedRuntimeComposition,
-                   retainedRuntimeComposition.activeMODIDs.contains(modID) {
-                    try retainedRuntimeComposition.stop(modID: modID)
+                if let currentComposition = runtimeCompositionReference.get(),
+                   currentComposition.activeMODIDs.contains(modID) {
+                    try currentComposition.stop(modID: modID)
                 }
                 let stateRoot = packageRootURL.deletingLastPathComponent()
                     .appendingPathComponent("State", isDirectory: true)
@@ -523,9 +550,9 @@ private final class ModMenuOverlayController: NSObject {
             }
             onRemovePackage = { package in
                 if !package.isDataPackage,
-                   let retainedRuntimeComposition,
-                   retainedRuntimeComposition.activeMODIDs.contains(package.modID) {
-                    try retainedRuntimeComposition.stop(modID: package.modID)
+                   let currentComposition = runtimeCompositionReference.get(),
+                   currentComposition.activeMODIDs.contains(package.modID) {
+                    try currentComposition.stop(modID: package.modID)
                 }
                 if package.isDataPackage {
                     try BeModDataPackageStore(rootURL: dataPackageRootURL).remove(
