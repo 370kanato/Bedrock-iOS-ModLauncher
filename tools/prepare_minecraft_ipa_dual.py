@@ -489,7 +489,6 @@ def main():
                 parts = PurePosixPath(name).parts
                 if len(parts) == 3 and parts[0] == "Payload" and parts[1].endswith(".app") and parts[2] == "Info.plist":
                     app_roots.add(name[:-len("Info.plist")])
-                entries.append(entry)
             if len(app_roots) != 1:
                 raise PrepareError("expected exactly one Payload/*.app bundle")
             app_root = next(iter(app_roots))
