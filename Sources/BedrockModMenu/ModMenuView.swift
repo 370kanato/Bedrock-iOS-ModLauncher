@@ -103,8 +103,8 @@ public struct ModMenuSnapshot: Equatable, Sendable {
 }
 
 #if canImport(SwiftUI)
-/// Runtime state is read-only. Native MOD switches save only a next-launch selection.
-/// Installable packages are stored and validated; they are not executed by this UI.
+/// Native MOD switches and installable-package switches persist next-launch selection.
+/// The host lifecycle, not this SwiftUI view, owns WASM session creation and teardown.
 @available(macOS 12.0, *)
 public struct ModMenuView: View {
     public let snapshot: ModMenuSnapshot
