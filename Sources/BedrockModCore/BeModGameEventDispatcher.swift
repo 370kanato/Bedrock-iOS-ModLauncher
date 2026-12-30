@@ -48,6 +48,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let snapshotHandler: (@Sendable (BeModGameSnapshotPayload) -> Void)?
     private let gameVersion: String?
     private let executableFingerprint: String?
+    private let processMemoryFootprintProvider: @Sendable () -> UInt64?
     private var lastRenderTimestamp: TimeInterval?
     private var lastTelemetryPublishTimestamp: TimeInterval?
     private var active = false
@@ -63,12 +64,16 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
 
     public init(adapterRegistry: BeModGameAdapterRegistry, runtimeManager: BeModWasmModRuntimeManager,
                 gameVersion: String? = nil, executableFingerprint: String? = nil,
-                onSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil) {
+                onSnapshot: (@Sendable (BeModGameSnapshotPayload) -> Void)? = nil,
+                processMemoryFootprintProvider: @escaping @Sendable () -> UInt64? = {
+                    BeModProcessMemoryMetrics.physicalFootprintBytes()
+                }) {
         self.adapterRegistry = adapterRegistry
         self.runtimeManager = runtimeManager
         self.gameVersion = gameVersion
         self.executableFingerprint = executableFingerprint
         self.snapshotHandler = onSnapshot
+        self.processMemoryFootprintProvider = processMemoryFootprintProvider
     }
 
     public func activate() throws {
@@ -289,7 +294,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 entitySnapshotTickIndex: snapshot.entitySnapshotTickIndex,
                 fps: snapshot.fps,
                 frameTimeMilliseconds: snapshot.frameTimeMilliseconds,
-                memoryFootprintBytes: BeModProcessMemoryMetrics.physicalFootprintBytes(),
+                memoryFootprintBytes: processMemoryFootprintProvider(),
                 adapterStatus: "Verified exact-build adapter active"
             )
             if let encoded = try? JSONEncoder().encode(payload),
