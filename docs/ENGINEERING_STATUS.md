@@ -127,3 +127,23 @@ These counts are scanner matches, not fully classified semantic use sites. The n
 The direct-BL xref count remains 0 for target VA `0x10fbc1418`; this does not cover indirect calls or non-text references. The known overwritten-register GOT candidate remains rejected. No safe gameplay API or hook is established.
 
 Scope remains static-only. No build, compile, tests, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
+
+
+## Parallel source audit and lifecycle attribution correction (2026-12-30)
+
+The earlier static-analysis PDF describes the indirect call at `0x10001e468` as an invocation of `mCreateGame` inside `startApp`. This attribution is incorrect for the currently identified target executable: the refreshed IPA report and `LC_FUNCTION_STARTS` evidence place `startApp` at `0x10001e374`, bounded by `0x10001e410`; a separate function begins at `0x10001e410`. Therefore `0x10001e468` is outside `startApp` and must not be used as proof that `startApp` invokes the stored factory. The IPA and executable hashes in the refreshed report match the target hashes recorded above. The old PDF's function attribution is superseded; its ivar type/offset information remains consistent with the newer metadata.
+
+A read-only source audit of the current feature branch found:
+- Bootstrap defers its startup work from the image constructor using `dispatch_async_f(dispatch_get_main_queue(), ...)`. This is Apple's process main dispatch queue, not the Minecraft object's `mMainQueue` ivar. The current BeMod source does not establish or use the Minecraft `MPMCQueue<std::function<void()>>` contract.
+- Public Bootstrap registry mutations reject non-main-thread calls and callback-driven reentrancy. MOD `load` / `enable` and reverse-order `disable` / `unload` callbacks are therefore currently invoked through the Bootstrap main-thread path. This is a host-side contract only; it does not prove that the Minecraft game object or any future game API is safe to access on that thread.
+- The draft MOD ABI exposes logging, host bundle-version metadata, and per-MOD storage only. `get_game_version` is NULL. It exposes no Minecraft object, STL value, vtable, game event, render/input hook, or game-thread scheduler. No exact Minecraft fingerprint gate is currently wired into this ABI or Bootstrap activation path.
+- The source confirms that the ModMenu is loaded as an embedded Framework and its UIKit overlay installation is requested on the main dispatch queue. The menu's existing UI/activation features are host-side functions; they do not establish a gameplay hook or game API.
+- Bootstrap retains loaded CFBundle records and has explicit reverse-order callback cleanup and transactional rollback paths. These are source-level observations only; the current feature branch has not been compiled or exercised under the build freeze.
+
+Updated conclusion:
+- Factory invocation remains unresolved. The only safe conclusion from the current report is that the three `mCreateGame` offset-global candidates occur at `0x10001e450`, `0x10001e83c`, and `0x10001e8dc`; their containing functions and register provenance need to be re-established from the current report's complete function windows.
+- Queue constructor/destructor helpers remain unresolved, and they are not interchangeable with the host's GCD main queue.
+- The `startApp` +248 indirect dispatch remains unresolved.
+- Before a gameplay-capable build can be authorized, the exact IPA fingerprint gate, lifecycle-safe adapter contract, and at least one justified reversible game integration point must be implemented or explicitly scoped out of the initial build. No raw game pointer or C++ object may cross the MOD/WASM boundary.
+
+No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, install, or device validation was performed during this source audit. The build/test freeze remains active.
