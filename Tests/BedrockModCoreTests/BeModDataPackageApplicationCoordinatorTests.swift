@@ -4,12 +4,25 @@ import XCTest
 @testable import BedrockModCore
 
 private final class FakeDataPackageAdapter: BeModDataPackageResourceAdapter, @unchecked Sendable {
-    let supportedFingerprint: BeModGameBuildFingerprint
+    let evidence: BeModGameAdapterEvidence
     var active = true
     var applied = false
     var rolledBack = false
 
-    init(fingerprint: BeModGameBuildFingerprint) { supportedFingerprint = fingerprint }
+    init(fingerprint: BeModGameBuildFingerprint) {
+        evidence = BeModGameAdapterEvidence(
+            adapterVersion: "1.0.0",
+            fingerprint: fingerprint,
+            textSegmentSHA256: String(repeating: "1", count: 64),
+            symbolEvidenceSHA256: String(repeating: "2", count: 64),
+            layoutEvidenceSHA256: String(repeating: "3", count: 64),
+            threadContractID: "test.thread.contract",
+            lifetimeContractID: "test.lifetime.contract",
+            reversibleTransactionTestID: "test.rollback.positive",
+            positiveCompatibilityTestID: "test.compatible.positive",
+            negativeCompatibilityTestID: "test.compatible.negative"
+        )
+    }
     func stage(package: InstalledBeModDataPackage) throws -> String { "stage-token-1" }
     func apply(stagingToken: String, package: InstalledBeModDataPackage) throws { applied = true }
     func isActive(package: InstalledBeModDataPackage) throws -> Bool { active }
