@@ -60,3 +60,15 @@ python3 resolve_macho_chained_slot.py './Minecraft.ipa' --segment-name __DATA_CO
 The resolver follows the requested segment's page-start metadata and chained-pointer links. It reports a symbol only if the requested VA is actually encountered as a bind node in that chain. It currently supports arm64 `DYLD_CHAINED_PTR_64` (pointer format 2); other pointer formats fail closed. Replace the IPA path if needed.
 
 Paste the complete JSON output. Do not infer a binding from an import ordinal looked up separately: an import table entry is not proof that a particular GOT slot uses it.
+
+
+## Find direct callers of a confirmed stub
+
+After confirming a stub's chained GOT binding, find direct `BL` instructions in `__TEXT,__text` that target that stub. For the confirmed `_dispatch_async` stub:
+
+```sh
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/find_macho_arm64_bl_xrefs.py' -o find_macho_arm64_bl_xrefs.py
+python3 find_macho_arm64_bl_xrefs.py './Minecraft.ipa' --target-va 0x10fbc1418
+```
+
+Share the complete JSON. This scanner reports only direct `BL` immediate callsites in `__TEXT,__text`; it does not find indirect calls, tail branches, data references, or identify complete caller functions. Each reported callsite must be inspected in a bounded disassembly window before drawing conclusions about queue use or threading.
