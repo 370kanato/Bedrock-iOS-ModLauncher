@@ -30,3 +30,8 @@ Rust is pinned in rust-toolchain.toml; Wasmi is exactly pinned in Cargo.toml.
 Wasmi is dual-licensed MIT OR Apache-2.0. A generated Cargo.lock, full
 transitive license inventory, reproducible XCFramework packaging and
 arm64/simulator linking evidence are still release gates.
+
+
+## SwiftPM linking
+
+The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Until the XCFramework is generated, the Swift package compiles without the native C ABI implementation. Cargo.lock and the generated artifact are still required before this path can be validated.
