@@ -826,18 +826,13 @@ static bool bi_enter_startup_recovery_safe_mode(void) {
     bool recovery = bi_startup_state_exists(BI_STARTUP_RECOVERY_FILE, &recovery_unsafe);
     bool selection_pending = bi_startup_state_exists(BI_SELECTION_PENDING_FILE, &selection_unsafe);
 
-    if (selection_unsafe) {
-        bi_write_bootstrap_status("SELECTION_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
-        bi_host_log(&g_host_context, 0, "Native MOD selection transaction state is unsafe; native MODs are skipped");
-        return true;
-    }
-    if (selection_pending) {
-        bi_write_bootstrap_status("SELECTION_TRANSACTION_INCOMPLETE_MODS_SKIPPED");
-        bi_host_log(&g_host_context, 1, "Native MOD selection transaction is incomplete; native MODs are skipped until ModMenu repairs it");
+    if (pending_unsafe || recovery_unsafe || selection_unsafe) {
+        bi_write_bootstrap_status("STARTUP_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
+        bi_host_log(&g_host_context, 0, "Startup or selection recovery state is unsafe; native MODs are skipped");
         return true;
     }
 
-    if (pending_unsafe || recovery_unsafe) {
+    if (pending) {
         bi_write_bootstrap_status("STARTUP_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
         bi_host_log(&g_host_context, 0, "Startup recovery state is unsafe; native MODs are skipped");
         return true;
@@ -856,6 +851,11 @@ static bool bi_enter_startup_recovery_safe_mode(void) {
         }
         recovery = true;
         bi_write_bootstrap_status("PREVIOUS_STARTUP_INCOMPLETE_SAFE_MODE");
+    }
+    if (selection_pending) {
+        bi_write_bootstrap_status("SELECTION_TRANSACTION_INCOMPLETE_MODS_SKIPPED");
+        bi_host_log(&g_host_context, 1, "Native MOD selection transaction is incomplete; native MODs are skipped until ModMenu repairs it");
+        return true;
     }
     if (recovery) {
         bi_write_bootstrap_status("STARTUP_RECOVERY_SAFE_MODE");
