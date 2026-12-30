@@ -44,3 +44,8 @@ The UUID is useful evidence that can be compared against a freshly extracted exe
 ## Source provenance
 
 This ledger was transcribed from the previously uploaded Library document `Minecraft Bedrock iOS 1.26.71 ネイティブMOD実現性分析.pdf`. The original IPA itself was not present in the Library search results available during this implementation pass.
+
+
+## Updated evidence tooling
+
+The read-only `bedrock-ipa-inspect` source now also extracts the common exported-symbol names across arm64 main-executable slices from both `LC_SYMTAB` and the dyld export trie, bounded to 100,000 names. The JSON report includes the symbol count and names. This does not recover private/non-exported symbols, prove function semantics, provide object layouts, or establish safe thread/lifetime contracts. The inspector has not been run against the target IPA during this pass.
