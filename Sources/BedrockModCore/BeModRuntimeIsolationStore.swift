@@ -110,6 +110,18 @@ public struct BeModRuntimeRecord: Codable, Equatable, Sendable {
     public var mayScheduleCallbacks: Bool {
         desiredEnabled && observedState == .running && quarantinedAt == nil
     }
+
+    /// The stop lifecycle callback is the only guest callback allowed after a
+    /// disable request has moved a running MOD into the stopping state.
+    public func mayInvokeCallback(_ callback: String) -> Bool {
+        if callback == "bemod_on_stop" {
+            return quarantinedAt == nil && (
+                (desiredEnabled && observedState == .running) ||
+                (!desiredEnabled && observedState == .stopping)
+            )
+        }
+        return mayScheduleCallbacks
+    }
 }
 
 public struct BeModRuntimeInvocationFailure: Error, Sendable {
@@ -172,9 +184,13 @@ public final class BeModRuntimeIsolationStore {
             var file = try loadUnlocked()
             var record = file.records[identity.storageKey] ?? BeModRuntimeRecord(identity: identity)
             record.desiredEnabled = enabled
-            if !enabled && (record.observedState == .running || record.observedState == .starting) {
-                record.observedState = .stopping
-            } else if enabled, record.quarantinedAt == nil, record.observedState == .discovered {
+            if !enabled {
+                if record.observedState == .running || record.observedState == .starting {
+                    record.observedState = .stopping
+                } else if record.observedState == .ready {
+                    record.observedState = .discovered
+                }
+            } else if record.quarantinedAt == nil, record.observedState == .discovered {
                 record.observedState = .ready
             }
             try advance(&record)
@@ -195,7 +211,7 @@ public final class BeModRuntimeIsolationStore {
         guard callback.range(of: "^[a-zA-Z0-9_]{1,96}$", options: .regularExpression) != nil else {
             throw BeModRuntimeIsolationError.invalidIdentity
         }
-        guard let current = try record(for: identity), current.mayScheduleCallbacks else {
+        guard let current = try record(for: identity), current.mayInvokeCallback(callback) else {
             throw BeModRuntimeIsolationError.quarantined
         }
         do {
