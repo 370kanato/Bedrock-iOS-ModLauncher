@@ -152,6 +152,7 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 let composition = try BeModHostRuntimeComposition(
                     minecraftVersion: minecraftVersion,
+                    gameFingerprint: fingerprint,
                     restorePreviousUpdate: { _ in
                         // No generic rollback implementation is safe to invent here.
                         // If a health journal requires rollback, keep runtime startup closed.
