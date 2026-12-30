@@ -470,8 +470,10 @@ def main():
                     raise PrepareError("output app signed update configuration does not match the explicit packager arguments")
                 if output_plist.get("BeModHostVersion") != args.bemod_version or output_plist.get("BeModHostAPIVersion") != args.bemod_api_version:
                     raise PrepareError("output app BeMod host/API version metadata does not match the explicit packager arguments")
-            elif any(key in output_plist for key in ("BeModReleaseFeedURL", "BeModReleasePublicKeys", "BeModHostVersion", "BeModHostAPIVersion")):
-                raise PrepareError("output app unexpectedly retained stale signed update configuration")
+            elif any(key in output_plist for key in ("BeModReleaseFeedURL", "BeModReleasePublicKeys")):
+                raise PrepareError("output app unexpectedly retained stale MOD release feed configuration")
+            if not args.host_release_feed_url and not args.release_feed_url and any(key in output_plist for key in ("BeModHostVersion", "BeModHostAPIVersion")):
+                raise PrepareError("output app unexpectedly retained stale BeMod host/API version metadata")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
             required = [BOOTSTRAP[0], MODMENU[0], *[x.name for x in mod_frameworks]]
