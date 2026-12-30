@@ -843,3 +843,11 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - Corrected the isolation gate so only the exact `bemod_on_stop` callback is admitted during a non-quarantined `stopping` transition. All ordinary callbacks remain blocked after disable. Disabling a merely `ready` identity now moves it to `discovered`.
 - Added regression-test source for (a) rejecting ordinary callbacks while stopping but allowing the stop hook, (b) returning the record to discovered after stop, (c) disabling a ready MOD, and (d) the full WASM session start → disable request → stop-hook → destroy sequence.
 - These changes are source-only. Tests have **not** been executed, and no compiler, build, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
+
+
+## SDK / CLI template audit and metadata consistency (2026-12-30)
+
+- The current CLI source supports `init`, `pack`, and `inspect`/ `validate`. `init` copies a bundled `wasm-v1` template; `pack` delegates to the strict .bemod package builder and re-opens the produced archive through the package installer/inspector for verification.
+- The C starter targets `wasm32-unknown-unknown`, exports `bemod_on_start` / `bemod_on_stop`, and imports only `bemod.log`. The template README accurately warns that Mock Host is a simulator, not a Wasm executor, and that the iOS app does not execute the package.
+- Found a stale inconsistency in the copied `bemod.project.json`: it declared runtime ABI 1, used a different MOD ID from `mod.json`, and listed no imports despite the starter importing `bemod.log`. Updated it to runtime ABI 2, the same ID as `mod.json`, and the one diagnostic import. This file is template metadata; the current pack command uses `mod.json` as the installable package manifest.
+- No SDK build, CLI invocation, template compilation, Mock Host self-test, or package test was run. These remain source-only artifacts until the build freeze is lifted.
