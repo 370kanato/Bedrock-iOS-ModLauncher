@@ -330,7 +330,7 @@ private final class ModMenuOverlayController: NSObject {
 
         var activationController: ModMenuActivationController?
         var enabledForNextLaunch: Set<String> = []
-        var selectionHandler: ((String, Bool) throws -> Set<String>)?
+        var selectionHandler: (@Sendable (String, Bool) throws -> Set<String>)?
         var requiredDependencyIDs: Set<String> = []
         var activationConfigurationError: String?
         do {
