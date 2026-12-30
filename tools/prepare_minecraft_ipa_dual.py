@@ -7,6 +7,7 @@ or establish runtime compatibility. Re-sign with the user's authorized
 sideloading workflow (for example SideStore). The source IPA is never modified.
 """
 import argparse
+import base64
 import json
 import os
 import plistlib
@@ -18,6 +19,7 @@ import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 MAX_TOTAL_UNCOMPRESSED = 4 * 1024**3
 MAX_SINGLE_FILE = 2 * 1024**3
@@ -331,6 +333,11 @@ def main():
             plist.pop("BeModMinecraftVersion", None)
             if args.minecraft_version:
                 plist["BeModMinecraftVersion"] = args.minecraft_version
+            plist.pop("BeModReleaseFeedURL", None)
+            plist.pop("BeModReleasePublicKeys", None)
+            if args.release_feed_url:
+                plist["BeModReleaseFeedURL"] = args.release_feed_url
+                plist["BeModReleasePublicKeys"] = pinned_release_keys
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
@@ -382,6 +389,11 @@ def main():
                 raise PrepareError("output app Info.plist does not expose Documents to the iOS Files app")
             if output_plist.get("BeModMinecraftVersion") != args.minecraft_version:
                 raise PrepareError("output app BeModMinecraftVersion metadata does not match the explicit packager argument")
+            if args.release_feed_url:
+                if output_plist.get("BeModReleaseFeedURL") != args.release_feed_url or output_plist.get("BeModReleasePublicKeys") != pinned_release_keys:
+                    raise PrepareError("output app signed update configuration does not match the explicit packager arguments")
+            elif "BeModReleaseFeedURL" in output_plist or "BeModReleasePublicKeys" in output_plist:
+                raise PrepareError("output app unexpectedly retained stale signed update configuration")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
             required = [BOOTSTRAP[0], MODMENU[0], *[x.name for x in mod_frameworks]]
