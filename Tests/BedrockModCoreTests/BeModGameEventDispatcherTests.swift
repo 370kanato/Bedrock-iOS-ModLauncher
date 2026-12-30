@@ -40,6 +40,7 @@ private final class EventDispatcherFakeAdapter: BeModGameAdapter, @unchecked Sen
         renderCallbackThread: .render,
         callbacksMayReenter: false,
         callbacksMayBlock: false,
+        snapshotReadsAreBounded: true,
         teardownWaitsForCallbacks: true,
         objectHandlesAreGenerationChecked: true
     )
