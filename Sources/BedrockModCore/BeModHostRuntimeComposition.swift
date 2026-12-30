@@ -106,10 +106,10 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
 
     /// Called for foreground/background and host termination. Preserves package
     /// selections while cancelling and releasing all current WASM instances.
-    public func stopForHostSuspension() {
+    public func stopForHostSuspension(completion: @escaping @Sendable () -> Void = {}) {
         gameEventDispatcher.deactivate()
         gameAdapterRegistry.deactivate()
-        gameEventDispatcher.stopAllAfterPendingEvents()
+        gameEventDispatcher.stopAllAfterPendingEvents(completion: completion)
     }
 
     /// Activates only an adapter registered against a complete exact-build
