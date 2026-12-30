@@ -203,8 +203,9 @@ def canonical_executable_sha256(data):
 
     The current profile requires a thin arm64 MH_EXECUTE image with one
     LC_CODE_SIGNATURE at EOF and one __LINKEDIT segment ending at EOF. The
-    signature command's dataoff/datasize and __LINKEDIT vmsize/filesize are
-    normalized because signing rewrites those fields. Every other byte remains
+    signature command's dataoff/datasize and __LINKEDIT filesize are
+    normalized because the signature occupies part of that segment. __LINKEDIT
+    vmsize remains covered until a real signing pair proves it must change. Every other byte remains
     in the digest. A real pre-sign/SideStore-signed pair is still required to
     validate this normalization profile before game-adapter admission.
     """
@@ -265,7 +266,6 @@ def canonical_executable_sha256(data):
     # Only these signing-dependent fields are normalized. Do not normalize
     # UUIDs, segments other than __LINKEDIT, dyld metadata, or any code bytes.
     canonical[signature_command + 8:signature_command + 16] = b"\0" * 8
-    canonical[linkedit_command + 32:linkedit_command + 40] = b"\0" * 8
     canonical[linkedit_command + 48:linkedit_command + 56] = b"\0" * 8
     return hashlib.sha256(canonical).hexdigest()
 
