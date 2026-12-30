@@ -235,16 +235,20 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             lock.unlock()
             guard snapshot.generation == currentGeneration else { continue }
 
-            let boundedSnapshot = encodeBoundedSnapshot(
-                snapshot,
-                event: exportName == "bemod_on_tick" ? "tick" : "render"
-            )
-
             // Event subscription and game-data access are independent capabilities.
-            // Snapshot-only MODs must receive refreshed data even when they do not
-            // subscribe to lifecycle events; event-only MODs must never receive it.
+            // Avoid JSON encoding, entity-array trimming, and process-memory sampling
+            // entirely when no HUD or permissioned snapshot consumer is active.
             let snapshotMODIDs = Set(runtimeManager.gameSnapshotMODIDs)
             let eventMODIDs = Set(runtimeManager.gameEventMODIDs)
+            let boundedSnapshot: Data
+            if snapshotHandler != nil || !snapshotMODIDs.isEmpty {
+                boundedSnapshot = encodeBoundedSnapshot(
+                    snapshot,
+                    event: exportName == "bemod_on_tick" ? "tick" : "render"
+                )
+            } else {
+                boundedSnapshot = Data()
+            }
             for modID in snapshotMODIDs.union(eventMODIDs).sorted() {
                 guard isActive(generation: snapshot.generation) else { break }
                 if snapshotMODIDs.contains(modID) {
