@@ -12,6 +12,15 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         )
     }
 
+    func testSignaturePayloadChangesDoNotChangeIdentity() throws {
+        let original = makeExecutable(signatureByte: 0xaa)
+        let resigned = makeExecutable(signatureByte: 0x55)
+        XCTAssertEqual(
+            try MachOCanonicalExecutableHasher.hexDigest(original),
+            try MachOCanonicalExecutableHasher.hexDigest(resigned)
+        )
+    }
+
     func testExecutableByteTamperingChangesIdentity() throws {
         let original = makeExecutable()
         var tampered = makeExecutable()
@@ -47,7 +56,7 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         }
     }
 
-    private func makeExecutable(signatureSize: Int = 32, includeSignature: Bool = true, linkeditVMSize: UInt64 = 0x4000) -> Data {
+    private func makeExecutable(signatureSize: Int = 32, includeSignature: Bool = true, linkeditVMSize: UInt64 = 0x4000, signatureByte: UInt8 = 0xaa) -> Data {
         let signatureOffset = 0x180
         let totalSize = signatureOffset + (includeSignature ? signatureSize : 0)
         var data = Data(repeating: 0, count: totalSize)
@@ -77,7 +86,7 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
             data[0x100 + index] = UInt8((index * 7) & 0xff)
         }
         if includeSignature {
-            for index in signatureOffset..<totalSize { data[index] = 0xaa }
+            for index in signatureOffset..<totalSize { data[index] = signatureByte }
         }
         return data
     }
