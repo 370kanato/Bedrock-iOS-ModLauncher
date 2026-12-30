@@ -811,6 +811,7 @@ def parse_macho(data) -> dict:
         "objc_sections": objc_sections,
         "objc_class_metadata": objc_class_metadata,
         "code_windows": code_windows,
+        "selector_reference_candidates": selector_reference_candidates,
         "dyld_chained_fixups": chained_fixups,
     }
 
