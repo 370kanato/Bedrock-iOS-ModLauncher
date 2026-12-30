@@ -150,6 +150,86 @@ def parse_chained_fixups_header(data, offset: int, size: int) -> dict:
     return result
 
 
+def decode_chained_pointer_chains(data, fixups_offset: int, metadata: dict, segments: list[dict]) -> dict:
+    """Decode bounded DYLD_CHAINED_PTR_64 words as raw evidence, never as API proof."""
+    starts = fixups_offset + metadata["starts_offset"]
+    segment_by_index = {i: seg for i, seg in enumerate(segments)}
+    total = binds = rebases = 0
+    samples, unsupported, errors = [], [], []
+    for index, record in enumerate(metadata["segments"]):
+        if not record.get("present"):
+            continue
+        if record["pointer_format"] != 2:
+            unsupported.append({"segment_index": index, "pointer_format": record["pointer_format"]})
+            continue
+        seg = segment_by_index.get(index)
+        if seg is None:
+            errors.append({"segment_index": index, "error": "segment_load_command_missing"})
+            continue
+        page_size = record["page_size"]
+        rel = struct.unpack_from("<I", data, starts + 4 + index * 4)[0]
+        base = starts + rel
+        page_count = record["page_count"]
+        overflow_off = base + 22 + page_count * 2
+        record_end = base + record["record_size"]
+        for page_index, page_start in enumerate(record["page_starts"]):
+            if page_start == 0xFFFF:
+                continue
+            chain_starts = []
+            if page_start & 0x8000:
+                overflow_index = page_start & 0x7FFF
+                for _ in range(4096):
+                    entry_off = overflow_off + overflow_index * 2
+                    if entry_off + 2 > record_end:
+                        errors.append({"segment_index": index, "page_index": page_index, "error": "multi_start_out_of_bounds"})
+                        break
+                    entry = struct.unpack_from("<H", data, entry_off)[0]
+                    chain_starts.append(entry & 0x7FFF)
+                    overflow_index += 1
+                    if entry & 0x8000:
+                        break
+                else:
+                    errors.append({"segment_index": index, "page_index": page_index, "error": "multi_start_unterminated"})
+            else:
+                chain_starts.append(page_start)
+            for chain_start in chain_starts:
+                if chain_start >= page_size or chain_start % 4:
+                    errors.append({"segment_index": index, "page_index": page_index, "error": "invalid_chain_start"})
+                    continue
+                page_file = seg["file_offset"] + page_index * page_size
+                if page_file >= seg["file_offset"] + seg["file_size"]:
+                    errors.append({"segment_index": index, "page_index": page_index, "error": "page_outside_segment_file_data"})
+                    continue
+                cursor, visited = chain_start, set()
+                for _ in range(4096):
+                    if cursor in visited or cursor + 8 > page_size:
+                        errors.append({"segment_index": index, "page_index": page_index, "offset_in_page": cursor, "error": "cycle_or_page_overrun"})
+                        break
+                    visited.add(cursor)
+                    file_pos = page_file + cursor
+                    if file_pos + 8 > len(data) or file_pos + 8 > seg["file_offset"] + seg["file_size"]:
+                        errors.append({"segment_index": index, "page_index": page_index, "error": "pointer_out_of_file_bounds"})
+                        break
+                    word = struct.unpack_from("<Q", data, file_pos)[0]
+                    is_bind, nxt = (word >> 63) & 1, (word >> 51) & 0xFFF
+                    total += 1
+                    if is_bind:
+                        binds += 1
+                        item = {"kind": "bind", "ordinal": word & 0xFFFFFF, "addend8": (word >> 24) & 0xFF, "reserved": (word >> 32) & 0x7FFFF}
+                    else:
+                        rebases += 1
+                        item = {"kind": "rebase", "target36": word & ((1 << 36) - 1), "high8": (word >> 36) & 0xFF, "reserved": (word >> 44) & 0x7F}
+                    if len(samples) < 128:
+                        item.update({"segment_index": index, "page_index": page_index, "offset_in_page": cursor, "raw_word": hex(word), "next": nxt})
+                        samples.append(item)
+                    if nxt == 0:
+                        break
+                    cursor += nxt * 4
+                else:
+                    errors.append({"segment_index": index, "page_index": page_index, "error": "chain_step_limit"})
+    status = "raw_pointer_words_decoded" if not unsupported and not errors else "partially_decoded_with_limits"
+    return {"decode_status": status, "pointer_count": total, "bind_count": binds, "rebase_count": rebases, "sample_limit": 128, "samples": samples, "unsupported_segments": unsupported, "errors": errors, "interpretation_limit": "Raw fields only; no runtime address or callable API is established."}
+
 def parse_macho(data) -> dict:
     if len(data) < 32:
         raise ValueError("Mach-O header truncated")
@@ -256,6 +336,11 @@ def parse_macho(data) -> dict:
                 "metadata": parse_chained_fixups_header(data, fixups_off, fixups_size),
             }
         pos += cmdsize
+
+    if chained_fixups:
+        chained_fixups["decoded_chains"] = decode_chained_pointer_chains(
+            data, chained_fixups["file_offset"], chained_fixups["metadata"], segments
+        )
 
     symbols = set()
     if symtab:
