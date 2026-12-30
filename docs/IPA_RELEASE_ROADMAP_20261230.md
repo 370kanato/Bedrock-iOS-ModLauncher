@@ -206,3 +206,29 @@ The first static-analysis pass no longer needs the full one-shot report. `Tools/
 - The compact --summary-only helper was committed, but there is no evidence the user ran it. Do not mark the focused pthread pass complete.
 - No IPA deliverable was produced today. No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run.
 - Next session: statically verify compact helper and dependency path; provide one clearly differentiated low-output command only if needed; continue independent source audits of lifecycle/reentrancy, packaging, and Mods/Settings. Maintain explicit no-build/no-test freeze until all known blockers and source audit exit criteria are resolved.
+
+
+## Next-session execution plan — 2026-12-31 (source-only until release gate)
+
+The next session prioritizes closing the path to a real Minecraft IPA, not generating another diagnostic artifact.
+
+### Fresh static findings from 2026-12-30 repository review
+- `.github/workflows/one-shot-ipa-validation.yml` creates a standalone Bootstrap diagnostic app/IPA. It is not a Minecraft IPA and must never be reported as the release artifact.
+- `.github/workflows/build-hello-mod.yml` builds/uploads Bootstrap, ModMenu, and HelloMod framework ZIPs plus a packaging-input bundle. Its README instructs a separate packaging step using the user's clean Minecraft IPA; the workflow output itself is not the final Minecraft IPA.
+- `tools/prepare_minecraft_ipa_dual.py` is the separate-output unsigned Minecraft IPA packager. It requires both Bootstrap and ModMenu framework ZIPs, validates the ModMenu->Bootstrap dependency, checks the source IPA version metadata, and writes a new output path. Signing and SideStore/device verification remain separate gates.
+- `BedrockBootstrap.xcodeproj/project.pbxproj` defines only the Bootstrap C framework target. ModMenu/Core/WASM are composed by the separate workflow script, so the final link/load graph must be audited across both paths, not inferred from the Xcode project alone.
+- `ModMenuView.swift` contains Mods and Settings sections and package-management UI. Its Settings source explicitly reports WASM runtime, Minecraft Game API, and external package execution as unavailable in the relevant status path. The release must not imply those capabilities are active until composition and runtime wiring prove otherwise.
+- Current branch tip at review: `6a4699aa450fb49552e86bf6b64558127a1638c3`. This was a read-only source review; no workflow was run.
+
+### Work order
+1. **C — Release pipeline:** statically trace the framework ZIP production, artifact contents/provenance, packaging-input bundle, packager CLI arguments, framework load commands/rpaths, and exact output checks. Resolve any mismatch in source before validation.
+2. **B — Runtime lifecycle:** complete the registry lifecycle-method reentrancy contract, dispatcher callback drain, Bootstrap/menu idempotence, and foreground/background/shutdown ordering. Keep game adapter disabled without exact binary evidence.
+3. **D — Product surface:** map every Mods/Settings action to its real host callback. Mark unavailable features explicitly; verify import, enable-next-launch, permission revoke, update/rollback, uninstall, and recovery paths from source.
+4. **A — Binary evidence:** statically verify the compact pthread helper and dependency versions; if device analysis is still required, use one bounded output file and a tiny summary command, never full-JSON post-processing. Then trace only the candidate start routine and its callers.
+5. Reconcile A–D into a Phase 4 static audit. Do not authorize Phase 5 until all source-side blockers are closed and the user freeze exit criteria are met.
+
+### IPA deliverable definition
+A deliverable means a newly assembled Minecraft IPA based on the preserved clean source IPA, containing the verified Bootstrap + built-in ModMenu/Core + linked WASM runtime composition, with exact-build fail-closed behavior. A framework ZIP, packaging-input ZIP, diagnostic IPA, unsigned intermediate, or source commit alone is not the final signed/device-verified deliverable. Report each stage truthfully.
+
+### No-build rule unchanged
+No compile/test/CI/Cargo/XCFramework/IPA assembly/sign/install/device validation during this source-only phase. After Phase 4 exit, perform one consolidated validation/build pass, create a separate unsigned IPA, then proceed to authorized signing and staged device release checks. Preserve original IPA and world data throughout.
