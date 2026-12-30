@@ -236,34 +236,43 @@ No compile/test/CI/Cargo/XCFramework/IPA assembly/sign/install/device validation
 
 ## Additional product workstream — Bedrock voice chat interoperability (requested 2026-12-30)
 
-### Reference target
-- User supplied Modrinth artifact: Simple Voice Chat Fabric `2.6.28+26.4.1`, project `9eGKb6K1`, version `yAnufIxa`, targeting Java Edition 26.4.1 / Fabric. Modrinth marks this artifact Beta and All Rights Reserved. Reference: https://modrinth.com/project/9eGKb6K1/version/yAnufIxa
-- The project's documented feature set includes push-to-talk, voice activation, proximity audio, groups, Opus, RNNoise, 3D audio, individual volume, and AES encryption. Its normal server transport uses UDP port 24454 by default. Reference: https://github.com/MINEZ/SimpleVoiceChat and https://dev.modrepo.de/minecraft/voicechat/faq
-- Official FAQ says the existing mod does not support Bedrock Edition. Therefore this is a new Bedrock/iOS client implementation, not a Fabric JAR conversion. The supplied version is ARR; do not copy/decompile/repackage its implementation. Investigate documented interoperability/protocol surface and licensing boundaries; if protocol details are not publicly sufficient or permission is needed, use a separately designed BeMod voice service rather than claiming wire compatibility.
+### Reference target and verified constraints
 
-### Intended product target (confirm with user)
-Default working assumption: a Bedrock player running BeMod on iPhone can join a Java server running Simple Voice Chat and speak with Java players using that server's voice-chat service. If the user instead wants only Bedrock-to-Bedrock voice chat, that is a different and simpler server-integration target.
+- User supplied Modrinth artifact: Simple Voice Chat Fabric `2.6.28+26.4.1`, project `9eGKb6K1`, version `yAnufIxa`, targeting Java Edition 26.4.1 / Fabric. Modrinth marks this artifact Beta and All Rights Reserved. Do not copy, decompile, repackage, or port its implementation.
+- Official Simple Voice Chat FAQ says the product itself does not support Bedrock Edition and is not supported on custom clients. It also says the server is not a standalone voice relay: it relies on Minecraft server/player context. Do not claim that an ordinary BeMod client can connect directly to the stock Simple Voice Chat UDP protocol or that stock SVC officially supports Bedrock.
+- A promising public-API route was found in the official SVC API docs:
+  - `VoicechatServerApi.createAudioSender(VoicechatConnection)` creates an `AudioSender` that simulates a player's microphone packets without the client mod. `registerAudioSender` is explicitly for connected players without the SVC client mod; `AudioSender.send(byte[])` accepts Opus-encoded frames.
+  - `PlayerAudioListener.Builder` can target a player UUID and receive `SoundPacket` callbacks. `SoundPacket` exposes sender, sequence number, category/channel, and Opus-encoded audio bytes.
+  - `VoicechatConnection` exposes `setConnected`, `setDisabled`, and `setGroup` for clients without the SVC mod.
+  - Official references: https://voicechat.modrepo.de/de/maxhenkel/voicechat/api/VoicechatServerApi.html ; https://voicechat.modrepo.de/de/maxhenkel/voicechat/api/audiosender/AudioSender.html ; https://voicechat.modrepo.de/de/maxhenkel/voicechat/api/audiolistener/PlayerAudioListener.Builder.html ; https://voicechat.modrepo.de/de/maxhenkel/voicechat/api/packets/SoundPacket.html
+- Geyser/Floodgate expose supported server APIs to identify online Bedrock players by UUID (Floodgate `isFloodgatePlayer(UUID)`, Geyser `isBedrockPlayer(UUID)`). Official references: https://geysermc.org/wiki/floodgate/api/ ; https://geysermc.org/wiki/geyser/api/
+- Proposed architecture (feasibility candidate, not yet validated): a BeMod companion plugin/mod on the Java server identifies the Geyser/Floodgate Bedrock player, obtains the corresponding SVC `VoicechatConnection`, registers an `AudioSender`, and registers a `PlayerAudioListener`. The BeMod iOS native voice client communicates with this companion through a separate authenticated BeMod transport; the server bridge uses only the documented SVC public API to relay Opus frames. This avoids implementing SVC's private/internal UDP protocol and avoids copying its ARR implementation.
+- This is an additional server-side BeMod bridge component, not stock-SVC compatibility. The server operator must install/configure it and expose a separate configurable transport endpoint. SVC's default UDP 24454 is its own configurable port and must not be assumed to be the BeMod bridge port.
+
+### Intended product target
+
+A Bedrock player running BeMod on iPhone joins a Java server through Geyser/Floodgate and can speak with Java players using the server's Simple Voice Chat service, with a BeMod server-side bridge plugin. Java players continue using their ordinary SVC client. This is the confirmed target; Bedrock-to-Bedrock-only voice chat is not a substitute.
 
 ### Work breakdown
-1. Inspect the exact supplied artifact metadata and public docs; establish license/protocol constraints before implementation.
-2. Define a BeMod native voice subsystem boundary. Microphone capture, audio session, UDP networking, codec, encryption, and output mixing must be native host services with explicit iOS permissions/lifecycle; do not expose unrestricted audio/network primitives to arbitrary WASM packages.
-3. Design capability-gated MOD API: mic permission, push-to-talk/voice activation, mute/deafen, input/output device controls, player identity mapping, positional snapshots, proximity attenuation, groups, and per-player volume. Do not promise features before server protocol and engine identity data are proven.
-4. Investigate interoperability handshake, authentication, encryption/key exchange, packet framing, Opus settings, keepalive, player/session mapping, and server-side requirements. Default Simple Voice Chat UDP port is 24454 but server configuration can change it.
-5. Implement a minimal vertical slice first: permission + mic loopback test + bounded native audio pipeline; then server handshake and one-to-one voice; then proximity; then groups and UI.
-6. Add Settings UI for mic/network status and a dedicated voice overlay/menu integrated into built-in Mod Menu; include privacy indicators and immediate mute/stop on background, disconnect, permission revoke, or shutdown.
-7. Test cross-client compatibility only after the current BeMod release build freeze is legitimately lifted. Voice-chat development must not bypass the existing no-build/no-test rule.
+
+1. Verify exact SVC API version exposed by the supplied server artifact and pin the companion plugin against a compatible public API version. Review API and dependency licenses; do not depend on internal SVC implementation classes.
+2. Build a server-side feasibility spike on Paper/Spigot first: identify a Floodgate/Geyser player, retrieve the SVC connection, set its non-mod client connection state, create/register AudioSender, and send one valid Opus frame. Confirm SVC accepts a player without the SVC client mod.
+3. Register PlayerAudioListener for that same Bedrock player's UUID and confirm it receives Java players' packets, including Opus payload and sender/sequence metadata. Confirm SVC applies normal proximity, mute, group, and server-side routing semantics to the Bedrock player.
+4. Define the BeMod bridge transport independently of SVC's internal UDP protocol. Prefer authenticated TLS/WebSocket or another auditable transport; include short-lived pairing tokens, replay protection, per-player authorization, bounded frame size/rate/queue, and connection expiry. The transport port is configurable and separate from SVC's default UDP port.
+5. Define the pairing flow: Bedrock player joins via Geyser/Floodgate, requests a one-time pairing code through the server plugin, and enters/scans it in BeMod. Bind the authenticated bridge session to the live server player UUID; revoke on disconnect, relogin, or token expiry.
+6. Implement the BeMod native iOS subsystem: AVAudioSession/mic permission, Opus encode/decode, jitter buffer, audio output/mixing, push-to-talk, mute/deafen, visible capture/transmit indicator, and stop/resume lifecycle.
+7. Add proximity first; then whisper/shout, groups, per-player volume, and overlay/settings. Use SVC's public API for group/mute state where available; do not invent behavior unsupported by API.
+8. Test Geyser/Floodgate variants and SVC supported server implementations. Paper is the first target; Fabric/NeoForge server support requires corresponding companion mod builds.
+9. Keep this workstream separate from the first BeMod IPA and obey the global build/test freeze. No server plugin build, native audio build, or device test until Phase 4 static-audit exit and a separately planned voice validation window.
 
 ### Safety and acceptance requirements
-- No microphone capture before explicit OS permission and visible user activation; clear recording/transmission indicator, mute/deafen, and stop on app background or permission revocation.
+
+- No microphone capture before explicit iOS permission and visible user activation; provide a persistent capture/transmit indicator, mute/deafen, and immediate stop on background, disconnect, permission revoke, or shutdown.
+- Pairing codes must be one-time, short-lived, rate-limited, and bound to the live player UUID. Never trust a client-supplied player UUID without server-side pairing.
 - Never log or persist raw voice packets, audio samples, encryption keys, or private group credentials.
-- Bound packet sizes, queues, jitter buffers, decode work, and network retries; reject malformed packets and rate-limit peers.
-- No raw Minecraft pointers cross into the audio/network subsystem; use copied, generation-checked player position/identity snapshots only.
-- First milestone is architecture/protocol feasibility and a native local loopback proof design; do not block the first stable BeMod IPA on an unverified Java interoperability claim. Track as a separate feature milestone unless user explicitly reprioritizes.
-
-
-# BeMod master product roadmap — user-confirmed north star (2026-12-30)
-
-This section is the controlling product-level direction for all subsequent work. It resolves prioritization and prevents analysis from becoming an end in itself.
+- Bound packet sizes, frame rates, queues, jitter buffers, decode work, and network retries; reject malformed frames and rate-limit peers.
+- No raw Minecraft pointers cross into the audio/network subsystem; use copied, generation-checked player identity/position snapshots.
+- First milestone is server API feasibility (AudioSender and PlayerAudioListener) plus a local native audio loopback design. Do not block the first stable BeMod IPA on voice chat.
 
 ## 1. Unchanging end goal
 
