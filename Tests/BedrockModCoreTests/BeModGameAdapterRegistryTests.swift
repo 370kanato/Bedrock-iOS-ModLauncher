@@ -16,9 +16,10 @@ private final class RegistryTestAdapter: BeModGameAdapter, @unchecked Sendable {
     )
     private(set) var isActive = false
     var onSetTickHandler: (() -> Void)?
+    var onActivate: (() -> Void)?
 
     init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
-    func activate() throws { isActive = true }
+    func activate() throws { isActive = true; onActivate?() }
     func deactivate() { isActive = false }
     func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
         onSetTickHandler?()
@@ -86,6 +87,41 @@ final class BeModGameAdapterRegistryTests: XCTestCase {
 
         try registry.registerTickHandler(nil)
         XCTAssertFalse(registrationWouldDeadlock)
+        registry.deactivate()
+    }
+
+    func testNestedActivationDuringAdapterLifecycleIsRejected() throws {
+        let firstFingerprint = makeFingerprint()
+        let secondFingerprint = BeModGameBuildFingerprint(
+            bundleIdentifier: "com.mojang.minecraftpe",
+            shortVersion: "1.26.72",
+            buildVersion: "1267200",
+            minimumOSVersion: "15.0",
+            architectures: ["arm64"],
+            arm64BuildUUIDs: ["87654321-4321-4321-4321-BA0987654321"],
+            executableSHA256: String(repeating: "d", count: 64)
+        )
+        let first = RegistryTestAdapter(evidence: makeEvidence(firstFingerprint))
+        let second = RegistryTestAdapter(evidence: makeEvidence(secondFingerprint))
+        let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+        try registry.register(first, for: firstFingerprint)
+        try registry.register(second, for: secondFingerprint)
+
+        var nestedError: BeModGameAdapterRegistryError?
+        first.onActivate = {
+            do {
+                try registry.activate(for: secondFingerprint)
+            } catch {
+                nestedError = error as? BeModGameAdapterRegistryError
+            }
+            registry.deactivate()
+        }
+
+        try registry.activate(for: firstFingerprint)
+        XCTAssertEqual(nestedError, .transitionInProgress)
+        XCTAssertTrue(first.isActive)
+        XCTAssertFalse(second.isActive)
+        XCTAssertEqual(registry.activeCapabilities, [.gameTick, .playerRead])
         registry.deactivate()
     }
 
