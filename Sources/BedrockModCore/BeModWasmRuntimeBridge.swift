@@ -197,6 +197,10 @@ public final class BeModWasmRuntimeSession {
         }
     }
 
+    public var requiresGameSnapshotAPI: Bool {
+        requiredHostPermissions.contains(ModPermissionID.gameSnapshotRead)
+    }
+
     public var isDestroyed: Bool {
         lock.lock()
         defer { lock.unlock() }
