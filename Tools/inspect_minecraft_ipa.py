@@ -94,6 +94,62 @@ def extract_cstrings(data, offset: int, size: int, limit: int = 20000) -> list[s
     return values
 
 
+def parse_chained_fixups_header(data, offset: int, size: int) -> dict:
+    """Decode bounded chained-fixups headers; do not resolve pointer values."""
+    if offset < 0 or size < 28 or offset + size > len(data):
+        raise ValueError("invalid chained-fixups payload bounds")
+    end = offset + size
+    version, starts_off, imports_off, symbols_off, imports_count, imports_format, symbols_format = struct.unpack_from("<7I", data, offset)
+    result = {
+        "version": version,
+        "starts_offset": starts_off,
+        "imports_offset": imports_off,
+        "symbols_offset": symbols_off,
+        "imports_count": imports_count,
+        "imports_format": imports_format,
+        "symbols_format": symbols_format,
+        "segments": [],
+    }
+    if version != 0:
+        result["parse_status"] = "unsupported_fixups_version"
+        return result
+    starts = offset + starts_off
+    if starts_off < 28 or starts + 4 > end:
+        raise ValueError("invalid chained-fixups starts offset")
+    seg_count = struct.unpack_from("<I", data, starts)[0]
+    if seg_count > 4096 or starts + 4 + seg_count * 4 > end:
+        raise ValueError("invalid chained-fixups segment count")
+    for index in range(seg_count):
+        rel = struct.unpack_from("<I", data, starts + 4 + index * 4)[0]
+        if rel == 0:
+            result["segments"].append({"index": index, "present": False})
+            continue
+        base = starts + rel
+        if base + 22 > end:
+            raise ValueError("chained-fixups segment record exceeds payload")
+        record_size = struct.unpack_from("<I", data, base)[0]
+        page_size, pointer_format = struct.unpack_from("<HH", data, base + 4)
+        segment_offset = struct.unpack_from("<Q", data, base + 8)[0]
+        max_valid_pointer = struct.unpack_from("<I", data, base + 16)[0]
+        page_count = struct.unpack_from("<H", data, base + 20)[0]
+        if record_size < 22 + page_count * 2 or base + record_size > end:
+            raise ValueError("invalid chained-fixups segment record size")
+        page_starts = list(struct.unpack_from("<" + "H" * page_count, data, base + 22)) if page_count else []
+        result["segments"].append({
+            "index": index,
+            "present": True,
+            "record_size": record_size,
+            "page_size": page_size,
+            "pointer_format": pointer_format,
+            "segment_offset": hex(segment_offset),
+            "max_valid_pointer": max_valid_pointer,
+            "page_count": page_count,
+            "page_starts": page_starts,
+        })
+    result["parse_status"] = "headers_parsed_pointer_chains_not_decoded"
+    return result
+
+
 def parse_macho(data) -> dict:
     if len(data) < 32:
         raise ValueError("Mach-O header truncated")
@@ -194,7 +250,11 @@ def parse_macho(data) -> dict:
             fixups_off, fixups_size = struct.unpack_from("<II", data, pos + 8)
             if fixups_off + fixups_size > len(data):
                 raise ValueError("chained-fixups payload exceeds Mach-O slice")
-            chained_fixups = {"file_offset": fixups_off, "size": fixups_size}
+            chained_fixups = {
+                "file_offset": fixups_off,
+                "size": fixups_size,
+                "metadata": parse_chained_fixups_header(data, fixups_off, fixups_size),
+            }
         pos += cmdsize
 
     symbols = set()
