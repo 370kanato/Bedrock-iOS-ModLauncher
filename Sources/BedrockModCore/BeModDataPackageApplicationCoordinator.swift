@@ -33,7 +33,7 @@ public enum BeModDataPackageApplicationError: Error, Equatable {
 /// provide or replace this adapter. The adapter must use the game's verified
 /// resource registration path and must not expose guessed offsets or hooks.
 public protocol BeModDataPackageResourceAdapter: Sendable {
-    var supportedFingerprint: BeModGameBuildFingerprint { get }
+    var evidence: BeModGameAdapterEvidence { get }
     func stage(package: InstalledBeModDataPackage) throws -> String
     func apply(stagingToken: String, package: InstalledBeModDataPackage) throws
     func isActive(package: InstalledBeModDataPackage) throws -> Bool
@@ -168,8 +168,8 @@ public final class BeModDataPackageApplicationCoordinator {
         )
         try receiptStore.save(receipt)
 
-        guard BeModGameAdapterCompatibilityGate(supportedFingerprint: adapter.supportedFingerprint)
-            .matches(candidateFingerprint) else {
+        guard inspected.manifest.target.minecraftVersions.contains(candidateFingerprint.shortVersion ?? ""),
+              BeModGameAdapterEvidenceGate(evidence: adapter.evidence).matches(candidateFingerprint) else {
             receipt.status = .failed
             receipt.failureCode = "game.build.incompatible"
             try receiptStore.save(receipt)
