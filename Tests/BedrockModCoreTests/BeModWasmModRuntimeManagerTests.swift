@@ -4,6 +4,7 @@ import XCTest
 
 private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendable {
     var trapTick = false
+    var missingExports = Set<String>()
     var onCreate: (() -> Void)?
     var nextHandle: UInt64 = 1
     var destroyedHandles = Set<UInt64>()
@@ -16,6 +17,7 @@ private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendab
         return (0, handle)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
+        if missingExports.contains(exportName) { return (11, 0) }
         if trapTick && exportName == "on_tick" { return (7, 1) }
         return (0, 0)
     }
@@ -114,6 +116,28 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
         XCTAssertTrue(gate.isOpen)
+        try manager.stop(modID: identity.id)
+    }
+
+    func testMissingOptionalLifecycleExportDoesNotQuarantineMOD() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.optional", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "f", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        bridge.missingExports.insert("bemod_on_tick")
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge,
+            isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        XCTAssertNil(try manager.invokeIfPresent(modID: identity.id, exportName: "bemod_on_tick"))
+        XCTAssertEqual(manager.activeMODIDs, [identity.id])
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .running)
         try manager.stop(modID: identity.id)
     }
 
