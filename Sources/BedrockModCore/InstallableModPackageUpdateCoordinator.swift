@@ -31,6 +31,25 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
 public enum InstallableModPackageUpdateCoordinator {
     private static let transactionLock = NSRecursiveLock()
 
+    /// Persists a user's enable/disable choice under the same transaction lock
+    /// used by install, update, remove, and startup reconciliation.
+    public static func setEnabled(
+        _ enabled: Bool,
+        modID: String,
+        version: String,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        try packageStore.withExclusiveAccess {
+            if enabled && !(try packageStore.containsInstalledPackage(modID: modID, version: version)) {
+                throw InstallableModPackageStoreError.invalidPackageDirectory
+            }
+            _ = try activationStore.setEnabled(enabled, modID: modID, version: version)
+        }
+    }
+
     @discardableResult
     public static func installAndActivate(
         archiveAt archiveURL: URL,
