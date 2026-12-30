@@ -161,18 +161,29 @@ def decode(w, pc):
         width = 64 if (w >> 30) & 1 else 32
         status = reg((w >> 16) & 31, 32)
         return f"stlxr {status}, {reg(w & 31, width)}, [{reg((w >> 5) & 31, 64, True)}]"
-    # LDRSW must precede the generic unsigned-immediate load/store class.
-    if (w & 0xFFC00000) == 0xB9800000:
-        return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31,64,True)}, #{((w>>10)&0xfff)*4}]"
-    # Unsigned immediate loads/stores (common integer forms)
+    # Unsigned-immediate load/store class. opc=3 is PRFM, not a load;
+    # opc=2 selects sign-extending loads (LDRSB/LDRSH/LDRSW).
     if (w & 0x3B000000) == 0x39000000:
         size = 1 << ((w >> 30) & 3)
         opc = (w >> 22) & 3
         rn, rt = (w >> 5) & 31, w & 31
         imm = ((w >> 10) & 0xfff) * size
+        address = f"[{reg(rn,64,True)}, #{imm}]"
+        if opc == 3:
+            return f"prfm #{rt}, {address}"
+        if opc == 2:
+            if size == 1:
+                op = "ldrsb"
+            elif size == 2:
+                op = "ldrsh"
+            elif size == 4:
+                op = "ldrsw"
+            else:
+                return f".word 0x{w:08x}"
+            return f"{op} {reg(rt,64)}, {address}"
         width = 64 if size == 8 else 32
-        op = {0:"str",1:"ldr",2:"ldrs"}[opc]
-        return f"{op} {reg(rt,width)}, [{reg(rn,64,True)}, #{imm}]"
+        op = "str" if opc == 0 else "ldr"
+        return f"{op} {reg(rt,width)}, {address}"
     # Load/store register-offset instructions.
     if (w & 0x3B200C00) == 0x38200800:
         size = 1 << ((w >> 30) & 3)
