@@ -1,8 +1,8 @@
 import Foundation
 
-/// Resource limits required by every WASM engine adapter. These values are policy,
-/// not proof that an engine enforces them; activation must remain disabled until
-/// the selected engine maps every field to a native runtime limit.
+/// Resource limits required by every WASM engine adapter. The current Wasmi backend
+/// has fixed 1 MiB stack, 4 KiB per-import payload, and 16-instance ceilings. A
+/// zero wall-clock value explicitly means that no wall-clock deadline is enforced.
 public struct BeModWasmExecutionPolicy: Equatable, Sendable {
     public let maximumLinearMemoryBytes: UInt64
     public let maximumStackBytes: UInt64
@@ -15,22 +15,22 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
         maximumLinearMemoryBytes: UInt64 = 64 * 1024 * 1024,
         maximumStackBytes: UInt64 = 1024 * 1024,
         fuelPerInvocation: UInt64 = 10_000_000,
-        wallClockLimitMilliseconds: UInt64 = 1_000,
+        wallClockLimitMilliseconds: UInt64 = 0,
         maximumHostCallPayloadBytes: UInt64 = 4 * 1024,
         maximumInstances: UInt32 = 16
     ) throws {
         guard maximumLinearMemoryBytes > 0,
               maximumLinearMemoryBytes <= 256 * 1024 * 1024,
               maximumStackBytes > 0,
-              maximumStackBytes <= 8 * 1024 * 1024,
+              maximumStackBytes == 1024 * 1024,
               fuelPerInvocation > 0,
               fuelPerInvocation <= 100_000_000,
-              wallClockLimitMilliseconds > 0,
+              wallClockLimitMilliseconds <= 10_000,
               wallClockLimitMilliseconds <= 10_000,
               maximumHostCallPayloadBytes > 0,
               maximumHostCallPayloadBytes <= 4 * 1024,
               maximumInstances > 0,
-              maximumInstances <= 64 else {
+              maximumInstances <= 16 else {
             throw BeModWasmPolicyError.invalidLimits
         }
         self.maximumLinearMemoryBytes = maximumLinearMemoryBytes
@@ -56,7 +56,7 @@ public struct BeModWasmExecutionPolicy: Equatable, Sendable {
             validatedLinearMemoryBytes: 64 * 1024 * 1024,
             stackBytes: 1024 * 1024,
             fuel: 10_000_000,
-            wallClockMilliseconds: 1_000,
+            wallClockMilliseconds: 0,
             hostPayloadBytes: 4 * 1024,
             instances: 16
         )
