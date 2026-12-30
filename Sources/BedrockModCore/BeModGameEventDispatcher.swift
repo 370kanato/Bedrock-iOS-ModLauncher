@@ -28,6 +28,9 @@ public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
     public let entitySnapshotTickIndex: UInt64?
     public let fps: Double?
     public let frameTimeMilliseconds: Double?
+    /// Public Darwin process physical footprint (Minecraft host process), not a
+    /// fabricated estimate of guest MOD or Minecraft heap allocations.
+    public let memoryFootprintBytes: UInt64?
     public let adapterStatus: String
 }
 
@@ -286,6 +289,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 entitySnapshotTickIndex: snapshot.entitySnapshotTickIndex,
                 fps: snapshot.fps,
                 frameTimeMilliseconds: snapshot.frameTimeMilliseconds,
+                memoryFootprintBytes: BeModProcessMemoryMetrics.physicalFootprintBytes(),
                 adapterStatus: "Verified exact-build adapter active"
             )
             if let encoded = try? JSONEncoder().encode(payload),
