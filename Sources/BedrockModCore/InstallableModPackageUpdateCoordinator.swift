@@ -343,6 +343,25 @@ public enum InstallableModPackageUpdateCoordinator {
         }
     }
 
+    /// Reconciles activation and returns the matching installed package snapshot
+    /// under one package transaction. Callers must import Incoming archives before
+    /// entering this method to preserve the global lock order.
+    public static func reconcileActivationAndLoadPackages(
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore
+    ) throws -> (activation: InstallableModActivationConfiguration, installedPackages: [InstalledModPackage]) {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+        return try packageStore.withExclusiveAccess {
+            let installed = try packageStore.installedPackagesWithoutIncomingImport()
+            let references = Set(installed.map {
+                InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
+            })
+            let activation = try activationStore.reconcileInstalledPackages(references)
+            return (activation, installed)
+        }
+    }
+
     /// Clears every desired package version for a MOD ID without removing its files.
     /// Permission revocation uses this before deleting a grant so next-launch selection
     /// cannot race an install/update transaction and retain a now-unauthorized package.
