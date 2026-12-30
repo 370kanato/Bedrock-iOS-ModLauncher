@@ -1,5 +1,27 @@
 // swift-tools-version: 5.9
+import Foundation
 import PackageDescription
+
+let wasmRuntimeXCFrameworkPath = "Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework"
+let hasWasmRuntimeXCFramework = FileManager.default.fileExists(atPath: wasmRuntimeXCFrameworkPath)
+
+var coreDependencies: [Target.Dependency] = [
+    .product(name: "ZIPFoundation", package: "ZIPFoundation")
+]
+var coreSwiftSettings: [SwiftSetting] = []
+var optionalRuntimeTargets: [Target] = []
+
+if hasWasmRuntimeXCFramework {
+    optionalRuntimeTargets.append(
+        .binaryTarget(name: "BeModWasmRuntime", path: wasmRuntimeXCFrameworkPath)
+    )
+    coreDependencies.append(
+        .target(name: "BeModWasmRuntime", condition: .when(platforms: [.iOS]))
+    )
+    coreSwiftSettings.append(
+        .define("BEMOD_WASM_RUNTIME_LINKED", .when(platforms: [.iOS]))
+    )
+}
 
 let package = Package(
     name: "BedrockModCore",
@@ -32,7 +54,9 @@ let package = Package(
         ),
         .target(
             name: "BedrockModCore",
-            dependencies: [.product(name: "ZIPFoundation", package: "ZIPFoundation")]
+            dependencies: coreDependencies,
+            path: "Sources/BedrockModCore",
+            swiftSettings: coreSwiftSettings
         ),
         .executableTarget(
             name: "BedrockIPAInspect",
@@ -53,5 +77,5 @@ let package = Package(
             name: "BedrockModMenuTests",
             dependencies: ["BedrockModMenu", "BedrockModCore"]
         )
-    ]
+    ] + optionalRuntimeTargets
 )
