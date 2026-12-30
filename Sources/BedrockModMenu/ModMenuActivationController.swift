@@ -53,6 +53,8 @@ public final class ModMenuActivationController: @unchecked Sendable {
     }
 
     public func loadSelection() throws -> ModActivationConfiguration {
+        selectionChangeLock.lock()
+        defer { selectionChangeLock.unlock() }
         let configuration = try store.load()
         try validateEmbedded(configuration.enabledModIDs)
         return configuration
@@ -60,11 +62,15 @@ public final class ModMenuActivationController: @unchecked Sendable {
 
     /// Includes dependencies that will be enabled automatically for the selected roots.
     public func loadEffectiveSelection() throws -> Set<String> {
-        Set(try resolveOrder(for: loadSelection().enabledModIDs))
+        selectionChangeLock.lock()
+        defer { selectionChangeLock.unlock() }
+        return Set(try resolveOrder(for: loadSelection().enabledModIDs))
     }
 
     /// MODs enabled only as transitive dependencies, not as explicit user roots.
     public func loadRequiredDependencyIDs() throws -> Set<String> {
+        selectionChangeLock.lock()
+        defer { selectionChangeLock.unlock() }
         let roots = Set(try loadSelection().enabledModIDs)
         // Derive this from the resolver's effective result rather than walking
         // every declared edge: incompatible optional dependencies are deliberately
@@ -85,6 +91,8 @@ public final class ModMenuActivationController: @unchecked Sendable {
 
     @discardableResult
     public func setEnabled(_ enabled: Bool, for modID: String) throws -> ModActivationConfiguration {
+        selectionChangeLock.lock()
+        defer { selectionChangeLock.unlock() }
         try validateEmbedded([modID])
         var proposed = try store.load().enabledModIDs
         if enabled {
