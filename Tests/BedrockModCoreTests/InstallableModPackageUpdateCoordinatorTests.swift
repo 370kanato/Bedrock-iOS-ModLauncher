@@ -111,6 +111,52 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
         XCTAssertNil(try journalStore.load())
     }
 
+    func testStartupRecoveryPrunesStalePermissionGrantsNotRequestedByInstalledPackages() throws {
+        let fileManager = FileManager.default
+        let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? fileManager.removeItem(at: base) }
+
+        let source = base.appendingPathComponent("Source", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try fileManager.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "org.example.permission-recovery",
+          "name": "Permission Recovery",
+          "version": "1.0.0",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("permission-recovery.bemod")
+        try fileManager.zipItem(at: source, to: archive, shouldKeepParent: false)
+
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        _ = try packageStore.install(archiveAt: archive)
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let journalStore = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/journal.json"))
+        let permissionStore = ModPermissionStore(fileURL: base.appendingPathComponent("State/permissions.json"))
+        try permissionStore.setGrantedPermissions(
+            [ModPermissionID.outboundNetwork],
+            for: "org.example.permission-recovery"
+        )
+
+        _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
+            journalStore: journalStore,
+            packageStore: packageStore,
+            activationStore: activationStore,
+            permissionStore: permissionStore
+        )
+
+        XCTAssertTrue(
+            (try permissionStore.allGrantedPermissions()["org.example.permission-recovery"] ?? []).isEmpty
+        )
+    }
+
     func testPackageActivationRequiresExplicitPermissionGrant() throws {
         let fileManager = FileManager.default
         let base = fileManager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
