@@ -121,11 +121,11 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     /// start() and is idempotent for callers coordinating permission revocation
     /// or host lifecycle races.
     @discardableResult
-    public func stopIfRunning(modID: String) -> Bool {
+    public func stopIfRunning(modID: String, invokeStopExport: Bool = true) -> Bool {
         lock.lock()
         defer { lock.unlock() }
         guard let session = sessions[modID] else { return false }
-        session.stop()
+        session.stop(invokeStopExport: invokeStopExport)
         sessions.removeValue(forKey: modID)
         return true
     }
