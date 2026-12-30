@@ -848,3 +848,15 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - The new `mach_o.selector_reference_page_candidates` output is page-level evidence only. An `ADRP` targeting the same page does not prove it references the selector slot; nearby register use, control flow, selector dispatch, receiver identity, and lifecycle remain unproven.
 - Source change committed as `1013d92c68a864d25ce05f87a9ebbee42cadcb91`. It has not been run by the user or validated on the target IPA yet.
 - This is read-only inspection work. No build, test, CI, compilation, packaging, signing, installation, or device validation was performed. The conditional build freeze remains active.
+
+
+## Lifecycle method disassembly helper added (2026-12-30)
+
+- Added `Tools/disassemble_minecraft_lifecycle.py` in commit `42f9b0083e3229d93fa059b6a2c8adf9abbb0cbe`; corrected decoder ordering so LDRSW is recognized before the generic unsigned-immediate load/store class in commit `992ec26052fc786cda044ec1bd166fe6f15cf289`.
+- The helper reads the exact IPA plus the user's existing `minecraft-evidence-objc-fixed.json`, selects `minecraftpeViewControllerBase` implementations for `startApp`, `shutdownApp`, `.cxx_construct`, and `.cxx_destruct`, and emits bounded ARM64 instruction listings with partial decoding for direct branches, ADR/ADRP, ADD/SUB immediate, common loads/stores, MOV, conditional branches, and register branches.
+- Method end is estimated using the next higher Objective-C implementation address, capped by a configurable instruction limit. This is explicitly heuristic: it may include padding/thunks or truncate/split compiler-generated code. Unknown opcodes remain raw words. No CFG recovery, indirect-call resolution, or C++ ABI interpretation is claimed.
+- This is source-only tooling. It has not been run or validated against the target IPA by the user. It is not a build/test and does not change the conditional build freeze.
+- Suggested user command:
+  `python3 disassemble_minecraft_lifecycle.py './Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa' minecraft-evidence-objc-fixed.json > minecraft-lifecycle-disasm.json`
+- Next analysis target: inspect the decoded `startApp` body for the call path that invokes the stored `mCreateGame` factory, then determine how the returned `unique_ptr<IMinecraftGame>` is moved into `_minecraftGame`; inspect `shutdownApp` and `.cxx_destruct` for destruction ordering. Do not infer a safe hook, pointer exposure, or game API until the indirect calls, object lifetime, and thread requirements are independently resolved.
+- No build, test, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. Conditional build authorization remains inactive.
