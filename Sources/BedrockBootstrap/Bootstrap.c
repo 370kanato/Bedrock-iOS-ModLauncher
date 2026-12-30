@@ -833,11 +833,6 @@ static bool bi_enter_startup_recovery_safe_mode(void) {
     }
 
     if (pending) {
-        bi_write_bootstrap_status("STARTUP_RECOVERY_STATE_UNSAFE_MODS_SKIPPED");
-        bi_host_log(&g_host_context, 0, "Startup recovery state is unsafe; native MODs are skipped");
-        return true;
-    }
-    if (pending) {
         if (!recovery && !bi_write_startup_state(
                 BI_STARTUP_RECOVERY_FILE,
                 "BEMOD_STARTUP_RECOVERY_V1\nPrevious native MOD startup did not finish.\n")) {
