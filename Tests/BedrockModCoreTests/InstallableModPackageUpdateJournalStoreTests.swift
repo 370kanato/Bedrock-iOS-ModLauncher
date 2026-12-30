@@ -140,7 +140,13 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         let archive = try makeResourcePackageArchive(in: base, modID: installed.modID, version: installed.version)
         _ = try packageStore.install(archiveAt: archive)
         _ = try activation.replaceEnabledPackages([installed])
-        try journal.begin(.init(installedPackage: installed, previousEnabledPackages: [previous]))
+        try journal.begin(.init(
+            installedPackage: installed,
+            previousEnabledPackages: [previous],
+            // Match the production pre-install journal: ownership is not known yet,
+            // so recovery must conservatively preserve a package at this path.
+            packageExistedBeforeTransaction: true
+        ))
 
         XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
         XCTAssertTrue(try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version))
