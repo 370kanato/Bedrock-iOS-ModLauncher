@@ -267,7 +267,10 @@ def main():
     parser.add_argument("--mod-framework-zip", action="append", default=[],
                         help="optional native MOD framework ZIP; repeat for each MOD")
     parser.add_argument("--output", required=True, help="new output IPA path")
+    parser.add_argument("--minecraft-version", help="explicit Minecraft version to expose as BeModMinecraftVersion; omit to keep gameplay/runtime target identity unavailable")
     args = parser.parse_args()
+    if args.minecraft_version and not __import__("re").fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+(?:\\.[0-9]+)?", args.minecraft_version):
+        raise PrepareError("--minecraft-version must be an exact dotted numeric version")
 
     source = Path(args.ipa).expanduser().resolve()
     bootstrap_zip = Path(args.bootstrap_framework_zip).expanduser().resolve()
@@ -322,6 +325,11 @@ def main():
             # These keys belong on the main Minecraft app Info.plist, not a framework plist.
             plist["UIFileSharingEnabled"] = True
             plist["LSSupportsOpeningDocumentsInPlace"] = True
+            # Never infer a game version from the host app's bundle version.
+            # The caller must explicitly pass the verified Minecraft version.
+            plist.pop("BeModMinecraftVersion", None)
+            if args.minecraft_version:
+                plist["BeModMinecraftVersion"] = args.minecraft_version
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             executable = plist.get("CFBundleExecutable")
             if not isinstance(executable, str) or "/" in executable or "\\" in executable:
@@ -371,6 +379,8 @@ def main():
             output_plist = plistlib.loads(read_member(check, app_root + "Info.plist", 4 * 1024 * 1024))
             if output_plist.get("UIFileSharingEnabled") is not True or output_plist.get("LSSupportsOpeningDocumentsInPlace") is not True:
                 raise PrepareError("output app Info.plist does not expose Documents to the iOS Files app")
+            if output_plist.get("BeModMinecraftVersion") != args.minecraft_version:
+                raise PrepareError("output app BeModMinecraftVersion metadata does not match the explicit packager argument")
             if BOOTSTRAP_INSTALL_NAME not in macho_info(patched)["dylibs"]:
                 raise PrepareError("Bootstrap load command missing from output executable")
             required = [BOOTSTRAP[0], MODMENU[0], *[x.name for x in mod_frameworks]]
@@ -393,6 +403,7 @@ def main():
     print("EMBEDDED=BedrockBootstrap.framework,BedrockModMenu.framework")
     print(f"EMBEDDED_NATIVE_MODS={len(mod_frameworks)}")
     print(f"LOAD_ORDER_IDS={','.join(mod_ids) if mod_ids else '(empty)'}")
+    print(f"MINECRAFT_VERSION={args.minecraft_version or '(not configured; game APIs fail closed)'}")
     print("SIGNING=REQUIRED (use authorized SideStore signing; output is not install-ready)")
     print("ORIGINAL=UNCHANGED")
 
