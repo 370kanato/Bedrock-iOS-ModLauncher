@@ -16,7 +16,7 @@ import prepare_minecraft_ipa_dual as packager
 
 class CanonicalExecutableFingerprintTests(unittest.TestCase):
     @staticmethod
-    def make_signed_executable(signature_size=32, mutate_code=False, linkedit_vm_size=0x4000):
+    def make_signed_executable(signature_size=32, mutate_code=False, linkedit_vm_size=0x4000, signature_byte=0xAA):
         signature_offset = 0x180
         data = bytearray(signature_offset + signature_size)
         struct.pack_into(
@@ -33,7 +33,7 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
         struct.pack_into("<IIII", data, 104, packager.LC_CODE_SIGNATURE, 16,
                          signature_offset, signature_size)
         data[0x100:signature_offset] = bytes((index * 7) & 0xff for index in range(0x80))
-        data[signature_offset:] = b"\xaa" * signature_size
+        data[signature_offset:] = bytes([signature_byte]) * signature_size
         if mutate_code:
             data[0x140] ^= 0x01
         return bytes(data)
@@ -41,6 +41,14 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
     def test_signature_payload_and_signing_size_fields_do_not_change_identity(self):
         first = self.make_signed_executable(signature_size=32)
         resigned = self.make_signed_executable(signature_size=96)
+        self.assertEqual(
+            packager.canonical_executable_sha256(first),
+            packager.canonical_executable_sha256(resigned)
+        )
+
+    def test_signature_payload_changes_do_not_change_identity(self):
+        first = self.make_signed_executable(signature_byte=0xAA)
+        resigned = self.make_signed_executable(signature_byte=0x55)
         self.assertEqual(
             packager.canonical_executable_sha256(first),
             packager.canonical_executable_sha256(resigned)
