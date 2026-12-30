@@ -61,9 +61,11 @@ public final class BeModDataPackageApplicationReceiptStore {
     }
 
     fileprivate func save(_ receipt: BeModDataPackageApplicationReceipt) throws {
-        try Self.lock.synchronized {
+        try Self.lock.withDataPackageReceiptLock {
             var file = try loadUnlocked()
-            file.receipts[Self.key(receipt.packageID, receipt.packageVersion)] = receipt
+            var updated = receipt
+            updated.updatedAt = Date()
+            file.receipts[Self.key(updated.packageID, updated.packageVersion)] = updated
             try saveUnlocked(file)
         }
     }
