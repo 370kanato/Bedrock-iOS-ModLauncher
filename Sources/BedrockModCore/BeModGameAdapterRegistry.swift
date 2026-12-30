@@ -180,12 +180,18 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard $0.contract.tickCallbackThread == .game else {
                 throw BeModGameAdapterRegistryError.invalidThreadContract
             }
-            try $0.setTickHandler { context in
-                guard context.worldGeneration > 0,
-                      context.deltaSeconds.isFinite,
-                      (0.0...10.0).contains(context.deltaSeconds) else { return }
-                handler?(context)
+            let wrapped: (@Sendable (BeModGameTickContext) -> Void)?
+            if let handler {
+                wrapped = { context in
+                    guard context.worldGeneration > 0,
+                          context.deltaSeconds.isFinite,
+                          (0.0...10.0).contains(context.deltaSeconds) else { return }
+                    handler(context)
+                }
+            } else {
+                wrapped = nil
             }
+            try $0.setTickHandler(wrapped)
         }
     }
 
@@ -194,12 +200,18 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard $0.contract.renderCallbackThread == .render else {
                 throw BeModGameAdapterRegistryError.invalidThreadContract
             }
-            try $0.setRenderFrameHandler { context in
-                guard context.worldGeneration > 0,
-                      context.interpolationAlpha.isFinite,
-                      (0.0...1.0).contains(context.interpolationAlpha) else { return }
-                handler?(context)
+            let wrapped: (@Sendable (BeModRenderFrameContext) -> Void)?
+            if let handler {
+                wrapped = { context in
+                    guard context.worldGeneration > 0,
+                          context.interpolationAlpha.isFinite,
+                          (0.0...1.0).contains(context.interpolationAlpha) else { return }
+                    handler(context)
+                }
+            } else {
+                wrapped = nil
             }
+            try $0.setRenderFrameHandler(wrapped)
         }
     }
 
