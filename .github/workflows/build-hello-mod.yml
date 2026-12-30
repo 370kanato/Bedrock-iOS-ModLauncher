@@ -109,31 +109,7 @@ jobs:
             -I "$RUNNER_TEMP" \
             -emit-module-path "$RUNNER_TEMP/BedrockModCore.swiftmodule" \
             -o "$RUNNER_TEMP/libBedrockModCore.a" \
-            Sources/BedrockModCore/ModManifest.swift \
-            Sources/BedrockModCore/ModManifestValidator.swift \
-            Sources/BedrockModCore/BeModUpdateCompatibility.swift \
-            Sources/BedrockModCore/BeModReleaseManifestVerifier.swift \
-            Sources/BedrockModCore/BeModArtifactDownloader.swift \
-            Sources/BedrockModCore/BeModPackageBuilder.swift \
-            Sources/BedrockModCore/BeModReleaseFeedClient.swift \
-            Sources/BedrockModCore/ModPermissionStore.swift \
-            Sources/BedrockModCore/BeModWasmHostImportPolicy.swift \
-            Sources/BedrockModCore/BeModDataPackageInspector.swift \
-            Sources/BedrockModCore/BeModDataPackageArchiveInspector.swift \
-            Sources/BedrockModCore/BeModDataPackageStore.swift \
-            Sources/BedrockModCore/DependencyResolver.swift \
-            Sources/BedrockModCore/ModActivationStore.swift \
-            Sources/BedrockModCore/ModActivationOrderCodec.swift \
-            Sources/BedrockModCore/ModPackagePath.swift \
-            Sources/BedrockModCore/InstallableModPackageInspector.swift \
-            Sources/BedrockModCore/InstallableModPackageStore.swift \
-            Sources/BedrockModCore/InstallableModPackageActivationStore.swift \
-            Sources/BedrockModCore/InstallableModPackageUpdateJournalStore.swift \
-            Sources/BedrockModCore/InstallableModPackageUpdateCoordinator.swift \
-            Sources/BedrockModCore/ModArchivePreflight.swift \
-            Sources/BedrockModCore/ZIPCentralDirectoryPreflight.swift \
-            Sources/BedrockModCore/InstallableModArchiveInstaller.swift \
-            Sources/BedrockModCore/InstallableModPackageStoreArchiveSupport.swift
+            Sources/BedrockModCore/*.swift
 
           echo "::group::Verify iOS SDK link inputs"
           printf "SDK=%s\\nPRODUCTS=%s\\n" "$SDK" "$PRODUCTS"
