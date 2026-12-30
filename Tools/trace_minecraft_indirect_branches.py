@@ -85,6 +85,19 @@ def known_written_registers(word):
     return set()
 
 
+def resolved_address_value(provenance):
+    """Return a best-effort absolute address for ADRP/ADD/MOV address expressions."""
+    kind = provenance.get("kind")
+    if kind == "adrp_page":
+        return int(provenance["value"], 16)
+    if kind == "add_immediate":
+        base = resolved_address_value(provenance.get("base", {}))
+        return None if base is None else base + int(provenance["immediate"], 16)
+    if kind == "register_move":
+        return resolved_address_value(provenance.get("source", {}))
+    return None
+
+
 def resolve_register(words, text_va, function_start_index, before_index, register, depth=0):
     """Trace a register to ADRP/ADD/LDR/MOV provenance inside one function."""
     if register == 31:
@@ -111,11 +124,9 @@ def resolve_register(words, text_va, function_start_index, before_index, registe
             base = resolve_register(words, text_va, function_start_index, index, base_reg, depth + 1)
             result = {"kind": "pointer_load", "register": f"x{register}", "base": base,
                       "byte_offset": hex(offset), "load_va": hex(pc)}
-            if base.get("kind") == "adrp_page":
-                result["candidate_slot_va"] = hex(int(base["value"], 16) + offset)
-            elif base.get("kind") == "add_immediate" and base.get("base", {}).get("kind") == "adrp_page":
-                result["candidate_slot_va"] = hex(int(base["base"]["value"], 16) +
-                                                   int(base["immediate"], 16) + offset)
+            resolved_base = resolved_address_value(base)
+            if resolved_base is not None:
+                result["candidate_slot_va"] = hex(resolved_base + offset)
             return result
         move = mov_register(word)
         if move and move[1] == register:
