@@ -21,12 +21,14 @@ public final class ModMenuActivationController: @unchecked Sendable {
     private let installedManifests: [String: ModManifest]
     private let permissionStore: ModPermissionStore?
     public let activationOrderURL: URL
+    private let selectionTransactionMarkerURL: URL?
 
     public init(
         configurationURL: URL,
         embeddedModIDs: Set<String>,
         installedManifests: [String: ModManifest],
         activationOrderURL: URL? = nil,
+        selectionTransactionMarkerURL: URL? = nil,
         permissionStore: ModPermissionStore? = nil
     ) {
         self.store = ModActivationStore(fileURL: configurationURL)
@@ -36,6 +38,8 @@ public final class ModMenuActivationController: @unchecked Sendable {
         self.activationOrderURL = activationOrderURL
             ?? configurationURL.deletingLastPathComponent()
                 .appendingPathComponent("activation-order.txt", isDirectory: false)
+        self.selectionTransactionMarkerURL = selectionTransactionMarkerURL
+            ?? (try? Self.defaultSelectionTransactionMarkerURL())
     }
 
     public static func defaultConfigurationURL(
@@ -52,9 +56,24 @@ public final class ModMenuActivationController: @unchecked Sendable {
             .appendingPathComponent("activation.json", isDirectory: false)
     }
 
+    public static func defaultSelectionTransactionMarkerURL(
+        fileManager: FileManager = .default
+    ) throws -> URL {
+        guard let documents = fileManager.urls(
+            for: .documentDirectory,
+            in: .userDomainMask
+        ).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return documents
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("bootstrap-selection-pending.txt", isDirectory: false)
+    }
+
     public func loadSelection() throws -> ModActivationConfiguration {
         selectionChangeLock.lock()
         defer { selectionChangeLock.unlock() }
+        try recoverPendingSelectionIfNeeded()
         let configuration = try store.load()
         try validateEmbedded(configuration.enabledModIDs)
         return configuration
@@ -153,9 +172,16 @@ public final class ModMenuActivationController: @unchecked Sendable {
         let manager = FileManager.default
         let hadPreviousOrder = manager.fileExists(atPath: activationOrderURL.path)
         let previousOrderData = try readExistingActivationOrder()
+        // Bootstrap reads activation-order.txt before the SwiftUI menu is opened.
+        // A crash between this file and activation.json must therefore fail closed.
+        try writeSelectionTransactionMarker()
         do {
             try writeActivationOrder(data)
-            return try store.replaceEnabledModIDs(rootIDs)
+            let configuration = try store.replaceEnabledModIDs(rootIDs)
+            // If marker removal fails, the next launch remains in safe mode and
+            // loadSelection() reconstructs the order from the durable JSON roots.
+            try? removeSelectionTransactionMarker()
+            return configuration
         } catch {
             do {
                 if hadPreviousOrder, let previousOrderData {
@@ -164,9 +190,108 @@ public final class ModMenuActivationController: @unchecked Sendable {
                     try manager.removeItem(at: activationOrderURL)
                 }
             } catch {
+                // Keep the marker so Bootstrap skips native MODs until recovery.
                 throw ModMenuActivationError.activationOrderRollbackFailed
             }
+            try? removeSelectionTransactionMarker()
             throw error
+        }
+    }
+
+    /// A pending selection marker makes native Bootstrap skip all MODs after a
+    /// process crash until the UI reconstructs activation-order from durable roots.
+    private func recoverPendingSelectionIfNeeded() throws {
+        guard let markerURL = selectionTransactionMarkerURL else { return }
+        guard try validateSelectionMarkerParent(createIfMissing: false) else { return }
+        try rejectSelectionMarkerSymlink(at: markerURL)
+        let manager = FileManager.default
+        guard manager.fileExists(atPath: markerURL.path) else { return }
+        let values = try markerURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isSymbolicLink != true, values.isRegularFile == true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        let attributes = try manager.attributesOfItem(atPath: markerURL.path)
+        guard let size = attributes[.size] as? NSNumber, size.uint64Value <= 64 else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        let marker = try Data(contentsOf: markerURL)
+        guard marker == Data("BEMOD_SELECTION_PENDING_V1\\n".utf8) else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+
+        let configuration = try store.load()
+        try validateEmbedded(configuration.enabledModIDs)
+        let ordered = try resolveOrder(for: configuration.enabledModIDs)
+        try writeActivationOrder(ModActivationOrderCodec.encode(dependencyFirstIDs: ordered))
+        try removeSelectionTransactionMarker()
+    }
+
+    private func writeSelectionTransactionMarker() throws {
+        guard let markerURL = selectionTransactionMarkerURL,
+              try validateSelectionMarkerParent(createIfMissing: true) else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        try rejectSelectionMarkerSymlink(at: markerURL)
+        let manager = FileManager.default
+        if manager.fileExists(atPath: markerURL.path) {
+            let values = try markerURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+            guard values.isSymbolicLink != true, values.isRegularFile == true else {
+                throw ModMenuActivationError.unsafeActivationOrderFile
+            }
+        }
+        try Data("BEMOD_SELECTION_PENDING_V1\\n".utf8).write(to: markerURL, options: [.atomic])
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: markerURL.path)
+    }
+
+    private func removeSelectionTransactionMarker() throws {
+        guard let markerURL = selectionTransactionMarkerURL else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        guard try validateSelectionMarkerParent(createIfMissing: false) else { return }
+        try rejectSelectionMarkerSymlink(at: markerURL)
+        guard FileManager.default.fileExists(atPath: markerURL.path) else { return }
+        let values = try markerURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isSymbolicLink != true, values.isRegularFile == true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        try FileManager.default.removeItem(at: markerURL)
+    }
+
+    private func validateSelectionMarkerParent(createIfMissing: Bool) throws -> Bool {
+        guard let markerURL = selectionTransactionMarkerURL else {
+            if createIfMissing { throw ModMenuActivationError.unsafeActivationOrderFile }
+            return false
+        }
+        let manager = FileManager.default
+        let directory = markerURL.deletingLastPathComponent()
+        let ancestor = directory.deletingLastPathComponent()
+        guard let ancestorValues = try? ancestor.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              ancestorValues.isDirectory == true, ancestorValues.isSymbolicLink != true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        if manager.fileExists(atPath: directory.path) {
+            let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard values.isDirectory == true, values.isSymbolicLink != true else {
+                throw ModMenuActivationError.unsafeActivationOrderFile
+            }
+            return true
+        }
+        guard createIfMissing else { return false }
+        try manager.createDirectory(
+            at: directory,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700]
+        )
+        let values = try directory.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+        guard values.isDirectory == true, values.isSymbolicLink != true else {
+            throw ModMenuActivationError.unsafeActivationOrderFile
+        }
+        return true
+    }
+
+    private func rejectSelectionMarkerSymlink(at url: URL) throws {
+        if (try? FileManager.default.destinationOfSymbolicLink(atPath: url.path)) != nil {
+            throw ModMenuActivationError.unsafeActivationOrderFile
         }
     }
 
