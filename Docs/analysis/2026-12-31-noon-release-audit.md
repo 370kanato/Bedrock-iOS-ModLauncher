@@ -44,7 +44,7 @@ The proposed v1 identity is a strict, signature-independent digest of the **expe
 3. Locate exactly one valid `LC_CODE_SIGNATURE`; validate its data offset/size and that it is contained in the expected `__LINKEDIT` region. Reject malformed or ambiguous signature layouts.
 4. Hash the complete executable bytes except the code-signature payload. Normalize only the signature command's offset/size and the specific `__LINKEDIT` size fields that are proven to change during authorized signing. Preserve every other byte. Do not decide the normalization set from assumptions: compare a known pre-sign binary with an actual SideStore-signed copy first.
 5. Bind the canonical digest to the original input SHA-256, UUID, bundle ID, short/build versions, expected BeMod patch description, tool/schema version, and the exact expected load-command/RPATH set.
-6. Authenticate that manifest with a dedicated offline Ed25519 release key and a pinned public key in the runtime. Do not reuse a MOD feed key for host-binary provenance, embed a private key, or treat an unsigned Info.plist hash as publisher authenticity.
+6. Treat the canonical digest in Info.plist as an integrity pin protected by the iOS code signature after SideStore signs the app. This detects post-sign changes and binary/metadata mismatch, but is not independent publisher provenance. If BeMod is distributed to other users and publisher authenticity is required, add a dedicated offline Ed25519 signature and pinned public key; do not reuse a MOD feed key or embed a private key.
 7. Add vectors for pristine input, correctly patched unsigned image, correctly re-signed image, changed executable byte, changed load command, changed UUID, malformed signature range, duplicate signature command, and manifest tampering.
 
 ### Release gate
@@ -113,7 +113,7 @@ References:
 - No final usable BeMod IPA exists yet.
 
 
-## 2026-12-31 08:0x JST — canonical fingerprint implementation update
+## 2026-12-31 08:00 JST — canonical fingerprint implementation update
 
 A first candidate implementation is now in source; this supersedes the earlier statement that the canonicalizer had not yet been implemented, but **does not close the release gate**.
 
@@ -143,3 +143,6 @@ A first candidate implementation is now in source; this supersedes the earlier s
 - Microsoft's XAL sample forms redirect URIs as `ms-xal-` + client ID + `://auth`; a public Bedrock authentication implementation independently records the same client ID and redirect URI for Minecraft's iOS configuration. This corroborates the fixed client-specific scheme, but does not prove whether this exact Minecraft build receives the callback through an OS URL launch or an internal WebView path.
 - Apple documents duplicate custom-scheme routing as undefined. Therefore separate Bundle ID + same XAL scheme is still not safe to claim as coexistence.
 - No identity/plist change or install attempt was made.
+
+
+The 08:00 implementation update supersedes the earlier Ed25519-as-mandatory recommendation for this personal SideStore workflow: iOS code signing protects the packaged Info.plist and executable after signing. Ed25519 remains an optional independent publisher-provenance layer for third-party distribution, not a prerequisite for this user's own sideloaded build.
