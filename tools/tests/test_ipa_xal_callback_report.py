@@ -22,7 +22,7 @@ class XALCallbackStringReportTests(unittest.TestCase):
         self.assertTrue(any("callbackURLScheme" in item for item in rendered))
 
     def test_prioritizes_authentication_session_evidence(self):
-        data = b"UIApplication openURL\\x00ASWebAuthenticationSession"
+        data = b"UIApplication openURL\x00ASWebAuthenticationSession"
         matches = report.matching_strings(data, limit=1)
         self.assertIn("ASWebAuthenticationSession", matches["items"][0]["tokens"])
         self.assertTrue(matches["truncated"])
