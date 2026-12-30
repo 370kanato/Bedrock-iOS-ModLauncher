@@ -43,9 +43,13 @@ def find_stub_section(m):
                 if seg == b"__TEXT" and sect == b"__stubs":
                     va, size = struct.unpack_from("<QQ", m, q + 32)
                     off = struct.unpack_from("<I", m, q + 48)[0]
-                    stride = struct.unpack_from("<I", m, q + 68)[0]
+                    # section_64 layout: flags at +64, reserved1 at +68,
+                    # reserved2 (stub size) at +72, reserved3 at +76.
+                    stride = struct.unpack_from("<I", m, q + 72)[0]
                     if not stride or size % stride:
-                        raise ValueError("invalid __stubs reserved2/stride")
+                        raise ValueError(
+                            f"invalid __stubs reserved2/stride: stride={stride}, size={size}"
+                        )
                     if off + size > len(m):
                         raise ValueError("__stubs exceeds Mach-O bounds")
                     return va, off, size, stride
