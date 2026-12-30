@@ -615,3 +615,6 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Apple reference: https://developer.apple.com/help/glossary/bundle-id/
 - Commits: helper `d456324a5e3f4a5990da881c6b38371421296468`; output bound `0609261d22eaeb3aeee545a54a9e9e26cb7ee3b2`; tests `f930952aaaf198d9c23e3a27626c79d33d8a5d2c`; executable guard `b172e55bfdc19e5b23a32772167ebe73cf34509d`.
 - Phase 4 remains OPEN; Phase 5/6 remain blocked. No signing/install/device validation is authorized; original IPA/app/worlds must remain untouched.
+
+
+- Identity-summary tests are now under `tools/tests/test_summarize_ipa_identity.py`, matching the existing Python unittest discovery path; helper remains under `Tools/summarize_ipa_identity.py`. Source-only, not run. Commits: `0da9a56d1c0e05461b88b83957f0444e399a7c6f`, `7c5b51a083334c7f9930503fd158e1d99ca12ec7`.
