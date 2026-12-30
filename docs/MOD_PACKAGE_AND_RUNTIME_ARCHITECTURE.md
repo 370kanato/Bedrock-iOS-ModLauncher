@@ -101,3 +101,11 @@ The concrete runtime/host ABI, per-MOD state and quarantine rules, SDK/CLI contr
 - `Package.swift` has `BEMOD_REQUIRE_WASM_RUNTIME=1` release guard, which refuses a host package build if the XCFramework is missing. The XCFramework is not currently generated; `Cargo.lock` and iOS/simulator linkage remain outstanding.
 - `BeModGameAdapterRegistry` now defines exact-build evidence-verified activation, Tick/Render callback contracts, and copied read-only player/world/entity snapshot interfaces with generation-checked opaque handles. It contains no concrete Minecraft adapter and exposes no game capability by default. A real adapter remains blocked on verified callsites, ABI, object lifetime, and thread evidence.
 - No build, test, CI, XCFramework generation, IPA packaging, signing, installation, or device validation was performed due to the user's standing freeze.
+
+
+## ABI v3 game snapshot/event bridge (2026-12-30)
+
+- The Rust runtime now defines `bemod.game_snapshot(ptr, capacity) -> i32` behind host API mask bit 2. It copies at most 64 KiB of JSON into guest memory and has a per-guest-call read/byte budget. No raw game pointer crosses the ABI.
+- `bemod.game.snapshot@1.0.0` maps to `permission.game.snapshot.read`. The coordinator checks manifest declaration and durable consent before instance creation; the session rechecks the grant on every snapshot update and clears the prior snapshot when access is revoked.
+- The adapter event dispatcher coalesces Tick/Render events, copies player/world/entity snapshots during the game-thread callback, serializes them off-thread, updates each authorized WASM instance, then invokes optional `bemod_on_tick` / `bemod_on_render` exports. Missing optional exports do not quarantine a MOD.
+- The ABI and guest API path are implemented in source and have Rust/Swift regression tests added, but tests were not run. The actual iOS XCFramework is still missing, and no concrete Minecraft adapter exists. Therefore no live game snapshot or Tick/Render callback can occur yet.
