@@ -753,6 +753,50 @@ private final class ModMenuOverlayController: NSObject {
             }
         }
 
+        let onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = {
+            guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModCommunityStoreCatalogURL") as? String,
+                  let endpoint = URL(string: endpointText),
+                  let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModCommunityStorePublicKeys") as? [String: String],
+                  !encodedKeys.isEmpty else {
+                throw NSError(domain: "BeModCommunityStoreConfiguration", code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "The host IPA does not yet include BeModCommunityStoreCatalogURL and BeModCommunityStorePublicKeys. GitHub .bemod downloads through Files → Import remain available."])
+            }
+            var keys: [String: Data] = [:]
+            for (keyID, encoded) in encodedKeys {
+                guard let key = Data(base64Encoded: encoded), key.count == 32 else {
+                    throw NSError(domain: "BeModCommunityStoreConfiguration", code: 2,
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid pinned community-store key: \(keyID)"])
+                }
+                keys[keyID] = key
+            }
+            let client = try BeModCommunityStoreClient(trustedPublicKeys: keys)
+            let previous = UInt64(UserDefaults.standard.string(forKey: "org.bedrockios.bemod.communityStore.sequence") ?? "0") ?? 0
+            let catalog = try await client.fetchCatalog(from: endpoint, minimumSequence: previous)
+            if catalog.sequence > previous {
+                UserDefaults.standard.set(String(catalog.sequence), forKey: "org.bedrockios.bemod.communityStore.sequence")
+            }
+            return catalog.entries.map(ModMenuStoreEntry.init)
+        }
+
+        let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = { entry in
+            guard let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModCommunityStorePublicKeys") as? [String: String],
+                  !encodedKeys.isEmpty else {
+                throw NSError(domain: "BeModCommunityStoreConfiguration", code: 3)
+            }
+            var keys: [String: Data] = [:]
+            for (keyID, encoded) in encodedKeys {
+                guard let key = Data(base64Encoded: encoded), key.count == 32 else {
+                    throw NSError(domain: "BeModCommunityStoreConfiguration", code: 4,
+                        userInfo: [NSLocalizedDescriptionKey: "Invalid pinned community-store key: \(keyID)"])
+                }
+                keys[keyID] = key
+            }
+            let client = try BeModCommunityStoreClient(trustedPublicKeys: keys)
+            let destination = FileManager.default.temporaryDirectory
+                .appendingPathComponent("BeModStore-\(UUID().uuidString).bemod", isDirectory: false)
+            return try await client.download(entry.coreEntry, to: destination)
+        }
+
         let controller = ModMenuPresentation.makeViewController(
             snapshot: snapshot,
             installablePackages: [],
@@ -774,6 +818,8 @@ private final class ModMenuOverlayController: NSObject {
             onCheckForUpdates: onCheckForUpdates,
             onApplyMODUpdate: onApplyMODUpdate,
             onSetHUDVisible: { [weak self] visible in self?.setHUDVisible(visible) },
+            onLoadCommunityStore: onLoadCommunityStore,
+            onDownloadCommunityMOD: onDownloadCommunityMOD,
             requiredDependencyIDs: requiredDependencyIDs,
             onClose: { [weak presenter] in presenter?.dismiss(animated: true) }
         )
