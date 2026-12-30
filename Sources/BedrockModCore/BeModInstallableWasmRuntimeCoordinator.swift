@@ -122,12 +122,15 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             $0.identity.id == modID && $0.desiredEnabled &&
             ($0.observedState == .running || $0.observedState == .starting)
         }
+        // Clear the durable activation selection under the package transaction
+        // lock before stopping the in-memory runtime. This prevents an overlapping
+        // install/update from restoring a stale enabled selection.
+        try InstallableModPackageUpdateCoordinator.deactivate(
+            modID: modID,
+            packageStore: packageStore,
+            activationStore: activationStore
+        )
         for record in records {
-            _ = try activationStore.setEnabled(
-                false,
-                modID: record.identity.id,
-                version: record.identity.packageVersion
-            )
             try isolationStore.setDesiredEnabled(false, for: record.identity)
         }
         try runtimeManager.stop(modID: modID)
