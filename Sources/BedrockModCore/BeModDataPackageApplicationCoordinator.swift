@@ -56,6 +56,15 @@ public final class BeModDataPackageApplicationReceiptStore {
         self.fileURL = fileURL.standardizedFileURL
     }
 
+    public static func defaultFileURL(fileManager: FileManager = .default) throws -> URL {
+        guard let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            throw CocoaError(.fileNoSuchFile)
+        }
+        return support
+            .appendingPathComponent("BedrockIOSMods", isDirectory: true)
+            .appendingPathComponent("data-package-application-receipts.json", isDirectory: false)
+    }
+
     public func receipt(packageID: String, version: String) throws -> BeModDataPackageApplicationReceipt? {
         try Self.lock.withDataPackageReceiptLock { try loadUnlocked().receipts[Self.key(packageID, version)] }
     }
