@@ -389,10 +389,6 @@ private final class ModMenuOverlayController: NSObject {
     @objc private func openMenu() {
         guard let window = attachedWindow, let root = window.rootViewController else { return }
         recoverPackageUpdatesIfNeeded()
-        let packageRecoveryReady = didAttemptPackageRecovery && packageRecoveryError == nil
-        let packageRecoveryStatusMessage = packageRecoveryError ?? (
-            packageRecoveryReady ? nil : "Package transaction recovery has not completed. Close and reopen the menu after recovery succeeds."
-        )
         let presenter = topViewController(from: root)
         guard presenter.presentedViewController == nil, !isPreparingMenu else { return }
         isPreparingMenu = true
@@ -448,6 +444,10 @@ private final class ModMenuOverlayController: NSObject {
             guard self.attachedWindow === window,
                   UIApplication.shared.applicationState == .active,
                   presenter.presentedViewController == nil else { return }
+            let packageRecoveryReady = self.didAttemptPackageRecovery && self.packageRecoveryError == nil
+            let packageRecoveryStatusMessage = self.packageRecoveryError ?? (
+                packageRecoveryReady ? nil : "Package transaction recovery has not completed. Close and reopen the menu after recovery succeeds."
+            )
             self.presentMenu(
                 presenter: presenter,
                 packageRecoveryReady: packageRecoveryReady,
