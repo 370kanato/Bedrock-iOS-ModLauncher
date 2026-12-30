@@ -236,7 +236,7 @@ fn create_inner(
         Err(_) => return STATUS_INVALID_MODULE,
     };
 
-    // ABI v3 currently exposes exactly one typed host import. The linker below
+    // ABI v3 exposes only the explicitly masked logging and read-only game snapshot imports. The linker below
     // supplies its signature; unknown namespaces/names or an unnegotiated API
     // are rejected here before instantiation.
     for item in module.imports() {
