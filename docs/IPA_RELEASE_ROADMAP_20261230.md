@@ -423,3 +423,72 @@ Exit: third-party creators can build and distribute supported MODs against a sta
 
 ## 7. User-confirmed Simple Voice Chat target
 The user explicitly confirmed: “Java版のSimple Voice Chatを導入しているJavaサーバーに、BeModを導入したiPhoneのBedrock版Minecraftから参加して、Java版プレイヤーと直接ボイスチャットできるようにする.” Treat this as confirmed scope, not an open assumption. Keep protocol/licensing feasibility as a technical gate, and keep this feature behind first-IPA delivery in priority.
+
+
+## Source-only audit session — 2026-12-31
+
+Session baseline:
+- Branch: `feature/bemod-foundation-integration-20261230`
+- Latest source commit at session close: `19c2b875eecebe620c3c1936127cc6fec4e02d76`
+- Work performed was repository inspection and source/document edits only. No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signing, install, or device validation was run.
+
+### Release pipeline blocker found and corrected in source
+
+Finding:
+- The repository tree contains no committed `Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework`.
+- `build-hello-mod.yml` required that XCFramework at `Runtime/BeModWasmRuntime/dist` before it could compile BedrockModCore/ModMenu with `BEMOD_WASM_RUNTIME_LINKED`.
+- The separate `build-wasm-runtime.yml` workflow generated and uploaded the XCFramework as an Actions artifact, but `build-hello-mod.yml` neither downloaded that artifact nor generated the XCFramework itself. Therefore a clean checkout could not satisfy the ModMenu build step from the documented pipeline.
+
+Source correction:
+- Added a pinned Rust 1.86.0 toolchain installation and iOS arm64 + simulator target installation to `build-hello-mod.yml`.
+- The workflow now runs the repository's `build-xcframework.sh` before `swift package resolve`, then checks the XCFramework plist, both static-library slices, and both public headers.
+- This is a workflow source correction only. It has not been executed; Cargo lock reproducibility and actual link compatibility remain unverified until the freeze is lifted.
+- Commit: `2edbf29bc2eab1746d91d5dc23612bff0e9a7944`.
+
+### IPA packager dependency-resolution hardening
+
+Finding:
+- The ModMenu framework links `@rpath/BedrockBootstrap.framework/BedrockBootstrap`.
+- The framework build command sets `@loader_path/..` so dyld can resolve the Bootstrap framework from the app's `Frameworks` directory.
+- The packager previously checked the Bootstrap install name but did not reject a ModMenu binary missing the matching run path. Such a malformed framework could pass packaging preflight and fail at load time.
+
+Source correction:
+- Added `validate_modmenu_linkage` to require both the Bootstrap install name and `@loader_path/..`.
+- The same validation runs against the extracted framework before assembly and against the embedded ModMenu executable in the completed output.
+- Added unit cases for valid linkage, missing Bootstrap dependency, and missing run path.
+- Commits: packager `73b1436e52e7136d798768eb2e8efb8d25fb5646`; tests `ba40207ce802cc3265e1a6e4adb38c4dcb596b88`.
+- Tests were authored but not run.
+
+### Adapter registry lifecycle reentrancy hardening
+
+Finding:
+- The registry uses a recursive transition lock to serialize adapter lifecycle changes. Without an explicit guard, an adapter's `activate`/ `deactivate` implementation could recursively request another transition while the outer transition was in progress.
+- An adapter method invoked under an in-flight lease could also synchronously call registry deactivation; the registry would wait for the lease that the current thread itself was holding.
+
+Source correction:
+- Added an explicit `transitionInProgress` rejection for nested register/activate operations and a safe no-op for nested deactivation.
+- Added a thread-local adapter-operation marker around adapter capability and leased adapter method calls. Registry lifecycle entry points reject same-thread lifecycle reentry from those adapter operations rather than self-waiting.
+- Added tests for nested activation/deactivation during adapter activation and for a lifecycle request from within a leased adapter method.
+- Commits: registry `7c0493a6d4904ff1da3faf0a2813f2379fa5d9b8`, follow-up lease guard `c6a849fff9b07987935943f9b6980d60d78cc65e`; tests `a7954671387261e2f7a6b8a884137f6eefe7a48b` and `19c2b875eecebe620c3c1936127cc6fec4e02d76`.
+- Tests were authored but not run. Cross-thread callback quiescence and adapter teardown behavior still require further source review and later runtime validation.
+
+### Settings capability-reporting correction
+
+Finding:
+- Settings hardcoded WASM runtime and external package execution as unavailable, despite the host already passing a runtime status message from the startup path and source-level WASM package coordinator integration.
+- That could show stale/incorrect capability status once a linked runtime is included.
+
+Source correction:
+- Settings now displays the current runtime status message, states that Minecraft Game API remains unavailable until an exact-build adapter is verified, and explains that WASM packages require the linked runtime while native MODs must be embedded in the IPA.
+- Commit: `4cf3d69ac458d9353a96c81d3cc44c02cf64e4c3`.
+- UI behavior remains source-only and unverified on device.
+
+### Remaining release blockers and next order
+
+1. Continue release engineering: inspect full framework dependency/load graph, IPA output validation, code-signing assumptions, and clean-input preservation. Confirm all framework and workflow paths agree after the new XCFramework step.
+2. Continue lifecycle review: verify registry transition/lease behavior, dispatcher queue drain, Bootstrap idempotence, foreground/background, startup recovery, and callback quiescence as one end-to-end contract.
+3. Continue product-surface review: trace every Mods/Settings action to package store/runtime callbacks, verify import/enable-next-launch/update/rollback/revoke/uninstall/recovery, and keep unsupported game APIs disabled.
+4. Continue exact-build static analysis for pthread start routine, Tick/Render implementation/callers, and game-pointer publication. Reuse the nine existing BLR observations; do not ask the user to repeat the large JSON extraction. If device-side evidence is still necessary, use the compact helper and a bounded output only.
+5. Reconcile workstreams and complete Phase 4 static audit. Only then may Phase 5 validation/build begin.
+
+The hard freeze is unchanged. No tests, build, CI, Cargo, XCFramework, IPA assembly/signing/install, or device validation has been performed in this session. No final Minecraft IPA exists yet.
