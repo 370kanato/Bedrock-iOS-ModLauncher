@@ -100,6 +100,8 @@ public final class ModMenuActivationController: @unchecked Sendable {
 
     @discardableResult
     public func replaceSelection(_ modIDs: [String]) throws -> ModActivationConfiguration {
+        selectionChangeLock.lock()
+        defer { selectionChangeLock.unlock() }
         try validateEmbedded(modIDs)
         return try persist(modIDs)
     }
