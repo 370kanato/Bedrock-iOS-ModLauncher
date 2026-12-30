@@ -14,7 +14,8 @@ public enum MachOCanonicalExecutableHashError: Error, Equatable {
 
 /// Computes the BeMod v1 signature-independent identity for a thin arm64
 /// MH_EXECUTE image. The signature blob is excluded; only LC_CODE_SIGNATURE's
-/// dataoff/datasize and __LINKEDIT's vmsize/filesize are normalized. All other
+/// dataoff/datasize and __LINKEDIT's filesize are normalized. __LINKEDIT vmsize
+/// remains covered until a real signing pair proves it must change. All other
 /// bytes remain covered by SHA-256.
 ///
 /// This profile must be checked against a real pre-sign / SideStore-signed
@@ -113,10 +114,6 @@ public enum MachOCanonicalExecutableHasher {
         var canonical = data.subdata(in: 0..<signatureOffset)
         canonical.replaceSubrange(
             (signatureCommandOffset + 8)..<(signatureCommandOffset + 16),
-            with: Data(repeating: 0, count: 8)
-        )
-        canonical.replaceSubrange(
-            (linkeditCommandOffset + 32)..<(linkeditCommandOffset + 40),
             with: Data(repeating: 0, count: 8)
         )
         canonical.replaceSubrange(
