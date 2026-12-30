@@ -1,11 +1,46 @@
+import stat
 import sys
 import unittest
+import zipfile
 from pathlib import Path
 
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 
 import prepare_minecraft_ipa_dual as packager
+
+
+
+class ArchivePathSafetyTests(unittest.TestCase):
+    def test_rejects_case_insensitive_path_collisions(self):
+        entries = [zipfile.ZipInfo("Payload/Game.app/Frameworks"),
+                   zipfile.ZipInfo("Payload/Game.app/frameworks")]
+        with self.assertRaisesRegex(packager.PrepareError, "case-insensitive"):
+            packager.validate_zip_member_set(entries, "test IPA")
+
+    def test_rejects_regular_file_used_as_parent_directory(self):
+        entries = [zipfile.ZipInfo("Payload/Game.app/Frameworks"),
+                   zipfile.ZipInfo("Payload/Game.app/Frameworks/BeMod.framework/Info.plist")]
+        with self.assertRaisesRegex(packager.PrepareError, "file used as a parent"):
+            packager.validate_zip_member_set(entries, "test IPA")
+
+    def test_rejects_special_file_entry_types(self):
+        entry = zipfile.ZipInfo("Payload/Game.app/device-node")
+        entry.external_attr = (stat.S_IFCHR | 0o600) << 16
+        with self.assertRaisesRegex(packager.PrepareError, "special ZIP entry type"):
+            packager.safe_member(entry)
+
+    def test_rejects_directory_without_directory_path_marker(self):
+        entry = zipfile.ZipInfo("Payload/Game.app/Frameworks")
+        entry.external_attr = (stat.S_IFDIR | 0o755) << 16
+        with self.assertRaisesRegex(packager.PrepareError, "missing its trailing slash"):
+            packager.safe_member(entry)
+
+    def test_rejects_archive_with_too_many_entries(self):
+        entries = [zipfile.ZipInfo("one"), zipfile.ZipInfo("two")]
+        with unittest.mock.patch.object(packager, "MAX_ARCHIVE_ENTRIES", 1):
+            with self.assertRaisesRegex(packager.PrepareError, "too many ZIP entries"):
+                packager.validate_zip_member_set(entries, "test IPA")
 
 
 class MinecraftVersionMetadataTests(unittest.TestCase):
