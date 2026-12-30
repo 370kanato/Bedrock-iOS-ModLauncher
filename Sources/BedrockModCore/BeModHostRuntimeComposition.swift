@@ -132,7 +132,11 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         // thread; the registry's nonblocking gate prevents cross-thread reentry
         // from deadlocking the transition it is waiting on.
         gameEventDispatcher.deactivate()
-        deactivateAdapterAndStopRuntime(completion: completion)
+        // Adapter deactivation waits for in-flight host leases to drain. Never
+        // perform that wait on the UIKit/main thread during willResignActive.
+        DispatchQueue.global(qos: .utility).async { [self] in
+            deactivateAdapterAndStopRuntime(completion: completion)
+        }
     }
 
     private func deactivateAdapterAndStopRuntime(completion: @escaping @Sendable () -> Void) {
