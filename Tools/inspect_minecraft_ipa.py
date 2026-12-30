@@ -72,7 +72,7 @@ def parse_macho(data) -> dict:
     magic = struct.unpack_from("<I", data, 0)[0]
     if magic != MH_MAGIC_64:
         raise ValueError("arm64 slice is not little-endian 64-bit Mach-O")
-    _magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags = struct.unpack_from("<IiiIIIII", data, 0)
+    _magic, cputype, cpusubtype, filetype, ncmds, sizeofcmds, flags, _reserved = struct.unpack_from("<IiiIIIII", data, 0)
     if ncmds > 100000 or 32 + sizeofcmds > len(data):
         raise ValueError("invalid Mach-O load-command table")
     uuid = None
