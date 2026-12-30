@@ -24,6 +24,7 @@ private final class ModMenuOverlayController: NSObject {
     private weak var hudParentViewController: UIViewController?
 
     func installWhenReady() {
+        startProcessMemoryTelemetryIfNeeded()
         registerForWindowAvailability()
         recoverPackageUpdatesIfNeeded()
         startInstallableWasmRuntimeIfPossible()
@@ -62,6 +63,21 @@ private final class ModMenuOverlayController: NSObject {
         setHUDVisible(UserDefaults.standard.bool(forKey: "org.bedrockios.bemod.hud.enabled"))
     }
 
+
+    private func startProcessMemoryTelemetryIfNeeded() {
+        guard processMemoryTimer == nil else { return }
+        let timer = Timer(timeInterval: 1.0, repeats: true) { _ in
+            let footprint = BeModProcessMemoryMetrics.physicalFootprintBytes()
+            Task { @MainActor in
+                BeModHUDState.shared.updateProcessMemoryFootprint(footprint)
+            }
+        }
+        processMemoryTimer = timer
+        RunLoop.main.add(timer, forMode: .common)
+        BeModHUDState.shared.updateProcessMemoryFootprint(
+            BeModProcessMemoryMetrics.physicalFootprintBytes()
+        )
+    }
 
     private func recoverPackageUpdatesIfNeeded() {
         guard !didAttemptPackageRecovery else { return }
