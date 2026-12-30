@@ -67,6 +67,7 @@ public final class BeModHostRuntimeComposition: @unchecked Sendable {
         let runtimeManager = BeModWasmModRuntimeManager(
             bridge: selectedBridge,
             isolationStore: isolationStore,
+            permissionStore: permissionStore,
             startupRecoveryGate: recoveryGate,
             policy: policy
         )
