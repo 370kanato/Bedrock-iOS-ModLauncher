@@ -970,3 +970,15 @@ Next parallel static tasks: (1) map the exact WASM policy fields to a deliberate
 - The later direct BL at `0x105bb78ec` targets `0x103769898`; it is not a BLR through the GOT value. This window does not establish a call to `_dispatch_async`.
 - Corrected `Tools/find_macho_arm64_got_slot_refs.py` to reject candidates when recognized intervening instructions write the ADRP base register. The check recognizes common ARM64 instruction classes only; it is not full symbolic execution. User must re-download and rerun before accepting any match.
 - No build, compile, test, CI, Cargo, XCFramework, IPA packaging/signing, installation, or device validation was performed. Build/test freeze remains active.
+
+
+## Function-boundary recovery improvement (2026-12-30)
+
+- The latest uploaded one-shot report confirms that the arm64 Mach-O contains an `LC_FUNCTION_STARTS` load command (`cmd=0x26`, size 16). The previous lifecycle disassembler ignored it and treated the next Objective-C method implementation as the end of the current method. That was a heuristic listing boundary, not a recovered native function boundary.
+- Corrected the interpretation: `startApp` at `0x10001e374` reaches its own `ret` at `0x10001e40c`; the prologue at `0x10001e410` is a separate function region. The indirect call at `0x10001e468` therefore must not be described as part of `startApp`.
+- Updated `Tools/disassemble_minecraft_lifecycle.py` to decode bounded ULEB128 deltas from `LC_FUNCTION_STARTS` using the `__TEXT` segment VM address, use the next function-start entry as the disassembly boundary, and report whether each Objective-C implementation exactly matches a function-start entry plus the containing/next function addresses.
+- Hardened ULEB128 parsing against overlong/truncated values and invalid unaligned function addresses. Added move-wide immediate decoding (`MOVZ/MOVN/MOVK`) to reduce avoidable `.word` output.
+- Commits: `03e658c0c761280c8149c960ee6829bbacd1b649` (LC_FUNCTION_STARTS boundary use), `8fbc9ccbb14e5533f9c2922bc7b0258182a6bf80` (parser hardening and exact-start metadata).
+- Static review only. The updated analyzer has not yet been executed against the IPA; no syntax/test/build/CI/runtime validation is claimed. Next required evidence is a user-run refreshed one-shot report so the new analyzer's function-start match and boundaries can be inspected.
+- The chained-fixup slot `0x111996960` remains confirmed as an import binding to `_dispatch_async`, but no code reference or invocation is established. The previous false GOT candidate remains rejected.
+- No build, compile, test, CI, Cargo, XCFramework, IPA package/sign, install, or device validation was performed. Build/test freeze remains active.
