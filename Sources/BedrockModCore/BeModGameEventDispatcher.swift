@@ -149,19 +149,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             }
             guard self.isActive else { return }
 
-            let envelope = BeModGuestGameSnapshot(
-                schemaVersion: 1,
-                event: exportName == "bemod_on_tick" ? "tick" : "render",
-                tick: snapshot.tick,
-                render: snapshot.render,
-                player: snapshot.player,
-                world: snapshot.world,
-                entities: snapshot.entities
-            )
-            let encodedSnapshot = try? JSONEncoder().encode(envelope)
-            let boundedSnapshot = encodedSnapshot.flatMap {
-                $0.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes ? $0 : nil
-            } ?? Data()
+            let boundedSnapshot = encodeBoundedSnapshot(snapshot, event: exportName == "bemod_on_tick" ? "tick" : "render")
 
             // Tick/Render callbacks are delivered only to MODs that explicitly
             // negotiated the game snapshot API and currently retain its read grant.
@@ -172,6 +160,27 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 }
                 _ = try? self.runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
             }
+        }
+    }
+
+    private func encodeBoundedSnapshot(_ snapshot: BeModCapturedGameSnapshot, event: String) -> Data {
+        var entities = snapshot.entities
+        while true {
+            let envelope = BeModGuestGameSnapshot(
+                schemaVersion: 1,
+                event: event,
+                tick: snapshot.tick,
+                render: snapshot.render,
+                player: snapshot.player,
+                world: snapshot.world,
+                entities: entities
+            )
+            if let encoded = try? JSONEncoder().encode(envelope),
+               encoded.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes {
+                return encoded
+            }
+            guard !entities.isEmpty else { return Data() }
+            entities.removeLast()
         }
     }
 
