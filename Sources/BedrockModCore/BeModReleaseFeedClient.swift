@@ -150,7 +150,8 @@ public struct BeModReleaseFeedClient {
     public func fetchLatest(
         from endpoint: URL,
         trustStore: BeModReleaseTrustStore,
-        allowedChannels: Set<String> = ["stable"]
+        allowedChannels: Set<String> = ["stable"],
+        commitSequence: Bool = true
     ) async throws -> BeModReleaseManifest {
         guard Self.isValidEndpoint(endpoint) else {
             throw BeModReleaseFeedClientError.invalidEndpoint
@@ -195,7 +196,7 @@ public struct BeModReleaseFeedClient {
             } catch {
                 throw BeModReleaseFeedClientError.invalidResponse
             }
-            return try trustStore.verifyRelease(envelope, allowedChannels: allowedChannels)
+            return try trustStore.verifyRelease(envelope, allowedChannels: allowedChannels, commitSequence: commitSequence)
         } catch let error as BeModReleaseFeedClientError {
             throw error
         } catch let error as BeModReleaseVerificationError {
