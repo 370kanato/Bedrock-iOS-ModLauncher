@@ -143,22 +143,22 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         _ = try manager.start(
             module: Data([0, 97, 115, 109]),
             identity: identity,
-            apiRequirements: [snapshotAPI, eventsAPI]
+            apiRequirements: [snapshotAPI]
         )
 
-        // Snapshot access is independently useful without subscribing to events.
-        let snapshotOnlyIdentity = try BeModRuntimeIdentity(
-            id: "org.example.snapshot-only",
+        // A separate event-only MOD drives the callback expectation. The snapshot
+        // MOD above intentionally does not declare bemod.game.events.
+        let eventOnlyIdentity = try BeModRuntimeIdentity(
+            id: "org.example.events-only",
             packageVersion: "1.0.0",
             packageDigest: String(repeating: "e", count: 64),
             runtimeABI: 3
         )
-        try isolationStore.setDesiredEnabled(true, for: snapshotOnlyIdentity)
-        try permissionStore.grant(ModPermissionID.gameSnapshotRead, to: snapshotOnlyIdentity.id)
+        try isolationStore.setDesiredEnabled(true, for: eventOnlyIdentity)
         _ = try manager.start(
             module: Data([0, 97, 115, 109]),
-            identity: snapshotOnlyIdentity,
-            apiRequirements: [snapshotAPI]
+            identity: eventOnlyIdentity,
+            apiRequirements: [eventsAPI]
         )
 
         let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
