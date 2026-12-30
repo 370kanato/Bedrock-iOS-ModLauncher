@@ -461,6 +461,45 @@ final class InstallableModPackageUpdateCoordinatorTests: XCTestCase {
     }
 
 
+    func testStartupActivationTransactionSerializesConcurrentDisable() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/activation.json"))
+        let reference = InstallableModPackageReference(modID: "org.example.startup-race", version: "1.0.0")
+        _ = try activationStore.replaceEnabledPackages([reference])
+
+        let transactionEntered = DispatchSemaphore(value: 0)
+        let releaseTransaction = DispatchSemaphore(value: 0)
+        let disableFinished = DispatchSemaphore(value: 0)
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            InstallableModPackageUpdateCoordinator.withActivationTransaction {
+                transactionEntered.signal()
+                _ = releaseTransaction.wait(timeout: .now() + 5)
+            }
+        }
+        XCTAssertEqual(transactionEntered.wait(timeout: .now() + 2), .success)
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            try? InstallableModPackageUpdateCoordinator.setEnabled(
+                false,
+                modID: reference.modID,
+                version: reference.version,
+                packageStore: packageStore,
+                activationStore: activationStore
+            )
+            disableFinished.signal()
+        }
+
+        // A disable request must wait until the startup transaction releases
+        // its lock; it must never race a stale activation snapshot.
+        XCTAssertEqual(disableFinished.wait(timeout: .now() + 0.1), .timedOut)
+        releaseTransaction.signal()
+        XCTAssertEqual(disableFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertFalse(try activationStore.isEnabled(modID: reference.modID, version: reference.version))
+    }
+
     func testJournalOwnershipIsConservativeUntilInstallIsConfirmed() throws {
         let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: base) }
