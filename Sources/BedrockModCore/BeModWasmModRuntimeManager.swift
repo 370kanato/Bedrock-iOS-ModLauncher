@@ -112,17 +112,22 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     }
 
     public func stop(modID: String) throws {
-        // Keep the manager lock until the old session has fully stopped. If we
-        // removed it and unlocked first, start() could create a replacement
-        // session for the same MOD while the old session was still executing
-        // its stop export / destroying the native handle.
-        lock.lock()
-        defer { lock.unlock() }
-        guard let session = sessions[modID] else {
+        guard stopIfRunning(modID: modID) else {
             throw BeModWasmModRuntimeManagerError.notRunning(modID)
         }
+    }
+
+    /// Stops a live instance when present. Teardown remains serialized against
+    /// start() and is idempotent for callers coordinating permission revocation
+    /// or host lifecycle races.
+    @discardableResult
+    public func stopIfRunning(modID: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let session = sessions[modID] else { return false }
         session.stop()
         sessions.removeValue(forKey: modID)
+        return true
     }
 
     public func stopAll() {
