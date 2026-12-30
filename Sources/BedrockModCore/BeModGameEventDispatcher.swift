@@ -204,7 +204,9 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         if handlerRemovalFailed {
             // A setter may throw without removing the callback it previously
             // installed. Force adapter teardown so no callback can outlive us.
-            _ = adapterRegistry.deactivate()
+            DispatchQueue.global(qos: .utility).async { [adapterRegistry] in
+                _ = adapterRegistry.deactivate()
+            }
         }
     }
 
