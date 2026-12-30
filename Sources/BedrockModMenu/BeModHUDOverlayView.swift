@@ -117,7 +117,7 @@ public struct BeModHUDOverlayView: View {
     private static func memoryString(_ bytes: UInt64) -> String {
         String(format: "%.1f MiB", Double(bytes) / 1_048_576)
     }
-
+}
 
 /// Expanded Java-style diagnostic page. It deliberately shows unavailable
 /// values instead of synthesizing Minecraft data when the adapter is absent.
@@ -165,7 +165,7 @@ public struct BeModDebugScreenView: View {
                 Section("Performance") {
                     debugRow("FPS", telemetry.fps.map { String(format: "%.1f", $0) })
                     debugRow("Frame time", telemetry.frameTimeMilliseconds.map { String(format: "%.2f ms", $0) })
-                    debugRow("Entities", telemetry.entityCount.map(String.init))
+                    debugRow("Entities", telemetry.entityCount.map { String($0) })
                     debugRow("Visible entities", telemetry.visibleEntityCount.map { String($0) })
                     debugRow("Memory", telemetry.memoryFootprintBytes.map(Self.memoryString))
                 }
