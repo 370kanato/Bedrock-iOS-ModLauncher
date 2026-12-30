@@ -53,8 +53,8 @@ public final class BeModUpdateHealthCoordinator {
             }
             do {
                 try restorePrevious(previousVersion)
-                if let latest = try? store.current(), latest?.transactionID == transactionID,
-                   latest?.status == .rollbackRequired {
+                if let latest = try? store.current(), latest.transactionID == transactionID,
+                   latest.status == .rollbackRequired {
                     _ = try store.markRollbackCompleted(transactionID: transactionID)
                 }
             } catch {
