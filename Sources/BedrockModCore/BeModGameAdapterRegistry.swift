@@ -305,11 +305,23 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
 
     public var activeCapabilities: Set<BeModGameAdapterCapability> {
         condition.lock()
-        defer { condition.unlock() }
         guard !isTransitioning,
               let fingerprint = activeFingerprint,
-              let adapter = adapters[fingerprint] else { return [] }
-        return adapter.capabilities
+              let adapter = adapters[fingerprint] else {
+            condition.unlock()
+            return []
+        }
+        inFlightAdapterOperations += 1
+        condition.unlock()
+
+        let capabilities = adapter.capabilities
+        condition.lock()
+        inFlightAdapterOperations -= 1
+        if inFlightAdapterOperations == 0 {
+            condition.broadcast()
+        }
+        condition.unlock()
+        return capabilities
     }
 
     private func withActiveAdapter<T>(
