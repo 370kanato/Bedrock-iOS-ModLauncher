@@ -167,10 +167,17 @@ public final class BeModDataPackageApplicationCoordinator {
         receipt.status = .compatible
         try receiptStore.save(receipt)
 
-        let token = try adapter.stage(package: package)
+        let token: String
+        do {
+            token = try adapter.stage(package: package)
+        } catch {
+            receipt.status = .failed
+            receipt.failureCode = "adapter.stage.failed"
+            try? receiptStore.save(receipt)
+            throw error
+        }
         guard !token.isEmpty, token.utf8.count <= 128,
               token.range(of: "^[A-Za-z0-9._:-]+$", options: .regularExpression) != nil else {
-            try? adapter.rollback(stagingToken: token)
             receipt.status = .failed
             receipt.failureCode = "adapter.token.invalid"
             try receiptStore.save(receipt)
@@ -178,7 +185,12 @@ public final class BeModDataPackageApplicationCoordinator {
         }
         receipt.adapterToken = token
         receipt.status = .staged
-        try receiptStore.save(receipt)
+        do {
+            try receiptStore.save(receipt)
+        } catch {
+            try? adapter.rollback(stagingToken: token)
+            throw error
+        }
 
         do {
             try adapter.apply(stagingToken: token, package: package)
