@@ -550,3 +550,13 @@ Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unva
 - [ ] Run this exact diagnostic revision on the same Minecraft 1.26.71 IPA and inspect the first several entries for affected classes.
 - [ ] Correct selector resolution only after the raw evidence identifies the failure point; rerun and verify readable selectors against the Objective-C string/selector-reference sections.
 - [ ] Keep all build/test/CI/package/sign/install/device actions frozen until all project blockers are resolved.
+
+
+## Objective-C selector indirection correction (2026-12-30)
+
+- [x] User ran diagnostic revision `dcf83503bfa76d2bd36e4bd138ea6720f91446bb` and supplied selector pointer target diagnostics.
+- [x] Identify sampled selector targets as addresses inside `__DATA,__objc_selrefs`; these are pointer slots, not selector C strings.
+- [x] Add section-aware dereferencing for selector targets inside `__objc_selrefs` (source commit `28676a419731ebd09aa8440e560fb5a491568b6f`).
+- [ ] Rerun the corrected inspector on the same IPA and verify readable selectors and resolved pointer targets.
+- [ ] Cross-check selector names and method signatures before considering any API evidence.
+- [ ] Keep all build/test/CI/package/sign/install/device actions frozen until all project blockers are resolved.
