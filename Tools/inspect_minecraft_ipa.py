@@ -327,6 +327,58 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
         else:
             errors.append({"index": i, "error": "class_ro_unresolved_or_truncated"})
         classes.append(row)
+    # Decode bounded Objective-C method lists (small relative and large pointer forms).
+    for row in classes:
+        method_ptr = row.get("method_list")
+        method_va = method_ptr.get("address") if method_ptr and method_ptr.get("kind") == "rebase" else None
+        method_off = va_to_file(method_va) if method_va is not None else None
+        row["methods"] = []
+        if method_off is None:
+            row["method_list_status"] = "absent_or_unresolved"
+            continue
+        if method_off + 8 > len(data):
+            row["method_list_status"] = "header_truncated"
+            continue
+        entsize_flags, method_count = struct.unpack_from("<II", data, method_off)
+        is_small = bool(entsize_flags & 0x80000000)
+        entry_size = entsize_flags & 0xFFFF
+        minimum = 12 if is_small else 24
+        if entry_size < minimum or method_count > 8192 or method_off + 8 + entry_size * method_count > len(data):
+            row["method_list_status"] = "invalid_or_out_of_bounds"
+            row["method_list_header"] = {"entsize_flags": hex(entsize_flags), "entry_size": entry_size, "count": method_count}
+            continue
+        def relative_target(field_va, field_off, indirect=False):
+            rel = struct.unpack_from("<i", data, field_off)[0]
+            target_va = field_va + rel
+            if indirect:
+                target_off = va_to_file(target_va & ~1)
+                if target_off is None:
+                    return None
+                p = ptr_at(target_off)
+                return p.get("address") if p and p.get("kind") == "rebase" else None
+            return target_va
+        for method_index in range(method_count):
+            entry_off = method_off + 8 + method_index * entry_size
+            entry_va = method_va + 8 + method_index * entry_size
+            if is_small:
+                name_va = relative_target(entry_va, entry_off, True)
+                types_va = relative_target(entry_va + 4, entry_off + 4, False)
+                imp_va = relative_target(entry_va + 8, entry_off + 8, False)
+            else:
+                name_p, types_p, imp_p = (ptr_at(entry_off + n * 8) for n in range(3))
+                name_va = name_p.get("address") if name_p and name_p.get("kind") == "rebase" else None
+                types_va = types_p.get("address") if types_p and types_p.get("kind") == "rebase" else None
+                imp_va = imp_p.get("address") if imp_p and imp_p.get("kind") == "rebase" else None
+            row["methods"].append({
+                "index": method_index,
+                "selector": string_at(name_va),
+                "type_encoding": string_at(types_va),
+                "implementation_address": hex(imp_va) if imp_va is not None else None,
+                "encoding": "small_relative" if is_small else "large_pointer",
+            })
+        row["method_list_status"] = "decoded"
+        row["method_list_header"] = {"entsize_flags": hex(entsize_flags), "entry_size": entry_size, "count": method_count, "small": is_small}
+
     named = [c for c in classes if c.get("name")]
     return {"status": "class_ro_names_extracted" if named else "no_class_names_resolved",
             "classlist_entries": count, "class_records": len(classes), "named_class_count": len(named),
