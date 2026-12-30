@@ -262,12 +262,23 @@ def canonical_executable_sha256(data):
     if linkedit_fileoff > signature_offset or linkedit_fileoff + linkedit_filesize != len(data):
         raise PrepareError("code signature is not contained at the end of __LINKEDIT")
 
-    canonical = bytearray(data[:signature_offset])
-    # Only these signing-dependent fields are normalized. Do not normalize
-    # UUIDs, segments other than __LINKEDIT, dyld metadata, or any code bytes.
-    canonical[signature_command + 8:signature_command + 16] = b"\0" * 8
-    canonical[linkedit_command + 48:linkedit_command + 56] = b"\0" * 8
-    return hashlib.sha256(canonical).hexdigest()
+    # Stream memoryview slices: the Minecraft executable is hundreds of MB,
+    # so do not allocate a second full-size canonical bytearray.
+    normalized_ranges = sorted((
+        (signature_command + 8, signature_command + 16),
+        (linkedit_command + 48, linkedit_command + 56),
+    ))
+    digest = hashlib.sha256()
+    cursor = 0
+    view = memoryview(data)
+    for start, stop in normalized_ranges:
+        if start < cursor or stop > signature_offset:
+            raise PrepareError("overlapping or out-of-range canonical normalization fields")
+        digest.update(view[cursor:start])
+        digest.update(b"\0" * (stop - start))
+        cursor = stop
+    digest.update(view[cursor:signature_offset])
+    return digest.hexdigest()
 
 
 def validate_ios_device_framework(binary_info, kind):
