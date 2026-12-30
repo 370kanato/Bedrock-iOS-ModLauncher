@@ -597,7 +597,29 @@ private final class ModMenuOverlayController: NSObject {
             let compatibility = manifest.supportedMinecraftBuilds.contains(currentGameBuild)
                 ? "Minecraft build compatible"
                 : "Minecraft build compatibility not confirmed"
-            return "Verified signed release: \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. The signed feed was checked; installation is not automatic."
+            var availability = "Release verified"
+            if manifest.artifact.format == "bemod", manifest.componentID.hasPrefix("mod.") {
+                let modID = String(manifest.componentID.dropFirst(4))
+                let packageStore = InstallableModPackageStore(rootURL: try InstallableModPackageStore.defaultRootURL())
+                let installed = try packageStore.installedPackages().first { $0.manifest.id == modID }
+                if let installed,
+                   let latest = BeModVersion(manifest.version),
+                   let current = BeModVersion(installed.manifest.version),
+                   latest <= current {
+                    availability = "MOD is already up to date"
+                } else {
+                    availability = "MOD update available"
+                }
+            } else if manifest.artifact.format == "ipa",
+                      let currentHostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String,
+                      let latest = BeModVersion(manifest.version),
+                      let current = BeModVersion(currentHostVersion),
+                      latest <= current {
+                availability = "BeMod host is already up to date"
+            } else if manifest.artifact.format == "ipa" {
+                availability = "New BeMod host IPA available"
+            }
+            return "\(availability): \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. MOD releases can be applied here; host IPA releases require SideStore."
         }
 
         let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self, weak presenter] channel in
