@@ -26,11 +26,11 @@ public enum BeModHostGameFingerprintProvider {
         guard let shortVersion = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String,
               let buildVersion = bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String,
               let minimumOSVersion = bundle.object(forInfoDictionaryKey: "MinimumOSVersion") as? String,
-              let expectedCanonicalDigest = bundle.object(forInfoDictionaryKey: "BeModCanonicalExecutableSHA256") as? String,
               let executableURL = bundle.executableURL else {
             throw BeModHostGameFingerprintError.missingBundleMetadata
         }
-        guard expectedCanonicalDigest.count == 64,
+        guard let expectedCanonicalDigest = bundle.object(forInfoDictionaryKey: "BeModCanonicalExecutableSHA256") as? String,
+              expectedCanonicalDigest.count == 64,
               expectedCanonicalDigest.allSatisfy({ $0.isHexDigit }) else {
             throw BeModHostGameFingerprintError.missingCanonicalFingerprint
         }
