@@ -46,6 +46,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private let gameVersion: String?
     private let executableFingerprint: String?
     private var lastRenderTimestamp: TimeInterval?
+    private var lastTelemetryPublishTimestamp: TimeInterval?
     private var active = false
     private var generation: UInt64 = 0
     private var tickRegistered = false
@@ -169,6 +170,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         renderRegistered = false
         latestGameSnapshot = nil
         lastRenderTimestamp = nil
+        lastTelemetryPublishTimestamp = nil
         cachedEntities = nil
         lastEntityRefreshTickIndex = nil
         cachedEntityWorldGeneration = nil
@@ -284,8 +286,13 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
             )
             if let encoded = try? JSONEncoder().encode(payload),
                encoded.count <= BeModWasmRuntimeSession.maximumGameSnapshotBytes {
-                if isActive(generation: snapshot.generation) {
-                    snapshotHandler?(payload)
+                if let snapshotHandler, isActive(generation: snapshot.generation) {
+                    let now = ProcessInfo.processInfo.systemUptime
+                    lock.lock()
+                    let shouldPublish = lastTelemetryPublishTimestamp.map { now - $0 >= 0.1 } ?? true
+                    if shouldPublish { lastTelemetryPublishTimestamp = now }
+                    lock.unlock()
+                    if shouldPublish { snapshotHandler(payload) }
                 }
                 return encoded
             }
