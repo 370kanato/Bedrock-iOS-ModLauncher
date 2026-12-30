@@ -200,7 +200,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
 
             // Teardown is unconditional: even if persistence fails, the current
             // process must not keep executing a session after a revoke request.
-            _ = runtimeManager.stopIfRunning(modID: modID)
+            _ = runtimeManager.stopIfRunning(modID: modID, invokeStopExport: false)
             do {
                 for record in try isolationStore.allRecords()
                     where record.identity.id == modID && record.desiredEnabled {
