@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """One-shot, read-only Minecraft IPA evidence bundle for a-Shell.
 
-Runs the repository's existing static inspectors once and aggregates their JSON.
-It never builds, signs, patches, installs, or executes the IPA.
+Refreshes every analyzer dependency from the pinned project branch on each run,
+then aggregates their JSON. It never builds, signs, patches, installs, or
+executes the IPA.
 """
 import argparse
 import hashlib
@@ -11,7 +12,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import urllib.request
 import zipfile
 
@@ -30,6 +30,28 @@ def run(label, argv, cwd):
                 "stdout_tail": p.stdout[-12000:]}
 
 
+def refresh_dependency(raw_base, tools, name):
+    """Download to a temporary sibling and atomically replace stale local code."""
+    request = urllib.request.Request(
+        raw_base + name, headers={"User-Agent": "BeMod-OneShot-Analyzer"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        payload = response.read(8 * 1024 * 1024 + 1)
+    if not payload or len(payload) > 8 * 1024 * 1024:
+        raise RuntimeError("invalid analyzer dependency size: " + name)
+    if not payload.startswith(b"#!/usr/bin/env python3"):
+        raise RuntimeError("unexpected analyzer dependency content: " + name)
+    target = tools / name
+    temporary = tools / (name + ".download")
+    try:
+        temporary.write_bytes(payload)
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    return {"sha256": hashlib.sha256(payload).hexdigest(),
+            "bytes": len(payload), "source": raw_base + name}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("ipa")
@@ -43,29 +65,25 @@ def main():
     if not ipa.is_file():
         ap.error("IPA file not found: " + str(ipa))
     tools = Path(__file__).resolve().parent
-    # Self-bootstrap analyzer dependencies; user downloads only this runner.
-    raw_base = "https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/"
+    raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
+                "feature/bemod-settings-files-optimization-20261229/Tools/")
     dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
         "resolve_macho_chained_slot.py",
         "find_macho_arm64_bl_xrefs.py",
     ]
-    for name in dependencies:
-        target = tools / name
-        if not target.is_file():
-            request = urllib.request.Request(raw_base + name, headers={"User-Agent": "BeMod-OneShot-Analyzer"})
-            with urllib.request.urlopen(request, timeout=60) as response:
-                payload = response.read(8 * 1024 * 1024 + 1)
-            if len(payload) > 8 * 1024 * 1024:
-                raise RuntimeError("analyzer dependency exceeds size limit: " + name)
-            target.write_bytes(payload)
+    # Always refresh: existing a-Shell copies may predate decoder fixes.
+    dependency_versions = {
+        name: refresh_dependency(raw_base, tools, name) for name in dependencies
+    }
     outdir = Path(a.output_dir).expanduser().resolve()
     outdir.mkdir(parents=True, exist_ok=True)
     bundle = {
         "report_type": "BeMod read-only IPA static evidence bundle",
         "ipa": str(ipa),
         "scope": "Static inspection only; no build/test/sign/patch/install/device validation.",
+        "analyzer_dependencies": dependency_versions,
         "runs": {}
     }
 
@@ -95,7 +113,6 @@ def main():
         "lifecycle_disassembly", [sys.executable, "disassemble_minecraft_lifecycle.py",
                                   str(ipa), str(evfile)], tools)
 
-    # Preserve the previously discovered ADRP/LDR candidate as explicitly unresolved.
     bundle["known_unresolved_candidate"] = {
         "adrp_va": "0x105bb78b0",
         "intervening_instruction": "0xf943f508 at 0x105bb78b4 writes x8",
@@ -104,7 +121,7 @@ def main():
         "do_not_infer": ["_dispatch_async callsite", "caller identity", "thread", "queue consumer", "safe hook"]
     }
     bundle["limitations"] = [
-        "This bundle aggregates existing bounded analyzers; it is not a complete ARM64 disassembler or symbolic executor.",
+        "This bundle aggregates bounded analyzers; it is not a complete ARM64 disassembler or symbolic executor.",
         "No indirect BLR/BR dataflow, full register propagation, complete CFG, or all non-text references are resolved.",
         "Objective-C method end boundaries remain heuristic; C++ factory/store semantics and runtime thread/lifetime are not proven.",
         "A chained-fixup import proves a slot binding, not that a specific code path calls it.",
@@ -116,8 +133,11 @@ def main():
         "# BeMod IPA one-shot static report", "",
         f"- IPA: `{ipa.name}`",
         "- Scope: read-only static inspection; no build, test, signing, patching, installation, or device validation.",
-        "", "## Run status", ""
+        "", "## Analyzer dependency SHA-256", ""
     ]
+    for name, metadata in dependency_versions.items():
+        lines.append(f"- `{name}`: `{metadata['sha256']}`")
+    lines += ["", "## Run status", ""]
     for name, result in bundle["runs"].items():
         lines.append(f"- **{name}:** {result['status']}")
         if result["status"] == "error":
