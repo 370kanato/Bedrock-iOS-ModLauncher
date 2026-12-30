@@ -537,3 +537,7 @@ Source commit `20a7ed08df7579f8fe0c878d777558d21f71f167` is source-only and unva
 - [ ] Resolve method-list encodings and associate selectors/type strings with owning classes; separately validate relative method-list formats.
 - [ ] Establish real ABI/thread/lifetime/reversibility contracts before any Game Adapter hook.
 
+
+
+- [ ] Run the new bounded Objective-C method-list extractor on the exact Minecraft 1.26.71 IPA and review method counts, selectors, type encodings, and implementation address mappings.
+- [ ] Cross-check relative-pointer formats and associate methods with owning class metadata before considering any game API contract.
