@@ -76,18 +76,18 @@ A foundation-complete build must provide:
 - Host lifecycle composition and package execution wiring have now been added: `BeModHostRuntimeComposition`, `BeModInstallableWasmRuntimeCoordinator`, and the built-in overlay's foreground/background lifecycle. Mod Menu exposes package enable/disable; live packages are stopped before disable, permission revoke, or removal.
 - The host computes a fingerprint of the actual running Minecraft executable off the main thread (bundle ID, version/build metadata, architectures, arm64 UUIDs, SHA-256). The exact fingerprint is carried into the composition root and is the only registry key accepted for a game adapter.
 - Bootstrap exposes the explicit `BeModMinecraftVersion` Info.plist key to native MODs; the IPA packager sets it only when the caller supplies `--minecraft-version`. It never infers the value from app bundle version metadata.
-- The workflow now requires and links iOS + simulator WASM static-library slices; the Swift package has a release guard to refuse builds without the XCFramework.
-- The adapter registry defines Tick/Render callback and read-only player/world/entity snapshot contracts. ABI v3 now carries a bounded JSON game snapshot into WASM through a permission-gated import; a serialized/coalescing event dispatcher updates each instance and invokes optional Tick/Render exports. These runtime/API paths are source-implemented, but no concrete Minecraft hook/adapter is registered, so no live gameplay values or events are available yet.
+- A pinned Wasmi 2.0.6 Cargo.lock seed is now checked in. Its registry package checksums and transitive graph were sourced from the Wasmi v2.0.6 release lock and crates.io metadata; `cargo build --locked` verification is still pending and has deliberately not been run. The XCFramework build script now checks the pinned Rust toolchain, lockfile, both Apple targets, and resulting slices. A manual-dispatch-only macOS workflow packages the unsigned XCFramework artifact; it has not been run.
+- The adapter registry defines Tick/Render callback and read-only player/world/entity snapshot contracts. ABI v3 carries bounded JSON snapshots through a permission-gated import; a serialized/coalescing dispatcher updates opted-in instances. These are source paths and fake-adapter tests only. The exact Minecraft 1.26.71 evidence still does not prove a safe game-thread scheduler, Tick/Render callback, draw-call interception, or retainable game object. No concrete Minecraft adapter or live hook is registered.
 - Added `BeModInstallableWasmRuntimeCoordinator.swift` on this branch: exact enabled package versions are re-discovered, target-checked, bounded/read, identified by manifest+module digest, registered in the isolation store, and handed to the WASM session manager. Explicit disable updates both durable package selection and runtime desired state; host `stopAll` preserves the user's next-launch selection.
-- This coordinator is a Core entry point, not yet wired into the live overlay/host composition root. It deliberately rejects permissioned packages because per-import permission dispatch is not yet connected, and it exposes no Minecraft gameplay APIs.
+- The installable WASM coordinator is wired into the host composition root and Mod Menu lifecycle. Permissioned game snapshot access is checked at start and each update; revocation clears the guest snapshot or destroys the instance.
 - Prior diagnostic IPA proved Minecraft starts and built-in Mod Menu can show Hello MOD. It did not prove gameplay API access or WASM gameplay execution.
 - `BeModWasmRuntimeSession` and `BeModWasmModRuntimeManager` exist, but there is no confirmed app composition call path.
-- Swift bridge has conditional native ABI v3 implementation, snapshot transport, and host link wiring, but the XCFramework is absent/not linked in the current source tree.
-- Rust Wasmi implementation currently accepts only `bemod.log`; no player/world/entity/render imports exist. Manifest-declared permissions are checked against durable grants before package start, and the Swift API registry defines per-API permission metadata, but a per-import permission dispatcher for game/OS APIs is still absent.
+- Swift bridge has conditional native ABI v3 implementation and snapshot transport. The XCFramework is still not generated or linked in this branch because builds remain frozen.
+- Rust Wasmi v3 accepts `bemod.log` and a permission-gated bounded game-snapshot import. It does not expose raw game objects or write/network/filesystem APIs.
 - `BeModGameAdapterEvidenceGate` and `BeModGameAdapterRegistry` validate/activate an exact-build adapter only when an external evidence verifier approves it; there is still no concrete game adapter implementation.
-- `BeModWasmHostAPIVersionRegistry` currently supports only `bemod.logging@1.0.0`.
+- `BeModWasmHostAPIVersionRegistry` supports `bemod.logging@1.0.0` and `bemod.game.snapshot@1.0.0`.
 - The existing Bootstrap Xcode project builds only the Bootstrap C source. The Swift Package contains Core/UI source but is not itself evidence of host app composition.
-- The IPA's Minecraft-specific callback path remains unproven. Do not make up offsets, hooks, thread assumptions, or object ownership.
+- The IPA's Minecraft-specific callback path remains unproven. Do not make up offsets, hooks, thread assumptions, or object ownership. The distance-culling policy and screen-space HUD view are UI/algorithm scaffolding only; neither is connected to a real render hook.
 
 ## Completion gates (source-only before build freeze lifts)
 - All packages above have implementation, error paths, lifecycle teardown, and documentation.
@@ -100,3 +100,14 @@ A foundation-complete build must provide:
 
 ## User-facing status rule
 Report each area as implemented, partially implemented, or blocked. Never call the foundation complete merely because a diagnostic IPA launches. Prioritize shipping a coherent base over further standalone analysis reports.
+
+
+## Additional foundation work (2026-12-30)
+
+- Added a pinned Wasmi 2.0.6 lockfile seed for the exact runtime dependency graph. It is not yet Cargo-verified because the user's build/test freeze remains active.
+- Hardened `build-xcframework.sh`: it refuses missing lockfiles, wrong Rust toolchain versions, missing iOS/simulator targets, existing output collisions, and missing output slices/headers. Release profile uses fat LTO and one codegen unit.
+- Added a manually dispatched macOS workflow to create and upload the iOS + iOS Simulator XCFramework. It has not been run.
+- Added Settings controls for Stable/Beta channel, opt-in check-on-menu-open, and manual signed-feed checking. The host reads the HTTPS endpoint and Ed25519 trust roots only from packager-provisioned Info.plist values. No production feed/key is configured in this branch, so checks correctly fail closed until release infrastructure is provisioned.
+- The IPA packager accepts `--release-feed-url` and repeatable `--release-public-key KEY_ID=BASE64`, validates HTTPS and 32-byte Ed25519 keys, embeds the trust configuration in the host Info.plist, and verifies the output metadata. This is check/presentation wiring; one-tap update application UI is still pending.
+- Added a fail-open distance-culling decision policy that protects local/targeted/critical entities, plus a transparent screen-space HUD renderer for trusted telemetry. These do not claim to intercept Minecraft rendering and are not yet attached to a real game adapter.
+- Remaining hard blockers: Cargo lock verification, XCFramework generation/linking, real exact-build Minecraft Tick/Render/game-thread evidence, concrete adapter, render-call interception, HUD data feed, and actual culling integration.
