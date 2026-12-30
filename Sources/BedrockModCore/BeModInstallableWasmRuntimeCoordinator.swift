@@ -147,6 +147,27 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         }
     }
 
+    /// Revokes durable consent and synchronously tears down the matching live
+    /// WASM instance before returning. The activation transaction excludes a
+    /// concurrent start/update/remove; session.stop() clears its cached game
+    /// snapshot and destroys the handle before this method reports completion.
+    public func revokePermission(_ permissionID: String, from modID: String) throws {
+        try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
+                permissionID,
+                from: modID,
+                packageStore: packageStore,
+                activationStore: activationStore,
+                permissionStore: permissionStore
+            )
+            _ = runtimeManager.stopIfRunning(modID: modID)
+            for record in try isolationStore.allRecords()
+                where record.identity.id == modID && record.desiredEnabled {
+                try isolationStore.setDesiredEnabled(false, for: record.identity)
+            }
+        }
+    }
+
     /// Process teardown/background suspension stops live instances but preserves
     /// the user's package enablement selection for the next host launch.
     public func stopAll() {
