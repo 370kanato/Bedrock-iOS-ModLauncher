@@ -32,12 +32,6 @@ def parse_address(value):
     return address
 
 
-def direct_bl_target(instruction):
-    if instruction.mnemonic.lower() != "bl" or not instruction.operands:
-        return None
-    operand = instruction.operands[0]
-    return operand.imm if operand.type == 2 else None
-
 
 def containing_function(address, starts, text_end):
     index = bisect.bisect_right(starts, address) - 1
@@ -206,10 +200,6 @@ def main():
                         args.max_instructions, args.max_callers
                     )
                     report["executable"] = info["CFBundleExecutable"]
-                    report["requested_targets"] = [
-                        {**item, "target_va": item["target_va"]}
-                        for item in report["requested_targets"]
-                    ]
                     print(json.dumps(report, indent=2))
                 finally:
                     if isinstance(mach, memoryview):
