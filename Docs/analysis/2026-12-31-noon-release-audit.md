@@ -335,3 +335,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Async menu preparation now retains the Bootstrap snapshot's required main-thread copy, while all filesystem catalog/manifest/activation reads are off-main. Duplicate sheet preparation is gated. The signed-update rollback restart/stop is also off-main.
 - Selection-marker tests now use the exact C Bootstrap filename bootstrap-selection-pending.txt. Commits: 0cc7db71c4cc95ee0195ac92c997d2ceda8f01dc, f0e3079f4466af01475d4da95174db4cec98aa50.
 - Remaining UI work is compiler/actor validation and actual iOS interaction testing; no build/test has run.
+
+
+## 2026-12-31 08:51 JST — queued permission-revocation event regression
+
+- Strengthened testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning by emitting a second tick while the first guest export is blocked. The dispatcher coalesces that event behind the in-flight export; after permission revoke tears down the session, the queued snapshot must drain without a second guest callback. Existing assertions still verify durable permission deny/deactivation and removal from future event/snapshot routing. Commit: 1d12f2bf843df60dfab6298d4662de5bc89765bf.
+- Test remains unexecuted; no build/test run.
