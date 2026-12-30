@@ -156,7 +156,7 @@ public struct ModMenuView: View {
     private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
     private let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
     private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
-    private let onSetPackageEnabled: ((String, String, Bool) throws -> Void)?
+    private let onSetPackageEnabled: (@Sendable (String, String, Bool) throws -> Void)?
     private let onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
     private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
@@ -238,7 +238,7 @@ public struct ModMenuView: View {
         onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
-        onSetPackageEnabled: ((String, String, Bool) throws -> Void)? = nil,
+        onSetPackageEnabled: (@Sendable (String, String, Bool) throws -> Void)? = nil,
         onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
         onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
@@ -1364,26 +1364,33 @@ public struct ModMenuView: View {
     }
 
     private func setPackageEnabled(_ enabled: Bool, for package: InstallableModMenuEntry) {
-        guard let handler = onSetPackageEnabled, !package.isDataPackage else { return }
+        guard let handler = onSetPackageEnabled, !package.isDataPackage, !isWorking else { return }
         isWorking = true
         actionError = nil
-        do {
-            try handler(package.modID, package.version, enabled)
-            installedPackages = Self.sortedPackages(installedPackages.map { current in
-                guard current.id == package.id else { return current }
-                return InstallableModMenuEntry(
-                    modID: current.modID,
-                    displayName: current.displayName,
-                    version: current.version,
-                    runtimeKind: current.runtimeKind,
-                    enabledForNextLaunch: enabled,
-                    isDataPackage: current.isDataPackage
-                )
-            })
-        } catch {
-            actionError = error.localizedDescription
+        Task {
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try handler(package.modID, package.version, enabled)
+                }.value
+                installedPackages = Self.sortedPackages(installedPackages.map { current in
+                    guard current.id == package.id else { return current }
+                    return InstallableModMenuEntry(
+                        modID: current.modID,
+                        displayName: current.displayName,
+                        version: current.version,
+                        runtimeKind: current.runtimeKind,
+                        enabledForNextLaunch: enabled,
+                        isDataPackage: current.isDataPackage
+                    )
+                })
+            } catch {
+                actionError = error.localizedDescription
+                hasStartedPackageLoad = false
+                packageReloadRequested = false
+                await loadInstalledPackages()
+            }
+            isWorking = false
         }
-        isWorking = false
     }
 
     private func saveSelection(_ enabled: Bool, for modID: String) {
