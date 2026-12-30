@@ -63,7 +63,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
         bridge.trapTick = true
-        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store)
+        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store, startupRecoveryGate: makeGate(in: root))
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
         for _ in 0..<3 { XCTAssertThrowsError(try manager.invoke(modID: identity.id, exportName: "on_tick")) }
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
