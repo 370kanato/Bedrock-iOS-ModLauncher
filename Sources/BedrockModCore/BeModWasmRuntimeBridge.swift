@@ -34,6 +34,7 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
     case disabledOrQuarantined
     case invalidExportName
     case unsupportedHostAPI
+    case unsupportedPolicy
     case destroyed
 }
 
@@ -59,6 +60,11 @@ public final class BeModWasmRuntimeSession {
     ) throws {
         guard module.isEmpty == false, module.count <= Self.maximumModuleBytes else {
             throw BeModWasmRuntimeSessionError.runtime(status: BeModWasmRuntimeStatus.invalidArgument.rawValue)
+        }
+        // The current Wasmi backend has no interruptible wall-clock deadline.
+        // Reject requested deadlines rather than silently pretending to enforce them.
+        guard policy.wallClockLimitMilliseconds == 0 else {
+            throw BeModWasmRuntimeSessionError.unsupportedPolicy
         }
         let hostAPIMask: UInt64
         do {
