@@ -2,7 +2,7 @@ import Foundation
 
 /// Exact, fail-closed identity of one extracted Minecraft app executable.
 /// A version string alone is never sufficient to select a game adapter.
-public struct BeModGameBuildFingerprint: Codable, Equatable, Sendable {
+public struct BeModGameBuildFingerprint: Codable, Hashable, Sendable {
     public let bundleIdentifier: String
     public let shortVersion: String?
     public let buildVersion: String?
