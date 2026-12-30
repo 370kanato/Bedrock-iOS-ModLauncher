@@ -628,3 +628,35 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 
 
 - Added explicit same-bundle-ID safety warnings to the generated packaging-input README and packager output. It now distinguishes `SOURCE_IPA=UNCHANGED` from install identity and warns not to install the output. Commits: `280b5a5bc2fc22c6839693600c9bbe3fb676caed`, `9e5691b7d458da9ce1a3223dc70c1971dc700a82`.
+
+
+## Parallel static-audit continuation — 2026-12-31 (critical packaging and suspension fixes)
+
+### Critical packager defect found and corrected
+- Static inspection found that the source IPA entry loop appended each current entry back into the same `entries` array while iterating it. That makes the loop unbounded and prevents IPA assembly from reaching completion.
+- Removed the self-append. The original list returned by `ZipFile.infolist()` is now treated as immutable input for the pass.
+- Commit: `822c0c475b1dc903c1eb79b8340c3d52b8bdd8c8`.
+- This fix is source-reviewed only; no Python test or packager execution was run under the freeze.
+
+### Host suspension thread-safety improvement
+- `BeModHostRuntimeComposition.stopForHostSuspension` previously called adapter registry deactivation inline. Registry deactivation may wait for in-flight adapter leases to drain, so doing this from `UIApplication.willResignActive` could block the main thread.
+- Moved the adapter deactivation/retry chain to a utility queue after immediate dispatcher generation invalidation. Runtime stop remains queued after the adapter transition completes.
+- Commit: `2a5fc4f327fc96be72aba7f57a6b86528a3a232f`.
+- Source-only; no runtime test performed.
+
+### Static release-engineering checks
+- Reviewed the integrated workflow: it installs pinned Rust 1.86.0 and both iOS device/simulator targets, generates the XCFramework before Swift package resolution, checks both slices and public headers, links the runtime into the ModMenu build, and produces Bootstrap/ModMenu framework archives plus provenance and a separate packaging-input bundle.
+- Confirmed the runtime include directory contains both `bemod_wasm_runtime.h` and `module.modulemap`; the generated XCFramework receives that header directory for both slices.
+- The Bootstrap Xcode project builds a dynamic framework with install name `@rpath/BedrockBootstrap.framework/BedrockBootstrap`; the ModMenu workflow links it and sets `@loader_path/..`. Packager checks exact framework identifiers, executable names, install names, iOS device platform metadata, minimum OS metadata, and ModMenu's Bootstrap dependency/RPATH.
+- Independent pin-format review found all direct action references pinned to full commit SHAs: build-hello-mod 6/6, build-wasm-runtime 2/2, one-shot-ipa-validation 3/3. This check does not attest the referenced commits or transitive dependencies.
+
+### Lifecycle and product paths reviewed
+- Bootstrap framework discovery uses the app's concrete `Frameworks` directory; it defers framework loading until the main queue, rejects reentrant registry mutation, uses bounded load-order input, and writes a pending-startup marker so an interrupted native-MOD startup enters safe mode on the next launch.
+- Dispatcher invalidates generations, coalesces pending events per export, uses a serial worker queue, and queues `stopAll` behind previously accepted guest work. The host retries registry deactivation if a transition is temporarily unavailable.
+- Mods actions persist next-launch activation, serialize package mutation/revoke/remove transactions, and stop active sessions where required. Settings continues to report Minecraft Game API unavailable without a verified exact-build adapter.
+- The default game-adapter evidence verifier remains deny-all and no adapter is registered. Tick/Render/player/world/entity APIs remain disabled because the target binary's thread and pointer-publication evidence is incomplete. This is an intentional fail-closed limitation, not a first-IPA blocker for WASM-only packages.
+
+### Phase decision
+- Phase 4 remains OPEN. The ZIP iteration defect is fixed in source, and workflow pin format/load graph and several lifecycle/product paths have been reviewed, but the final cross-file static audit and a consolidated written exit decision are not complete.
+- Phase 5 remains frozen. Do not run tests, builds, CI, Cargo, XCFramework generation, IPA assembly/signing, install, or device validation until Phase 4 exit criteria are fully met and documented.
+- No final Minecraft IPA exists. The packaging-input ZIP and framework ZIPs remain intermediate artifacts, not the deliverable.
