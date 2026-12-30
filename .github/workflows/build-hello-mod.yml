@@ -377,6 +377,12 @@ jobs:
           cat > "$RUNNER_TEMP/bemod-ipa-inputs/README.txt" <<'EOF'
           BeMod IPA packaging inputs
           --------------------------
+          SAFETY BLOCKER: the current packager preserves CFBundleIdentifier
+          com.mojang.minecraftpe. iOS treats that bundle ID as the same app as the
+          original Minecraft; installing this output can replace/update the original.
+          Do NOT sign or install this output while the original-preservation requirement
+          is in force. A separate BeMod bundle-ID and authentication/data migration
+          path is not implemented or verified yet.
           These framework archives and provenance files were produced by the same
           GitHub Actions run. Verify SHA256SUMS.txt before packaging.
           On iPhone, extract the three framework ZIPs and run:
