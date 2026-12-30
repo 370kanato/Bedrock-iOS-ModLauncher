@@ -285,8 +285,8 @@ def main():
         raise PrepareError("--bemod-version must be MAJOR.MINOR.PATCH")
     if args.bemod_api_version and not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.bemod_api_version):
         raise PrepareError("--bemod-api-version must be MAJOR.MINOR.PATCH")
-    if bool(args.release_feed_url) != bool(args.release_public_key):
-        raise PrepareError("--release-feed-url and --release-public-key must be supplied together")
+    if bool(args.release_feed_url or args.community_store_catalog_url) != bool(args.release_public_key):
+        raise PrepareError("a signed feed or community catalogue URL requires at least one --release-public-key")
     if args.release_feed_url and (not args.bemod_version or not args.bemod_api_version):
         raise PrepareError("signed update configuration also requires --bemod-version and --bemod-api-version")
     if args.community_store_catalog_url:
