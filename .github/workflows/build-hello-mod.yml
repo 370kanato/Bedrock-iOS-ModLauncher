@@ -353,7 +353,7 @@ jobs:
           These framework archives and provenance files were produced by the same
           GitHub Actions run. Verify SHA256SUMS.txt before packaging.
           On iPhone, extract the three framework ZIPs and run:
-          python3 prepare_minecraft_ipa_dual.py --ipa Minecraft.ipa --bootstrap-framework-zip BedrockBootstrap-framework.zip --modmenu-framework-zip BedrockModMenu-framework.zip --mod-framework-zip HelloMod-framework.zip --output Minecraft_BeMod.ipa
+          python3 prepare_minecraft_ipa_dual.py --ipa Minecraft.ipa --bootstrap-framework-zip BedrockBootstrap-framework.zip --modmenu-framework-zip BedrockModMenu-framework.zip --mod-framework-zip HelloMod-framework.zip --minecraft-version 1.26.71.01 --output Minecraft_BeMod.ipa
           The original IPA is not modified. The output is unsigned and must be
           signed through the user's authorized SideStore workflow.
           EOF
