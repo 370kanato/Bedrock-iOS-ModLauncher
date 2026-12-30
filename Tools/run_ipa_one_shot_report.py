@@ -72,6 +72,8 @@ def main():
     ap.add_argument("--bl-target-va", default="0x10fbc1418",
                     help="Known stub VA for direct BL xref scan")
     ap.add_argument("--output-dir", default="BeMod_IPA_OneShot_Report")
+    ap.add_argument("--only-pthread-create", action="store_true",
+                    help="run only the targeted pthread_create caller/start-routine analysis")
     ap.add_argument("--selectors",
                     default="startApp,shutdownApp,getMinecraftGame,.cxx_construct,.cxx_destruct",
                     help="Comma-separated Objective-C selectors for lifecycle disassembly")
@@ -82,7 +84,7 @@ def main():
     tools = Path(__file__).resolve().parent
     raw_base = ("https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/"
                 "4082d7a2b2957cac049d458dcbeb636099e47d40/Tools/")
-    dependencies = [
+    full_dependencies = [
         "disassemble_minecraft_lifecycle.py",
         "inspect_minecraft_ipa.py",
         "resolve_macho_chained_slot.py",
@@ -93,6 +95,10 @@ def main():
         "inspect_macho_stubs.py",
         "trace_minecraft_indirect_branches.py",
     ]
+    dependencies = (
+        ["disassemble_minecraft_lifecycle.py", "find_macho_import_callers.py"]
+        if a.only_pthread_create else full_dependencies
+    )
     # Always refresh: existing a-Shell copies may predate decoder fixes.
     dependency_versions = {
         name: refresh_dependency(raw_base, tools, name) for name in dependencies
@@ -106,6 +112,54 @@ def main():
         "analyzer_dependencies": dependency_versions,
         "runs": {}
     }
+
+    if a.only_pthread_create:
+        result = run(
+            "pthread_create_callers",
+            [sys.executable, "find_macho_import_callers.py", str(ipa),
+             "--symbol", "_pthread_create", "--before", "32", "--after", "12",
+             "--max-callsites", "64"],
+            tools
+        )
+        bundle["runs"]["pthread_create_callers"] = result
+        if result.get("status") != "ok":
+            raise SystemExit("pthread_create analysis failed; inspect report.json.")
+        data = result["data"]
+        (outdir / "pthread_create_callers.json").write_text(
+            json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        (outdir / "report.json").write_text(
+            json.dumps(bundle, indent=2, ensure_ascii=False), encoding="utf-8"
+        )
+        lines = [
+            "# Focused pthread_create analysis", "",
+            "IPA: " + ipa.name,
+            "Import stubs: " + str(data.get("stub_count", 0)),
+            "Direct callsites: " + str(data.get("callsite_count", 0)),
+            "Full bounded caller windows: pthread_create_callers.json",
+            "", "Callsite summary", ""
+        ]
+        for item in data.get("callsites", []):
+            provenance = item.get("third_argument_x2_provenance", {})
+            target = (provenance.get("address") or provenance.get("candidate_slot_va")
+                      or provenance.get("literal_va") or "unresolved")
+            lines.append(
+                item["callsite_va"] + " caller " + item["caller_start"] + "-"
+                + item["caller_end_exclusive"] + "; x2 "
+                + provenance.get("status", "unknown") + " -> " + target
+            )
+        (outdir / "README_REPORT.md").write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+        archive_path = outdir.with_suffix(".zip")
+        with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for item in sorted(outdir.iterdir()):
+                if item.is_file():
+                    archive.write(item, arcname=outdir.name + "/" + item.name)
+        print("\\n".join(lines))
+        print(json.dumps({"status": "complete", "output_dir": str(outdir),
+                          "archive": str(archive_path),
+                          "files": ["pthread_create_callers.json", "report.json", "README_REPORT.md"]},
+                         indent=2))
+        return
 
     evidence = run("ipa_inspection", [sys.executable, "inspect_minecraft_ipa.py", str(ipa)], tools)
     bundle["runs"]["ipa_inspection"] = evidence
