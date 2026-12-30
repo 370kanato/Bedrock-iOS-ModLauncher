@@ -20,7 +20,7 @@ initial Wasmi runtime ABI v1.
    `bemod-package inspect "dist/hello.bemod"`.
 
 The C starter exports `bemod_on_start` and `bemod_on_stop`, each with
-signature `() -> ()`. It deliberately imports no host functions.
+signature `() -> ()`. It uses only the built-in bounded `bemod.log(ptr, len) -> i32` diagnostic import.
 
 ## Mock Host
 
@@ -31,9 +31,7 @@ not connected to the iOS runtime.
 
 ## Runtime and packaging limitations
 
-- The current Rust runtime ABI v1 rejects all guest imports. The Mock Host
-  models the planned permission-aware host contract; it does not imply those
-  imports are available in the app.
+- The current Rust runtime ABI v1 admits only the bounded `bemod.log` diagnostic import. All permission-bearing host APIs remain disabled. The Mock Host simulates a broader permission-aware contract; it does not imply those imports are available in the app.
 - The Rust static library is not yet linked into the iOS app.
 - The SDK package CLI can validate and pack v2 WASM packages, but the app does
   not yet execute them.
