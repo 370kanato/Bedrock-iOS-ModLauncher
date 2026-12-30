@@ -220,7 +220,9 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// Process teardown/background suspension stops live instances but preserves
     /// the user's package enablement selection for the next host launch.
     public func stopAll() {
-        runtimeManager.stopAll()
+        InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            runtimeManager.stopAll()
+        }
     }
 
     public var activeMODIDs: [String] { runtimeManager.activeMODIDs }
