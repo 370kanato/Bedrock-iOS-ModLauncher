@@ -27,6 +27,14 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         return (BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json")), root)
     }
 
+    private func makeGate(in root: URL) -> BeModHostStartupRecoveryGate {
+        let healthStore = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+        return BeModHostStartupRecoveryGate(
+            coordinator: BeModUpdateHealthCoordinator(store: healthStore),
+            restorePrevious: { _ in }
+        )
+    }
+
     func testManagerOwnsOneSessionPerMODAndStopsCleanly() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
@@ -36,7 +44,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = ManagerFakeBridge()
-        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store)
+        let manager = BeModWasmModRuntimeManager(bridge: bridge, isolationStore: store, startupRecoveryGate: makeGate(in: root))
         _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
         XCTAssertEqual(manager.activeMODIDs, [identity.id])
         XCTAssertThrowsError(try manager.start(module: Data([0, 97, 115, 109]), identity: identity))
