@@ -249,3 +249,11 @@ Engineering commits on `feature/bemod-foundation-integration-20261230`:
 - Updated the public adapter contract: lifecycle methods must not synchronously wait for work that reenters registry lifecycle APIs. Concurrent transitions are rejected rather than blocking on adapter-owned code.
 - These are source/test changes only; neither test has been run.
 - Commits: test `673af07e66d3add396325a1d566661ee5a578695`; contract clarification `acda1db36a111925f531cf6ac4d0957e3c678900`.
+
+
+### Follow-up: device-platform and deployment-target validation
+
+- Framework Mach-O inspection now reads `LC_BUILD_VERSION`, legacy `LC_VERSION_MIN_IPHONEOS`, and legacy iOS Simulator metadata. Bootstrap, ModMenu, and native MOD framework binaries must explicitly identify the iOS device platform (platform 2); arm64 simulator-only binaries are rejected.
+- Native MOD framework `MinimumOSVersion` is now mandatory, syntax-bounded, limited to three numeric components, and checked against the target iOS 27.2.1 ceiling, matching Bootstrap/ModMenu validation.
+- Added Python test cases for iOS device versus simulator platform, missing platform metadata, valid/missing/malformed/newer minimum OS values. Tests are not run.
+- Commits: platform parser/guard `bbd12ab7c4599e36704431de5aa952c07754e1e3`; platform tests `36889bb076f3664db9dc725e80816b5bd9cd0c37`; native MOD minimum OS `7dff62ad3638e2e294cac8666847a61c3affdab5`; tests `073bd8ed5aa9e0550cafb50bc9cb4041d50d1828`; bounded version parsing `7985001633f56e34cc796ff4aa6a37baf7a2fdcc`; malformed component test `692209f5be7f0c88358dff5e5529c8ddbea29a43`.
