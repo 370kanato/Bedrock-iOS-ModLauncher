@@ -350,20 +350,31 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
         def relative_target(field_va, field_off, indirect=False):
             rel = struct.unpack_from("<i", data, field_off)[0]
             target_va = field_va + rel
-            if indirect and (target_va & 1):
-                target_off = va_to_file(target_va & ~1)
-                if target_off is None:
-                    return None
-                p = ptr_at(target_off)
-                return p.get("address") if p and p.get("kind") == "rebase" else None
-            return target_va
+            indirect_flag = bool(rel & 1)
+            slot_off = va_to_file(target_va & ~1) if indirect and indirect_flag else None
+            slot_word = struct.unpack_from("<Q", data, slot_off)[0] if slot_off is not None and slot_off + 8 <= len(data) else None
+            if indirect and indirect_flag:
+                p = ptr_at(slot_off) if slot_off is not None else None
+                resolved = p.get("address") if p and p.get("kind") == "rebase" else None
+                return resolved, {
+                    "relative_offset": rel, "field_address": hex(field_va),
+                    "computed_target": hex(target_va), "indirect": True,
+                    "slot_file_offset": slot_off, "slot_raw_word": hex(slot_word) if slot_word is not None else None,
+                    "slot_pointer": p, "resolved_address": hex(resolved) if resolved is not None else None,
+                }
+            return target_va, {
+                "relative_offset": rel, "field_address": hex(field_va),
+                "computed_target": hex(target_va), "indirect": False,
+                "slot_file_offset": None, "slot_raw_word": None,
+                "slot_pointer": None, "resolved_address": hex(target_va),
+            }
         for method_index in range(method_count):
             entry_off = method_off + 8 + method_index * entry_size
             entry_va = method_va + 8 + method_index * entry_size
             if is_small:
-                name_va = relative_target(entry_va, entry_off, True)
-                types_va = relative_target(entry_va + 4, entry_off + 4, False)
-                imp_va = relative_target(entry_va + 8, entry_off + 8, False)
+                name_va, name_debug = relative_target(entry_va, entry_off, True)
+                types_va, types_debug = relative_target(entry_va + 4, entry_off + 4, False)
+                imp_va, imp_debug = relative_target(entry_va + 8, entry_off + 8, False)
             else:
                 name_p, types_p, imp_p = (ptr_at(entry_off + n * 8) for n in range(3))
                 name_va = name_p.get("address") if name_p and name_p.get("kind") == "rebase" else None
@@ -375,6 +386,9 @@ def decode_objc_class_metadata(data, segments, pointer_format=2) -> dict:
                 "type_encoding": string_at(types_va),
                 "implementation_address": hex(imp_va) if imp_va is not None else None,
                 "encoding": "small_relative" if is_small else "large_pointer",
+                "selector_pointer_debug": name_debug if is_small else None,
+                "types_pointer_debug": types_debug if is_small else None,
+                "implementation_pointer_debug": imp_debug if is_small else None,
             })
         row["method_list_status"] = "decoded"
         row["method_list_header"] = {"entsize_flags": hex(entsize_flags), "entry_size": entry_size, "count": method_count, "small": is_small}
