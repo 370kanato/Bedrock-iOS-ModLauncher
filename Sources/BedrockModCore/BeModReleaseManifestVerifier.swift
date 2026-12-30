@@ -191,7 +191,7 @@ public enum BeModReleaseManifestVerifier {
         guard manifest.artifact.url.scheme?.lowercased() == "https",
               manifest.artifact.url.host != nil,
               manifest.artifact.size > 0,
-              manifest.artifact.size <= 512 * 1024 * 1024,
+              manifest.artifact.size <= (manifest.artifact.format == "ipa" ? 2 * 1024 * 1024 * 1024 : 512 * 1024 * 1024),
               manifest.artifact.sha256.count == 64,
               manifest.artifact.sha256.allSatisfy({ $0.isHexDigit }),
               ["bemod", "zip", "ipa"].contains(manifest.artifact.format) else {
