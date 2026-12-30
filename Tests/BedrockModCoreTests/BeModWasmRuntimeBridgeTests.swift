@@ -123,7 +123,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
 
     func testStopExcludesConcurrentGuestCallsUntilHandleIsDestroyed() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModWasmStopRaceTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModWasmStopRaceTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: root) }
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
