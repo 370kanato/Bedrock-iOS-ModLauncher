@@ -47,12 +47,28 @@ private final class EventDispatcherFakeAdapter: BeModGameAdapter, @unchecked Sen
     private let lock = NSLock()
     private var tickHandler: (@Sendable (BeModGameTickContext) -> Void)?
     private var renderHandler: (@Sendable (BeModRenderFrameContext) -> Void)?
+    var throwAfterInstallingTickHandler = false
+    var throwAfterInstallingRenderHandler = false
+    var hasTickHandler: Bool { lock.lock(); defer { lock.unlock() }; return tickHandler != nil }
+    var hasRenderHandler: Bool { lock.lock(); defer { lock.unlock() }; return renderHandler != nil }
 
     init(evidence: BeModGameAdapterEvidence) { self.evidence = evidence }
     func activate() throws {}
     func deactivate() { lock.lock(); tickHandler = nil; renderHandler = nil; lock.unlock() }
-    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws { lock.lock(); tickHandler = handler; lock.unlock() }
-    func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws { lock.lock(); renderHandler = handler; lock.unlock() }
+    func setTickHandler(_ handler: (@Sendable (BeModGameTickContext) -> Void)?) throws {
+        lock.lock()
+        tickHandler = handler
+        let shouldThrow = handler != nil && throwAfterInstallingTickHandler
+        lock.unlock()
+        if shouldThrow { throw NSError(domain: "EventDispatcherFakeAdapter", code: 1) }
+    }
+    func setRenderFrameHandler(_ handler: (@Sendable (BeModRenderFrameContext) -> Void)?) throws {
+        lock.lock()
+        renderHandler = handler
+        let shouldThrow = handler != nil && throwAfterInstallingRenderHandler
+        lock.unlock()
+        if shouldThrow { throw NSError(domain: "EventDispatcherFakeAdapter", code: 2) }
+    }
     func readPlayerSnapshot() throws -> BeModPlayerSnapshot? {
         BeModPlayerSnapshot(
             handle: BeModGameObjectHandle(slot: 1, generation: 4),
@@ -82,6 +98,57 @@ private final class EventDispatcherFakeAdapter: BeModGameAdapter, @unchecked Sen
 }
 
 final class BeModGameEventDispatcherTests: XCTestCase {
+    func testPartialTickAndRenderRegistrationFailuresAreRolledBack() throws {
+        for failingStage in ["tick", "render"] {
+            let root = FileManager.default.temporaryDirectory
+                .appendingPathComponent("BeModDispatcherRollback-\\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: root) }
+
+            let fingerprint = BeModGameBuildFingerprint(
+                bundleIdentifier: "com.mojang.minecraftpe", shortVersion: "1.26.71.01",
+                buildVersion: "1267101", minimumOSVersion: "15.0", architectures: ["arm64"],
+                arm64BuildUUIDs: ["12345678-1234-1234-1234-1234567890AB"],
+                executableSHA256: String(repeating: "a", count: 64)
+            )
+            let evidence = BeModGameAdapterEvidence(
+                adapterVersion: "1.0.0", fingerprint: fingerprint,
+                textSegmentSHA256: String(repeating: "a", count: 64),
+                symbolEvidenceSHA256: String(repeating: "b", count: 64),
+                layoutEvidenceSHA256: String(repeating: "c", count: 64),
+                threadContractID: "thread.contract", lifetimeContractID: "lifetime.contract",
+                reversibleTransactionTestID: "transaction.test",
+                positiveCompatibilityTestID: "compat.positive",
+                negativeCompatibilityTestID: "compat.negative"
+            )
+            let adapter = EventDispatcherFakeAdapter(evidence: evidence)
+            adapter.throwAfterInstallingTickHandler = failingStage == "tick"
+            adapter.throwAfterInstallingRenderHandler = failingStage == "render"
+            let registry = BeModGameAdapterRegistry(evidenceVerifier: { $0.isComplete })
+            try registry.register(adapter, for: fingerprint)
+            try registry.activate(for: fingerprint)
+
+            let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+            let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+            let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
+            let recovery = BeModHostStartupRecoveryGate(
+                coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
+            )
+            let bridge = EventDispatcherFakeBridge(tickExpectation: expectation(description: "unused tick"))
+            let manager = BeModWasmModRuntimeManager(
+                bridge: bridge, isolationStore: isolation, permissionStore: permissions,
+                startupRecoveryGate: recovery
+            )
+            let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
+
+            XCTAssertThrowsError(try dispatcher.activate(), "Expected the \\(failingStage) setter to fail after installation")
+            XCTAssertFalse(adapter.hasTickHandler, "Tick handler must be removed after \\(failingStage) failure")
+            XCTAssertFalse(adapter.hasRenderHandler, "Render handler must be removed after \\(failingStage) failure")
+            registry.deactivate()
+            manager.stopAll()
+        }
+    }
+
     func testVerifiedTickSnapshotReachesPermissionedWasmCallback() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BeModGameEventDispatcher-\(UUID().uuidString)", isDirectory: true)
