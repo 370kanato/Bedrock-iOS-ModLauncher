@@ -112,6 +112,32 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         XCTAssertEqual(try store.record(for: identity)?.observedState, .discovered)
     }
 
+    func testSessionRejectsUnsupportedWallClockDeadlineBeforeRuntimeCreation() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.wallclock", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        let policy = try BeModWasmExecutionPolicy(wallClockLimitMilliseconds: 1_000)
+
+        XCTAssertThrowsError(try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store,
+            policy: policy
+        )) { error in
+            XCTAssertEqual(error as? BeModWasmRuntimeSessionError, .unsupportedPolicy)
+        }
+        XCTAssertEqual(bridge.createCount, 0)
+    }
+
     func testSessionRejectsUnknownRequiredHostAPIBeforeRuntimeCreation() throws {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
