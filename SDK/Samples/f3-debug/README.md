@@ -9,4 +9,4 @@ This sample demonstrates the current event/snapshot API contract, not a complete
 
 Replace the Minecraft version placeholder, then run bemod-package build ., bemod-package pack dist/package dist/F3Observer.bemod, and bemod-package inspect dist/F3Observer.bemod.
 
-The target Minecraft 1.26.71.01 Game Adapter and actual Tick/Render hooks are not yet implemented or registered. Until that exact-build adapter is verified, the MOD will not receive real game callbacks. A host-owned F3 Debug page is built separately in Settings and consumes the same telemetry sink.
+The target Minecraft 1.26.71.01 exact-build Game Adapter and actual Tick/Render hooks are not yet implemented or registered. Until that exact-build adapter is verified, the MOD will not receive real game callbacks. In the MOD manifest, use the compatibility short version `1.26.71`; exact-build support is separately pinned by executable UUID and SHA-256. A host-owned F3 Debug page is built separately in Settings and consumes the same telemetry sink.
