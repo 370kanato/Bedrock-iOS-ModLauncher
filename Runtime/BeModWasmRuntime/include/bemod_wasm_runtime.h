@@ -8,6 +8,11 @@
 extern "C" {
 #endif
 
+enum BeModHostAPIMask {
+    BEMOD_HOST_API_LOGGING = 1,
+    BEMOD_HOST_API_GAME_SNAPSHOT = 2
+};
+
 enum BeModRuntimeStatus {
     BEMOD_RUNTIME_OK = 0,
     BEMOD_RUNTIME_INVALID_ARGUMENT = 1,
