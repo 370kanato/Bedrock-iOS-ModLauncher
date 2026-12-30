@@ -192,8 +192,20 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         pendingEvents.removeAll()
         lock.unlock()
 
-        if removeTick { try? adapterRegistry.registerTickHandler(nil) }
-        if removeRender { try? adapterRegistry.registerRenderFrameHandler(nil) }
+        var handlerRemovalFailed = false
+        if removeTick {
+            do { try adapterRegistry.registerTickHandler(nil) }
+            catch { handlerRemovalFailed = true }
+        }
+        if removeRender {
+            do { try adapterRegistry.registerRenderFrameHandler(nil) }
+            catch { handlerRemovalFailed = true }
+        }
+        if handlerRemovalFailed {
+            // A setter may throw without removing the callback it previously
+            // installed. Force adapter teardown so no callback can outlive us.
+            _ = adapterRegistry.deactivate()
+        }
     }
 
     /// Enqueues runtime teardown after all previously accepted event callbacks.
