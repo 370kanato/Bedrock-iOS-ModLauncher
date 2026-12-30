@@ -10,3 +10,8 @@ crate-type = ["staticlib", "rlib"]
 
 [dependencies]
 wasmi = { version = "=2.0.6", default-features = false, features = ["std", "validate", "extra-checks", "portable-dispatch", "deterministic"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
