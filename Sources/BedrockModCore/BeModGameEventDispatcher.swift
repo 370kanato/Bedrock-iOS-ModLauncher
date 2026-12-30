@@ -19,6 +19,13 @@ public struct BeModGameSnapshotPayload: Codable, Equatable, Sendable {
     public let player: BeModPlayerSnapshot?
     public let world: BeModWorldSnapshot?
     public let entities: [BeModEntitySnapshot]?
+    public let gameVersion: String?
+    public let executableFingerprint: String?
+    public let activeMODCount: Int
+    public let entitySnapshotCount: Int?
+    public let fps: Double?
+    public let frameTimeMilliseconds: Double?
+    public let adapterStatus: String
 }
 
 /// Bridges verified adapter events to optional WASM lifecycle exports.
