@@ -624,3 +624,14 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 
 ### Validation boundary
 - No Swift/Rust compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA packaging, signing, install, or device validation was run. All new tests are source-only. Conditional build authorization remains inactive.
+
+
+## ABI v2, signed update path, and evidence-gated package application (2026-12-30)
+
+- Runtime ABI advanced to v2. Instance creation now receives an explicit host API mask; Rust rejects unknown mask bits and rejects `bemod.log` unless the mask includes the logging capability. Swift validates exact `bemod.logging@1.0.0` requirements and maps the accepted API to that mask before calling Rust. The SDK template now declares the requirement.
+- `Package.swift` now conditionally includes and links `Runtime/BeModWasmRuntime/dist/BeModWasmRuntime.xcframework` when that generated artifact exists, and defines `BEMOD_WASM_RUNTIME_LINKED` for iOS. The native Swift bridge therefore becomes link-active after the XCFramework is generated. This is source configuration only; no XCFramework exists yet.
+- Added `BeModReleaseUpdateCoordinator.updateMOD`: signed feed verification, bounded artifact download, host/Minecraft/API compatibility checks, package manifest identity/version validation, duplicate and permission preflight, deferred sequence commit after artifact validation, and health-gated package install/activation with rollback. Host IPA/framework replacement still has no signing/install backend.
+- Added `BeModGameAdapterEvidence` metadata gate requiring an exact complete executable fingerprint plus text-segment, symbol, layout, thread, lifetime, positive/negative compatibility and reversible-transaction evidence identifiers. It checks evidence completeness and exact identity; release review must still verify the referenced artifacts.
+- .bedatapack application receipts now retain adapter evidence and enforce state/token/failure invariants. The coordinator also checks the package's declared Minecraft version against the exact candidate fingerprint.
+- The prior static feasibility report is present in Library, but the original IPA bytes are not. Its IPA archive SHA-256 must not be mistaken for the extracted executable SHA-256. No Game Adapter or concrete .bedatapack resource adapter is enabled.
+- All added Rust/Swift tests remain unexecuted. No Cargo, compiler, CLI, Mock Host, CI, XCFramework, IPA, signing, installation or device validation was run. Cargo.lock, transitive license inventory, real app startup recovery callsite, secure trust-state anchoring, permission-bearing Host APIs, concrete resource adapter and original target IPA remain open.
