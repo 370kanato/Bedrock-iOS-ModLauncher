@@ -9,6 +9,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var lastHostAPIMask: UInt64 = 0
     var lastExportName: String?
     var lastGameSnapshot = Data()
+    var onSetGameSnapshot: (() -> Void)?
     var destroyed = false
 
     func abiVersion() -> UInt32 { 3 }
@@ -26,6 +27,7 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
         (BeModWasmRuntimeStatus.noLog.rawValue, Data())
     }
     func setGameSnapshot(handle: UInt64, data: Data) -> Int32 {
+        onSetGameSnapshot?()
         guard lastHostAPIMask & 2 != 0 else { return BeModWasmRuntimeStatus.importRejected.rawValue }
         lastGameSnapshot = data
         return BeModWasmRuntimeStatus.success.rawValue
@@ -116,6 +118,54 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         XCTAssertEqual(bridge.lastExportName, "bemod_on_stop")
         XCTAssertTrue(bridge.destroyed)
         XCTAssertEqual(try store.record(for: identity)?.observedState, .discovered)
+    }
+
+    func testStopExcludesConcurrentGuestCallsUntilHandleIsDestroyed() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmStopRaceTests-\\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.stop-race", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "7", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let permissionStore = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        try permissionStore.grant(ModPermissionID.gameSnapshotRead, to: identity.id)
+        let requirement = try BeModWasmAPIRequirement(id: "bemod.game.snapshot", version: "1.0.0")
+        let bridge = FakeWasmBridge()
+        let session = try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]), identity: identity, bridge: bridge,
+            isolationStore: store, permissionStore: permissionStore, apiRequirements: [requirement]
+        )
+        try session.start()
+
+        let clearStarted = DispatchSemaphore(value: 0)
+        let allowClearToFinish = DispatchSemaphore(value: 0)
+        bridge.onSetGameSnapshot = {
+            clearStarted.signal()
+            _ = allowClearToFinish.wait(timeout: .now() + 3)
+        }
+        let stopFinished = expectation(description: "stop finished")
+        DispatchQueue.global(qos: .userInitiated).async {
+            session.stop()
+            stopFinished.fulfill()
+        }
+        XCTAssertEqual(clearStarted.wait(timeout: .now() + 2), .success)
+
+        let invocationFinished = expectation(description: "concurrent invocation returned")
+        DispatchQueue.global(qos: .userInitiated).async {
+            XCTAssertThrowsError(try session.invoke("on_tick"))
+            invocationFinished.fulfill()
+        }
+        // The invocation must remain outside the bridge while stop owns the
+        // lifecycle lock and has not yet destroyed the handle.
+        XCTAssertEqual(XCTWaiter.wait(for: [invocationFinished], timeout: 0.05), .timedOut)
+        allowClearToFinish.signal()
+        wait(for: [stopFinished, invocationFinished], timeout: 3)
+        XCTAssertEqual(bridge.calls, 2) // on_start and on_stop only
+        XCTAssertTrue(bridge.destroyed)
     }
 
     func testGameSnapshotAPIRequiresNegotiationAndUsesBoundedTransport() throws {
