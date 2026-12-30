@@ -403,12 +403,15 @@ private final class ModMenuOverlayController: NSObject {
             )
             if let packageActivationStore {
                 onSetPackageEnabled = { modID, version, enabled in
+                    // Persist desired state first. Stopping an active runtime is
+                    // an in-memory lifecycle action and must never replace the
+                    // durable activation update; otherwise disabling an active
+                    // MOD would silently leave it enabled for the next launch.
+                    _ = try packageActivationStore.setEnabled(enabled, modID: modID, version: version)
                     if !enabled,
                        let retainedRuntimeComposition,
                        retainedRuntimeComposition.activeMODIDs.contains(modID) {
                         try retainedRuntimeComposition.stop(modID: modID)
-                    } else {
-                        _ = try packageActivationStore.setEnabled(enabled, modID: modID, version: version)
                     }
                 }
             } else {
