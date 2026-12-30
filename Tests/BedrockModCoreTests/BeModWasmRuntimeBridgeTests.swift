@@ -87,6 +87,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
             id: "sample.bridge", packageVersion: "1.0.0",
             packageDigest: String(repeating: "d", count: 64), runtimeABI: 1
         )
+        try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
         XCTAssertThrowsError(try BeModWasmRuntimeSession(
             module: Data([0, 97, 115, 109]),
