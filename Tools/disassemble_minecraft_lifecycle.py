@@ -62,8 +62,10 @@ def sx(v, bits):
     return v - (1 << bits) if v & (1 << (bits - 1)) else v
 
 
-def reg(n, width=64):
-    return ("x" if width == 64 else "w") + ("zr" if n == 31 else str(n))
+def reg(n, width=64, sp=False):
+    if n == 31:
+        return "sp" if sp else ("xzr" if width == 64 else "wzr")
+    return ("x" if width == 64 else "w") + str(n)
 
 
 def decode(w, pc):
@@ -90,10 +92,10 @@ def decode(w, pc):
         sub = (w >> 30) & 1
         imm = (w >> 10) & 0xfff
         if (w >> 22) & 1: imm <<= 12
-        return f"{'sub' if sub else 'add'} {reg(w&31,64 if sf else 32)}, {reg((w>>5)&31,64 if sf else 32)}, #{imm}"
+        return f"{'sub' if sub else 'add'} {reg(w&31,64 if sf else 32,True)}, {reg((w>>5)&31,64 if sf else 32,True)}, #{imm}"
     # LDRSW must precede the generic unsigned-immediate load/store class.
     if (w & 0xFFC00000) == 0xB9800000:
-        return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31)}, #{((w>>10)&0xfff)*4}]"
+        return f"ldrsw {reg(w&31,32)}, [{reg((w>>5)&31,64,True)}, #{((w>>10)&0xfff)*4}]"
     # Unsigned immediate loads/stores (common integer forms)
     if (w & 0x3B000000) == 0x39000000:
         size = 1 << ((w >> 30) & 3)
@@ -102,7 +104,26 @@ def decode(w, pc):
         imm = ((w >> 10) & 0xfff) * size
         width = 64 if size == 8 else 32
         op = {0:"str",1:"ldr",2:"ldrs"}[opc]
-        return f"{op} {reg(rt,width)}, [{reg(rn)} , #{imm}]"
+        return f"{op} {reg(rt,width)}, [{reg(rn,64,True)}, #{imm}]"
+    # Load/store register-offset instructions.
+    if (w & 0x3B200C00) == 0x38200800:
+        size = 1 << ((w >> 30) & 3)
+        load = (w >> 22) & 1
+        rt, rn, rm = w & 31, (w >> 5) & 31, (w >> 16) & 31
+        option = (w >> 13) & 7
+        ext = {2:'uxtw',3:'lsl',6:'sxtw',7:'sxtx'}.get(option, 'option' + str(option))
+        shift = size.bit_length() - 1 if (w >> 12) & 1 else 0
+        width = 64 if size == 8 else 32
+        op = 'ldr' if load else 'str'
+        suffix = ' #' + str(shift) if shift else ''
+        return '{} {}, [{}, {}, {}{}]'.format(op, reg(rt,width), reg(rn,64,True), reg(rm,64 if option in (3,7) else 32), ext, suffix)
+    # ADD/SUB shifted-register address calculations.
+    if (w & 0x7F200000) == 0x0B000000:
+        sf=(w>>31)&1; sub=(w>>30)&1
+        rd,rn,rm=w&31,(w>>5)&31,(w>>16)&31
+        shift=(w>>22)&3; amount=(w>>10)&0x3f
+        op = 'sub' if sub else 'add'
+        return '{} {}, {}, {}, shift={} amount={}'.format(op, reg(rd,64 if sf else 32), reg(rn,64 if sf else 32), reg(rm,64 if sf else 32), shift, amount)
     # MOV register alias
     if (w & 0xFFE0FFE0) == 0xAA0003E0:
         return f"mov {reg(w&31)}, {reg((w>>16)&31)}"
