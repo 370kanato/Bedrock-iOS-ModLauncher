@@ -1,4 +1,5 @@
 import XCTest
+import ZIPFoundation
 @testable import BedrockModCore
 
 final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
@@ -69,6 +70,80 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
         // No package was installed at the recorded path. Recovery must not leave
         // the activation file pointing at a missing package.
         XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertEqual(try activation.load().enabledPackages, [previous])
+        XCTAssertNil(try journal.load())
+    }
+
+    func testRecoveryRemovesNewlyOwnedPackageFromInterruptedActivation() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/packages.json"))
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/update-journal.json"))
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        let unrelated = InstallableModPackageReference(modID: "org.example.other", version: "3.0.0")
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        let archive = try makeResourcePackageArchive(in: base, modID: installed.modID, version: installed.version)
+        _ = try packageStore.install(archiveAt: archive)
+        _ = try activation.replaceEnabledPackages([installed, unrelated])
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: installed,
+            previousEnabledPackages: [previous, unrelated]
+        )
+        try journal.begin(record)
+        try journal.recordPackageOwnership(
+            transactionID: record.transactionID,
+            packageExistedBeforeTransaction: false
+        )
+
+        XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertFalse(try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version))
+        XCTAssertEqual(Set(try activation.load().enabledPackages), Set([previous, unrelated]))
+        XCTAssertNil(try journal.load())
+    }
+
+    func testRecoveryKeepsCommittedPackageAndActivation() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/packages.json"))
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/update-journal.json"))
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        let archive = try makeResourcePackageArchive(in: base, modID: installed.modID, version: installed.version)
+        _ = try packageStore.install(archiveAt: archive)
+        _ = try activation.replaceEnabledPackages([installed])
+        let record = InstallableModPackageUpdateJournalRecord(
+            installedPackage: installed,
+            previousEnabledPackages: []
+        )
+        try journal.begin(record)
+        try journal.recordPackageOwnership(
+            transactionID: record.transactionID,
+            packageExistedBeforeTransaction: false
+        )
+        try journal.markCommitted(transactionID: record.transactionID)
+
+        XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertTrue(try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version))
+        XCTAssertEqual(try activation.load().enabledPackages, [installed])
+        XCTAssertNil(try journal.load())
+    }
+
+    func testRecoveryPreservesPackageWhenOwnershipMarkerWasNotWritten() throws {
+        let base = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let packageStore = InstallableModPackageStore(rootURL: base.appendingPathComponent("Packages", isDirectory: true))
+        let activation = InstallableModPackageActivationStore(fileURL: base.appendingPathComponent("State/packages.json"))
+        let journal = InstallableModPackageUpdateJournalStore(fileURL: base.appendingPathComponent("State/update-journal.json"))
+        let previous = InstallableModPackageReference(modID: "org.example.mod", version: "1.0.0")
+        let installed = InstallableModPackageReference(modID: "org.example.mod", version: "2.0.0")
+        let archive = try makeResourcePackageArchive(in: base, modID: installed.modID, version: installed.version)
+        _ = try packageStore.install(archiveAt: archive)
+        _ = try activation.replaceEnabledPackages([installed])
+        try journal.begin(.init(installedPackage: installed, previousEnabledPackages: [previous]))
+
+        XCTAssertTrue(try journal.recover(activationStore: activation, packageStore: packageStore))
+        XCTAssertTrue(try packageStore.containsInstalledPackage(modID: installed.modID, version: installed.version))
         XCTAssertEqual(try activation.load().enabledPackages, [previous])
         XCTAssertNil(try journal.load())
     }
@@ -204,5 +279,27 @@ final class InstallableModPackageUpdateJournalStoreTests: XCTestCase {
             XCTAssertEqual(error as? InstallableModPackageUpdateJournalError, .unsafeJournalPath)
         }
     }
+
+    private func makeResourcePackageArchive(in base: URL, modID: String, version: String) throws -> URL {
+        let source = base.appendingPathComponent("Source-\\(UUID().uuidString)", isDirectory: true)
+        let resources = source.appendingPathComponent("Resources", isDirectory: true)
+        try FileManager.default.createDirectory(at: resources, withIntermediateDirectories: true)
+        let manifest = """
+        {
+          "schemaVersion": 2,
+          "id": "\\(modID)",
+          "name": "Journal Recovery",
+          "version": "\\(version)",
+          "target": { "platform": "ios", "game": "minecraft-bedrock", "minecraftVersions": ["1.26.71"] },
+          "runtime": { "kind": "resources", "entry": "Resources" }
+        }
+        """
+        try Data(manifest.utf8).write(to: source.appendingPathComponent("mod.json"))
+        try Data([1, 2, 3]).write(to: resources.appendingPathComponent("asset.bin"))
+        let archive = base.appendingPathComponent("Package-\\(UUID().uuidString).bemod")
+        try FileManager.default.zipItem(at: source, to: archive, shouldKeepParent: false)
+        return archive
+    }
+
 
 }
