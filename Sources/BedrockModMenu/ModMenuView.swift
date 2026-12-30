@@ -697,7 +697,7 @@ public struct ModMenuView: View {
             actionError = "This MOD does not target the installed Minecraft build and BeMod API."
             return
         }
-        guard let downloader = onDownloadCommunityMOD, downloadingStoreMODID == nil else { return }
+        guard let downloader = onDownloadCommunityMOD, downloadingStoreMODID == nil, !isWorking else { return }
         downloadingStoreMODID = entry.modID
         isWorking = true
         actionError = nil
@@ -1190,6 +1190,7 @@ public struct ModMenuView: View {
     }
 
     private func handleImport(_ result: Result<[URL], Error>) {
+        guard !isWorking else { return }
         guard case .success(let urls) = result, let url = urls.first else {
             if case .failure(let error) = result { actionError = error.localizedDescription }
             return
@@ -1224,7 +1225,7 @@ public struct ModMenuView: View {
     }
 
     private func importDataPackage(_ url: URL) {
-        guard let importer = onImportDataPackage else {
+        guard let importer = onImportDataPackage, !isWorking else {
             actionError = "Data package import is unavailable."
             return
         }
@@ -1247,7 +1248,7 @@ public struct ModMenuView: View {
     }
 
     private func approvePendingImport() {
-        guard let url = pendingPermissionArchiveURL,
+        guard !isWorking, let url = pendingPermissionArchiveURL,
               let prompt = pendingPermissionPrompt else { return }
         pendingPermissionArchiveURL = nil
         pendingPermissionPrompt = nil
@@ -1255,7 +1256,7 @@ public struct ModMenuView: View {
     }
 
     private func importPackage(_ url: URL, consentedPermissions: Set<String>) {
-        guard let importer = onImportPackage else { return }
+        guard let importer = onImportPackage, !isWorking else { return }
         isWorking = true
         actionError = nil
         Task {
@@ -1306,7 +1307,7 @@ public struct ModMenuView: View {
     }
 
     private func revokePermission(_ grant: InstallableModPermissionGrantMenuEntry) {
-        guard let revoker = onRevokePermission else { return }
+        guard let revoker = onRevokePermission, !isWorking else { return }
         isWorking = true
         actionError = nil
         Task {
@@ -1347,12 +1348,13 @@ public struct ModMenuView: View {
     }
 
     private func requestRemoval(_ package: InstallableModMenuEntry) {
+        guard !isWorking else { return }
         packagePendingRemoval = package
         if !confirmPackageRemoval { confirmRemoval() }
     }
 
     private func confirmRemoval() {
-        guard let package = packagePendingRemoval, let remover = onRemovePackage else { return }
+        guard let package = packagePendingRemoval, let remover = onRemovePackage, !isWorking else { return }
         packagePendingRemoval = nil
         isWorking = true
         actionError = nil
