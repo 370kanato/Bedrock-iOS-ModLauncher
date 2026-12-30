@@ -530,7 +530,7 @@ mod tests {
 
 
     #[test]
-    fn rejects_all_guest_imports_until_typed_host_dispatcher_exists() {
+    fn rejects_unknown_guest_imports_until_typed_host_dispatcher_exists() {
         // (module (type (func)) (import "env" "foo" (func (type 0))))
         let wasm: [u8; 27] = [
             0, 97, 115, 109, 1, 0, 0, 0,
