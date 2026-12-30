@@ -635,3 +635,14 @@ The source has advanced beyond the previous checkpoint. This is still **not buil
 - .bedatapack application receipts now retain adapter evidence and enforce state/token/failure invariants. The coordinator also checks the package's declared Minecraft version against the exact candidate fingerprint.
 - The prior static feasibility report is present in Library, but the original IPA bytes are not. Its IPA archive SHA-256 must not be mistaken for the extracted executable SHA-256. No Game Adapter or concrete .bedatapack resource adapter is enabled.
 - All added Rust/Swift tests remain unexecuted. No Cargo, compiler, CLI, Mock Host, CI, XCFramework, IPA, signing, installation or device validation was run. Cargo.lock, transitive license inventory, real app startup recovery callsite, secure trust-state anchoring, permission-bearing Host APIs, concrete resource adapter and original target IPA remain open.
+
+
+## Runtime ownership, mandatory recovery gate and executable export evidence (2026-12-30)
+
+- Added `BeModWasmModRuntimeManager`: one active WASM session per MOD ID, explicit start/stop, bounded log access, destroyed-session pruning, and shutdown state persistence. The manager now requires `BeModHostStartupRecoveryGate`; no MOD instance is created until pending update recovery completes.
+- Added `BeModHostStartupRecoveryGate` with a full update-record restore callback. Failed restoration keeps the gate closed and can be retried. Added source tests proving restore happens before the runtime bridge creates an instance.
+- Ordinary runtime shutdown now transitions running → ready (if still desired) or stopping → discovered (if disabled). Quarantined/failed records are never reset by teardown. Package rejection disables the exact MOD identity; repeated traps/resource limits tear down the session.
+- Extended read-only Mach-O inspection to enumerate the common exported-symbol set from all arm64 main-executable slices, from both LC_SYMTAB and the dyld export trie. IPA inspection JSON now includes symbol count and names, alongside exact executable SHA-256 and UUIDs. The parser is bounded and remains evidence collection only; exported symbols do not prove safe hooks, layouts or thread contracts.
+- Still open: the app's actual startup path must instantiate the manager with a concrete restore callback; the generated Rust XCFramework and Swift native link are not present; permission-bearing Host APIs and live game adapter remain unavailable.
+- The original 1.26.71 IPA is still not in Library. The static report supplies only archive identity and UUID, not executable bytes or executable SHA-256. No binary-derived adapter offsets/layout/thread evidence can be completed until the exact IPA is provided.
+- No compiler, Cargo, tests, CLI, Mock Host, CI, XCFramework, IPA, signing, install or device validation was run. Added tests are source-only.
