@@ -6,11 +6,13 @@ private final class FakeWasmBridge: BeModWasmRuntimeBridge, @unchecked Sendable 
     var callStatus: Int32 = BeModWasmRuntimeStatus.success.rawValue
     var calls = 0
     var createCount = 0
+    var lastHostAPIMask: UInt64 = 0
     var destroyed = false
 
     func abiVersion() -> UInt32 { 2 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
         createCount += 1
+        lastHostAPIMask = hostAPIMask
         return (BeModWasmRuntimeStatus.success.rawValue, 7)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
@@ -53,6 +55,30 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         session.destroy()
         XCTAssertTrue(bridge.destroyed)
         XCTAssertThrowsError(try session.invoke("on_tick"))
+    }
+
+    func testSessionPassesOnlyNegotiatedHostAPIsToRust() throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("BeModWasmBridgeTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
+        let identity = try BeModRuntimeIdentity(
+            id: "sample.bridge", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "f", count: 64), runtimeABI: 2
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = FakeWasmBridge()
+        let logging = try BeModWasmAPIRequirement(id: "bemod.logging", version: "1.0.0")
+        let session = try BeModWasmRuntimeSession(
+            module: Data([0, 97, 115, 109]),
+            identity: identity,
+            bridge: bridge,
+            isolationStore: store,
+            apiRequirements: [logging]
+        )
+        XCTAssertEqual(bridge.lastHostAPIMask, 1)
+        session.destroy()
     }
 
     func testSessionRejectsUnknownRequiredHostAPIBeforeRuntimeCreation() throws {
