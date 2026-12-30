@@ -51,7 +51,8 @@ public struct BeModReleaseUpdateCoordinator {
         let release = try await feedClient.fetchLatest(
             from: endpoint,
             trustStore: trustStore,
-            allowedChannels: allowedChannels
+            allowedChannels: allowedChannels,
+            commitSequence: false
         )
         guard release.artifact.format == "bemod" else {
             throw BeModReleaseUpdateCoordinatorError.unsupportedArtifactFormat
@@ -94,6 +95,8 @@ public struct BeModReleaseUpdateCoordinator {
             guard preview.target.minecraftVersions.contains(currentMinecraftBuild) else {
                 throw BeModReleaseUpdateCoordinatorError.incompatibleMinecraftBuild
             }
+
+            try trustStore.commitAcceptedRelease(release)
 
             let packageUpdate = try InstallableModPackageUpdateCoordinator.installAndActivateWithHealth(
                 archiveAt: artifactURL,
