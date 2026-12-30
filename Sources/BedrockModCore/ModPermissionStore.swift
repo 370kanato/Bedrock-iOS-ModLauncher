@@ -6,6 +6,7 @@ public enum ModPermissionID {
     public static let modDataWrite = "permission.files.mod-data.write"
     public static let sharedData = "permission.files.shared-data"
     public static let outboundNetwork = "permission.network.outbound"
+    public static let gameSnapshotRead = "permission.game.snapshot.read"
     public static let worldModify = "permission.world.modify"
     public static let playerModify = "permission.player.modify"
     public static let entityModify = "permission.entity.modify"
@@ -16,7 +17,7 @@ public enum ModPermissionID {
     public static let multiplayerSync = "permission.multiplayer.sync"
 
     public static let all: Set<String> = [
-        modDataRead, modDataWrite, sharedData, outboundNetwork, worldModify,
+        modDataRead, modDataWrite, sharedData, outboundNetwork, gameSnapshotRead, worldModify,
         playerModify, entityModify, inventoryModify, renderModify, inputCapture,
         chatWrite, multiplayerSync
     ]
