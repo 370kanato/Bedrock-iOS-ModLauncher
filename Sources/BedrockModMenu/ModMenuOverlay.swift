@@ -105,6 +105,7 @@ private final class ModMenuOverlayController: NSObject {
     private func recoverPackageUpdatesIfNeeded() {
         guard !didAttemptPackageRecovery, !isRecoveringPackageUpdates else { return }
         isRecoveringPackageUpdates = true
+        packageRecoveryError = nil
         Task {
             do {
                 try await Task.detached(priority: .utility) {
