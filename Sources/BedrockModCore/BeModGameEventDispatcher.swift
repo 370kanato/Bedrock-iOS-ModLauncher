@@ -226,15 +226,19 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 event: exportName == "bemod_on_tick" ? "tick" : "render"
             )
 
-            // Event subscription and game-data access are separate capabilities.
-            // Event-only MODs receive callbacks without receiving a game snapshot.
+            // Event subscription and game-data access are independent capabilities.
+            // Snapshot-only MODs must receive refreshed data even when they do not
+            // subscribe to lifecycle events; event-only MODs must never receive it.
             let snapshotMODIDs = Set(runtimeManager.gameSnapshotMODIDs)
-            for modID in runtimeManager.gameEventMODIDs {
+            let eventMODIDs = Set(runtimeManager.gameEventMODIDs)
+            for modID in snapshotMODIDs.union(eventMODIDs).sorted() {
                 guard isActive(generation: snapshot.generation) else { break }
                 if snapshotMODIDs.contains(modID) {
                     _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
                 }
-                _ = try? runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
+                if eventMODIDs.contains(modID) {
+                    _ = try? runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
+                }
             }
         }
     }
