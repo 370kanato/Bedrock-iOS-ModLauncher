@@ -182,3 +182,15 @@ No source code, tests, build scripts, or workflows were changed in this follow-u
 - Need the IPA-side pthread/start routine -> update/onTick trace, frame method implementations, and game pointer publication/lifetime proof before implementing a game adapter.
 
 No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run.
+
+
+## 11. Focused pthread_create analysis path (2026-12-30)
+
+To avoid repeating a full IPA report and sending huge instruction dumps, added a dependency-free analyzer and a focused runner mode:
+- `Tools/find_macho_import_callers.py` resolves a named import through `LC_SYMTAB`, `LC_DYSYMTAB`, `S_SYMBOL_STUBS`, and the indirect-symbol table; scans direct `BL` callers; resolves the containing function using `LC_FUNCTION_STARTS`; emits bounded caller windows; and conservatively traces the AArch64 x2 third-argument setup.
+- `Tools/run_ipa_one_shot_report.py --only-pthread-create` refreshes only the two required analyzer dependencies, runs only the targeted import/caller scan, and writes a short README plus JSON windows/ZIP. The full inventory mode remains available.
+- Added usage instructions in `docs/ONE_SHOT_IPA_ANALYSIS.md`; pinned runner download commit: `4c2ef569b7259c745384bf1e82fd609662628b31`. The runner refreshes its helper dependencies from immutable commit `0e42f66ce1df53f9b58560e2f282cfcf61a4cc2b`.
+- Tool source commits: `56cea10` (initial), `af253c3` (section offsets), `53dd121` (literal loads), `4082d7a` (register-write tracking), `0e42f66` (NUL string parsing). Runner commits: `8812840`, `d8fee55`, `e4669e6`, `972ceed`, `4c2ef56`; usage docs `476e058`, `f682262`.
+- Output intentionally labels x2 provenance as a candidate and states limitations: direct BL only, no wrappers/tail branches, no proof of runtime thread or hook safety.
+
+This replaces a large manual search loop with one targeted command. The analyzer was reviewed statically only; no script, test, build, CI, Cargo, XCFramework, IPA, signing, install, or device validation was executed.
