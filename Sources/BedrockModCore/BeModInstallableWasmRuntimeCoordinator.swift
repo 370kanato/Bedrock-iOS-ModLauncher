@@ -75,7 +75,11 @@ public final class BeModInstallableWasmRuntimeCoordinator {
         })
 
         var failures: [String: String] = [:]
+        let alreadyRunning = Set(runtimeManager.activeMODIDs)
         for reference in activation.enabledPackages {
+            // Repeated host/window activation must not attempt to create a second
+            // instance for a package that is already live.
+            if alreadyRunning.contains(reference.modID) { continue }
             do {
                 guard let package = byReference[reference] else {
                     throw CoordinatorError.packageNotInstalled(reference.modID, reference.version)
