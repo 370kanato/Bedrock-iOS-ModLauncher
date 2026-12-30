@@ -81,3 +81,24 @@ Implementation implication: the earliest viable diagnostic adapter remains exact
 ## Callable cleanup instruction refinement (2026-12-30)
 
 Raw words in the user-supplied factory-window JSON also show repeated exclusive atomic update loops. With ARM64 decoding corrected, the sequences at `0x10001e4c8`, `0x10001e578`, and `0x10001e5b4` decode as `LDAXR` / decrement / `STLXR` / retry patterns. They are consistent with reference-count release of internal callable/temporary state. Nearby indirect calls and direct helper calls perform additional cleanup. This reinforces that `[0x10001e410,0x10001e628)` is a complex callable/result/cleanup routine, not a safe single-purpose hook. The specific C++ wrapper types and exact ownership graph remain unresolved; do not attribute these counters to `IMinecraftGame` without further evidence.
+
+
+## Chained-fixup slot investigation (2026-12-30; user-supplied a-Shell output)
+
+The user inspected stub VA `0x10fbc1418` in `__TEXT,__stubs` and supplied the following decoded instructions:
+
+```asm
+adrp x16, 0x111996000
+ldr  x16, [x16, #2400]
+br   x16
+```
+
+The corresponding GOT slot is `0x111996960`. The user supplied its raw file word as `0x801000000000052b`. The chained-fixups header reports `DYLD_CHAINED_PTR_64` (pointer format 2) for `__DATA_CONST`; import-table ordinal 1323 (0x52b) resolves to `_dispatch_async`, library ordinal 33 resolves to `/usr/lib/libSystem.B.dylib`.
+
+**Important evidence qualification:** the first-generation inspector only looked up import ordinal 0x52b independently. It did not walk the page's fixup chain to prove that the target slot itself carries that ordinal. Therefore the slot-to-symbol association remains provisional until the new `Tools/resolve_macho_chained_slot.py` walks the exact page chain and reports the requested VA. Do not treat the prior import-table lookup as proof of the slot's binding.
+
+The new resolver supports arm64 `DYLD_CHAINED_PTR_64` (format 2), resolves the requested segment/page start including multi-start entries, follows next-pointer deltas, and only reports an import symbol when the requested slot is encountered as a bind node. It is a read-only static parser and does not resolve runtime slides or authenticated pointers. User execution and output are still required.
+
+The current stub is a system dispatch trampoline candidate, not evidence of a Minecraft gameplay function or safe MOD hook. This path must not be promoted as a game API.
+
+No build, compiler, tests, CI, Cargo compilation, XCFramework generation, IPA packaging/signing, installation, or device validation was performed.
