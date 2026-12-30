@@ -47,6 +47,12 @@ public enum BeModHostGameFingerprintProvider {
         do {
             let mapped = try Data(contentsOf: standardized, options: [.mappedIfSafe])
             let inspection = try MachOFrameworkInspector.inspectExecutable(data: mapped)
+            let bootstrapInstallName = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
+            guard inspection.arm64Dependencies.filter({ $0 == bootstrapInstallName }).count == 1,
+                  inspection.arm64RunPaths.contains("@executable_path/Frameworks") ||
+                    inspection.arm64RunPaths.contains("@loader_path/Frameworks") else {
+                throw BeModHostGameFingerprintError.malformedExecutable
+            }
             let digest = try MachOCanonicalExecutableHasher.hexDigest(mapped)
             guard digest == expectedCanonicalDigest.lowercased() else {
                 throw BeModHostGameFingerprintError.canonicalFingerprintMismatch
