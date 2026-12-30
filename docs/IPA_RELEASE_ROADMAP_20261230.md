@@ -769,3 +769,11 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - Activation controller store access is serialized; archive cleanup moved off main thread.
 - Canonical fingerprint hashing is now streaming/bounded-memory and runtime requires exact Bootstrap dependency + Frameworks RPATH. Synthetic tests cover signature changes, code tampering, and linkedit vmsize integrity.
 - Still blocked from release sign-off by the real SideStore signed-binary comparison and XAL callback/coexistence proof. All tests remain unexecuted under the freeze.
+
+
+## 08:20 JST update
+- Coordinator-level permission revoke/event race test, manager stop/start race test, revoke fallback test, and package-update live-session teardown test added. All remain unexecuted.
+- Stop/revoke always attempt live teardown despite persistence errors; package-store failure triggers direct activation/permission-store fallback.
+- Successful update stops the previous live MOD session while preserving next-launch selection.
+- Host suspension now drains events and uses coordinated stop under activation transaction lock; adapter deactivation retries back off.
+- Remaining proof: real SideStore-signed fingerprint pair, XAL callback route, compiler/test execution after freeze exit, update-journal phase failure injection, and device lifecycle validation.
