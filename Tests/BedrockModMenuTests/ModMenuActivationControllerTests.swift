@@ -188,6 +188,7 @@ final class ModMenuActivationControllerTests: XCTestCase {
             withIntermediateDirectories: false,
             attributes: [.posixPermissions: 0o755]
         )
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: markerDirectory.path)
         let manifest = ModManifest(id: "org.example.shared-marker", name: "Shared", version: "1.0.0")
         let controller = ModMenuActivationController(
             configurationURL: root.appendingPathComponent("activation.json"),
