@@ -163,7 +163,7 @@ public struct ModMenuView: View {
     private let onSetHUDVisible: ((Bool) -> Void)?
     private let onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])?
     private let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)?
-    private let onDownloadHostUpdate: (() async throws -> String)?
+    private let onDownloadHostUpdate: ((String) async throws -> String)?
 
     @State private var installedPackages: [InstallableModMenuEntry]
     @State private var requiredDependencyIDs: Set<String>
@@ -244,7 +244,7 @@ public struct ModMenuView: View {
         onSetHUDVisible: ((Bool) -> Void)? = nil,
         onLoadCommunityStore: (() async throws -> [ModMenuStoreEntry])? = nil,
         onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = nil,
-        onDownloadHostUpdate: (() async throws -> String)? = nil,
+        onDownloadHostUpdate: ((String) async throws -> String)? = nil,
         requiredDependencyIDs: Set<String> = [],
         onClose: (() -> Void)? = nil
     ) {
@@ -742,7 +742,7 @@ public struct ModMenuView: View {
         hostUpdateMessage = "Downloading and verifying the signed host IPA…"
         defer { isDownloadingHostUpdate = false }
         do {
-            hostUpdateMessage = try await downloader()
+            hostUpdateMessage = try await downloader(updateChannel)
         } catch {
             hostUpdateMessage = "Host IPA download failed: \(error.localizedDescription)"
         }
