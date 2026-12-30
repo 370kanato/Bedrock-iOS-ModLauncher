@@ -8,6 +8,9 @@ private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendab
     var onCreate: (() -> Void)?
     var nextHandle: UInt64 = 1
     var destroyedHandles = Set<UInt64>()
+    var blockNextCall = false
+    let callEntered = DispatchSemaphore(value: 0)
+    let releaseCall = DispatchSemaphore(value: 0)
 
     func abiVersion() -> UInt32 { 3 }
     func create(module: Data, fuelPerCall: UInt64, hostAPIMask: UInt64, memoryLimitBytes: Int) -> (status: Int32, handle: UInt64) {
@@ -17,6 +20,11 @@ private final class ManagerFakeBridge: BeModWasmRuntimeBridge, @unchecked Sendab
         return (0, handle)
     }
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
+        if blockNextCall {
+            callEntered.signal()
+            _ = releaseCall.wait(timeout: .now() + 5)
+            blockNextCall = false
+        }
         if missingExports.contains(exportName) { return (11, 0) }
         if trapTick && exportName == "on_tick" { return (7, 1) }
         return (0, 0)
@@ -60,6 +68,50 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
         XCTAssertFalse(manager.stopIfRunning(modID: identity.id), "Repeated coordinated teardown must be idempotent.")
         XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
+    }
+
+    func testStopWaitsForInFlightGuestCallBeforeDestroyingSession() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.stop-race", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "9", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        let bridge = ManagerFakeBridge()
+        bridge.blockNextCall = true
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+
+        let invokeFinished = DispatchSemaphore(value: 0)
+        let stopStarted = DispatchSemaphore(value: 0)
+        let stopFinished = DispatchSemaphore(value: 0)
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = try? manager.invoke(modID: identity.id, exportName: "on_tick")
+            invokeFinished.signal()
+        }
+        XCTAssertEqual(bridge.callEntered.wait(timeout: .now() + 2), .success)
+
+        DispatchQueue.global(qos: .userInitiated).async {
+            stopStarted.signal()
+            _ = manager.stopIfRunning(modID: identity.id)
+            stopFinished.signal()
+        }
+        XCTAssertEqual(stopStarted.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(
+            stopFinished.wait(timeout: .now() + .milliseconds(100)),
+            .timedOut,
+            "Teardown must not destroy the native handle while a guest export is executing."
+        )
+
+        bridge.releaseCall.signal()
+        XCTAssertEqual(invokeFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertEqual(stopFinished.wait(timeout: .now() + 2), .success)
+        XCTAssertTrue(manager.activeMODIDs.isEmpty)
+        XCTAssertTrue(bridge.destroyedHandles.contains(1))
     }
 
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
