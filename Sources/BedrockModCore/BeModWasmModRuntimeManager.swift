@@ -3,6 +3,7 @@ import Foundation
 public enum BeModWasmModRuntimeManagerError: Error, Equatable {
     case alreadyRunning(String)
     case notRunning(String)
+    case instanceLimitReached
 }
 
 /// Owns one active WASM instance per MOD ID and serializes lifecycle ownership.
@@ -36,11 +37,15 @@ public final class BeModWasmModRuntimeManager {
         try startupRecoveryGate.ensureRecovered()
         lock.lock()
         defer { lock.unlock() }
-        if sessions[identity.id]?.isDestroyed == true {
-            sessions.removeValue(forKey: identity.id)
+        let destroyedIDs = sessions.compactMap { $0.value.isDestroyed ? $0.key : nil }
+        for modID in destroyedIDs {
+            sessions.removeValue(forKey: modID)
         }
         guard sessions[identity.id] == nil else {
             throw BeModWasmModRuntimeManagerError.alreadyRunning(identity.id)
+        }
+        guard sessions.count < Int(policy.maximumInstances) else {
+            throw BeModWasmModRuntimeManagerError.instanceLimitReached
         }
         let session = try BeModWasmRuntimeSession(
             module: module,
