@@ -72,3 +72,15 @@ python3 find_macho_arm64_bl_xrefs.py './Minecraft.ipa' --target-va 0x10fbc1418
 ```
 
 Share the complete JSON. This scanner reports only direct `BL` immediate callsites in `__TEXT,__text`; it does not find indirect calls, tail branches, data references, or identify complete caller functions. Each reported callsite must be inspected in a bounded disassembly window before drawing conclusions about queue use or threading.
+
+
+## Follow the confirmed dispatch GOT slot from code references
+
+The direct-`BL` scan for stub VA `0x10fbc1418` returned zero matches in the user's exact IPA. This does not rule out indirect dispatch calls. The next bounded scan looks for the GOT slot VA `0x111996960` being materialized by an `ADRP` followed by a 64-bit unsigned-immediate `LDR` using the same base register:
+
+```sh
+curl -L 'https://raw.githubusercontent.com/370kanato/Bedrock-iOS-ModLauncher/feature/bemod-settings-files-optimization-20261229/Tools/find_macho_arm64_got_slot_refs.py' -o find_macho_arm64_got_slot_refs.py
+python3 find_macho_arm64_got_slot_refs.py './Minecraft.ipa' --slot-va 0x111996960
+```
+
+Share the complete JSON. The scanner emits raw instruction windows around matching address materialization. It does not follow register copies or prove that the loaded pointer is called; interpret the output only after independent disassembly.
