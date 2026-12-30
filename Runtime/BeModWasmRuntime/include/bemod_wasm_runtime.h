@@ -26,8 +26,8 @@ enum BeModRuntimeStatus {
 
 uint32_t bemod_runtime_abi_version(void);
 int32_t bemod_instance_create(const uint8_t *wasm_ptr, size_t wasm_len,
-                              uint64_t fuel_per_call, size_t memory_limit_bytes,
-                              uint64_t *out_handle);
+                              uint64_t fuel_per_call, uint64_t host_api_mask,
+                              size_t memory_limit_bytes, uint64_t *out_handle);
 int32_t bemod_instance_call(uint64_t handle, const uint8_t *export_name_ptr,
                             size_t export_name_len, uint32_t *out_trap_code);
 int32_t bemod_instance_read_log(uint64_t handle, uint8_t *out_ptr, size_t out_capacity, size_t *out_length);
