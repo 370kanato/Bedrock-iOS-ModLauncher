@@ -441,20 +441,22 @@ private final class ModMenuOverlayController: NSObject {
         let onSetPackageEnabled: (@Sendable (String, String, Bool) throws -> Void)?
         if let packageRootURL, let dataPackageRootURL {
             let runtimeCompositionReference = self.runtimeCompositionReference
-            let packageActivationStore = try? InstallableModPackageActivationStore(
-                fileURL: InstallableModPackageActivationStore.defaultFileURL()
-            )
-            if let packageActivationStore {
+            let packageActivationFileURL = try? InstallableModPackageActivationStore.defaultFileURL()
+            if let packageActivationFileURL {
                 onSetPackageEnabled = { modID, version, enabled in
+                    // Construct file-backed stores on the worker executing this
+                    // Sendable callback; do not capture mutable store objects across
+                    // the SwiftUI/main-actor boundary.
+                    let store = InstallableModPackageStore(rootURL: packageRootURL)
+                    let activationStore = InstallableModPackageActivationStore(fileURL: packageActivationFileURL)
                     // Serialize the durable user choice with package install/update
                     // transactions before applying any in-memory lifecycle change.
-                    let store = InstallableModPackageStore(rootURL: packageRootURL)
                     try InstallableModPackageUpdateCoordinator.setEnabled(
                         enabled,
                         modID: modID,
                         version: version,
                         packageStore: store,
-                        activationStore: packageActivationStore
+                        activationStore: activationStore
                     )
                     if !enabled,
                        let currentComposition = runtimeCompositionReference.get(),
