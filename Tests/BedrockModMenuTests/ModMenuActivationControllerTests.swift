@@ -30,6 +30,9 @@ final class ModMenuActivationControllerTests: XCTestCase {
             try String(contentsOf: controller.activationOrderURL, encoding: .utf8),
             "\(core.id)\n\(addon.id)\n"
         )
+        XCTAssertFalse(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("selection-pending.txt").path
+        ))
     }
 
     func testUnembeddedDependencyRejectsSelectionWithoutWritingEitherFile() throws {
