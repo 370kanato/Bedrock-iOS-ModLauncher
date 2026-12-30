@@ -76,7 +76,8 @@ public struct BeModArtifactDownloader {
     ) async throws -> URL {
         #if canImport(CryptoKit)
         guard artifact.url.scheme?.lowercased() == "https", artifact.url.host != nil,
-              artifact.size > 0, artifact.size <= 512 * 1024 * 1024,
+              artifact.size > 0,
+              artifact.size <= (artifact.format == "ipa" ? 2 * 1024 * 1024 * 1024 : 512 * 1024 * 1024),
               artifact.sha256.count == 64,
               artifact.sha256.allSatisfy({ $0.isHexDigit }),
               artifact.url.user == nil, artifact.url.password == nil, artifact.url.fragment == nil,
