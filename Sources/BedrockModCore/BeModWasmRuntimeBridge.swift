@@ -76,8 +76,9 @@ public final class BeModWasmRuntimeSession {
         }
         let hostAPIMask: UInt64
         let requiredHostPermissions: Set<String>
+        let availableAPIs: Set<String>
         do {
-            let availableAPIs = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
+            availableAPIs = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
             hostAPIMask = try BeModWasmHostAPIVersionRegistry.mask(for: availableAPIs)
             requiredHostPermissions = try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: availableAPIs)
         } catch {
