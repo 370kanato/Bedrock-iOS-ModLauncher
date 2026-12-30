@@ -6,12 +6,13 @@ This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and bu
 
 - No WASI and no ambient filesystem/network APIs.
 - `bemod.log(ptr, len) -> i32` is admitted only when `bemod.logging@1.0.0` is negotiated.
-- `bemod.game_snapshot(ptr, capacity) -> i32` is admitted only when `bemod.game.snapshot@1.0.0` is negotiated and the MOD declares and has a persisted user grant for `permission.game.snapshot.read`. The host replaces a per-instance JSON snapshot (maximum 64 KiB) before optional `bemod_on_tick` / `bemod_on_render` exports are invoked. The guest supplies an offset and capacity in its exported `memory`; the import checks bounds, enforces per-instance host-call/byte budgets, and returns the number of bytes copied (0 when no snapshot is available, negative status on error). No raw Minecraft pointers or mutable game objects cross the ABI.
+- `bemod.game_snapshot(ptr, capacity) -> i32` is admitted only when `bemod.game.snapshot@1.0.0` is negotiated and the MOD declares and has a persisted user grant for `permission.game.snapshot.read`. The host replaces a per-instance JSON snapshot (maximum 64 KiB) before opted-in `bemod_on_tick` / `bemod_on_render` exports are invoked. Event subscriptions require `bemod.game.events@1.0.0`; snapshot reads separately require `bemod.game.snapshot@1.0.0` and the user grant. The guest supplies an offset and capacity in its exported `memory`; the import checks bounds, enforces per-instance host-call/byte budgets, and returns the number of bytes copied (0 when no snapshot is available, negative status on error). No raw Minecraft pointers or mutable game objects cross the ABI.
+- `bemod.game.events@1.0.0` is a host-dispatched export capability, not a guest import. It opts a MOD into `bemod_on_tick` and `bemod_on_render`; callbacks execute on the bounded serial worker queue. The render callback is a frame observer only, not a drawing hook.
 - Unknown required APIs, version mismatches, imports without the negotiated mask bit, and every other import fail closed. WASI, arbitrary files, and network remain unavailable.
 - Module bytes are copied at the FFI boundary and capped at 16 MiB; aggregate admitted module bytes are capped at 64 MiB.
 - One memory per instance, capped at the caller-supplied value (maximum 256 MiB); aggregate reserved memory is capped at 512 MiB.
 - At most 16 instances, 2 simultaneous module compilations and 4 simultaneous guest calls are admitted process-wide.
-- Wasmi strict parser/compiler limits and eager deterministic translation are enabled; memory64, SIMD, bulk-memory, reference-types, multi-memory, tail-call and WASI are disabled; only the explicitly masked `bemod.log` and `bemod.game_snapshot` imports are enabled.
+- Wasmi strict parser/compiler limits and eager deterministic translation are enabled; memory64, SIMD, bulk-memory, reference-types, multi-memory, tail-call and WASI are disabled; only the explicitly masked `bemod.log` and `bemod.game_snapshot` imports are enabled. The game-events mask bit enables host dispatch of exports only; it does not add a guest import.
 - Fuel is reset for every exported lifecycle call; eager translation keeps compilation cost out of the first guest call.
 - Start functions are disabled; host must explicitly call an exported lifecycle
   function after admission.
@@ -22,7 +23,7 @@ This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and bu
 
 ## C ABI
 
-See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at instance creation. The admitted imports are `bemod.log(ptr,len)->i32` and `bemod.game_snapshot(ptr,capacity)->i32`. The latter requires the exact `bemod.game.snapshot@1.0.0` API and `permission.game.snapshot.read`; Swift checks the durable grant before instance creation and again before each host snapshot update. On revocation, the host clears the guest snapshot or destroys the instance if clearing fails. This is a read-only data bridge, not a Minecraft hook: no concrete exact-build adapter is registered, so the host currently has no live game values to supply. Game mutation, rendering, arbitrary filesystem, and network APIs remain unavailable.
+See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at instance creation. The admitted imports are `bemod.log(ptr,len)->i32` and `bemod.game_snapshot(ptr,capacity)->i32`. The separate `bemod.game.events@1.0.0` API opts into host-invoked lifecycle exports without adding imports. The latter requires the exact `bemod.game.snapshot@1.0.0` API and `permission.game.snapshot.read`; Swift checks the durable grant before instance creation and again before each host snapshot update. On revocation, the host clears the guest snapshot or destroys the instance if clearing fails. This is a read-only data bridge, not a Minecraft hook: no concrete exact-build adapter is registered, so the host currently has no live game values to supply. Game mutation, rendering, arbitrary filesystem, and network APIs remain unavailable.
 
 ## Toolchain and license
 
@@ -47,12 +48,12 @@ The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public 
 ## Game snapshot JSON schema (v1)
 
 The snapshot import returns UTF-8 JSON with:
-- `schemaVersion`: `1`
-- `event`: `tick` or `render`
+- `schemaVersion`: `1`; `event`: `tick` or `render`
 - `tick`: optional `tickIndex`, `deltaSeconds`, `worldGeneration`
-- `render`: optional `frameIndex`, `interpolationAlpha`, `worldGeneration`
+- `renderFrame`: optional `frameIndex`, `interpolationAlpha`, `worldGeneration`
 - `player`: optional copied handle, position, rotation, health, alive state
 - `world`: optional copied generation, dimension identifier, game time
-- `entities`: bounded array (up to 128) of copied generation-checked handles, type identifiers, positions, alive state
+- `entities`: optional bounded array (up to 128) of copied generation-checked handles, type identifiers, positions, alive state; omitted/unavailable is distinct from an available empty list
+- host telemetry: game version, executable fingerprint, active MOD count, entity snapshot sample count, render-derived FPS/frame time, and adapter status
 
 The actual contents depend on the registered exact-build adapter's verified read capabilities. Missing capabilities produce null/empty fields. No adapter is currently registered, so the host advertises no gameplay capability and does not start game-event dispatch.
