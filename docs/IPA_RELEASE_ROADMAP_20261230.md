@@ -502,3 +502,44 @@ Source correction:
 5. Reconcile workstreams and complete Phase 4 static audit. Only then may Phase 5 validation/build begin.
 
 The hard freeze is unchanged. No tests, build, CI, Cargo, XCFramework, IPA assembly/signing/install, or device validation has been performed in this session. No final Minecraft IPA exists yet.
+
+
+## Parallel source-only work session — 2026-12-31 (continued)
+
+Latest source branch tip at close: `12d3c484cefcb80f5e9a4d62bc9e086fc4b353ef`.
+
+### Workstream B/D — activation and runtime lifecycle race
+
+- Found that startup reconciled package enablement under the package transaction lock but released it before creating sessions. A concurrent disable/revoke/remove could race a stale activation snapshot.
+- Added `InstallableModPackageUpdateCoordinator.withActivationTransaction`. WASM startup now holds the same transaction lock from reconciliation through session creation; direct start/stop and menu revoke/remove actions use the same lock. Incoming archive import remains outside the transaction to preserve the documented lock order.
+- Added a test that blocks startup's activation transaction and asserts a concurrent disable cannot complete until the transaction releases. Test authored, not run.
+- Found menu callbacks captured `runtimeComposition` when the menu opened. If it was nil while fingerprinting was still running, later callbacks could retain nil and fail to stop a subsequently started MOD. Added a lock-protected composition reference, published before session startup; delayed actions now resolve the current composition when executed.
+- Revoke and removal serialize runtime stop with durable package state changes. Permission revocation now persists the grant removal and next-launch disablement before guest teardown, so a failing stop hook cannot leave the permission grant active.
+- Relevant commits: `3a1c42dbb9c43aeb6feeccb477b45b7dea5b4ac8`, `4c1250746bde4453b786d0676272f1bf4b817ad7`, `ae9c8fe48fb1746b339ef0f62ddcd2608686b759`, `5f6b3c563bbd355b149d547264789fc68b9cc571`, `bd93aaa18e123ffcecf2c014ddd0fbc569d3de9f`, `9f7c56e2f57f3766833efd2d5605e672f5b2441a`, `1ccfd503e8a40631f10a982ab859000302a9c14d`, `12d3c484cefcb80f5e9a4d62bc9e086fc4b353ef`.
+- Remaining lifecycle caveat: thread-local reentrancy detection does not prove cross-thread synchronous reentry is impossible. Adapter contracts, dispatcher callback drain, and shutdown quiescence still require review.
+
+### Workstream C/D — canonical Minecraft package compatibility version
+
+- The packaging-input example previously passed `1.26.71.01` into MOD compatibility matching, while SDK templates and package target conventions use `1.26.71`.
+- Host composition now validates caller metadata against the exact executable fingerprint, then canonicalizes package compatibility to `CFBundleShortVersionString`. Exact binary identity still includes `CFBundleVersion`, arm64 UUID, and executable SHA-256.
+- Updated packaging example, CLI help, package architecture docs, SDK templates, and F3 sample docs. Added a Swift test for build-version input normalization. Not run.
+- Commits: `1ab36c6e17d9bc87783d0c8fa26ede452dd49345`, `ce53532c2311cfbecf7a1bfd908710122b3b2c09`, `553b7a3d22725fd5a12370c4e610ab47ee37462e`, `9bd3e7f7324d2d661fdd41199a39c35b771a2161`, `3f5d811e7882321aded64467d234bbe08248e7d8`, `f760cc6abc88b9c2056337d4d244c38aecffb53a`, `7fd116630ab5237de55e50d917494d11e6151266`, `88c42fef9840a6a571c072ca2136a988310945dd`, `f53d5270feaf47979fe50ff9a87b3a4867bc9382`, `2e3caa391cda53fc18750dbe749e0c3024963402`.
+
+### Workstream C — safe IPA output and provenance
+
+- Packager now builds and validates the output in a temporary directory on the destination filesystem, then publishes the verified IPA using an atomic no-overwrite hard link. A validation failure no longer leaves a partial file under the final IPA name; an existing destination is never replaced.
+- Added tests for successful publication and refusal to overwrite. Not run.
+- Packaging-input provenance now includes the exact `prepare_minecraft_ipa_dual.py` script hash in `SHA256SUMS.txt` and `BUILD-PROVENANCE.json`; the bundle copies that exact hashed script.
+- Commits: packager `fa9c43e1611b69da1abe4339d754c23c3e668690`, hard-link publication `0c46a2a2a573cb3dd5576f6936129b5d1e4f1064`, tests `5d83ce6dc266c5be1f902809d29de42f696fc61a`, provenance workflow `1d3c1088dcb04ee0dd56f26b45381be8975a5894`.
+
+### Separate voice-chat feasibility research
+
+- Replaced the earlier direct Simple Voice Chat UDP-client assumption. Official FAQ states stock Simple Voice Chat does not support Bedrock/custom clients and is not a standalone relay.
+- Its public server API has an `AudioSender` for connected players without the SVC client mod (`createAudioSender`, `registerAudioSender`, `send(Opus bytes)`) and `PlayerAudioListener` for packets a player would receive. `SoundPacket` exposes Opus bytes and sender/sequence/channel/category. `VoicechatConnection` exposes connected/disabled/group state for clients without the mod.
+- Geyser/Floodgate APIs identify online Bedrock players by UUID. Proposed feasibility path: companion BeMod Java-server plugin authenticates a Bedrock player's one-time pairing code, registers SVC AudioSender/PlayerAudioListener through the public API, and relays Opus frames to a native iOS client over a separate authenticated BeMod transport. This is a candidate architecture, not validated compatibility. The server must install/configure the bridge plugin; do not claim stock-SVC-only support.
+- Voice remains separate from the first IPA and remains under the global build/test freeze. Research references and implementation stages are in the voice-chat section above.
+
+### Validation state and next action
+
+- No build, compile, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was run in this session. Added tests are source only. No final Minecraft IPA exists.
+- Continue Phase 4 source audit: complete framework load/dependency graph and signing assumptions; review adapter cross-thread reentrancy, dispatcher callback drain, Bootstrap lifecycle and app suspension; trace all Mods/Settings actions; then continue bounded pthread/Tick/Render/game-pointer evidence. Do not start Phase 5 until all Phase 4 exit criteria are genuinely met.
