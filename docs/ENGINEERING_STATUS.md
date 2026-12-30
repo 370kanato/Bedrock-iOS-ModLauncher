@@ -189,3 +189,15 @@ Important not-yet-complete items:
 - SDK CLI commands run desktop build/mock-host scripts; Mock Host is not a WASM executor and does not prove game API availability.
 
 No Cargo command, compiler, build, tests, CI, XCFramework generation, IPA packaging/signing, installation, or device validation was run. The user's build/test/CI/sign/package/install/device-validation freeze remains active.
+
+
+## WASM event capability and F3 telemetry pipeline checkpoint (2026-12-30)
+
+- Added versioned `bemod.game.events@1.0.0` to Swift API negotiation and the Rust known-mask. This is an export-dispatch capability, not a new guest import. It requires explicit manifest opt-in.
+- The existing `BeModGameEventDispatcher` now dispatches `bemod_on_tick` / `bemod_on_render` only to sessions that negotiated game events. It refreshes game snapshots only for sessions that separately negotiated `bemod.game.snapshot` and hold `permission.game.snapshot.read`.
+- Event work is coalesced by event type on a serial worker queue; callbacks never execute synchronously on Minecraft's game/render thread. Render callback means frame observer notification, not renderer drawing. Deactivation invalidates queued work across adapter restarts.
+- The dispatcher publishes a bounded `BeModGameSnapshotPayload` to a host telemetry sink. Runtime composition now forwards it to the HUD/F3 state. Render callback intervals supply measured frame time/FPS; player/world values and entity samples are copied only from the adapter.
+- F3 page and HUD now have a source path for game version, executable fingerprint, player/world snapshots, active MOD count, entity sample count, and frame metrics. Missing values remain unavailable. No adapter is registered for Minecraft 1.26.71.01, so no live values or callbacks are currently delivered.
+- Added `SDK/Samples/f3-debug` manifest/C source/build script demonstrating the event and snapshot APIs. It is a snapshot logger, not a drawing API.
+
+This closes part of the host runtime/API wiring, not the actual Minecraft connection. Safe Tick/Render hook locations and the concrete adapter remain blocked on exact-build evidence. No Cargo/build/test/CI/XCFramework/IPA/device validation was run.
