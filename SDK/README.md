@@ -27,12 +27,13 @@ The commands have deliberately distinct meanings:
 
 The current template lives at Templates/wasm-v1. The package manifest declares its Minecraft target, runtime, API requirements and permissions. The default sample only imports bemod.log.
 
-Optional game snapshot API usage is described in the template README. The API contract exists, but the exact-build Minecraft adapter is not registered yet; live player/world/entity values and Tick/Render callbacks must not be assumed available.
+The current host API registry includes bemod.logging@1.0.0, bemod.game.snapshot@1.0.0, and bemod.game.events@1.0.0. The event dispatcher coalesces adapter events on a serial worker and invokes opted-in exports. Snapshot reads remain separately permission-gated. The exact-build Minecraft adapter is not registered yet; live player/world/entity values and Tick/Render callbacks must not be assumed available.
 
 ## Community examples
 
 - Samples/f3-debug: planned first-party example showing the intended Java-like debug data groups and API requirements. It is gated on a verified game adapter and live telemetry.
 - Templates/wasm-v1: runnable starter for the current logging ABI.
+- Samples/f3-debug: example manifest/source that opts into bemod.game.events and permission-gated bemod.game.snapshot. It logs snapshots; it is not a renderer drawing sample.
 
 ## Authoring rules
 
