@@ -1,0 +1,188 @@
+import Foundation
+
+/// Connects the validated v2 package store and its persisted enablement intent
+/// to the WASM session manager. This is the first executable path for installable
+/// WASM packages; it deliberately does not pretend that Minecraft gameplay APIs
+/// (player/world/entity/tick/render) exist.
+public final class BeModInstallableWasmRuntimeCoordinator {
+    public enum CoordinatorError: Error, Equatable, LocalizedError {
+        case packageNotInstalled(String, String)
+        case packageNotEnabled(String, String)
+        case unsupportedRuntime(String)
+        case incompatibleTarget(String)
+        case permissionsNotYetSupported(String)
+        case unsafePayload(String)
+        case payloadTooLarge(String)
+        case invalidAPIRequirement(String)
+
+        public var errorDescription: String? {
+            switch self {
+            case .packageNotInstalled(let id, let version):
+                return "Installed package not found: \(id)@\(version)"
+            case .packageNotEnabled(let id, let version):
+                return "Package is not enabled: \(id)@\(version)"
+            case .unsupportedRuntime(let id):
+                return "Package runtime is not executable by the WASM runtime: \(id)"
+            case .incompatibleTarget(let id):
+                return "Package does not target this iOS Minecraft Bedrock version: \(id)"
+            case .permissionsNotYetSupported(let id):
+                return "Package requests permissions that are not yet wired to the WASM host-import dispatcher: \(id)"
+            case .unsafePayload(let id):
+                return "WASM payload is not a safe regular file: \(id)"
+            case .payloadTooLarge(let id):
+                return "WASM payload exceeds the runtime module limit: \(id)"
+            case .invalidAPIRequirement(let id):
+                return "Package contains an invalid host API requirement: \(id)"
+            }
+        }
+    }
+
+    private let packageStore: InstallableModPackageStore
+    private let activationStore: InstallableModPackageActivationStore
+    private let isolationStore: BeModRuntimeIsolationStore
+    private let runtimeManager: BeModWasmModRuntimeManager
+    private let minecraftVersion: String
+    private let fileManager: FileManager
+
+    public init(
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        isolationStore: BeModRuntimeIsolationStore,
+        runtimeManager: BeModWasmModRuntimeManager,
+        minecraftVersion: String,
+        fileManager: FileManager = .default
+    ) {
+        self.packageStore = packageStore
+        self.activationStore = activationStore
+        self.isolationStore = isolationStore
+        self.runtimeManager = runtimeManager
+        self.minecraftVersion = minecraftVersion
+        self.fileManager = fileManager
+    }
+
+    /// Starts only exact package versions selected by the user. A package is
+    /// re-discovered and revalidated from disk immediately before its bytes are read.
+    /// A failed package does not prevent later selected packages from being attempted.
+    @discardableResult
+    public func startEnabledPackages() throws -> [String: String] {
+        let installed = try packageStore.installedPackages()
+        let installedReferences = Set(installed.map {
+            InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version)
+        })
+        let activation = try activationStore.reconcileInstalledPackages(installedReferences)
+        let byReference = Dictionary(uniqueKeysWithValues: installed.map {
+            (InstallableModPackageReference(modID: $0.manifest.id, version: $0.manifest.version), $0)
+        })
+
+        var failures: [String: String] = [:]
+        for reference in activation.enabledPackages {
+            do {
+                guard let package = byReference[reference] else {
+                    throw CoordinatorError.packageNotInstalled(reference.modID, reference.version)
+                }
+                try start(package: package)
+            } catch {
+                failures[reference.modID] = String(describing: error)
+            }
+        }
+        return failures
+    }
+
+    @discardableResult
+    public func start(modID: String, version: String) throws -> BeModWasmRuntimeSession {
+        let packages = try packageStore.installedPackages()
+        guard let package = packages.first(where: {
+            $0.manifest.id == modID && $0.manifest.version == version
+        }) else {
+            throw CoordinatorError.packageNotInstalled(modID, version)
+        }
+        guard try activationStore.isEnabled(modID: modID, version: version) else {
+            throw CoordinatorError.packageNotEnabled(modID, version)
+        }
+        return try start(package: package)
+    }
+
+    public func stop(modID: String) throws {
+        // Move the durable identity into stopping before invoking the guest stop hook.
+        let records = try isolationStore.allRecords().filter {
+            $0.identity.id == modID && $0.desiredEnabled &&
+            ($0.observedState == .running || $0.observedState == .starting)
+        }
+        for record in records {
+            try isolationStore.setDesiredEnabled(false, for: record.identity)
+        }
+        try runtimeManager.stop(modID: modID)
+    }
+
+    public func stopAll() {
+        runtimeManager.stopAll()
+        // Persist disablement for every identity that was running before process teardown.
+        if let records = try? isolationStore.allRecords() {
+            for record in records where record.desiredEnabled &&
+                (record.observedState == .running || record.observedState == .starting) {
+                try? isolationStore.setDesiredEnabled(false, for: record.identity)
+            }
+        }
+    }
+
+    public var activeMODIDs: [String] { runtimeManager.activeMODIDs }
+
+    private func start(package: InstalledModPackage) throws -> BeModWasmRuntimeSession {
+        let manifest = package.manifest
+        guard manifest.runtime.kind == .wasm else {
+            throw CoordinatorError.unsupportedRuntime(manifest.id)
+        }
+        guard manifest.target.platform == "ios",
+              manifest.target.game == "minecraft-bedrock",
+              manifest.target.minecraftVersions.contains(minecraftVersion) else {
+            throw CoordinatorError.incompatibleTarget(manifest.id)
+        }
+        // The current runtime bridge only dispatches bemod.log. Do not silently
+        // bypass permission checks for future imports by accepting permissioned packages.
+        guard manifest.permissions.isEmpty else {
+            throw CoordinatorError.permissionsNotYetSupported(manifest.id)
+        }
+
+        let payloadURL = package.payloadURL.standardizedFileURL
+        let rootURL = package.packageURL.standardizedFileURL
+        let expectedPrefix = rootURL.path.hasSuffix("/") ? rootURL.path : rootURL.path + "/"
+        guard payloadURL.path.hasPrefix(expectedPrefix),
+              let values = try? payloadURL.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink != true else {
+            throw CoordinatorError.unsafePayload(manifest.id)
+        }
+        let attributes = try fileManager.attributesOfItem(atPath: payloadURL.path)
+        guard let size = attributes[.size] as? NSNumber,
+              size.uint64Value > 0,
+              size.uint64Value <= UInt64(BeModWasmRuntimeSession.maximumModuleBytes) else {
+            throw CoordinatorError.payloadTooLarge(manifest.id)
+        }
+        let module = try Data(contentsOf: payloadURL, options: [.mappedIfSafe])
+        guard !module.isEmpty, module.count <= BeModWasmRuntimeSession.maximumModuleBytes else {
+            throw CoordinatorError.payloadTooLarge(manifest.id)
+        }
+
+        let digest = try SHA256Hasher.hexDigest(fileAt: payloadURL)
+        let identity = try BeModRuntimeIdentity(
+            id: manifest.id,
+            packageVersion: manifest.version,
+            packageDigest: digest,
+            runtimeABI: BeModWasmRuntimeSession.supportedABIVersion
+        )
+        try isolationStore.setDesiredEnabled(true, for: identity)
+
+        let requirements: [BeModWasmAPIRequirement]
+        do {
+            requirements = try manifest.apiRequirements.map {
+                try BeModWasmAPIRequirement(id: $0.id, version: $0.version, optional: $0.optional)
+            }
+        } catch {
+            throw CoordinatorError.invalidAPIRequirement(manifest.id)
+        }
+        return try runtimeManager.start(
+            module: module,
+            identity: identity,
+            apiRequirements: requirements
+        )
+    }
+}
