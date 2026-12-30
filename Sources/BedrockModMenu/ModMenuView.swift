@@ -503,7 +503,7 @@ public struct ModMenuView: View {
             updateCheckMessage = try await onApplyMODUpdate(updateChannel)
             await loadInstalledPackages()
         } catch {
-            updateCheckMessage = "MOD update was not applied: \\(error.localizedDescription)"
+            updateCheckMessage = "MOD update was not applied: \(error.localizedDescription)"
         }
         isApplyingMODUpdate = false
     }
@@ -516,7 +516,7 @@ public struct ModMenuView: View {
         do {
             updateCheckMessage = try await onCheckForUpdates(updateChannel)
         } catch {
-            updateCheckMessage = "Update check failed: \\(error.localizedDescription)"
+            updateCheckMessage = "Update check failed: \(error.localizedDescription)"
         }
         isCheckingForUpdates = false
     }
