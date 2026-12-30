@@ -33,6 +33,8 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
 
 @MainActor
 public final class BeModHUDState: ObservableObject {
+    public static let shared = BeModHUDState()
+
     @Published public private(set) var telemetry: BeModHUDTelemetry
 
     public init(initialValue: BeModHUDTelemetry = BeModHUDTelemetry()) {
