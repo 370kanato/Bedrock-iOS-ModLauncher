@@ -371,3 +371,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 ## 2026-12-31 08:58 JST — XAL report output bounded
 
 - Limited printable-string evidence to 80 matches per binary while reporting total/truncated status, to keep the a-Shell JSON output manageable. Updated tests for the bounded result shape. Commits: b5d5f98d3f25c54cdf05e2f6dba5ab45938ef95c, 707a2c863ecb0255f1b077e8edacd759efd2594d.
+
+
+## 2026-12-31 08:59 JST — XAL report prioritization
+
+- The XAL report now prioritizes authentication-session and callback-specific strings ahead of generic openURL matches, while keeping an 80-entry cap and total/truncated metadata. Added a test that checks priority ordering. Commits: 3849f6f3ae666658123ae463e435f7e60c87b1d4, 39bea364fce2d6ff0429fbe15817fbc3355406ec, 72766c0c0cf5825e0e44de75ec4a0253cf2bf4cc.
+- Report remains static triage only; exact callback control flow still requires cross-reference/disassembly or a controlled app test.
