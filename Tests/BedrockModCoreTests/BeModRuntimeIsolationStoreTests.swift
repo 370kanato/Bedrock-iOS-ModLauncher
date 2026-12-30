@@ -106,6 +106,24 @@ final class BeModRuntimeIsolationStoreTests: XCTestCase {
         XCTAssertThrowsError(try store.invoke(id, callback: "on_tick") { true })
     }
 
+    func testOrdinaryStopReturnsEnabledMODToReadyAndDisabledMODToDiscovered() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let id = try identity()
+        try store.setDesiredEnabled(true, for: id)
+        try store.markRunning(id)
+        try store.markStopped(id)
+        XCTAssertEqual(try store.record(for: id)?.observedState, .ready)
+
+        try store.markRunning(id)
+        try store.setDesiredEnabled(false, for: id)
+        XCTAssertEqual(try store.record(for: id)?.observedState, .stopping)
+        try store.markStopped(id)
+        XCTAssertEqual(try store.record(for: id)?.observedState, .discovered)
+        try store.setDesiredEnabled(true, for: id)
+        XCTAssertEqual(try store.record(for: id)?.observedState, .ready)
+    }
+
     func testPackageRejectionDisablesTheExactMODIdentity() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
