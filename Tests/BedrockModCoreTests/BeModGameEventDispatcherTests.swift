@@ -161,7 +161,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             apiRequirements: [eventsAPI]
         )
 
-        let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager)
+        let dispatcher = BeModGameEventDispatcher(adapterRegistry: registry, runtimeManager: manager, processMemoryFootprintProvider: { 12_345 })
         try dispatcher.activate()
         adapter.emitTick()
         wait(for: [expectation], timeout: 3)
@@ -170,6 +170,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         XCTAssertTrue(json.contains("minecraft:overworld"))
         XCTAssertTrue(json.contains("minecraft:zombie"))
         XCTAssertTrue(json.contains("tickIndex"))
+        XCTAssertTrue(json.contains("\"memoryFootprintBytes\":12345"))
         XCTAssertTrue(bridge.exports.contains("bemod_on_tick"))
 
         dispatcher.deactivate()
