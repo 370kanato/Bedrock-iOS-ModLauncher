@@ -36,6 +36,7 @@ public enum BeModWasmRuntimeSessionError: Error, Equatable {
     case invalidExportName
     case unsupportedHostAPI
     case unsupportedPolicy
+    case permissionDenied
     case destroyed
 }
 
@@ -48,6 +49,8 @@ public final class BeModWasmRuntimeSession {
     public let identity: BeModRuntimeIdentity
     private let bridge: any BeModWasmRuntimeBridge
     private let isolationStore: BeModRuntimeIsolationStore
+    private let permissionStore: ModPermissionStore?
+    private let requiredHostPermissions: Set<String>
     private let handle: UInt64
     private let lock = NSLock()
     private var destroyed = false
@@ -58,6 +61,7 @@ public final class BeModWasmRuntimeSession {
         identity: BeModRuntimeIdentity,
         bridge: any BeModWasmRuntimeBridge,
         isolationStore: BeModRuntimeIsolationStore,
+        permissionStore: ModPermissionStore? = nil,
         apiRequirements: [BeModWasmAPIRequirement] = [],
         policy: BeModWasmExecutionPolicy = .conservativeDefault()
     ) throws {
@@ -70,11 +74,23 @@ public final class BeModWasmRuntimeSession {
             throw BeModWasmRuntimeSessionError.unsupportedPolicy
         }
         let hostAPIMask: UInt64
+        let requiredHostPermissions: Set<String>
         do {
             let availableAPIs = try BeModWasmHostAPIVersionRegistry.validate(apiRequirements)
             hostAPIMask = try BeModWasmHostAPIVersionRegistry.mask(for: availableAPIs)
+            requiredHostPermissions = try BeModWasmHostAPIVersionRegistry.requiredPermissions(for: availableAPIs)
         } catch {
             throw BeModWasmRuntimeSessionError.unsupportedHostAPI
+        }
+        if !requiredHostPermissions.isEmpty {
+            guard let permissionStore else {
+                throw BeModWasmRuntimeSessionError.permissionDenied
+            }
+            do {
+                try permissionStore.authorize(Array(requiredHostPermissions), for: identity.id)
+            } catch {
+                throw BeModWasmRuntimeSessionError.permissionDenied
+            }
         }
         guard let current = try isolationStore.record(for: identity),
               current.desiredEnabled, current.quarantinedAt == nil,
@@ -102,6 +118,8 @@ public final class BeModWasmRuntimeSession {
         self.identity = identity
         self.bridge = bridge
         self.isolationStore = isolationStore
+        self.permissionStore = permissionStore
+        self.requiredHostPermissions = requiredHostPermissions
         self.handle = created.handle
         do {
             try isolationStore.markRunning(identity)
@@ -198,6 +216,18 @@ public final class BeModWasmRuntimeSession {
         }
         guard let record = try isolationStore.record(for: identity), record.mayScheduleCallbacks else {
             throw BeModWasmRuntimeSessionError.disabledOrQuarantined
+        }
+        guard requiredHostPermissions.contains(ModPermissionID.gameSnapshotRead),
+              let permissionStore else {
+            return false
+        }
+        do {
+            // Re-check durable consent on every snapshot update. Revocation clears
+            // the previous snapshot before any subsequent guest callback can read it.
+            try permissionStore.authorize([ModPermissionID.gameSnapshotRead], for: identity.id)
+        } catch {
+            _ = bridge.setGameSnapshot(handle: handle, data: Data())
+            return false
         }
         let status = bridge.setGameSnapshot(handle: handle, data: data)
         if status == BeModWasmRuntimeStatus.importRejected.rawValue {
