@@ -775,7 +775,13 @@ private final class ModMenuOverlayController: NSObject {
             if catalog.sequence > previous {
                 UserDefaults.standard.set(String(catalog.sequence), forKey: "org.bedrockios.bemod.communityStore.sequence")
             }
-            return catalog.entries.map(ModMenuStoreEntry.init)
+            let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String ?? ""
+            let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String
+            return catalog.entries.map { entry in
+                let gameCompatible = entry.minecraftVersions.contains(minecraftBuild)
+                let apiCompatible = entry.requiredAPIVersion == nil || entry.requiredAPIVersion == hostAPIVersion
+                return ModMenuStoreEntry(entry, isCompatibleWithHost: gameCompatible && apiCompatible)
+            }
         }
 
         let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = { entry in
