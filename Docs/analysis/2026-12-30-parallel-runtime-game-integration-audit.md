@@ -160,3 +160,25 @@ The remaining review item is narrower: the adapter contract explicitly forbids b
 Dispatcher source review also confirms: callbacks copy bounded snapshots; guest WASM calls are serialized on the dedicated worker queue; deactivation invalidates the generation, clears pending snapshots, and unregisters handlers; `stopAllAfterPendingEvents` queues runtime teardown behind prior worker work. This is source-level ordering only, not proof of the future native adapter's callback-drain implementation.
 
 No source code, tests, build scripts, or workflows were changed in this follow-up. No tests/build/CI/Cargo/XCFramework/IPA/device validation was run.
+
+
+## 10. Release engineering and version-identity hardening (2026-12-30)
+
+### Confirmed pipeline shape
+- `tools/prepare_minecraft_ipa_dual.py` is the actual separate-output Minecraft IPA packager. It preserves the input IPA, embeds Bootstrap + ModMenu + optional native MOD frameworks, patches the main executable load command, writes the dependency-first load-order resource, reopens the output, and performs structural checks. It does not sign or install.
+- `.github/workflows/build-hello-mod.yml` builds framework ZIPs and a packaging-input bundle; it does not itself create the Minecraft IPA. `.github/workflows/one-shot-ipa-validation.yml` creates a Bootstrap diagnostic app/IPA, not the user's Minecraft IPA. Keep these artifacts and purposes distinct in release planning.
+- Runtime fingerprinting hashes the actual running executable and records Mach-O UUID/architecture metadata. However, prior to this change, the separately supplied `BeModMinecraftVersion` could disagree with the source IPA's actual version metadata; `BeModHostRuntimeComposition` accepted it and passed it into package compatibility checks.
+
+### Fix applied
+- `tools/prepare_minecraft_ipa_dual.py`: added `validate_minecraft_version_metadata`; when `--minecraft-version` is supplied, it must exactly match source `CFBundleShortVersionString` or `CFBundleVersion`. Omission remains allowed and intentionally leaves game version metadata unset.
+- `Sources/BedrockModCore/BeModHostRuntimeComposition.swift`: added `minecraftVersionFingerprintMismatch`; composition now requires its compatibility version to equal the computed fingerprint's short or build version.
+- Added `tools/tests/test_prepare_minecraft_ipa_dual.py` for short/build-version acceptance, mismatch rejection, and omitted version; added `Tests/BedrockModCoreTests/BeModHostRuntimeCompositionTests.swift` for mismatch rejection; added Python unittest discovery to `build-hello-mod.yml`.
+- Source commits on `feature/bemod-foundation-integration-20261230`: composition `f1d1023`, packager `4a0ac56`, workflow `2fcbcf0`, Python tests `3bd3dd7`, Swift test `2e90210`.
+
+### Remaining release blockers
+- The version check above is a source hardening fix, not validation of the actual IPA. Python and Swift tests remain unexecuted under the user's freeze.
+- The packager's structural output check does not prove dyld load success, valid final signing, app identity upgrade compatibility, Keychain/Xbox behavior, or runtime callback execution.
+- Need static review of packager edge cases (Mach-O header slack/signature handling, framework platform/dependency metadata, archive metadata preservation), plus complete build-workflow input graph.
+- Need the IPA-side pthread/start routine -> update/onTick trace, frame method implementations, and game pointer publication/lifetime proof before implementing a game adapter.
+
+No tests/build/CI/Cargo/XCFramework/IPA packaging/signing/install/device validation was run.
