@@ -109,8 +109,6 @@ public struct BeModReleaseUpdateCoordinator {
                 )
             }
 
-            try trustStore.commitAcceptedRelease(release)
-
             let packageUpdate = try InstallableModPackageUpdateCoordinator.installAndActivateWithHealth(
                 archiveAt: artifactURL,
                 packageStore: packageStore,
@@ -118,7 +116,16 @@ public struct BeModReleaseUpdateCoordinator {
                 journalStore: journalStore,
                 healthCoordinator: healthCoordinator,
                 permissionStore: permissionStore,
-                runHealthCheck: runHealthCheck
+                runHealthCheck: { check in
+                    try runHealthCheck(check)
+                    // Commit anti-replay sequence only after the candidate passed
+                    // every host/package/runtime health check. If this write fails,
+                    // the health coordinator rolls activation back as part of the
+                    // same transaction.
+                    if check == .releaseTrustReady {
+                        try trustStore.commitAcceptedRelease(release)
+                    }
+                }
             )
             return BeModReleaseUpdateResult(release: release, packageUpdate: packageUpdate)
         } catch {
