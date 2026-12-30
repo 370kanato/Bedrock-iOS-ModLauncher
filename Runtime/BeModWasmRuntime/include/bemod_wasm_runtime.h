@@ -10,7 +10,9 @@ extern "C" {
 
 enum BeModHostAPIMask {
     BEMOD_HOST_API_LOGGING = 1,
-    BEMOD_HOST_API_GAME_SNAPSHOT = 2
+    BEMOD_HOST_API_GAME_SNAPSHOT = 2,
+    // Event callbacks are host-invoked exports; this bit is negotiated at create time.
+    BEMOD_HOST_API_GAME_EVENTS = 4
 };
 
 enum BeModRuntimeStatus {
