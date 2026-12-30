@@ -742,3 +742,13 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - XAL coexistence is still a hard blocker: the existing `ms-xal-000000004c17c01a` callback scheme is tied to the observed XAL client ID, and Apple documents duplicate custom-scheme routing as undefined. Do not change identity or install over the original without a verified callback and backup/restore path.
 - Post-signing identity requires a canonical patched-Mach-O digest plus an authenticated provenance manifest. Exact signature normalization must be confirmed against a real pre-sign / SideStore-signed pair; no such pair is available under the current build/sign freeze.
 - Phase 4 remains OPEN. Phase 5 remains frozen. No final IPA exists; preserve the original Minecraft app and worlds.
+
+
+## Fingerprint implementation follow-up — 2026-12-31
+- Added v1 canonical patched-Mach-O digest generation in the IPA packager and runtime verification through the Info.plist value `BeModCanonicalExecutableSHA256`.
+- Added Python and Swift synthetic tests for signing-size normalization and executable-byte tampering. Tests remain unexecuted under the freeze.
+- The v1 profile excludes the signature blob, normalizes LC_CODE_SIGNATURE dataoff/datasize and __LINKEDIT filesize, and preserves __LINKEDIT vmsize and all other bytes. It requires exactly one signature blob at EOF and one __LINKEDIT segment ending at EOF.
+- **Not release-proven:** an actual SideStore-signed BeMod executable must be compared with the pre-sign patched executable to verify that no additional fields/bytes change. Keep the adapter evidence verifier deny-all until this comparison and tests pass.
+- Added event-dispatcher regression coverage for permission deny + in-flight guest tick + stop barrier + no later tick delivery. It mirrors the production ordering but does not yet cover the complete package coordinator; test remains unexecuted.
+- Mod Menu native selection and startup-recovery callbacks are now backgrounded and Sendable through the view/controller boundary.
+- XAL still blocks safe coexistence: the observed client-specific callback scheme is shared by original Minecraft and would be shared by a distinct-ID BeMod unless a different authorized XAL client/redirect route or internal callback path is proven.
