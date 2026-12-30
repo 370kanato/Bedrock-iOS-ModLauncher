@@ -52,6 +52,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
     private var lastRenderTimestamp: TimeInterval?
     private var lastTelemetryPublishTimestamp: TimeInterval?
     private var active = false
+    private var deactivationPending = false
     private var generation: UInt64 = 0
     private var tickRegistered = false
     private var renderRegistered = false
@@ -80,6 +81,10 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         lifecycleLock.lock()
         defer { lifecycleLock.unlock() }
         lock.lock()
+        if deactivationPending {
+            lock.unlock()
+            throw BeModGameAdapterRegistryError.transitionInProgress
+        }
         if active {
             lock.unlock()
             return
@@ -204,9 +209,23 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
         if handlerRemovalFailed {
             // A setter may throw without removing the callback it previously
             // installed. Force adapter teardown so no callback can outlive us.
-            DispatchQueue.global(qos: .utility).async { [adapterRegistry] in
-                _ = adapterRegistry.deactivate()
+            lock.lock()
+            deactivationPending = true
+            lock.unlock()
+            scheduleForcedAdapterTeardown(retryDelay: 0.01)
+        }
+    }
+
+    private func scheduleForcedAdapterTeardown(retryDelay: TimeInterval) {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + retryDelay) { [weak self] in
+            guard let self else { return }
+            guard self.adapterRegistry.deactivate() else {
+                self.scheduleForcedAdapterTeardown(retryDelay: min(retryDelay * 2, 0.25))
+                return
             }
+            self.lock.lock()
+            self.deactivationPending = false
+            self.lock.unlock()
         }
     }
 
