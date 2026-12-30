@@ -29,7 +29,7 @@ public struct InstallableModPackageUpdateResult: Equatable, Sendable {
 
 /// Coordinates package installation with persisted enablement and crash recovery.
 public enum InstallableModPackageUpdateCoordinator {
-    private static let transactionLock = NSLock()
+    private static let transactionLock = NSRecursiveLock()
 
     @discardableResult
     public static func installAndActivate(
@@ -163,6 +163,58 @@ public enum InstallableModPackageUpdateCoordinator {
             previousEnabledPackages: previousForMod,
             activated: true
         )
+    }
+
+    /// Installs a candidate MOD package, runs the host health proof, and restores
+    /// the previous activation set if any required check fails. The caller supplies
+    /// real host checks; this method never treats installation alone as healthy.
+    @discardableResult
+    public static func installAndActivateWithHealth(
+        archiveAt archiveURL: URL,
+        packageStore: InstallableModPackageStore,
+        activationStore: InstallableModPackageActivationStore,
+        journalStore: InstallableModPackageUpdateJournalStore,
+        healthCoordinator: BeModUpdateHealthCoordinator,
+        permissionStore: ModPermissionStore? = nil,
+        runHealthCheck: (BeModUpdateHealthCheck) throws -> Void
+    ) throws -> InstallableModPackageUpdateResult {
+        transactionLock.lock()
+        defer { transactionLock.unlock() }
+
+        let preview = try packageStore.inspectArchive(at: archiveURL)
+        let previous = try activationStore.load().enabledPackages
+        let previousForMod = previous.filter { $0.modID == preview.id }
+        let previousVersion = previousForMod.first?.version ?? "0.0.0"
+        let candidate = InstallableModPackageReference(modID: preview.id, version: preview.version)
+        let existedBefore = try packageStore.containsInstalledPackage(modID: preview.id, version: preview.version)
+        var updateResult: InstallableModPackageUpdateResult?
+
+        _ = try healthCoordinator.apply(
+            componentID: "mod.\(preview.id)",
+            previousVersion: previousVersion,
+            candidateVersion: preview.version,
+            activateCandidate: {
+                updateResult = try installAndActivate(
+                    archiveAt: archiveURL,
+                    packageStore: packageStore,
+                    activationStore: activationStore,
+                    journalStore: journalStore,
+                    permissionStore: permissionStore
+                )
+            },
+            runHealthCheck: runHealthCheck,
+            restorePrevious: { _ in
+                _ = try activationStore.replaceEnabledPackages(previous)
+                if !existedBefore,
+                   try packageStore.containsInstalledPackage(modID: candidate.modID, version: candidate.version) {
+                    try packageStore.remove(modID: candidate.modID, version: candidate.version)
+                }
+            }
+        )
+        guard let updateResult else {
+            throw InstallableModPackageStoreError.invalidPackageDirectory
+        }
+        return updateResult
     }
 
     /// Applies explicit permission consent and installs under one package transaction.
