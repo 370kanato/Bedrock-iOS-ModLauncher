@@ -14,6 +14,7 @@ public struct BeModDataPackageApplicationReceipt: Codable, Equatable, Sendable {
     public let packageID: String
     public let packageVersion: String
     public let gameFingerprint: BeModGameBuildFingerprint
+    public let adapterEvidence: BeModGameAdapterEvidence?
     public var status: BeModDataPackageApplicationStatus
     public var adapterToken: String?
     public var failureCode: String?
@@ -116,7 +117,8 @@ public final class BeModDataPackageApplicationReceiptStore {
                   receipt.packageID.range(of: "^[a-z0-9]+([.-][a-z0-9]+)+$", options: .regularExpression) != nil &&
                   receipt.packageVersion.range(of: "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$", options: .regularExpression) != nil &&
                   (receipt.adapterToken == nil || receipt.adapterToken!.utf8.count <= 128) &&
-                  (receipt.failureCode == nil || receipt.failureCode!.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil)
+                  (receipt.failureCode == nil || receipt.failureCode!.range(of: "^[a-z0-9][a-z0-9._-]{0,63}$", options: .regularExpression) != nil),
+                  ([.compatible, .staged, .applied, .active].contains(receipt.status) == (receipt.adapterEvidence?.isComplete == true && receipt.adapterEvidence?.fingerprint == receipt.gameFingerprint))
               }) else {
             throw BeModDataPackageApplicationError.corruptReceiptStore
         }
@@ -161,6 +163,7 @@ public final class BeModDataPackageApplicationCoordinator {
             packageID: inspected.manifest.id,
             packageVersion: inspected.manifest.version,
             gameFingerprint: candidateFingerprint,
+            adapterEvidence: adapter.evidence,
             status: .validated,
             adapterToken: nil,
             failureCode: nil,
