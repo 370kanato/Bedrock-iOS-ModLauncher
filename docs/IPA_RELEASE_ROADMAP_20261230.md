@@ -152,9 +152,9 @@ Continue source-only release-blocker removal in this order: (a) C — verify the
 |---|---|---|
 | 0 Inventory | In progress | Core foundation and workflow paths inspected; consolidated inventory still required. |
 | 1 Binary evidence | Blocked / in progress | Platform vtable correction and lifecycle/queue facts recorded; game thread and Tick/Render remain unresolved. |
-| 2 Host/runtime | In progress | Registry and dispatcher source reviewed; lifecycle-method contract and native callback drain remain to close; WASM build not run. |
-| 3 Product/package | In progress | Built-in menu and package/runtime wiring exist in source; exact release readiness remains under review. |
-| 4 Static audit | Not started | Depends on phases 0–3. |
+| 2 Host/runtime | In progress | Registry lock/teardown and dispatcher ordering reviewed; failed native enable now invokes disable-before-unload. Native callback failure-path coverage and final quiescence review remain; WASM build not run. |
+| 3 Product/package | In progress | Built-in menu and package/runtime wiring exist in source; Mods/Settings action audit and release identity/auth gate remain open. |
+| 4 Static audit | In progress / OPEN | Packager loop and registry lock defects fixed; framework/workflow link checks reviewed; native enable rollback hardened. Final cross-file audit, callback failure coverage definition, identity/auth decision, and signed-output identity binding remain unresolved. |
 | 5 Build/validation | Frozen | Explicitly prohibited until Phase 4 exit. |
 | 6 Device release | Frozen | Requires Phase 5 and world-data/signing safety checks. |
 | 7 Post-release APIs | Deferred | Feature gated on exact adapter evidence. |
