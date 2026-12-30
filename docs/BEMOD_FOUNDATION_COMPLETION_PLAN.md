@@ -280,3 +280,10 @@ No build, compile, test, CI, Cargo, XCFramework generation, IPA packaging/signin
 - Added Tools/test_trace_minecraft_indirect_branches.py with focused decoder fixtures. It was not executed under the current test freeze.
 - Integrated the scanner into Tools/run_ipa_one_shot_report.py. The one-shot runner refreshes the analyzer dependencies from immutable commit d381bb1d463ba74cde3491704279bbdb028bf4f4 before running, so the a-Shell copy does not rely on stale local scripts.
 - This enables a fresh all-BLR/BR inventory from the user's original IPA without installing Capstone. The actual report still requires running the updated read-only one-shot command against that IPA; no local iPhone file was accessed or modified by this session.
+
+
+To refresh the exact-IPA evidence on the user's a-Shell Documents directory (where the original IPA and Tools folder are kept), run from Documents:
+
+    python3 Tools/run_ipa_one_shot_report.py "Minecraft_ Play with Friends!_1.26.71_14.0_ipalibrary.me.ipa"
+
+The updated one-shot report now includes the full BLR/BR inventory and candidate target-register provenance. Share the generated BeMod_IPA_OneShot_Report/report.json and the new indirect_branches result for semantic review. This is static read-only analysis only; it does not build, patch, sign, install, or launch Minecraft.
