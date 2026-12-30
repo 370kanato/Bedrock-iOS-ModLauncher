@@ -143,6 +143,20 @@ def validate_modmenu_linkage(binary_info):
         )
 
 
+def commit_output_atomically(temporary_path, output_path):
+    """Publish a fully verified IPA without overwriting an existing destination."""
+    descriptor = os.open(str(output_path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    os.close(descriptor)
+    try:
+        os.replace(temporary_path, output_path)
+    except BaseException:
+        try:
+            os.unlink(output_path)
+        except OSError:
+            pass
+        raise
+
+
 def patch_main_executable(data):
     b = bytearray(data)
     info = macho_info(b)
@@ -364,8 +378,11 @@ def main():
         raise PrepareError("output must be a new path, different from all inputs")
     output.parent.mkdir(parents=True, exist_ok=True)
 
-    with tempfile.TemporaryDirectory(prefix="bedrock-ipa-dual-") as temp:
+    # Keep the verified temporary archive on the same filesystem as the
+    # destination so final publication is an atomic rename.
+    with tempfile.TemporaryDirectory(prefix=".bedrock-ipa-dual-", dir=output.parent) as temp:
         temp_root = Path(temp)
+        temporary_output = temp_root / (output.name + ".tmp")
         bootstrap, _ = extract_framework(bootstrap_zip, temp_root / "bootstrap", BOOTSTRAP, "Bootstrap")
         modmenu, menu_info = extract_framework(modmenu_zip, temp_root / "modmenu", MODMENU, "ModMenu")
         validate_modmenu_linkage(menu_info)
@@ -454,7 +471,7 @@ def main():
                 raise PrepareError("BedrockIOSMods/load-order.txt already exists in source IPA; refusing overwrite")
             load_order_text = ("\n".join(mod_ids) + ("\n" if mod_ids else "")).encode("utf-8")
 
-            with zipfile.ZipFile(output, "w", allowZip64=True) as zout:
+            with zipfile.ZipFile(temporary_output, "w", allowZip64=True) as zout:
                 for entry in entries:
                     name = entry.filename
                     data = (
@@ -474,7 +491,7 @@ def main():
                 zout.writestr(app_root + "BedrockIOSMods/", b"")
                 zout.writestr(load_order_path, load_order_text)
 
-        with zipfile.ZipFile(output, "r") as check:
+        with zipfile.ZipFile(temporary_output, "r") as check:
             corrupt = check.testzip()
             if corrupt:
                 raise PrepareError(f"output ZIP CRC check failed: {corrupt}")
@@ -521,6 +538,10 @@ def main():
                 raise PrepareError("embedded Bootstrap load-order resource verification failed")
             if load_order_text.decode("utf-8").splitlines() != mod_ids:
                 raise PrepareError("embedded Bootstrap load-order IDs do not match packaged MODs")
+
+        # Publish only after the complete archive has passed all structural checks.
+        # O_EXCL prevents a concurrent process from having its file overwritten.
+        commit_output_atomically(temporary_output, output)
 
     print("RESULT=PASS")
     print(f"OUTPUT={output}")
