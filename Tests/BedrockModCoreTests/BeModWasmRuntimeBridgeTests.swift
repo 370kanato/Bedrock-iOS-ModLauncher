@@ -68,7 +68,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "f", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "f", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
@@ -92,7 +92,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "b", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "b", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
@@ -121,7 +121,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.wallclock", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "c", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "c", count: 64), runtimeABI: 3
         )
         try store.setDesiredEnabled(true, for: identity)
         let bridge = FakeWasmBridge()
@@ -147,7 +147,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         let store = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let identity = try BeModRuntimeIdentity(
             id: "sample.bridge", packageVersion: "1.0.0",
-            packageDigest: String(repeating: "e", count: 64), runtimeABI: 2
+            packageDigest: String(repeating: "e", count: 64), runtimeABI: 3
         )
         let bridge = FakeWasmBridge()
         let requirement = try BeModWasmAPIRequirement(id: "bemod.world", version: "1.0.0")
