@@ -161,3 +161,24 @@ Updated next steps: provision a dedicated MOD catalogue repository and Ed25519 k
 Added `bemod.game.events@1.0.0` as a distinct manifest capability and ABI-mask bit. It opts a MOD into host-invoked Tick and render-frame observer exports without granting game-data access. `bemod.game.snapshot@1.0.0` remains a separate permission-gated API. The existing host `BeModGameEventDispatcher` now routes opted-in events on a bounded/coalescing serial worker, refreshes copied snapshots only for authorized snapshot MODs, and publishes a bounded telemetry payload to the built-in HUD/F3 state through host runtime composition. The F3 screen can now receive verified game/build identity, player/world data, entity sample count, active MOD count, and render-derived FPS/frame time when the adapter supplies them. A sample MOD project demonstrates the two API declarations.
 
 This is runtime/event plumbing, not proof of a Minecraft hook. The concrete 1.26.71.01 adapter is still absent; no live game values or callbacks are delivered. Render events are worker-side frame notifications and there is still no guest drawing API or renderer interception. The next actual integration gate remains evidence-backed, reversible Tick/Render hooks and a concrete adapter implementation.
+
+
+## Adapter integration source audit checkpoint (2026-12-30)
+
+A follow-up read-only review of the current feature branch rechecked `BeModGameAdapterRegistry`, `BeModGameEventDispatcher`, `BeModGameAdapterEvidence`, `BeModGameBuildFingerprint`, `BeModHostGameFingerprintProvider`, and `BeModHostRuntimeComposition`.
+
+Confirmed source facts:
+- The host fingerprint provider hashes the actual running executable and includes bundle/version/build metadata, architectures, and arm64 UUIDs. This is an identity gate, not hook evidence.
+- The adapter evidence structure requires text-segment, symbol, and layout SHA-256 values plus thread/lifetime and positive/negative compatibility test IDs. Completeness checks validate format and presence only; the registry's injected evidence verifier must independently resolve and review the referenced artifacts. The composition root defaults that verifier to deny all adapters.
+- The existing registry tests use synthetic fingerprints and fake adapters. Their permissive verifier accepts only structurally complete test evidence; this verifies registry behavior, not Minecraft compatibility or actual hook safety.
+- The dispatcher coalesces Tick/Render notifications onto a serial worker queue and keeps event subscription separate from permissioned game-snapshot access. The Tick handler currently obtains copied player/world/entity snapshots synchronously through the adapter boundary; a concrete adapter must prove those reads are bounded and safe on the declared game thread.
+- No concrete 1.26.71.01 adapter, verified evidence bundle, game-thread scheduler, Tick/Render callsite, or render interception is present. No live gameplay data reaches the F3/HUD.
+
+Required next source work:
+1. Complete semantic classification of the target IPA's lifecycle/helper windows and indirect-call provenance; the current partial direct-BL scan with zero matches is not evidence that no callers exist.
+2. Resolve the Minecraft queue producer/consumer and establish whether a safe bounded game-thread dispatch mechanism exists. Do not substitute the host's GCD main queue.
+3. Establish a reversible hook transaction and callback teardown/lifetime contract before implementing an adapter.
+4. Add evidence-backed positive and negative compatibility fixtures, then implement only the capabilities those fixtures prove.
+5. Review dispatcher registration rollback so a partially successful adapter callback registration is always unregistered when a later registration step fails.
+
+No source build, compilation, test, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed. The user's build/test freeze remains active.
