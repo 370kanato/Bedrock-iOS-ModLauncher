@@ -84,3 +84,8 @@ python3 find_macho_arm64_got_slot_refs.py './Minecraft.ipa' --slot-va 0x11199696
 ```
 
 Share the complete JSON. The scanner emits raw instruction windows around matching address materialization. It does not follow register copies or prove that the loaded pointer is called; interpret the output only after independent disassembly.
+
+
+### GOT-reference scanner correction: preserve ADRP base liveness
+
+The first user-run result produced one syntactic ADRP/LDR candidate at `0x105bb78b0` → `0x105bb78d0`, but inspection of the raw window shows `0x105bb78b4` is itself an LDR writing `x8`, the ADRP destination register. Therefore the later LDR does **not** use the page address created by the ADRP; the first result is a false positive and is not evidence that the GOT slot is referenced. The scanner was corrected to reject candidates when recognized intervening instructions overwrite the ADRP base. Re-download the updated script from the same URL and rerun the same command. The liveness check recognizes common instruction classes and remains conservative, not a full ARM64 dataflow analysis.
