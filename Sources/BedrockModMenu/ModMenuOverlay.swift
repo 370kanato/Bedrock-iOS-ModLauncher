@@ -395,10 +395,83 @@ private final class ModMenuOverlayController: NSObject {
         let presenter = topViewController(from: root)
         guard presenter.presentedViewController == nil else { return }
 
+        // Bootstrap's C registry exposes borrowed pointers, so snapshot copying
+        // stays on the main thread. Framework discovery and activation-file reads
+        // are independent and run on a utility worker before the sheet is built.
         let runtimeSnapshot = BootstrapSnapshotBridge.readSnapshot()
-        // Match Bootstrap's primary resolver exactly: <App>.app/Frameworks.
         let frameworksDirectory = Bundle.main.bundleURL.appendingPathComponent("Frameworks", isDirectory: true)
-        let catalog = EmbeddedModCatalog.load(frameworksDirectory: frameworksDirectory)
+        Task { @MainActor [weak self, weak presenter] in
+            guard let self, let presenter else { return }
+            let prepared = await Task.detached(priority: .utility) {
+                let catalog = EmbeddedModCatalog.load(frameworksDirectory: frameworksDirectory)
+                var activationController: ModMenuActivationController?
+                var enabledForNextLaunch: Set<String> = []
+                var selectionHandler: (@Sendable (String, Bool) throws -> Set<String>)?
+                var requiredDependencyIDs: Set<String> = []
+                var activationConfigurationError: String?
+                do {
+                    let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
+                    let permissionStore = ModPermissionStore(
+                        fileURL: try ModPermissionStore.defaultFileURL()
+                    )
+                    let activation = ModMenuActivationController(
+                        configurationURL: configurationURL,
+                        embeddedModIDs: Set(catalog.manifests.keys),
+                        installedManifests: catalog.manifests,
+                        permissionStore: permissionStore
+                    )
+                    activationController = activation
+                    let rootSelection = try activation.loadSelection().enabledModIDs
+                    enabledForNextLaunch = Set(rootSelection)
+                    requiredDependencyIDs = try activation.loadRequiredDependencyIDs()
+                    selectionHandler = activation.selectionChangeHandler()
+                } catch {
+                    activationController = nil
+                    enabledForNextLaunch = []
+                    selectionHandler = nil
+                    activationConfigurationError = String(describing: error)
+                }
+                return (
+                    catalog: catalog,
+                    activationController: activationController,
+                    enabledForNextLaunch: enabledForNextLaunch,
+                    selectionHandler: selectionHandler,
+                    requiredDependencyIDs: requiredDependencyIDs,
+                    activationConfigurationError: activationConfigurationError
+                )
+            }.value
+
+            guard self.attachedWindow === window,
+                  UIApplication.shared.applicationState == .active,
+                  presenter.presentedViewController == nil else { return }
+            self.presentMenu(
+                presenter: presenter,
+                packageRecoveryReady: packageRecoveryReady,
+                packageRecoveryStatusMessage: packageRecoveryStatusMessage,
+                runtimeSnapshot: runtimeSnapshot,
+                catalog: prepared.catalog,
+                activationController: prepared.activationController,
+                enabledForNextLaunch: prepared.enabledForNextLaunch,
+                selectionHandler: prepared.selectionHandler,
+                requiredDependencyIDs: prepared.requiredDependencyIDs,
+                activationConfigurationError: prepared.activationConfigurationError
+            )
+        }
+    }
+
+    @MainActor
+    private func presentMenu(
+        presenter: UIViewController,
+        packageRecoveryReady: Bool,
+        packageRecoveryStatusMessage: String?,
+        runtimeSnapshot: ModMenuSnapshot,
+        catalog: EmbeddedModCatalog.Result,
+        activationController: ModMenuActivationController?,
+        enabledForNextLaunch: Set<String>,
+        selectionHandler: (@Sendable (String, Bool) throws -> Set<String>)?,
+        requiredDependencyIDs: Set<String>,
+        activationConfigurationError: String?
+    ) {
         let runtimeByID = Dictionary(
             runtimeSnapshot.entries.map { ($0.modID, $0) },
             uniquingKeysWith: { first, _ in first }
@@ -417,34 +490,6 @@ private final class ModMenuOverlayController: NSObject {
         let runtimeOnlyEntries = runtimeSnapshot.entries.filter { !catalogIDs.contains($0.modID) }
         let entries = catalogEntries + runtimeOnlyEntries
         let snapshot = ModMenuSnapshot(entries: entries)
-
-        var activationController: ModMenuActivationController?
-        var enabledForNextLaunch: Set<String> = []
-        var selectionHandler: (@Sendable (String, Bool) throws -> Set<String>)?
-        var requiredDependencyIDs: Set<String> = []
-        var activationConfigurationError: String?
-        do {
-            let configurationURL = try ModMenuActivationController.defaultConfigurationURL()
-            let permissionStore = ModPermissionStore(
-                fileURL: try ModPermissionStore.defaultFileURL()
-            )
-            let activation = ModMenuActivationController(
-                configurationURL: configurationURL,
-                embeddedModIDs: Set(catalog.manifests.keys),
-                installedManifests: catalog.manifests,
-                permissionStore: permissionStore
-            )
-            activationController = activation
-            let rootSelection = try activation.loadSelection().enabledModIDs
-            enabledForNextLaunch = Set(rootSelection)
-            requiredDependencyIDs = try activation.loadRequiredDependencyIDs()
-            selectionHandler = activation.selectionChangeHandler()
-        } catch {
-            activationController = nil
-            enabledForNextLaunch = []
-            selectionHandler = nil
-            activationConfigurationError = String(describing: error)
-        }
 
         // Retain the controller for as long as the presented view is alive.
         let retainedActivationController = activationController
