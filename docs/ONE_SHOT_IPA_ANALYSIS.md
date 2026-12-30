@@ -21,6 +21,7 @@ Output directory: `BeMod_IPA_OneShot_Report/`
 - `report.json`: combined machine-readable report
 - `ipa_inspection.json`: complete base IPA/Mach-O inspection
 - `README_REPORT.md`: short interpretation and run status
+- `BeMod_IPA_OneShot_Report.zip`: all report files packaged as one upload
 
 The runner is read-only. It does not build, compile, test, run CI, sign, patch, install, or validate on-device.
 
