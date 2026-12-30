@@ -176,3 +176,14 @@ Implemented in source: package install/activation/removal foundations, Mods/Sett
 Not completed or verified: Cargo.lock with Cargo, actual XCFramework binary, live Minecraft Tick/Render hooks, concrete target-build game adapter, live HUD telemetry, F3 data source, renderer-integrated culling, public catalogue, complete developer CLI, signed host IPA update distribution, and end-to-end tests.
 
 Build/test/CI/sign/package/install/device-validation freeze remains in force until source-side blockers and checks are complete.
+
+
+## Runtime event and telemetry bridge checkpoint (2026-12-30)
+
+The host API registry now includes:
+- `bemod.game.events@1.0.0`: opt-in host-dispatched `bemod_on_tick` and `bemod_on_render` exports, with no direct game-data permission.
+- `bemod.game.snapshot@1.0.0`: separate permission-gated copied JSON snapshot import.
+
+The existing `BeModGameEventDispatcher` now dispatches only to MODs that declared the events API, refreshes snapshots only for MODs that declared the snapshot API and hold the user grant, coalesces pending events on a serial worker, and publishes copied snapshots to the built-in HUD/F3 telemetry sink. Render callbacks are frame-observer notifications on the worker, not draw calls. Snapshot data distinguishes unavailable entity data from an available empty list and includes build identity, active MOD count, entity sample count, and render-derived FPS/frame time when a verified render callback exists.
+
+Added `SDK/Samples/f3-debug` with a manifest and C sample demonstrating both APIs. It logs the snapshot; it does not draw. This event bridge is source-integrated and host-composition-wired, but it is not a Minecraft hook. No concrete 1.26.71.01 adapter is registered, so it currently receives no real game events or telemetry.
