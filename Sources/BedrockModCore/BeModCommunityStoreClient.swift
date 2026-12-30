@@ -165,6 +165,11 @@ public struct BeModCommunityStoreClient {
             request.timeoutInterval = 120
             request.setValue("application/octet-stream", forHTTPHeaderField: "Accept")
             let (temporaryURL, response) = try await session.download(for: request)
+            if response.expectedContentLength > 0 {
+                guard UInt64(response.expectedContentLength) == entry.artifactSize else {
+                    throw BeModCommunityStoreError.invalidArtifact
+                }
+            }
             guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode),
                   let finalURL = response.url, Self.isAllowedArtifactRedirect(entry.artifactURL, finalURL),
                   let values = try? temporaryURL.resourceValues(forKeys: [.fileSizeKey]),
@@ -177,7 +182,11 @@ public struct BeModCommunityStoreClient {
                 throw BeModCommunityStoreError.digestMismatch
             }
             let parent = destination.deletingLastPathComponent()
-            try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
+            guard let parentValues = try? parent.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+                  parentValues.isDirectory == true, parentValues.isSymbolicLink != true,
+                  (try? FileManager.default.destinationOfSymbolicLink(atPath: destination.path)) == nil else {
+                throw BeModCommunityStoreError.invalidArtifact
+            }
             if FileManager.default.fileExists(atPath: destination.path) {
                 try FileManager.default.removeItem(at: destination)
             }
@@ -226,7 +235,10 @@ public struct BeModCommunityStoreClient {
         var hasher = SHA256()
         var buffer = [UInt8](repeating: 0, count: 64 * 1024)
         while stream.hasBytesAvailable {
-            let count = stream.read(&buffer, maxLength: buffer.count)
+            let count = buffer.withUnsafeMutableBufferPointer { pointer -> Int in
+                guard let baseAddress = pointer.baseAddress else { return 0 }
+                return stream.read(baseAddress, maxLength: pointer.count)
+            }
             if count < 0 { throw BeModCommunityStoreError.invalidArtifact }
             if count == 0 { break }
             hasher.update(data: Data(buffer[0..<count]))
