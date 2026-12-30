@@ -133,12 +133,9 @@ def scan(m, slot, implementation):
             regs.pop(rt, None)
             continue
 
-        # Any other instruction that writes a general-purpose register may
-        # invalidate a tracked value. Conservatively clear state at common
-        # load/arithmetic destinations; unknown instructions keep the scan heuristic.
-        if (w & 0x3B000000) in (0x39000000, 0x18000000, 0x08000000):
-            rt = w & 31
-            regs.pop(rt, None)
+        # Unknown instruction: clear provenance rather than risk carrying a
+        # stale register value across an unmodelled write or control-flow effect.
+        regs.clear()
 
     return {"selector_slot": hex(slot), "implementation": hex(implementation),
             "text_section": {"vm_address": hex(text_va), "file_offset": text_off,
