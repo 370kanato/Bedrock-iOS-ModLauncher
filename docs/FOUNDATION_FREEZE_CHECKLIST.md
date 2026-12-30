@@ -461,3 +461,11 @@
 - [ ] Inspect bounded Objective-C class/protocol/selector metadata and string/reference relationships; distinguish app-owned classes from platform and embedded SDK surfaces.
 - [ ] Establish callable gameplay API contracts, ABI/layout, game-thread scheduling, lifetime, and reversible hook evidence for the exact binary. Until then, keep Game Adapter activation disabled.
 - The checked items above mean read-only IPA evidence was collected and reviewed, not that BeMod runtime behavior was built or tested. No compiler, tests, CI, Cargo, XCFramework, IPA packaging/signing, install, or BeMod device validation was performed.
+
+
+## Objective-C metadata evidence tooling (2026-12-30)
+
+- [x] Add bounded NUL-terminated string extraction for `__objc_classname`, `__objc_methname`, and `__objc_methtype` sections to the read-only IPA inspector.
+- [ ] Run the updated inspector against the exact target IPA and classify extracted class/selector/type names, separating platform/SDK UI surfaces from Minecraft-owned classes.
+- [ ] Resolve any candidate class/protocol/selector references and independently establish ABI, thread, lifetime, and reversibility before considering Game Adapter integration.
+- Tool change is source-only until the updated report is generated and reviewed. No BeMod build or test is authorized by this checklist update.
