@@ -625,3 +625,6 @@ Latest source commit before this roadmap update: `fb9cdd39aafcd75bd9b5382ad307a0
 - `BeModHostGameFingerprintProvider` currently hashes the entire running executable. The default evidence verifier remains deny-all and no adapter is registered, so no unsafe game API is enabled.
 - Before enabling Tick/Render/game APIs, add a signature-independent identity that binds the pristine source hash and UUID/version to the exact BeMod patch transformation. Do not weaken exact-build verification or accept version-only matches.
 - This is not a blocker for WASM-only package execution, but it remains a Phase 1/2 blocker for game API capabilities.
+
+
+- Added explicit same-bundle-ID safety warnings to the generated packaging-input README and packager output. It now distinguishes `SOURCE_IPA=UNCHANGED` from install identity and warns not to install the output. Commits: `280b5a5bc2fc22c6839693600c9bbe3fb676caed`, `9e5691b7d458da9ce1a3223dc70c1971dc700a82`.
