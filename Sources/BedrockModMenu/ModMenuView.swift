@@ -112,6 +112,7 @@ public struct ModMenuView: View {
     private let onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))?
     private let onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)?
     private let onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)?
+    private let onSetPackageEnabled: ((String, String, Bool) throws -> Void)?
     private let onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)?
     private let onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])?
     private let onRevokePermission: (@Sendable (String, String) throws -> Void)?
@@ -164,6 +165,7 @@ public struct ModMenuView: View {
         onLoadPackages: (@Sendable () throws -> (packages: [InstallableModMenuEntry], incomingIssues: [IncomingModArchiveIssue]))? = nil,
         onInspectPackage: (@Sendable (URL) throws -> InstallableModPermissionPrompt)? = nil,
         onImportPackage: (@Sendable (URL, Set<String>) throws -> InstallableModMenuEntry)? = nil,
+        onSetPackageEnabled: ((String, String, Bool) throws -> Void)? = nil,
         onImportDataPackage: (@Sendable (URL) throws -> InstallableModMenuEntry)? = nil,
         onLoadPermissionGrants: (@Sendable () throws -> [InstallableModPermissionGrantMenuEntry])? = nil,
         onRevokePermission: (@Sendable (String, String) throws -> Void)? = nil,
@@ -183,6 +185,7 @@ public struct ModMenuView: View {
         _isLoadingPackages = State(initialValue: onLoadPackages != nil)
         self.onInspectPackage = onInspectPackage
         self.onImportPackage = onImportPackage
+        self.onSetPackageEnabled = onSetPackageEnabled
         self.onImportDataPackage = onImportDataPackage
         self.onLoadPermissionGrants = onLoadPermissionGrants
         self.onRevokePermission = onRevokePermission
@@ -747,6 +750,13 @@ public struct ModMenuView: View {
                 if package.isDataPackage {
                     Label("Not applied to Minecraft", systemImage: "tray")
                         .font(.caption).foregroundColor(.secondary)
+                } else if onSetPackageEnabled != nil {
+                    Toggle("Enable next launch", isOn: Binding(
+                        get: { package.enabledForNextLaunch },
+                        set: { setPackageEnabled($0, for: package) }
+                    ))
+                    .font(.caption)
+                    .disabled(isWorking || isLoadingPackages)
                 } else {
                     Label(package.enabledForNextLaunch ? "Selected for next launch" : "Not selected", systemImage: package.enabledForNextLaunch ? "checkmark.circle" : "circle")
                         .font(.caption)
@@ -961,6 +971,29 @@ public struct ModMenuView: View {
             packageReloadRequested = false
             await loadInstalledPackages()
         }
+    }
+
+    private func setPackageEnabled(_ enabled: Bool, for package: InstallableModMenuEntry) {
+        guard let handler = onSetPackageEnabled, !package.isDataPackage else { return }
+        isWorking = true
+        actionError = nil
+        do {
+            try handler(package.modID, package.version, enabled)
+            installedPackages = Self.sortedPackages(installedPackages.map { current in
+                guard current.id == package.id else { return current }
+                return InstallableModMenuEntry(
+                    modID: current.modID,
+                    displayName: current.displayName,
+                    version: current.version,
+                    runtimeKind: current.runtimeKind,
+                    enabledForNextLaunch: enabled,
+                    isDataPackage: current.isDataPackage
+                )
+            })
+        } catch {
+            actionError = error.localizedDescription
+        }
+        isWorking = false
     }
 
     private func saveSelection(_ enabled: Bool, for modID: String) {
