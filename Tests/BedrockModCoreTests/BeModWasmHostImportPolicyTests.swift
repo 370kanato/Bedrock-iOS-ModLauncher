@@ -5,8 +5,15 @@ final class BeModWasmHostImportPolicyTests: XCTestCase {
     func testExecutionPolicyRejectsUnboundedValues() {
         XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumLinearMemoryBytes: UInt64.max))
         XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumInstances: 0))
-        XCTAssertEqual(BeModWasmExecutionPolicy.conservativeDefault().maximumLinearMemoryBytes, 64 * 1024 * 1024)
-        XCTAssertEqual(BeModWasmExecutionPolicy.conservativeDefault().maximumHostCallPayloadBytes, 4 * 1024)
+        XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumInstances: 17))
+        XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumStackBytes: 2 * 1024 * 1024))
+        XCTAssertThrowsError(try BeModWasmExecutionPolicy(maximumHostCallPayloadBytes: 8 * 1024))
+        let policy = BeModWasmExecutionPolicy.conservativeDefault()
+        XCTAssertEqual(policy.maximumLinearMemoryBytes, 64 * 1024 * 1024)
+        XCTAssertEqual(policy.maximumStackBytes, 1024 * 1024)
+        XCTAssertEqual(policy.maximumInstances, 16)
+        XCTAssertEqual(policy.maximumHostCallPayloadBytes, 4 * 1024)
+        XCTAssertEqual(policy.wallClockLimitMilliseconds, 0)
     }
 
     func testUnknownAndDuplicateImportsAreRejected() throws {
