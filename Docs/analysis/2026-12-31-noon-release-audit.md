@@ -388,3 +388,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 ## 2026-12-31 09:01 JST — XAL report test import path
 
 - Corrected the test module to import the report from the repository's uppercase Tools/ directory, distinct from lowercase tools/. Commit: 9483776fa3e08634c5ae637e64c6428928fa5547. No tests run.
+
+
+## 2026-12-31 09:02 JST — exact Swift/C marker path alignment
+
+- Changed the Swift marker URL to derive from NSHomeDirectory()/Documents/BedrockIOSMods, matching Bootstrap.c's getenv("HOME") path construction exactly rather than relying on FileManager's document-directory alias. Commit: bd18a55e64e1ad2ce267441e81ba9b3846e5bd9d.
+- Static path review only; iOS container path equivalence still needs runtime validation after the freeze is lifted.
