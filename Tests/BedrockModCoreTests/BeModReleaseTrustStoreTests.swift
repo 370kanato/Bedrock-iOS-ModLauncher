@@ -23,7 +23,7 @@ final class BeModReleaseTrustStoreTests: XCTestCase {
     private func signed<T: Encodable>(_ value: T, key: Curve25519.Signing.PrivateKey) throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        return key.signature(for: try encoder.encode(value)).base64EncodedString()
+        return try key.signature(for: encoder.encode(value)).base64EncodedString()
     }
 
     func testRotationRequiresOldSignatureAndNewKeyProofThenAllowsRevocation() throws {
@@ -86,7 +86,7 @@ final class BeModReleaseTrustStoreTests: XCTestCase {
         let envelope = BeModSignedReleaseEnvelope(
             keyID: "root",
             payloadBase64: payload.base64EncodedString(),
-            signatureBase64: root.signature(for: payload).base64EncodedString()
+            signatureBase64: try root.signature(for: payload).base64EncodedString()
         )
 
         let verified = try store.verifyRelease(envelope, commitSequence: false)
@@ -120,7 +120,7 @@ final class BeModReleaseTrustStoreTests: XCTestCase {
         let envelope = BeModSignedReleaseEnvelope(
             keyID: "root",
             payloadBase64: payload.base64EncodedString(),
-            signatureBase64: root.signature(for: payload).base64EncodedString()
+            signatureBase64: try root.signature(for: payload).base64EncodedString()
         )
         XCTAssertEqual(try store.verifyRelease(envelope).sequence, 1)
         XCTAssertThrowsError(try store.verifyRelease(envelope))
