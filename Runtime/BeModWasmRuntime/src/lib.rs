@@ -46,6 +46,7 @@ const MAX_LOG_QUEUE_ENTRIES: usize = 32;
 
 const MAX_MODULE_BYTES: usize = 16 * 1024 * 1024;
 const MAX_MEMORY_BYTES: usize = 256 * 1024 * 1024;
+#[cfg(test)]
 const DEFAULT_FUEL: u64 = 10_000_000;
 const MAX_FUEL: u64 = 100_000_000;
 const MAX_STACK_BYTES: usize = 1024 * 1024;
