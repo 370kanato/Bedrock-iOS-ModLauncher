@@ -461,3 +461,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - Added BeModInstallableWasmRuntimeCoordinatorTests coverage proving stopLiveSessionPreservingActivation clears an inactive/stale identity's desiredEnabled bit while preserving the user's package activation selection. Commits: b83d258d37bc8df3ff815c6291d51a0dbc278209, f22fafabc042538d64911f98141ad115c5d77ee2.
 - Test remains unexecuted under the freeze.
+
+
+## 2026-12-31 09:14 JST — identity cleanup failure visibility
+
+- `stopLiveSessionPreservingActivation` now throws when isolation-store reconciliation fails instead of silently ignoring per-record errors. Import/update paths abort replacement when stale identity cleanup cannot be persisted; update rollback best-effort cleanup preserves the original update error. Coordinator regression test updated to use the throwing API. Commits: 403c0c9f0431fdf54ff58f78b97c2901d59b28b6, a6fc5a8488f5157037667c2ffbd0ba7d86ee8807, dd5eba5d1e70bb0fc8ddff25982619ff62158339.
+- No compiler/test run.
