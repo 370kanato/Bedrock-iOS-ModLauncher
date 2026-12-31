@@ -80,7 +80,10 @@ public enum ModArchivePreflight {
 
         var normalized: [(path: String, kind: ModArchiveEntryKind)] = []
         normalized.reserveCapacity(entries.count)
-        var exactPaths = Set<String>()
+        // Swift String equality treats canonically equivalent Unicode
+        // sequences as equal. Preserve raw UTF-8 identity for exact duplicates
+        // so NFC/NFD aliases are classified by the normalized collision key.
+        var exactPaths = Set<Data>()
         var foldedPaths = Set<String>()
         var total: UInt64 = 0
 
@@ -95,7 +98,7 @@ public enum ModArchivePreflight {
             } catch {
                 throw ModArchivePreflightError.invalidEntryPath(entry.path)
             }
-            guard exactPaths.insert(path).inserted else {
+            guard exactPaths.insert(Data(path.utf8)).inserted else {
                 throw ModArchivePreflightError.duplicateEntry(path)
             }
             let folded = collisionKey(for: path)
