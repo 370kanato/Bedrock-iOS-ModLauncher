@@ -173,7 +173,7 @@ public final class BeModDataPackageApplicationCoordinator {
         )
         try receiptStore.save(receipt)
 
-        guard inspected.manifest.target.minecraftVersions.contains(candidateFingerprint.shortVersion ?? ""),
+        guard (inspected.manifest.target.minecraftVersions ?? []).contains(candidateFingerprint.shortVersion ?? ""),
               BeModGameAdapterEvidenceGate(evidence: adapter.evidence).matches(candidateFingerprint) else {
             receipt.status = .failed
             receipt.failureCode = "game.build.incompatible"
