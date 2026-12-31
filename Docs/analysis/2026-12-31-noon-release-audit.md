@@ -7,7 +7,7 @@ Audit mode: source-only; the user's Phase 4 / Phase 5 freeze remains in force.
 
 ## Executive decision
 
-The source work has advanced, but **Phase 4 is not ready to exit** and no final IPA can honestly be promised by noon. The remaining hard blockers are (1) a verified post-SideStore-signing executable identity scheme, (2) an evidenced Xbox XAL callback route that permits coexistence, and (3) unexecuted concurrency/recovery regression coverage. Do not weaken the fingerprint gate, change the XAL scheme speculatively, replace the original app, or run builds/tests/CI/packaging/signing/install/device validation before the documented Phase 4 exit.
+The source work has advanced, but **Phase 4 is not ready to exit** and no final IPA can honestly be promised by noon. The remaining hard blockers are (1) a verified post-SideStore-signing executable identity scheme, (2) XAL callback and post-SideStore Keychain/entitlement behavior, and (3) unexecuted concurrency/recovery regression coverage. The user has confirmed that the BeMod IPA will replace the official Minecraft app and does not need to coexist with it. Do not weaken the fingerprint gate, change the XAL scheme speculatively, or run builds/tests/CI/packaging/signing/install/device validation before the documented Phase 4 exit.
 
 ## Work completed in this pass (source edits only)
 
@@ -51,7 +51,7 @@ The proposed v1 identity is a strict, signature-independent digest of the **expe
 
 The repo has no proven pre-sign/post-SideStore-signed binary pair or dedicated host-fingerprint signing-key provisioning path in the current release tooling. Therefore the exact normalization rules and signature trust path cannot yet be proven. Keep the game-adapter evidence verifier deny-all and all Tick/Render/player/world/entity APIs unavailable. WASM-only package execution remains independent of game adapter admission.
 
-## XAL authentication and app coexistence
+## XAL authentication for single-install replacement
 
 The supplied Minecraft IPA reports:
 - Bundle ID: `com.mojang.minecraftpe`
@@ -63,9 +63,9 @@ Microsoft's Xbox Live XAL sign-in documentation constructs the redirect URI as `
 - A distinct BeMod Bundle ID alone does **not** remove the XAL collision if both apps register the same `ms-xal-000000004c17c01a` scheme.
 - Replacing the XAL scheme with a BeMod-specific scheme is not a valid fix unless the Xbox/XAL client registration and redirect contract authorize that exact redirect URI. No such registration or 1.26.71 callback evidence is currently available.
 - A WebView/internal callback path could avoid OS scheme routing, but it is only a hypothesis until the exact Minecraft 1.26.71 sign-in flow is traced or observed.
-- Same Bundle ID cannot coexist with the original installation. Do not replace it until a complete, proven backup/restore route for worlds and app data exists.
+- The user has confirmed that simultaneous installation is not a requirement: the BeMod IPA is intended to replace the official Minecraft app. Therefore, same-Bundle-ID coexistence and duplicate URL-scheme routing between two installed Minecraft apps are not release requirements. Preserve the original `com.mojang.minecraftpe` Bundle ID and the exact `ms-xal-000000004c17c01a` scheme; do not invent a new XAL client ID or redirect.
 
-**Decision:** no Bundle ID or URL scheme change, no install over the original, and no auth-success claim. To close this blocker, obtain either (a) exact-build evidence that the callback is consumed internally, or (b) an authorized distinct XAL client/redirect registration, then validate both apps installed together without changing the original app or its worlds.
+**Decision:** single-install replacement is the intended deployment model. The remaining XAL gate is narrower and independent of coexistence: establish that XAL sign-in and Keychain access continue to work after SideStore re-signing, then verify sign-in on the replacement app. Do not claim auth success from static strings or framework dependencies alone.
 
 References:
 - Apple: https://developer.apple.com/documentation/xcode/defining-a-custom-url-scheme-for-your-app
@@ -613,3 +613,8 @@ The emitted windows show a highly repeated local pattern: a candidate object/poi
 Triage decision: the 47 shared functions are now treated as a likely generic lifetime/ownership family, not as Tick/Render candidates. Do not hook either helper or any of these caller functions on the strength of this pattern. The next static-analysis step is to resolve the two helper bodies and trace their callers upward only if this distinguishes game lifecycle/update paths from generic ownership machinery. The partial decoder emitted some raw `.word` instructions and no register dataflow; therefore argument/object semantics remain provisional.
 
 This is a user-run static analysis result, not runtime evidence. It does not establish Tick/Render addresses, thread identity, object layout, reachability, or hook safety. No build, test, CI, packaging, signing, installation, or device validation was performed.
+
+
+## 2026-12-31 — user confirmation: single-install replacement
+
+The user explicitly confirmed that the official Minecraft app and BeMod do not need to be installed simultaneously. The intended deployment is replacement of the official app, not side-by-side coexistence. This supersedes earlier audit language treating duplicate custom URL-scheme routing or Bundle ID coexistence as a release blocker. Keep the original Minecraft Bundle ID and XAL URL scheme unchanged. XAL post-SideStore authentication/Keychain validation remains separate and unresolved. This confirmation does not lift the previously established Phase 4 / Phase 5 build-and-packaging freeze.
