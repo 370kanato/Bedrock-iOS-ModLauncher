@@ -391,9 +391,6 @@ public struct ModMenuView: View {
                 Task { await loadInstalledPackages() }
             }
         }
-        #if os(iOS)
-        .navigationViewStyle(StackNavigationViewStyle())
-        #endif
         .sheet(isPresented: $isDebugPresented) {
             BeModDebugScreenView(state: BeModHUDState.shared)
         }
