@@ -32,6 +32,8 @@ iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソ�
 「iOSでは絶対に不可能」と断定しているわけではありません。Decryptonite 0.8.44は購入済みIPAのiPhone上での取得・復号をうたいますが、closed-source public betaでiOS 27.2.1 / Minecraftでは未検証です。BuildBoxは.debからFramework / bundleを注入して署名する機能をうたい、Apple ID署名にも対応しますが、公開ソースがなくMinecraft向けFramework bundle形式は未検証です。FairPlayedの標準手順はMac/Xcodeを必要とします。通常のiOSアプリとして成立するロード経路とMinecraft実機でのMOD実行はまだ実証できていません。
 
 
+[最新のソース監査・CI状態](docs/CURRENT_BUILD_AUDIT_20261231.md)
+
 ## MOD Store / SDK / Debug / Host Update
 
 - [Signed GitHub MOD Store publishing guide](docs/COMMUNITY_MOD_STORE.md)
