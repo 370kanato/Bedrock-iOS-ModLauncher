@@ -232,8 +232,28 @@ def main():
                         print("TARGETS")
                         for item in report["requested_targets"]:
                             print(item["target_va"], "matches=" + str(item["match_count"]))
-                            for call in item["callsites"]:
-                                print(" ", call["callsite_va"], "caller=" + call["caller_function_start"])
+                        text_va, text_off, text_size = text_section(mach)
+                        text_end = text_va + text_size
+                        starts_info = macho_function_starts(mach)
+                        starts = sorted(set(starts_info.get("starts", [])))
+                        for target in (0x10001d05c, 0x10001e628):
+                            owner = containing_function(target, starts, text_end)
+                            if owner is None:
+                                print("FUNCTION", hex(target), "NOT_FOUND")
+                                continue
+                            begin, end = owner
+                            body = disassemble_function(mach, text_va, text_off, text_end,
+                                                        begin, end, disassembler, 1024)
+                            print("FUNCTION", hex(begin), "TARGET", hex(target),
+                                  "END", body["function_end_exclusive"])
+                            rows = body["instructions"]
+                            branch_indexes = [i for i, row in enumerate(rows)
+                                              if row["mnemonic"] in ("bl", "blr", "br")]
+                            for index in branch_indexes:
+                                lo, hi = max(0, index - 2), min(len(rows), index + 3)
+                                print("BRANCH_CONTEXT")
+                                for row in rows[lo:hi]:
+                                    print(row["va"], row["mnemonic"], row["operands"])
                         print("CALLER_FUNCTIONS", report["caller_function_count"],
                               "EMITTED", report["emitted_caller_function_count"],
                               "DECODER", report["decoder_backend"])
