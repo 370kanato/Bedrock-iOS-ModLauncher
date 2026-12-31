@@ -428,7 +428,8 @@ pub extern "C" fn bemod_instance_call(
             Some(permit) => permit,
             None => return STATUS_BUSY,
         };
-        if runtime.store.set_fuel(runtime.fuel_per_call).is_err() {
+        let fuel_per_call = runtime.fuel_per_call;
+        if runtime.store.set_fuel(fuel_per_call).is_err() {
             return STATUS_INTERNAL;
         }
         let function = match runtime.instance.get_typed_func::<(), ()>(&runtime.store, name) {
