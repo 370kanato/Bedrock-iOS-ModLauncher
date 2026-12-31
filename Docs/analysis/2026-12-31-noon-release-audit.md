@@ -586,3 +586,10 @@ The scanner's default lifecycle target/context was corrected from the interior a
 ## 2026-12-31 — caller-family summary tooling
 
 The direct-caller scanner's compact output now groups each requested target's direct BL callsites by LC_FUNCTION_STARTS caller function, reports the number of unique caller functions, and prints the 24 most frequent caller functions. This keeps the next exact-build inspection bounded and avoids dumping all 194 callsites. The change is analysis-only; it has not been run against the IPA yet. Commit: 306b4e0e3e5bc5bd99a9199b9ba62ee2f541b735. No build, test, CI, packaging, signing, install, or device validation was run.
+
+
+## 2026-12-31 — shared producer-caller triage
+
+The user's latest compact a-Shell output reports 109 direct BL callsites to `0x100022418` grouped into 67 caller functions, and 85 direct BL callsites to `0x100023a7c` grouped into 47 caller functions. The highest-frequency caller starts overlap across the two targets (including `0x1052b5974`, `0x1052defa4`, and `0x1052b43e0`), making shared caller functions the highest-value next inspection set. These counts are per-target and are not proof that the calls execute at runtime.
+
+The compact scanner was extended to intersect the caller-function sets for the two producer targets and emit bounded instruction windows around their direct callsites, prioritizing the 12 most frequent shared functions. This avoids asking the user to inspect all 194 edges. The selection explicitly excludes the two lifecycle/context targets with zero direct matches. Source commits: `5711fb5fe02b4187b69dc68b4cd1b2115c7dd5b9` and correction `90cdcc9642b0a4a53f7afce5420c66b03c5d22d3`. The enhanced script has not yet been run against the IPA. No build, test, CI, packaging, signing, install, or device validation was run.
