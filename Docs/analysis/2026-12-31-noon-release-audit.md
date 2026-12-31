@@ -581,3 +581,8 @@ The compact report also confirms:
 - The summary emitted 67 distinct caller functions across the requested targets. Decoder backend was `project_partial_decoder`; register dataflow was unavailable.
 
 The scanner's default lifecycle target/context was corrected from the interior address `0x10001d05c` to the containing function start `0x10001ce54`. This is a source-analysis correction only. It does not establish runtime reachability, queue-consumer thread identity, Tick/Render semantics, object lifetime, or hook safety. No build, test, CI, packaging, signing, install, or device validation was run.
+
+
+## 2026-12-31 — caller-family summary tooling
+
+The direct-caller scanner's compact output now groups each requested target's direct BL callsites by LC_FUNCTION_STARTS caller function, reports the number of unique caller functions, and prints the 24 most frequent caller functions. This keeps the next exact-build inspection bounded and avoids dumping all 194 callsites. The change is analysis-only; it has not been run against the IPA yet. Commit: 306b4e0e3e5bc5bd99a9199b9ba62ee2f541b735. No build, test, CI, packaging, signing, install, or device validation was run.
