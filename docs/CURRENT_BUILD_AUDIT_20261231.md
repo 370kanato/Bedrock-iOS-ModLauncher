@@ -5,7 +5,7 @@ This file supersedes older freeze/status statements in historical notes. It reco
 ## Exact repository state
 
 - Branch: `feature/bemod-foundation-integration-20261230`
-- Audited head: `d485af87d64c01647ff28772ed05c40502e7634f`
+- Audited head: `6482cd3298a203aaa4378914c93a42f4eb38bedc`
 - Repository tree at the audited base contained 274 files: 83 under `Sources/`, 57 XCTest files, 3 GitHub Actions workflows, 31 Python files, and the remaining project, Rust, C, SDK, schema, and documentation assets.
 - No GitHub Actions run was triggered by the audit commits. The latest run remains #201 on commit `5b4d94ce5372642ac9610a64715c9030ecb20c85`.
 
