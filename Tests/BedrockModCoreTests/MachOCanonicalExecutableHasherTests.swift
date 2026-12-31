@@ -41,6 +41,15 @@ final class MachOCanonicalExecutableHasherTests: XCTestCase {
         )
     }
 
+    func testRejectsExtendedCodeSignatureCommand() {
+        var image = makeExecutable()
+        put32(96, into: &image, at: 20)
+        put32(24, into: &image, at: 108)
+        XCTAssertThrowsError(try MachOCanonicalExecutableHasher.hexDigest(image)) { error in
+            XCTAssertEqual(error as? MachOCanonicalExecutableHashError, .malformedCodeSignature)
+        }
+    }
+
     func testRejectsDuplicateCodeSignatureCommand() {
         var image = makeExecutable()
         put32(3, into: &image, at: 16)
