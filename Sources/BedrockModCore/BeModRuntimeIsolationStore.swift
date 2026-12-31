@@ -237,6 +237,37 @@ public final class BeModRuntimeIsolationStore {
         }
     }
 
+    /// Reconciles process-local states left behind by a previous app process.
+    /// Call only once when creating a fresh runtime manager, before it admits any
+    /// sessions; this must never run while this process has live guest handles.
+    @discardableResult
+    public func recoverInterruptedSessions() throws -> Int {
+        try withLock {
+            var file = try loadUnlocked()
+            var recovered = 0
+            for key in Array(file.records.keys) {
+                guard var record = file.records[key] else { continue }
+                guard record.observedState == .starting ||
+                      record.observedState == .running ||
+                      record.observedState == .stopping else {
+                    continue
+                }
+                if record.quarantinedAt != nil {
+                    record.observedState = .quarantined
+                } else {
+                    record.observedState = record.desiredEnabled ? .ready : .discovered
+                }
+                try advance(&record)
+                file.records[key] = record
+                recovered += 1
+            }
+            if recovered > 0 {
+                try saveUnlocked(file)
+            }
+            return recovered
+        }
+    }
+
     /// Marks a host-controlled instance as running only if it is enabled and not quarantined.
     public func markRunning(_ identity: BeModRuntimeIdentity) throws {
         try withLock {
