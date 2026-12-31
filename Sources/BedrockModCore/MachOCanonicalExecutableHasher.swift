@@ -62,7 +62,7 @@ public enum MachOCanonicalExecutableHasher {
             }
 
             if command == lcCodeSignature {
-                guard size >= 16 else {
+                guard size == 16 else {
                     throw MachOCanonicalExecutableHashError.malformedCodeSignature
                 }
                 guard signatureCommandOffset == nil else {
