@@ -142,7 +142,7 @@ public final class BeModWasmRuntimeSession {
         lock.lock()
         defer { lock.unlock() }
         guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
-        guard exportName.range(of: "^[A-Za-z0-9_]{1,96}$", options: .regularExpression) != nil else {
+        guard Self.isValidExportName(exportName) else {
             throw BeModWasmRuntimeSessionError.invalidExportName
         }
         do {
@@ -174,7 +174,7 @@ public final class BeModWasmRuntimeSession {
         lock.lock()
         defer { lock.unlock() }
         guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
-        guard exportName.range(of: "^[A-Za-z0-9_]{1,96}$", options: .regularExpression) != nil else {
+        guard Self.isValidExportName(exportName) else {
             throw BeModWasmRuntimeSessionError.invalidExportName
         }
         do {
@@ -324,6 +324,15 @@ public final class BeModWasmRuntimeSession {
 
     deinit {
         stop()
+    }
+
+    private static func isValidExportName(_ name: String) -> Bool {
+        let bytes = name.utf8
+        guard (1...96).contains(bytes.count) else { return false }
+        return bytes.allSatisfy {
+            (65...90).contains($0) || (97...122).contains($0) ||
+            (48...57).contains($0) || $0 == 95
+        }
     }
 
     private static func failure(for status: Int32) -> BeModRuntimeFailure {
