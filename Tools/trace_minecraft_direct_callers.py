@@ -244,21 +244,23 @@ def main():
                         text_end = text_va + text_size
                         starts_info = macho_function_starts(mach)
                         starts = sorted(set(starts_info.get("starts", [])))
-                        for target in (0x10001ce54, 0x10001e628):
+                        for target in (0x10001ce54, 0x10001e628, 0x100022418, 0x100023a7c):
                             owner = containing_function(target, starts, text_end)
                             if owner is None:
                                 print("FUNCTION", hex(target), "NOT_FOUND")
                                 continue
                             begin, end = owner
+                            cap = 160 if target in (0x100022418, 0x100023a7c) else 1024
                             body = disassemble_function(mach, text_va, text_off, text_end,
-                                                        begin, end, None, 1024)
+                                                        begin, end, None, cap)
                             print("FUNCTION", hex(begin), "TARGET", hex(target),
-                                  "END", body["function_end_exclusive"])
+                                  "END", body["function_end_exclusive"],
+                                  "TRUNCATED", body["truncated_by_instruction_cap"])
                             rows = body["instructions"]
                             branch_indexes = [i for i, row in enumerate(rows)
                                               if row["mnemonic"] in ("bl", "blr", "br")]
                             for index in branch_indexes:
-                                lo, hi = max(0, index - 2), min(len(rows), index + 3)
+                                lo, hi = max(0, index - 3), min(len(rows), index + 4)
                                 print("BRANCH_CONTEXT")
                                 for row in rows[lo:hi]:
                                     print(row["va"], row["mnemonic"], row["operands"])
