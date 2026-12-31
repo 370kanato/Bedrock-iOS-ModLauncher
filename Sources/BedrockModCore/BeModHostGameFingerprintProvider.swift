@@ -7,6 +7,7 @@ public enum BeModHostGameFingerprintError: Error, Equatable {
     case unsafeExecutable
     case malformedExecutable
     case missingCanonicalFingerprint
+    case unsupportedCanonicalFingerprintVersion
     case canonicalFingerprintMismatch
 }
 
@@ -28,6 +29,12 @@ public enum BeModHostGameFingerprintProvider {
               let minimumOSVersion = bundle.object(forInfoDictionaryKey: "MinimumOSVersion") as? String,
               let executableURL = bundle.executableURL else {
             throw BeModHostGameFingerprintError.missingBundleMetadata
+        }
+        guard let fingerprintVersion = bundle.object(
+            forInfoDictionaryKey: "BeModCanonicalExecutableFingerprintVersion"
+        ) as? NSNumber,
+              fingerprintVersion.intValue == MachOCanonicalExecutableHasher.fingerprintVersion else {
+            throw BeModHostGameFingerprintError.unsupportedCanonicalFingerprintVersion
         }
         guard let expectedCanonicalDigest = bundle.object(forInfoDictionaryKey: "BeModCanonicalExecutableSHA256") as? String,
               expectedCanonicalDigest.count == 64,
