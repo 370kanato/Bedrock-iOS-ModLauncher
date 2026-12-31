@@ -262,6 +262,44 @@ def main():
                                 print("BRANCH_CONTEXT")
                                 for row in rows[lo:hi]:
                                     print(row["va"], row["mnemonic"], row["operands"])
+                        # Prioritize caller functions shared by the two queue-related
+                        # producer targets, then print only local callsite windows.
+                        target_groups = {}
+                        for item in report["requested_targets"]:
+                            target_groups[item["target_va"]] = {
+                                call["caller_function_start"] for call in item["callsites"]
+                            }
+                        shared = set.intersection(*target_groups.values()) if len(target_groups) >= 2 else set()
+                        shared_ranked = sorted(
+                            shared,
+                            key=lambda owner: (
+                                -sum(1 for item in report["requested_targets"]
+                                     for call in item["callsites"]
+                                     if call["caller_function_start"] == owner),
+                                int(owner, 16)
+                            )
+                        )
+                        print("SHARED_CALLER_FUNCTIONS", len(shared))
+                        for owner in shared_ranked[:12]:
+                            body = next((item for item in report["caller_functions"]
+                                         if item["function_start"] == owner), None)
+                            if body is None:
+                                continue
+                            print("SHARED_FUNCTION", owner,
+                                  "END", body["function_end_exclusive"])
+                            rows = body["instructions"]
+                            wanted = {
+                                int(call["callsite_va"], 16)
+                                for item in report["requested_targets"]
+                                for call in item["callsites"]
+                                if call["caller_function_start"] == owner
+                            }
+                            for index, row in enumerate(rows):
+                                if int(row["va"], 16) not in wanted:
+                                    continue
+                                print("CALLSITE_WINDOW")
+                                for context in rows[max(0, index - 6):min(len(rows), index + 7)]:
+                                    print(context["va"], context["mnemonic"], context["operands"])
                         print("CALLER_FUNCTIONS", report["caller_function_count"],
                               "EMITTED", report["emitted_caller_function_count"],
                               "DECODER", report["decoder_backend"])
