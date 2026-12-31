@@ -401,3 +401,11 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 - Static performance review found the dependency-free SHA256Hasher processed every input byte with an individual Swift array append. The exact-build fingerprint hashes a Minecraft executable hundreds of MB in size, so this would impose unnecessary CPU and startup cost.
 - Apple targets now use CryptoKit's optimized incremental SHA256 implementation; the dependency-free implementation remains as a conditional fallback for platforms without CryptoKit. Existing standard-vector, incremental, and file-hash tests cover the same public API but were not run. Commit: e8e8808917d2091f3c0b05dbbad0222148c68353.
 - Expected performance improvement is substantial, but exact timing and memory behavior require post-freeze device profiling.
+
+
+## 2026-12-31 09:05 JST — WASM interrupted-process recovery fix
+
+- Found another crash-recovery blocker: BeModWasmRuntimeSession marks an identity `.running` before invoking `bemod_on_start`. If Minecraft is killed mid-start or while a session is live, the persisted isolation record remains `.running`; a fresh manager previously accepted only `.ready`/`.starting`, so the package could never restart.
+- Added `BeModRuntimeIsolationStore.recoverInterruptedSessions()`, which on a fresh manager reconciles only process-local `.starting`/`.running`/`.stopping` records to `.ready` or `.discovered` according to durable desiredEnabled state, preserving quarantines. `BeModWasmModRuntimeManager` invokes it once under its lifecycle lock before admitting the first session. Repeated foreground starts do not reset live sessions.
+- Added isolation-store tests for enabled, disabled/stopping and quarantined records, idempotence, plus a manager-level test proving a stale running record can start after process restart. Commits: c2a6ed49ffa22a35c2b7893c953f7e8ed9131a39, 966a851db4000d119c1e2462a4983574dcd8f3c8, 3cef6e326ff05294fed4e5be422aa98ab1c38937, 87421d928b4873eb030489051926c68eda005257.
+- Tests remain unexecuted. Device kill/relaunch validation and quarantine-preservation verification remain post-freeze gates.
