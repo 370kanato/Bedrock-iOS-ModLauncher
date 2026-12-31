@@ -616,12 +616,7 @@ private final class ModMenuOverlayController: NSObject {
                                 let isolationStore = BeModRuntimeIsolationStore(
                                     fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
                                 )
-                                let records = try isolationStore.allRecords().filter {
-                                    $0.identity.id == modID && $0.desiredEnabled
-                                }
-                                for record in records {
-                                    try isolationStore.setDesiredEnabled(false, for: record.identity)
-                                }
+                                _ = try isolationStore.markAllStoppedAndDisabled(forMODID: modID)
                             } catch {
                                 if firstError == nil { firstError = error }
                             }
@@ -679,12 +674,7 @@ private final class ModMenuOverlayController: NSObject {
                     let isolationStore = BeModRuntimeIsolationStore(
                         fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
                     )
-                    let records = try isolationStore.allRecords().filter {
-                        $0.identity.id == incomingManifest.id && $0.desiredEnabled
-                    }
-                    for record in records {
-                        try isolationStore.setDesiredEnabled(false, for: record.identity)
-                    }
+                    _ = try isolationStore.markAllStoppedAndDisabled(forMODID: incomingManifest.id)
                 }
                 let outcome: (update: InstallableModPackageUpdateResult, manifest: InstallableModManifest)
                 do {
@@ -799,12 +789,7 @@ private final class ModMenuOverlayController: NSObject {
                         let isolationStore = BeModRuntimeIsolationStore(
                             fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
                         )
-                        let records = try isolationStore.allRecords().filter {
-                            $0.identity.id == package.modID && $0.desiredEnabled
-                        }
-                        for record in records {
-                            try isolationStore.setDesiredEnabled(false, for: record.identity)
-                        }
+                        _ = try isolationStore.markAllStoppedAndDisabled(forMODID: package.modID)
                     }
                     let store = InstallableModPackageStore(rootURL: packageRootURL)
                     let stateRoot = packageRootURL.deletingLastPathComponent()
