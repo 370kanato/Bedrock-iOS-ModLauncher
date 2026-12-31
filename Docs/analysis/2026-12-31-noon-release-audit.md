@@ -551,3 +551,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 ## 2026-12-31 09:35 JST — Xal.framework version surfaced
 
 - Extended the XAL report to include embedded `Xal.framework/Info.plist` identity/version fields when present, with malformed/missing metadata handled explicitly. Added a synthetic IPA regression test for framework version extraction. Commits: 3c8e337332fb847ba92501763388225c25b0e9c4, 31f28c2c00ae72f52d76e088b27fea49ae889160. Unexecuted.
+
+
+## 2026-12-31 09:38 JST — XAL report now inspects signed app entitlements
+
+- Integrated the existing read-only IPA identity parser into the XAL report. It now reports CodeDirectory Team ID, selected XML entitlements (including `keychain-access-groups`), DER-entitlement presence, and embedded provisioning-profile presence alongside Xal.framework browser/callback probes. Added a synthetic signed-Mach-O IPA regression test proving `com.microsoft.xal` keychain-group extraction.
+- Commits: 74636b8ebea2a2f9fa833627184abd9fdd155433, 5375f294652efee30f4b760fbb5d4317b7d24727. Unexecuted. DER-only entitlements are flagged but not decoded by the current parser.
