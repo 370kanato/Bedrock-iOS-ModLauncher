@@ -377,3 +377,9 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - The XAL report now prioritizes authentication-session and callback-specific strings ahead of generic openURL matches, while keeping an 80-entry cap and total/truncated metadata. Added a test that checks priority ordering. Commits: 3849f6f3ae666658123ae463e435f7e60c87b1d4, 39bea364fce2d6ff0429fbe15817fbc3355406ec, 72766c0c0cf5825e0e44de75ec4a0253cf2bf4cc.
 - Report remains static triage only; exact callback control flow still requires cross-reference/disassembly or a controlled app test.
+
+
+## 2026-12-31 09:00 JST — XAL report import path fix
+
+- Corrected the report script to import the shared Mach-O parser from the repository's lowercase tools/ directory while the report itself lives in Tools/. The test module import exercises this path when run from the repository root. Commit: f3fbba4362721c673f80764f3ef61e92a8d5688c.
+- Test remains unexecuted; no Python test was run.
