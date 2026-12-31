@@ -447,3 +447,11 @@ This pass reviewed the current branch head and cross-checked the exact-build lif
 - The full static source audit has no unresolved source-side blocker, and the Phase 4 exit decision is explicitly recorded before any build/test/CI/Cargo/XCFramework/package/sign/install/device-validation operation.
 
 No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed in this pass. The user's freeze remains active. No final usable BeMod IPA exists yet.
+
+
+## 2026-12-31 09:10 JST — package identity cleanup across disable/remove/update/import
+
+- Found stale isolation records when a package was disabled or removed after background suspension had already stopped its live session: UI previously gated cleanup on `activeMODIDs`, so old exact identities could remain `desiredEnabled=true` and consume isolation-store slots. Disable/remove now clean records even without a live handle; fallback cleanup runs if no runtime composition exists.
+- Import/update now stop the previous identity and clear its durable desired-enabled state before replacing package bytes, while preserving package activation. Failed import/update rollback restarts the previous selection through `BeModHostRuntimeComposition.startEnabledPackages()` so the startup recovery gate runs first. This avoids bypassing an incomplete package journal.
+- Source commits: 5dd8512ee434fe843f2d2cb7e74071d730e2323b, 4fd45977b9dcc73a8b2dc634fb299ffe327a0658, 9f5462db8cd689bfcef9a0c4347211b4db3d8bd7, 5c3e44e2669f9bc09c091186d5d24b8146256b1e.
+- No tests/build run. Package update/import failure injection and active/inactive removal tests remain to be executed after freeze.
