@@ -455,3 +455,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 - Import/update now stop the previous identity and clear its durable desired-enabled state before replacing package bytes, while preserving package activation. Failed import/update rollback restarts the previous selection through `BeModHostRuntimeComposition.startEnabledPackages()` so the startup recovery gate runs first. This avoids bypassing an incomplete package journal.
 - Source commits: 5dd8512ee434fe843f2d2cb7e74071d730e2323b, 4fd45977b9dcc73a8b2dc634fb299ffe327a0658, 9f5462db8cd689bfcef9a0c4347211b4db3d8bd7, 5c3e44e2669f9bc09c091186d5d24b8146256b1e.
 - No tests/build run. Package update/import failure injection and active/inactive removal tests remain to be executed after freeze.
+
+
+## 2026-12-31 09:12 JST — inactive identity cleanup regression
+
+- Added BeModInstallableWasmRuntimeCoordinatorTests coverage proving stopLiveSessionPreservingActivation clears an inactive/stale identity's desiredEnabled bit while preserving the user's package activation selection. Commits: b83d258d37bc8df3ff815c6291d51a0dbc278209, f22fafabc042538d64911f98141ad115c5d77ee2.
+- Test remains unexecuted under the freeze.
