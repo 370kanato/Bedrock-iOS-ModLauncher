@@ -492,3 +492,10 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 | 11:35–12:00 | Phase 4 gate and handoff | Close or enumerate every source-side blocker, update roadmap/memo, define exactly what may enter Phase 5 |
 
 **Forecast:** Source-side audit closure and a prepared regression suite are achievable by noon if no new source blocker appears. A verified, installable final IPA is not a responsible noon commitment: all tests/builds remain frozen until Phase 4 exits, and exact SideStore-signed fingerprint and XAL callback evidence are still external gates. No diagnostic or intermediate IPA will be presented as the final deliverable.
+
+
+## 2026-12-31 09:20 JST — signed MOD update pipeline moved off UI actor
+
+- Final UI audit found `BeModReleaseUpdateCoordinator.updateMOD` performed archive inspection, package transaction, synchronous health checks and rollback after async feed/download awaits, while the SwiftUI callback remained on the main actor. Moved feed verification, package scan, stop, download/install, health checks, journal recovery and rollback restart into one detached user-initiated task. UIKit lifecycle flags are sampled before handoff; the view actor remains free to update progress and errors.
+- Commit: 20c4f2dc3f1e2a6cbf40eb86bf9975715466cfeb.
+- No build/test run; verify Swift concurrency/sendability and UI responsiveness after freeze.
