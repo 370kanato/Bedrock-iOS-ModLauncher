@@ -108,7 +108,7 @@ public enum InstallableModPackageUpdateCoordinator {
             } catch let error as ModPermissionError {
                 if case .denied(_, let permissions) = error {
                     throw InstallableModPackageUpdateError.permissionDenied(
-                        modID: preview.manifest.id,
+                        modID: preview.id,
                         permissions: permissions
                     )
                 }
