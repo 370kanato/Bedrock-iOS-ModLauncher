@@ -129,15 +129,27 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     /// or host lifecycle races.
     @discardableResult
     public func stopIfRunning(modID: String, invokeStopExport: Bool = true) -> Bool {
+        // Keep the session registered while teardown waits for an in-flight guest
+        // call. This prevents a replacement instance from being admitted, while
+        // allowing read-only manager queries for other MODs to proceed.
         lock.lock()
-        defer { lock.unlock() }
-        guard let session = sessions[modID] else { return false }
+        guard let session = sessions[modID] else {
+            lock.unlock()
+            return false
+        }
+        lock.unlock()
+
         if invokeStopExport {
             session.stop()
         } else {
             session.destroy()
         }
-        sessions.removeValue(forKey: modID)
+
+        lock.lock()
+        if sessions[modID] === session {
+            sessions.removeValue(forKey: modID)
+        }
+        lock.unlock()
         return true
     }
 
