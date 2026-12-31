@@ -404,7 +404,7 @@ public final class BeModRuntimeIsolationStore {
     }
 
     private func trim(_ file: inout FileFormat) throws {
-        guard file.records.count <= Self.maximumRecords else {
+        if file.records.count > Self.maximumRecords {
             let removable = file.records
                 .filter { $0.value.quarantinedAt == nil && !$0.value.desiredEnabled }
                 .sorted { ($0.value.lastFailure?.occurredAt ?? .distantPast) <
