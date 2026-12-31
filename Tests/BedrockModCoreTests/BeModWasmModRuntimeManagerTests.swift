@@ -274,7 +274,7 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
             minecraftVersion: "1.26.71"
         )
 
-        coordinator.stopLiveSessionPreservingActivation(modID: identity.id)
+        try coordinator.stopLiveSessionPreservingActivation(modID: identity.id)
 
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
         XCTAssertEqual(try activationStore.load().enabledPackages, [selected])
