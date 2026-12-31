@@ -213,10 +213,15 @@ fn create_inner(
     memory_limit: usize,
     out_handle: *mut u64,
 ) -> i32 {
-    if out_handle.is_null() || wasm_ptr.is_null() || wasm_len == 0 {
+    if out_handle.is_null() {
         return STATUS_INVALID_ARGUMENT;
     }
+    // Always clear a valid output slot, including when the module pointer or
+    // length is invalid. Callers must never observe a stale handle on failure.
     unsafe { *out_handle = 0; }
+    if wasm_ptr.is_null() || wasm_len == 0 {
+        return STATUS_INVALID_ARGUMENT;
+    }
     if wasm_len > MAX_MODULE_BYTES || fuel_per_call == 0 || fuel_per_call > MAX_FUEL ||
         host_api_mask & !HOST_API_KNOWN_MASK != 0 ||
         memory_limit == 0 || memory_limit > MAX_MEMORY_BYTES {
@@ -699,9 +704,9 @@ mod tests {
         // plus one memory and an on_start export that calls the import into guest memory.
         let wasm: Vec<u8> = [
             &[0, 97, 115, 109, 1, 0, 0, 0][..],
-            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[1, 10, 2, 96, 2, 127, 127, 1, 127, 96, 0, 0][..],
             &[2, 23, 1, 5, 98, 101, 109, 111, 100, 13, 103, 97, 109, 101, 95, 115, 110, 97, 112, 115, 104, 111, 116, 0, 0][..],
-            &[3, 2, 1, 0][..],
+            &[3, 2, 1, 1][..],
             &[5, 3, 1, 0, 1][..],
             &[7, 21, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
             &[10, 11, 1, 9, 0, 65, 0, 65, 32, 16, 0, 26, 11][..],
@@ -736,9 +741,9 @@ mod tests {
         // and places the four bytes "test" at linear-memory offset zero.
         let wasm: Vec<u8> = [
             &[0, 97, 115, 109, 1, 0, 0, 0][..],
-            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[1, 10, 2, 96, 2, 127, 127, 1, 127, 96, 0, 0][..],
             &[2, 13, 1, 5, 98, 101, 109, 111, 100, 3, 108, 111, 103, 0, 0][..],
-            &[3, 2, 1, 0][..],
+            &[3, 2, 1, 1][..],
             &[5, 3, 1, 0, 1][..],
             &[7, 21, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
             &[10, 11, 1, 9, 0, 65, 0, 65, 4, 16, 0, 26, 11][..],
@@ -771,9 +776,9 @@ mod tests {
         // an error code without reading outside guest memory.
         let wasm: Vec<u8> = [
             &[0, 97, 115, 109, 1, 0, 0, 0][..],
-            &[1, 7, 1, 96, 2, 127, 127, 1, 127][..],
+            &[1, 10, 2, 96, 2, 127, 127, 1, 127, 96, 0, 0][..],
             &[2, 13, 1, 5, 98, 101, 109, 111, 100, 3, 108, 111, 103, 0, 0][..],
-            &[3, 2, 1, 0][..],
+            &[3, 2, 1, 1][..],
             &[5, 3, 1, 0, 1][..],
             &[7, 21, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 1][..],
             &[10, 13, 1, 11, 0, 65, 255, 255, 3, 65, 4, 16, 0, 26, 11][..],
