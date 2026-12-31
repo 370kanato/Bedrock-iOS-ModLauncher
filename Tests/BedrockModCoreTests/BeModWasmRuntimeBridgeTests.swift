@@ -155,7 +155,7 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
         }
         XCTAssertEqual(clearStarted.wait(timeout: .now() + 2), .success)
 
-        let invocationFinished = expectation(description: "concurrent invocation returned")
+        let invocationFinished = DispatchSemaphore(value: 0)
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 _ = try session.invoke("on_tick")
@@ -163,13 +163,14 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
             } catch {
                 // Expected: the session is stopping or has been destroyed.
             }
-            invocationFinished.fulfill()
+            invocationFinished.signal()
         }
         // The invocation must remain outside the bridge while stop owns the
         // lifecycle lock and has not yet destroyed the handle.
-        XCTAssertEqual(XCTWaiter.wait(for: [invocationFinished], timeout: 0.05), .timedOut)
+        XCTAssertEqual(invocationFinished.wait(timeout: .now() + 0.05), .timedOut)
         allowClearToFinish.signal()
-        wait(for: [stopFinished, invocationFinished], timeout: 3)
+        wait(for: [stopFinished], timeout: 3)
+        XCTAssertEqual(invocationFinished.wait(timeout: .now() + 3), .success)
         XCTAssertEqual(bridge.calls, 2) // on_start and on_stop only
         XCTAssertTrue(bridge.destroyed)
     }
