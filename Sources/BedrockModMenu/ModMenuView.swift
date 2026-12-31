@@ -1295,7 +1295,7 @@ public struct ModMenuView: View {
     /// File-importer URLs carry a security scope. Acquire it on the worker that
     /// actually reads the archive and release it after inspection/import completes.
     /// App-owned download URLs simply return false and continue under the app sandbox.
-    private static func withSecurityScopedAccess<T>(to url: URL, operation: () throws -> T) rethrows -> T {
+    nonisolated private static func withSecurityScopedAccess<T>(to url: URL, operation: () throws -> T) rethrows -> T {
         let didStart = url.startAccessingSecurityScopedResource()
         defer {
             if didStart { url.stopAccessingSecurityScopedResource() }
