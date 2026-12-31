@@ -182,8 +182,12 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// concurrent start/update/remove; session.stop() clears its cached game
     /// snapshot and destroys the handle before this method reports completion.
     public func revokePermission(_ permissionID: String, from modID: String) throws {
+        // Close admission before waiting for the activation transaction. A queued
+        // dispatcher callback must not win the race while this call is waiting
+        // behind another package operation. Recheck inside the transaction too,
+        // because a concurrent start may have completed before we acquire it.
+        runtimeManager.preventNewCalls(modID: modID)
         try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-            // Reject queued/new guest calls before persisting the permission change.
             runtimeManager.preventNewCalls(modID: modID)
             var firstError: Error?
             do {
