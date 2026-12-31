@@ -393,7 +393,9 @@ public struct ModMenuView: View {
         }
         #if os(iOS)
         #if os(iOS)
+        #if os(iOS)
         .navigationViewStyle(StackNavigationViewStyle())
+        #endif
         #endif
         #endif
         .sheet(isPresented: $isDebugPresented) {
