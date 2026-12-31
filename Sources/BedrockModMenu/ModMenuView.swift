@@ -394,7 +394,9 @@ public struct ModMenuView: View {
         #if os(iOS)
         #if os(iOS)
         #if os(iOS)
+        #if os(iOS)
         .navigationViewStyle(StackNavigationViewStyle())
+        #endif
         #endif
         #endif
         #endif
@@ -1032,7 +1034,9 @@ public struct ModMenuView: View {
             .navigationBarTitleDisplayMode(.inline)
             #endif
         }
+        #if os(iOS)
         .navigationViewStyle(StackNavigationViewStyle())
+        #endif
     }
 
     private func resetDisplayPreferences() {
