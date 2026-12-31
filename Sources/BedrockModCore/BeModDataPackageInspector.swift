@@ -248,11 +248,6 @@ public enum BeModDataPackageInspector {
                 throw BeModDataPackageError.invalidFilePath(path)
             }
         }
-        for path in exact {
-            guard supportsResourcePath(path, kind: manifest.content.kind) else {
-                throw BeModDataPackageError.unsupportedResourceType(path)
-            }
-        }
         // A declared file must never also be used as a directory by another
         // path. Compare canonical/case-folded ancestors too, not just exact
         // strings, so case-insensitive filesystems cannot hide a collision.
@@ -271,6 +266,11 @@ public enum BeModDataPackageInspector {
                         throw BeModDataPackageError.pathCollision(ancestor)
                     }
                 }
+            }
+        }
+        for path in exact {
+            guard supportsResourcePath(path, kind: manifest.content.kind) else {
+                throw BeModDataPackageError.unsupportedResourceType(path)
             }
         }
     }
