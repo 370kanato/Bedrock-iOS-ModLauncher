@@ -22,6 +22,8 @@
 
 #define BI_BOOTSTRAP_MAX_FAILURES 32u
 
+static void bi_write_bootstrap_status(const char *message);
+
 typedef struct BIFailureRecord {
     char mod_id[BI_BOOTSTRAP_STRING_LIMIT];
     uint32_t stage;
