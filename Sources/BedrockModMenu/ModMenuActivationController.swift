@@ -39,7 +39,7 @@ public final class ModMenuActivationController: @unchecked Sendable {
             ?? configurationURL.deletingLastPathComponent()
                 .appendingPathComponent("activation-order.txt", isDirectory: false)
         self.selectionTransactionMarkerURL = selectionTransactionMarkerURL
-            ?? (try? Self.defaultSelectionTransactionMarkerURL())
+            ?? Self.defaultSelectionTransactionMarkerURL()
     }
 
     public static func defaultConfigurationURL(
@@ -56,16 +56,12 @@ public final class ModMenuActivationController: @unchecked Sendable {
             .appendingPathComponent("activation.json", isDirectory: false)
     }
 
-    public static func defaultSelectionTransactionMarkerURL(
-        fileManager: FileManager = .default
-    ) throws -> URL {
-        guard let documents = fileManager.urls(
-            for: .documentDirectory,
-            in: .userDomainMask
-        ).first else {
-            throw CocoaError(.fileNoSuchFile)
-        }
-        return documents
+    public static func defaultSelectionTransactionMarkerURL() -> URL {
+        // Bootstrap.c builds this same path from getenv("HOME"); using
+        // NSHomeDirectory here guarantees both sides inspect the same marker.
+        let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        return home
+            .appendingPathComponent("Documents", isDirectory: true)
             .appendingPathComponent("BedrockIOSMods", isDirectory: true)
             .appendingPathComponent("bootstrap-selection-pending.txt", isDirectory: false)
     }
