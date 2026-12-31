@@ -520,3 +520,10 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 - Wired this into coordinator stop, permission revoke, update-preserving stop, and UI fallback paths when no composition exists. Added store and coordinator regression tests for idempotence, stale-state normalization, quarantine preservation and activation preservation.
 - Commits: 1947283813b7d4f11a46ef1e2b53c9f13e112682, ce93fb3ada28efa80e1e306f46dac452324f091c, 11f15acbaaef86c46aa07c079ce13bc7c47584fe, baab64117eefc4b36b7d4beb44a54b399944262d, 5d8b1975a2b1c69e1b3a5bb61c50765b791c8e8a.
 - No tests run.
+
+
+## 2026-12-31 09:31 JST — XAL report extractor correction
+
+- Static review caught an escaped-regex defect in `ipa_xal_callback_report.py`: the printable ASCII regex had double backslashes, truncating/omitting strings and invalidating the XAL evidence report. Corrected it to match complete printable runs and expanded probes for AuthenticationServices/Safari APIs, XAL web event hooks, URL dispatch selectors, and Microsoft XAL Keychain access-group/SecItem APIs. Added a regression test with binary NUL separators.
+- Commits: e1d1c9af651d361c613aabd85a239f98b6e97bec, 27123ee929fdade5f1db64c91f799861286c3b17, 6f66f14f9547381d6ddb4113db30bd3872abccb2.
+- No test run. This report is now a more useful static triage tool but still cannot prove the runtime callback path.
