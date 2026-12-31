@@ -392,7 +392,9 @@ public struct ModMenuView: View {
             }
         }
         #if os(iOS)
+        #if os(iOS)
         .navigationViewStyle(StackNavigationViewStyle())
+        #endif
         #endif
         .sheet(isPresented: $isDebugPresented) {
             BeModDebugScreenView(state: BeModHUDState.shared)
@@ -1155,7 +1157,9 @@ public struct ModMenuView: View {
         .padding(compactModRows ? 9 : 13)
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        #if os(iOS)
         .listRowSeparator(.hidden)
+        #endif
         .listRowBackground(Color.clear)
         .padding(.vertical, compactModRows ? 1 : 3)
     }
