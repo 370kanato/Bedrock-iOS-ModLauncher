@@ -701,7 +701,7 @@ private final class ModMenuOverlayController: NSObject {
                     // package session. The runtime startup gate still blocks this
                     // if journal recovery remains incomplete.
                     if let currentComposition = runtimeCompositionReference.get() {
-                        _ = try? currentComposition.wasmCoordinator.startEnabledPackages()
+                        _ = try? currentComposition.startEnabledPackages()
                     }
                     throw error
                 }
@@ -1045,7 +1045,7 @@ private final class ModMenuOverlayController: NSObject {
                 // candidate session and restart the restored version off the UI actor.
                 await Task.detached(priority: .userInitiated) {
                     runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
-                    _ = try? runtimeComposition.wasmCoordinator.startEnabledPackages()
+                    _ = try? runtimeComposition.startEnabledPackages()
                 }.value
                 throw error
             }
