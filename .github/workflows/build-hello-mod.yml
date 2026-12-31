@@ -6,7 +6,6 @@ on:
   push:
     branches:
       - 'audit/**'
-      - 'feature/bemod-foundation-integration-20261230'
   pull_request:
     branches:
       - 'audit/**'
