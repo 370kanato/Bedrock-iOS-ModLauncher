@@ -1177,19 +1177,25 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 keys[keyID] = key
             }
-            let defaultTrustURL = try BeModReleaseTrustStore.defaultFileURL()
-            let hostTrustURL = defaultTrustURL.deletingLastPathComponent()
-                .appendingPathComponent("host-release-trust.json", isDirectory: false)
-            let trustStore = try BeModReleaseTrustStore(fileURL: hostTrustURL, pinnedPublicKeys: keys)
-            let result = try await BeModHostUpdateCoordinator().downloadLatestIPA(
-                from: endpoint,
-                trustStore: trustStore,
-                allowedChannels: [channel],
-                currentHostVersion: hostVersion,
-                currentHostAPIVersion: hostAPIVersion,
-                currentMinecraftBuild: minecraftBuild
-            )
-            return "Verified BeMod v\(result.release.version) IPA downloaded. Open Files → On My iPhone → BedrockIOSMods → HostUpdates, then install it explicitly with SideStore. The running app was not modified."
+            let pinnedKeys = keys
+            return try await Task.detached(priority: .utility) {
+                let defaultTrustURL = try BeModReleaseTrustStore.defaultFileURL()
+                let hostTrustURL = defaultTrustURL.deletingLastPathComponent()
+                    .appendingPathComponent("host-release-trust.json", isDirectory: false)
+                let trustStore = try BeModReleaseTrustStore(
+                    fileURL: hostTrustURL,
+                    pinnedPublicKeys: pinnedKeys
+                )
+                let result = try await BeModHostUpdateCoordinator().downloadLatestIPA(
+                    from: endpoint,
+                    trustStore: trustStore,
+                    allowedChannels: [channel],
+                    currentHostVersion: hostVersion,
+                    currentHostAPIVersion: hostAPIVersion,
+                    currentMinecraftBuild: minecraftBuild
+                )
+                return "Verified BeMod v\(result.release.version) IPA downloaded. Open Files → On My iPhone → BedrockIOSMods → HostUpdates, then install it explicitly with SideStore. The running app was not modified."
+            }.value
         }
 
         let controller = ModMenuPresentation.makeViewController(
