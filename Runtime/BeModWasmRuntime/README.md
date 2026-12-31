@@ -1,6 +1,6 @@
 # BeMod Wasmi runtime boundary
 
-This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and builds a Rust staticlib/rlib. SwiftPM now conditionally links its XCFramework into BedrockModCore when the artifact exists; the XCFramework has not yet been generated, so the current IPA does not contain the runtime.
+This crate is the isolated Rust interpreter boundary. It pins Wasmi 2.0.6 and builds a Rust staticlib/rlib. SwiftPM now conditionally links its XCFramework into BedrockModCore when the artifact exists; CI run #201 generated the XCFramework and passed 10 Rust tests, but failed later during Swift package compilation before uploading artifacts. The XCFramework is not committed or currently available as a downloadable artifact, so no current IPA contains this runtime.
 
 ## Deliberate ABI v3 admission policy
 
@@ -28,12 +28,12 @@ See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at in
 ## Toolchain and license
 
 Rust is pinned in rust-toolchain.toml; Wasmi is exactly pinned in Cargo.toml.
-Wasmi is dual-licensed MIT OR Apache-2.0. A pinned Cargo.lock seed for Wasmi 2.0.6 is now checked in, but Cargo `--locked` validation has not yet run. The reproducible XCFramework script and manual macOS workflow are present; the XCFramework has not been generated, and arm64/simulator linking evidence remains a release gate.
+Wasmi is dual-licensed MIT OR Apache-2.0. A Cargo.lock seed for Wasmi 2.0.6 is checked in, but the build script currently regenerates it before running `--locked` tests/builds; the resolved CI lockfile must be reconciled and pinned for reproducibility. CI run #201 generated device and simulator XCFramework slices and passed 10 Rust tests, but did not upload the artifact because a later Swift test step failed.
 
 
 ## SwiftPM linking
 
-The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Set `BEMOD_REQUIRE_WASM_RUNTIME=1` for release host package resolution/builds; the manifest then fails rather than silently producing a host without WASM. The current repository now contains Cargo.lock, but it has not yet been validated by Cargo. The generated XCFramework is still absent; neither Cargo build nor XCFramework generation has been run during this source-only phase.
+The Rust build script emits `dist/BeModWasmRuntime.xcframework` with the public C header and module map. `Package.swift` conditionally adds that XCFramework as the `BeModWasmRuntime` binary target, links it into `BedrockModCore` for iOS, and defines `BEMOD_WASM_RUNTIME_LINKED` only when the artifact exists. Set `BEMOD_REQUIRE_WASM_RUNTIME=1` for release host package resolution/builds; the manifest then fails rather than silently producing a host without WASM. CI run #201 successfully generated the XCFramework and ran the Rust tests. The generated artifact was not retained in the downloadable outputs because the workflow failed later; a new successful run is required to package and upload matching framework artifacts.
 
 
 ## Host integration (2026-12-30)
