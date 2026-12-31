@@ -28,7 +28,7 @@ See include/bemod_wasm_runtime.h. ABI v3 carries an explicit host API mask at in
 ## Toolchain and license
 
 Rust is pinned in rust-toolchain.toml; Wasmi is exactly pinned in Cargo.toml.
-Wasmi is dual-licensed MIT OR Apache-2.0. A Cargo.lock seed for Wasmi 2.0.6 is checked in, but the build script currently regenerates it before running `--locked` tests/builds; the resolved CI lockfile must be reconciled and pinned for reproducibility. CI run #201 generated device and simulator XCFramework slices and passed 10 Rust tests, but did not upload the artifact because a later Swift test step failed.
+Wasmi is dual-licensed MIT OR Apache-2.0. Cargo.lock pins Wasmi 2.0.6 and its transitive dependency graph. The build script consumes this checked-in lockfile with `--locked` and never regenerates dependencies during a release build. CI run #201 generated device and simulator XCFramework slices and passed 10 Rust tests, but did not upload the artifact because a later Swift test step failed.
 
 
 ## SwiftPM linking
