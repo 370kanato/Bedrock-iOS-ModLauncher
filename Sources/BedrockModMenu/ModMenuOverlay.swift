@@ -960,6 +960,7 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 pinnedKeys[keyID] = data
             }
+            let pinnedPublicKeys = pinnedKeys
             let wasHostActive = UIApplication.shared.applicationState == .active
             let wasMenuReady = self.button?.window != nil
 
@@ -968,7 +969,7 @@ private final class ModMenuOverlayController: NSObject {
             return try await Task.detached(priority: .userInitiated) {
                 let trustStore = try BeModReleaseTrustStore(
                     fileURL: BeModReleaseTrustStore.defaultFileURL(),
-                    pinnedPublicKeys: pinnedKeys
+                    pinnedPublicKeys: pinnedPublicKeys
                 )
                 let preview = try await BeModReleaseFeedClient().fetchLatest(
                     from: endpoint,
