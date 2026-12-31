@@ -505,3 +505,10 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - Froze the validated pinned-key dictionary into an immutable `let` before crossing into the detached update task, avoiding capture of a mutable local in a concurrently executing closure. Commit: d111a124dd457bea61b8acd9f463d01a5c1b1f36.
 - Static concurrency review only; no compiler run.
+
+
+## 2026-12-31 09:24 JST — remaining signed network workflows moved off UI actor
+
+- Moved signed release-feed checks (including trust-store reads and package scans), community catalogue signature verification/sequence persistence, community artifact download, and host IPA download/verification into detached utility tasks. Pinned key dictionaries are frozen as immutable values before handoff; UIKit/Bundle metadata is sampled before background work.
+- Commits: 05e479adf5e0c0e0ace20293efc1b49e7af43b9c, 17fe2ff7daf53360be3c45ba3500dd599d6c70ce, 65be10708470bc2363f72624c9047d6b8929238f, 607ffab37b075f7c9df494b90767752bcd06bda0.
+- No tests/build run; Swift concurrency and main-thread responsiveness still require post-freeze validation.
