@@ -294,6 +294,10 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 if snapshotMODIDs.contains(modID) {
                     _ = try? runtimeManager.updateGameSnapshot(modID: modID, data: boundedSnapshot)
                 }
+                // Snapshot delivery can wait on a session lock. Re-check the
+                // generation before the separate event callback so deactivation
+                // cannot be followed by a stale guest invocation.
+                guard isActive(generation: snapshot.generation) else { break }
                 if eventMODIDs.contains(modID) {
                     _ = try? runtimeManager.invokeIfPresent(modID: modID, exportName: exportName)
                 }
