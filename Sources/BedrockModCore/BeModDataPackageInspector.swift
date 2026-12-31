@@ -423,10 +423,18 @@ public enum BeModDataPackageInspector {
             includingPropertiesForKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
         )
         for child in children {
-            let values = try child.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
-            let relative = String(child.path.dropFirst(root.path.count + 1))
+            let rootComponents = root.standardizedFileURL.pathComponents
+            let childComponents = child.standardizedFileURL.pathComponents
+            guard childComponents.count > rootComponents.count,
+                  Array(childComponents.prefix(rootComponents.count)) == rootComponents else {
+                throw BeModDataPackageError.unexpectedEntry(child.lastPathComponent)
+            }
+            let relative = childComponents.dropFirst(rootComponents.count).joined(separator: "/")
+            let values = try child.resourceValues(forKeys: [.isSymbolicLinkKey])
             guard values.isSymbolicLink != true else { throw BeModDataPackageError.symbolicLink(relative) }
-            if values.isDirectory == true {
+            let attributes = try FileManager.default.attributesOfItem(atPath: child.path)
+            let fileType = attributes[.type] as? FileAttributeType
+            if fileType == .typeDirectory {
                 let blockedBundleExtensions: Set<String> = ["framework", "app", "appex", "plugin"]
                 guard !blockedBundleExtensions.contains(child.pathExtension.lowercased()) else {
                     throw BeModDataPackageError.unsupportedExecutable(relative)
@@ -436,7 +444,7 @@ public enum BeModDataPackageInspector {
                     throw BeModDataPackageError.tooManyEntries
                 }
                 try enumerate(child, relativeTo: root, files: &files, directories: &directories)
-            } else if values.isRegularFile == true {
+            } else if fileType == .typeRegular {
                 files.insert(relative)
                 guard files.count + directories.count <= maximumFileCount * 2 else {
                     throw BeModDataPackageError.tooManyEntries
