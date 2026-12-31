@@ -32,6 +32,25 @@ jobs:
           xcodebuild -version
           xcrun --sdk iphoneos --show-sdk-version
 
+      # TEMPORARY: resolve the seed lockfile once, upload it for review, then
+      # commit the resolved file and remove this step before release builds.
+      - name: Generate one-time Rust lockfile candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          rustup toolchain install 1.86.0 --profile minimal
+          rustup override set 1.86.0 --path Runtime/BeModWasmRuntime
+          cargo generate-lockfile --manifest-path Runtime/BeModWasmRuntime/Cargo.toml
+          cargo metadata --locked --format-version 1 --manifest-path Runtime/BeModWasmRuntime/Cargo.toml >/dev/null
+
+      - name: Upload one-time Rust lockfile candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: BeMod-Rust-Cargo-Lock-Candidate
+          path: Runtime/BeModWasmRuntime/Cargo.lock
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Build the pinned iOS WASM runtime XCFramework
         shell: bash
         run: |
