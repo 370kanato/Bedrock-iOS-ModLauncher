@@ -17,7 +17,7 @@ private struct CoordinatorNoopBridge: BeModWasmRuntimeBridge {
 final class BeModInstallableWasmRuntimeCoordinatorTests: XCTestCase {
     func testStopLiveSessionPreservingActivationClearsInactiveIdentityRecords() throws {
         let root = FileManager.default.temporaryDirectory
-            .appendingPathComponent("BeModCoordinatorTests-\\(UUID().uuidString)", isDirectory: true)
+            .appendingPathComponent("BeModCoordinatorTests-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(
             at: root,
             withIntermediateDirectories: true,
@@ -78,7 +78,7 @@ final class BeModInstallableWasmRuntimeCoordinatorTests: XCTestCase {
             "Persisted identity must be disabled even when no live session remains."
         )
         XCTAssertEqual(
-            try activationStore.load().enabledPackages.map(\\.modID),
+            try activationStore.load().enabledPackages.map(\.modID),
             [identity.id],
             "The user's package activation selection must be preserved."
         )
