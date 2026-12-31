@@ -1149,10 +1149,13 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 keys[keyID] = key
             }
-            let client = try BeModCommunityStoreClient(trustedPublicKeys: keys)
-            let destination = FileManager.default.temporaryDirectory
-                .appendingPathComponent("BeModStore-\(UUID().uuidString).bemod", isDirectory: false)
-            return try await client.download(entry.coreEntry, to: destination)
+            let pinnedKeys = keys
+            return try await Task.detached(priority: .utility) {
+                let client = try BeModCommunityStoreClient(trustedPublicKeys: pinnedKeys)
+                let destination = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("BeModStore-\(UUID().uuidString).bemod", isDirectory: false)
+                return try await client.download(entry.coreEntry, to: destination)
+            }.value
         }
 
         let onDownloadHostUpdate: ((String) async throws -> String)? = { channel in
