@@ -499,3 +499,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 - Final UI audit found `BeModReleaseUpdateCoordinator.updateMOD` performed archive inspection, package transaction, synchronous health checks and rollback after async feed/download awaits, while the SwiftUI callback remained on the main actor. Moved feed verification, package scan, stop, download/install, health checks, journal recovery and rollback restart into one detached user-initiated task. UIKit lifecycle flags are sampled before handoff; the view actor remains free to update progress and errors.
 - Commit: 20c4f2dc3f1e2a6cbf40eb86bf9975715466cfeb.
 - No build/test run; verify Swift concurrency/sendability and UI responsiveness after freeze.
+
+
+## 2026-12-31 09:21 JST — detached update capture hardening
+
+- Froze the validated pinned-key dictionary into an immutable `let` before crossing into the detached update task, avoiding capture of a mutable local in a concurrently executing closure. Commit: d111a124dd457bea61b8acd9f463d01a5c1b1f36.
+- Static concurrency review only; no compiler run.
