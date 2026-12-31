@@ -1,6 +1,42 @@
 import Foundation
 
-/// Small dependency-free SHA-256 implementation for package integrity checks.
+#if canImport(CryptoKit)
+import CryptoKit
+
+/// Incremental SHA-256 using Apple's optimized CryptoKit implementation.
+public struct SHA256Hasher {
+    private var hasher = CryptoKit.SHA256()
+
+    public init() {}
+
+    public mutating func update(_ data: Data) {
+        hasher.update(data: data)
+    }
+
+    public mutating func finalizeHexDigest() -> String {
+        hasher.finalize().map { String(format: "%02x", Int($0)) }.joined()
+    }
+
+    public static func hexDigest(_ data: Data) -> String {
+        var hasher = SHA256Hasher()
+        hasher.update(data)
+        return hasher.finalizeHexDigest()
+    }
+
+    public static func hexDigest(fileAt url: URL) throws -> String {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { handle.closeFile() }
+        var hasher = SHA256Hasher()
+        while true {
+            let chunk = handle.readData(ofLength: 64 * 1_024)
+            guard !chunk.isEmpty else { break }
+            hasher.update(chunk)
+        }
+        return hasher.finalizeHexDigest()
+    }
+}
+#else
+/// Dependency-free fallback for platforms without CryptoKit.
 public struct SHA256Hasher {
     private static let initialState: [UInt32] = [
         0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
@@ -138,3 +174,4 @@ public struct SHA256Hasher {
         (value >> amount) | (value << (32 - amount))
     }
 }
+#endif
