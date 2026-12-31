@@ -58,6 +58,16 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
             data[56] ^= 0x01  # __LINKEDIT vmaddr field inside LC_SEGMENT_64
         return bytes(data)
 
+    def test_canonical_fingerprint_metadata_includes_schema_version(self):
+        metadata = packager.canonical_executable_fingerprint_metadata(
+            self.make_signed_executable()
+        )
+        self.assertEqual(
+            metadata["BeModCanonicalExecutableFingerprintVersion"],
+            packager.CANONICAL_EXECUTABLE_FINGERPRINT_VERSION,
+        )
+        self.assertEqual(len(metadata["BeModCanonicalExecutableSHA256"]), 64)
+
     def test_signature_payload_and_signing_size_fields_do_not_change_identity(self):
         first = self.make_signed_executable(signature_size=32)
         resigned = self.make_signed_executable(signature_size=96)
