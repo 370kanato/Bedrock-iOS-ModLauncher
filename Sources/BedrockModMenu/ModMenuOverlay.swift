@@ -672,7 +672,7 @@ private final class ModMenuOverlayController: NSObject {
                 )
                 let incomingManifest = try store.inspectArchive(at: archiveURL)
                 if let currentComposition = runtimeCompositionReference.get() {
-                    currentComposition.wasmCoordinator.stopLiveSessionPreservingActivation(
+                    try currentComposition.wasmCoordinator.stopLiveSessionPreservingActivation(
                         modID: incomingManifest.id
                     )
                 } else {
@@ -990,8 +990,8 @@ private final class ModMenuOverlayController: NSObject {
             let wasMenuReady = self.button?.window != nil
             // Clear the old identity even if background suspension already
             // stopped its live handle; preserve the package's activation selection.
-            await Task.detached(priority: .userInitiated) {
-                runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+            try await Task.detached(priority: .userInitiated) {
+                try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
             }.value
 
             do {
@@ -1044,7 +1044,7 @@ private final class ModMenuOverlayController: NSObject {
                 // Health rollback restores the previous activation set. Stop any
                 // candidate session and restart the restored version off the UI actor.
                 await Task.detached(priority: .userInitiated) {
-                    runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+                    try? runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
                     _ = try? runtimeComposition.startEnabledPackages()
                 }.value
                 throw error
