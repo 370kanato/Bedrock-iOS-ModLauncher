@@ -697,11 +697,25 @@ private final class ModMenuOverlayController: NSObject {
                         consentedPermissions: consentedPermissions
                     )
                 } catch {
-                    // If the transaction rolled back cleanly, restore the previous
-                    // package session. The runtime startup gate still blocks this
-                    // if journal recovery remains incomplete.
-                    if let currentComposition = runtimeCompositionReference.get() {
-                        _ = try? currentComposition.startEnabledPackages()
+                    do {
+                        _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
+                            journalStore: journalStore,
+                            packageStore: store,
+                            activationStore: activationStore,
+                            permissionStore: permissionStore
+                        )
+                        if let currentComposition = runtimeCompositionReference.get() {
+                            _ = try? currentComposition.startEnabledPackages()
+                        }
+                    } catch let recoveryError {
+                        throw NSError(
+                            domain: "BeModPackageRecovery",
+                            code: 2,
+                            userInfo: [
+                                NSLocalizedDescriptionKey:
+                                    "Package import failed: \\(error.localizedDescription). Recovery also failed: \\(recoveryError.localizedDescription). Runtime startup remains blocked."
+                            ]
+                        )
                     }
                     throw error
                 }
@@ -1041,13 +1055,42 @@ private final class ModMenuOverlayController: NSObject {
                 )
                 return "Installed and health-checked MOD update: \(result.packageUpdate.installed.modID) v\(result.packageUpdate.installed.version). It is now active."
             } catch {
-                // Health rollback restores the previous activation set. Stop any
-                // candidate session and restart the restored version off the UI actor.
-                await Task.detached(priority: .userInitiated) {
-                    try? runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+                let updateError = error
+                let recoveryMessage = await Task.detached(priority: .userInitiated) {
+                    var cleanupMessage: String?
+                    do {
+                        try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+                    } catch {
+                        cleanupMessage = "Runtime identity cleanup failed: \\(error.localizedDescription)"
+                    }
+                    do {
+                        let recoveryJournalStore = InstallableModPackageUpdateJournalStore(
+                            fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+                        )
+                        _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
+                            journalStore: recoveryJournalStore,
+                            packageStore: runtimeComposition.packageStore,
+                            activationStore: runtimeComposition.activationStore,
+                            permissionStore: runtimeComposition.permissionStore
+                        )
+                    } catch {
+                        return "Package recovery failed: \\(error.localizedDescription)"
+                    }
+                    if let cleanupMessage { return cleanupMessage }
                     _ = try? runtimeComposition.startEnabledPackages()
+                    return nil
                 }.value
-                throw error
+                if let recoveryMessage {
+                    throw NSError(
+                        domain: "BeModUpdateRecovery",
+                        code: 1,
+                        userInfo: [
+                            NSLocalizedDescriptionKey:
+                                "MOD update failed: \\(updateError.localizedDescription). \\(recoveryMessage)"
+                        ]
+                    )
+                }
+                throw updateError
             }
         }
 
