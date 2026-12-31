@@ -3,16 +3,11 @@ set -eu
 
 ROOT="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 REPO_ROOT="$(CDPATH= cd -- "$ROOT/../.." && pwd)"
-LOCKFILE="$ROOT/Cargo.lock"
 OUT="$ROOT/dist"
 BUILD="$ROOT/target"
 
 cd "$ROOT"
 
-if [ ! -f "$LOCKFILE" ]; then
-  echo "Cargo.lock is required before reproducible XCFramework packaging." >&2
-  exit 4
-fi
 command -v cargo >/dev/null 2>&1 || { echo "cargo is required" >&2; exit 2; }
 command -v rustc >/dev/null 2>&1 || { echo "rustc is required" >&2; exit 2; }
 command -v rustup >/dev/null 2>&1 || { echo "rustup is required" >&2; exit 2; }
@@ -23,18 +18,14 @@ if [ -e "$XCFRAMEWORK" ] || [ -L "$XCFRAMEWORK" ]; then
   echo "Output already exists: $XCFRAMEWORK (move it aside before rebuilding)" >&2
   exit 3
 fi
-if [ ! -s "$LOCKFILE" ]; then
-  echo "A non-empty Cargo.lock seed is required." >&2
-  exit 4
-fi
 case "$(rustc --version)" in
   "rustc 1.86.0 "*) ;;
   *) echo "Expected Rust 1.86.0 from rust-toolchain.toml; found: $(rustc --version)" >&2; exit 5 ;;
 esac
 cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" >/dev/null
 
-# The checked-in lockfile was stale relative to Cargo.toml. Resolve once with the pinned toolchain,
-# then build both slices with --locked so the two targets use the identical dependency graph.
+# Resolve dependencies once for this build using the pinned Rust toolchain. The tests and both
+# Apple targets then consume this same generated lockfile via --locked.
 cargo generate-lockfile --manifest-path "$ROOT/Cargo.toml"
 cargo test --locked --manifest-path "$ROOT/Cargo.toml"
 
