@@ -18,7 +18,8 @@ Run #201 failed during `swift test`.
 - Swift package tests: failed to compile because `BeModGameAdapterRegistry.withActiveAdapter` did not return the generic operation result at line 378.
 - That exact source defect was corrected in commit `b832a319ffc77f72077dc1fcb4fb107746e7b98e` by adding `return try operation(adapter)`.
 - The run stopped before the Bootstrap framework, IPA-embeddable ModMenu framework, HelloMod framework, provenance bundle, or IPA packaging-input bundle were built/uploaded.
-- The fix has not yet been compiled. Do not describe the latest branch as CI-green.
+- A second pass through the complete compiler log found additional blockers beyond the first reported error: an invalid `session.stop(invokeStopExport:)` call, incorrect `InstallableModManifest.manifest` member accesses, an optional `ModPermissionStore` passed to a non-optional parameter, and an incorrect `moveImportedArchive` argument label. These were corrected together with the two unused-result warnings.
+- The corrections are source edits only until the next full CI run compiles them. Do not describe the branch as CI-green.
 
 ## Source and packaging boundaries
 
@@ -44,3 +45,16 @@ Do not rerun Actions for individual edits. Finish the source/configuration/docum
 - The SDK template and CLI-bundled template copies were compared after correction; README, project manifest, build script, mod manifest, C source, and Mock Host are now byte-identical.
 - The packager's final warning was corrected: same-Bundle-ID replacement is the user's approved single-install model, while the output remains unsigned and must be signed before installation.
 - SDK and runtime READMEs were updated to distinguish the successful Rust/XCFramework build inside run #201 from the failed overall workflow and missing uploaded artifact.
+
+
+## Batched compile-log corrections after run #201
+
+The complete run #201 compiler log was re-read rather than stopping at its first visible error. The following source corrections were committed on the validation branch:
+
+- `BeModGameAdapterRegistry`: return the generic adapter operation result.
+- `BeModWasmModRuntimeManager`: implement the stop-export flag by calling `session.stop()` when enabled and `session.destroy()` when disabled; the session API does not accept an `invokeStopExport` argument.
+- `InstallableModPackageUpdateCoordinator`: use the direct `InstallableModManifest` fields (`id` and `permissions`) returned by archive inspection, and make the permission store optional at the public entry point because the health-install path already models it as optional. Permission-bearing packages still fail closed when no permission store is supplied.
+- `InstallableModPackageStore`: use the declared `into:` argument label for moving imported archives.
+- `BeModInstallableWasmRuntimeCoordinator` and `ModActivationStore`: explicitly discard the return values of side-effect/validation calls where the result is intentionally unused.
+
+These are targeted fixes derived from compiler diagnostics. They have not yet passed a new Swift build. The Cargo build script still regenerates Cargo.lock before locked tests/builds; reproducible lockfile pinning remains a separate unresolved audit item.
