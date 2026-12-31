@@ -209,7 +209,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         let recovery = BeModHostStartupRecoveryGate(
             coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
         )
-        let bridge = EventDispatcherFakeBridge(tickExpectation: expectation(description: "unused tick"))
+        let bridge = EventDispatcherFakeBridge()
         let manager = BeModWasmModRuntimeManager(
             bridge: bridge, isolationStore: isolation, startupRecoveryGate: recovery
         )
