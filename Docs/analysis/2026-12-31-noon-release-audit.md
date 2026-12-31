@@ -394,3 +394,10 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Changed the Swift marker URL to derive from NSHomeDirectory()/Documents/BedrockIOSMods, matching Bootstrap.c's getenv("HOME") path construction exactly rather than relying on FileManager's document-directory alias. Commit: bd18a55e64e1ad2ce267441e81ba9b3846e5bd9d.
 - Static path review only; iOS container path equivalence still needs runtime validation after the freeze is lifted.
+
+
+## 2026-12-31 09:03 JST — large-binary SHA-256 performance fix
+
+- Static performance review found the dependency-free SHA256Hasher processed every input byte with an individual Swift array append. The exact-build fingerprint hashes a Minecraft executable hundreds of MB in size, so this would impose unnecessary CPU and startup cost.
+- Apple targets now use CryptoKit's optimized incremental SHA256 implementation; the dependency-free implementation remains as a conditional fallback for platforms without CryptoKit. Existing standard-vector, incremental, and file-hash tests cover the same public API but were not run. Commit: e8e8808917d2091f3c0b05dbbad0222148c68353.
+- Expected performance improvement is substantial, but exact timing and memory behavior require post-freeze device profiling.
