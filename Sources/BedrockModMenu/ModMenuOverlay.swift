@@ -886,46 +886,51 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 pinnedKeys[keyID] = data
             }
-            let trustStore = try BeModReleaseTrustStore(
-                fileURL: BeModReleaseTrustStore.defaultFileURL(),
-                pinnedPublicKeys: pinnedKeys
-            )
-            let manifest = try await BeModReleaseFeedClient().fetchLatest(
-                from: endpoint,
-                trustStore: trustStore,
-                allowedChannels: [channel],
-                commitSequence: false
-            )
+            let pinnedPublicKeys = pinnedKeys
             let currentGameBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String ?? "unknown"
-            let compatibility = manifest.supportedMinecraftBuilds.contains(currentGameBuild)
-                ? "Minecraft build compatible"
-                : "Minecraft build compatibility not confirmed"
-            var availability = "Release verified"
-            if manifest.artifact.format == "bemod", manifest.componentID.hasPrefix("mod.") {
-                let modID = String(manifest.componentID.dropFirst(4))
-                let packageRootURL = try InstallableModPackageStore.defaultRootURL()
-                let installedPackages = try await Task.detached(priority: .utility) {
-                    try InstallableModPackageStore(rootURL: packageRootURL).installedPackages()
-                }.value
-                let installed = installedPackages.first { $0.manifest.id == modID }
-                if let installed,
-                   let latest = BeModVersion(manifest.version),
-                   let current = BeModVersion(installed.manifest.version),
-                   latest <= current {
-                    availability = "MOD is already up to date"
-                } else {
-                    availability = "MOD update available"
+            let currentHostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String
+
+            return try await Task.detached(priority: .utility) {
+                let trustStore = try BeModReleaseTrustStore(
+                    fileURL: BeModReleaseTrustStore.defaultFileURL(),
+                    pinnedPublicKeys: pinnedPublicKeys
+                )
+                let manifest = try await BeModReleaseFeedClient().fetchLatest(
+                    from: endpoint,
+                    trustStore: trustStore,
+                    allowedChannels: [channel],
+                    commitSequence: false
+                )
+                let compatibility = manifest.supportedMinecraftBuilds.contains(currentGameBuild)
+                    ? "Minecraft build compatible"
+                    : "Minecraft build compatibility not confirmed"
+                var availability = "Release verified"
+                if manifest.artifact.format == "bemod", manifest.componentID.hasPrefix("mod.") {
+                    let modID = String(manifest.componentID.dropFirst(4))
+                    let packageRootURL = try InstallableModPackageStore.defaultRootURL()
+                    let installedPackages = try InstallableModPackageStore(
+                        rootURL: packageRootURL
+                    ).installedPackages()
+                    let installed = installedPackages.first { $0.manifest.id == modID }
+                    if let installed,
+                       let latest = BeModVersion(manifest.version),
+                       let current = BeModVersion(installed.manifest.version),
+                       latest <= current {
+                        availability = "MOD is already up to date"
+                    } else {
+                        availability = "MOD update available"
+                    }
+                } else if manifest.artifact.format == "ipa",
+                          let currentHostVersion,
+                          let latest = BeModVersion(manifest.version),
+                          let current = BeModVersion(currentHostVersion),
+                          latest <= current {
+                    availability = "BeMod host is already up to date"
+                } else if manifest.artifact.format == "ipa" {
+                    availability = "New BeMod host IPA available"
                 }
-            } else if manifest.artifact.format == "ipa",
-                      let currentHostVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostVersion") as? String,
-                      let latest = BeModVersion(manifest.version),
-                      let current = BeModVersion(currentHostVersion),
-                      latest <= current {
-                availability = "BeMod host is already up to date"
-            } else if manifest.artifact.format == "ipa" {
-                availability = "New BeMod host IPA available"
-            }
-            return "\(availability): \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. MOD releases can be applied here; host IPA releases require SideStore."
+                return "\(availability): \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. MOD releases can be applied here; host IPA releases require SideStore."
+            }.value
         }
 
         let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self] channel in
