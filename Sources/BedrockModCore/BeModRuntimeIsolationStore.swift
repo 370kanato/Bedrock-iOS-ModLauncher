@@ -268,6 +268,38 @@ public final class BeModRuntimeIsolationStore {
         }
     }
 
+    /// Marks every stored identity for a MOD ID disabled and stopped.
+    /// Call only after its manager has synchronously torn down any live session,
+    /// or when no runtime composition exists and therefore no session can be live.
+    @discardableResult
+    public func markAllStoppedAndDisabled(forMODID modID: String) throws -> Int {
+        try withLock {
+            var file = try loadUnlocked()
+            var updated = 0
+            for key in Array(file.records.keys) {
+                guard var record = file.records[key], record.identity.id == modID else { continue }
+                let nextState: BeModRuntimeObservedState
+                if record.quarantinedAt != nil || record.observedState == .quarantined {
+                    nextState = .quarantined
+                } else if record.observedState == .failed {
+                    nextState = .failed
+                } else {
+                    nextState = .discovered
+                }
+                guard record.desiredEnabled || record.observedState != nextState else { continue }
+                record.desiredEnabled = false
+                record.observedState = nextState
+                try advance(&record)
+                file.records[key] = record
+                updated += 1
+            }
+            if updated > 0 {
+                try saveUnlocked(file)
+            }
+            return updated
+        }
+    }
+
     /// Marks a host-controlled instance as running only if it is enabled and not quarantined.
     public func markRunning(_ identity: BeModRuntimeIdentity) throws {
         try withLock {
