@@ -189,6 +189,7 @@ public final class BeModWasmRuntimeSession {
     public func invokeIfPresent(_ exportName: String) throws -> UInt32? {
         lock.lock()
         defer { lock.unlock() }
+        try ensureCallsAccepted()
         guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
         guard Self.isValidExportName(exportName) else {
             throw BeModWasmRuntimeSessionError.invalidExportName
