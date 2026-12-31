@@ -473,3 +473,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - Corrected the import/update failure path: `BeModHostRuntimeComposition.startEnabledPackages()` only gates host health recovery; it does not itself recover the installable-package transaction journal. Failure handlers now explicitly call `InstallableModPackageUpdateCoordinator.recoverIfNeeded(...)` with the permission store before restarting the restored package selection. Update recovery reconstructs file-backed stores on a detached worker; failed cleanup/recovery suppresses restart and surfaces a combined error. Commits: 4a00bd287a3b9abbf76f3b29a20e8ba92c9d6c81, a94e0c7a23edd71a868661311e9aa78c345a4093, 84fa8b82050900cf53db0328c5647a5a0b2e399b.
 - No tests/build run; failure-injection verification remains post-freeze.
+
+
+## 2026-12-31 09:18 JST — canonical fingerprint schema versioning
+
+- Added explicit canonical fingerprint schema version 1. The packager writes `BeModCanonicalExecutableFingerprintVersion=1` alongside the canonical SHA-256; the runtime provider rejects missing/unknown versions before trusting the digest. The packager removes stale version metadata before regenerating it. Python and Swift tests assert the versioned metadata/constant. Commits: 79e7d330c69cf21e7c3a2f6b6f8a7cf1b8b47c3, 48a86d54e8baf3d6b0b36dd08f6f92c09c4cc5e1, 3d57d5d9c8d4d4b6e2a6b2eebc6e4d5d5f2e2c10, 8ab143823595e2880b8d90ad5cf1eef2b64c1482.
+- Tests not run; exact SideStore-signed pair still required to prove canonical stability after signing.
