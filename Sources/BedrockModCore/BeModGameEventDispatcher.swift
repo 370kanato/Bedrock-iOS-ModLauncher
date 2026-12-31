@@ -114,7 +114,7 @@ public final class BeModGameEventDispatcher: @unchecked Sendable {
                 try adapterRegistry.registerTickHandler { [weak self] context in
                     guard let self, self.isActive(generation: activationGeneration) else { return }
                     let needsSnapshot = self.snapshotHandler != nil || !self.runtimeManager.gameSnapshotMODIDs.isEmpty
-                    let entitySnapshot = needsSnapshot ? self.cachedEntitySnapshot(at: context.tickIndex, worldGeneration: context.worldGeneration, generation: activationGeneration) : (nil, nil)
+                    let entitySnapshot: (entities: [BeModEntitySnapshot]?, tickIndex: UInt64?) = needsSnapshot ? self.cachedEntitySnapshot(at: context.tickIndex, worldGeneration: context.worldGeneration, generation: activationGeneration) : (nil, nil)
                     let snapshot = BeModCapturedGameSnapshot(
                         generation: activationGeneration,
                         tick: context,
