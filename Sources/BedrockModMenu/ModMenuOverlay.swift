@@ -686,7 +686,7 @@ private final class ModMenuOverlayController: NSObject {
                         try isolationStore.setDesiredEnabled(false, for: record.identity)
                     }
                 }
-                let outcome: InstallableModPackageUpdateCoordinator.ConsentInstallOutcome
+                let outcome: (update: InstallableModPackageUpdateResult, manifest: InstallableModManifest)
                 do {
                     outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
                         archiveAt: archiveURL,
