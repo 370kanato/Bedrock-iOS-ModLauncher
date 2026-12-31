@@ -18,6 +18,7 @@ from prepare_minecraft_ipa_dual import macho_info
 
 TOKENS = (
     "ASWebAuthenticationSession",
+    "ASAuthorizationController",
     "SFAuthenticationSession",
     "WKWebView",
     "UIWebView",
@@ -30,13 +31,25 @@ TOKENS = (
     "openURL",
     "openURLContexts",
     "application:openURL",
+    "application:openURL:options:",
+    "openURL:options:completionHandler:",
+    "canOpenURL:",
     "scene:openURLContexts",
     "ms-xal-",
+    "XalPlatformWebSetEventHandler",
+    "WebViewPlatformOperation",
     "XalUserSignIn",
     "XalSignIn",
     "Sisu",
     "redirectUri",
     "redirect_uri",
+    "xalAuth",
+    "com.microsoft.xal",
+    "kSecAttrAccessGroup",
+    "SecItemAdd",
+    "SecItemCopyMatching",
+    "SecItemUpdate",
+    "SecItemDelete",
 )
 
 
@@ -44,7 +57,7 @@ def matching_strings(data, limit=80):
     """Return prioritized printable-string evidence containing relevant tokens."""
     lowered = tuple(token.casefold() for token in TOKENS)
     matches = []
-    for found in re.finditer(rb"[\\x20-\\x7e]{4,}", data):
+    for found in re.finditer(rb"[\x20-\x7e]{4,}", data):
         value = found.group().decode("ascii", errors="replace")
         folded = value.casefold()
         matched = [token for token, key in zip(TOKENS, lowered) if key in folded]
