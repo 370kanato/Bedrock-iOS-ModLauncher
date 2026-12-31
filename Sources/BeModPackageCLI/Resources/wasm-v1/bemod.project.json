@@ -4,7 +4,7 @@
   "name": "Hello BeMod",
   "version": "0.1.0",
   "runtime": "wasm",
-  "runtimeABI": 2,
+  "runtimeABI": 3,
   "target": {
     "platform": "ios",
     "game": "minecraft-bedrock"
