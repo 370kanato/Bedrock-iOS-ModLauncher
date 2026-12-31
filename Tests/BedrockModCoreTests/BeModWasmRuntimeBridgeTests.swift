@@ -165,9 +165,9 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
             }
             invocationFinished.signal()
         }
-        // The invocation must remain outside the bridge while stop owns the
-        // lifecycle lock and has not yet destroyed the handle.
-        XCTAssertEqual(invocationFinished.wait(timeout: .now() + 0.05), .timedOut)
+        // Admission closes before stop waits for the lifecycle lock, so a
+        // queued caller is rejected immediately without touching the bridge.
+        XCTAssertEqual(invocationFinished.wait(timeout: .now() + 0.05), .success)
         allowClearToFinish.signal()
         wait(for: [stopFinished], timeout: 3)
         XCTAssertEqual(invocationFinished.wait(timeout: .now() + 3), .success)
