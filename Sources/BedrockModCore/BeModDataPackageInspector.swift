@@ -247,6 +247,8 @@ public enum BeModDataPackageInspector {
                   file.size <= maximumFileBytes else {
                 throw BeModDataPackageError.invalidFilePath(path)
             }
+        }
+        for path in exact {
             guard supportsResourcePath(path, kind: manifest.content.kind) else {
                 throw BeModDataPackageError.unsupportedResourceType(path)
             }
