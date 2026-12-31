@@ -415,3 +415,35 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Tightened both Python packager and Swift runtime canonical hashers to require LC_CODE_SIGNATURE command size exactly 16 bytes (the defined linkedit_data_command layout), rather than accepting oversized command payloads. Added matching malformed-command rejection tests. Commits: c30da8f619ccaae350f5862b4fa0e01c4e840f62, 2c591684f94082e25f6649a2eb8f9c16145250dc, 2d0d925fff0c86163ef48cf8d9e6b633ab09964a, 8c26cdfdcaaacfd2f01a6128dfd58b83ae1714b3.
 - Static-only; no Python/Swift tests run.
+
+
+## 2026-12-31 09:09 JST — parallel integration and release gate reconciliation
+
+This pass reviewed the current branch head and cross-checked the exact-build lifecycle report, adapter registry, event dispatcher, host composition, Bootstrap source, Swift package manifest, WASM lockfile, IPA packager, and the manually dispatched IPA workflow. It is a source/documentation audit only.
+
+### User-approved install model update
+
+- The user now explicitly permits replacing the official Minecraft app using the same Bundle ID, `com.mojang.minecraftpe`, and accepts that official app data/worlds may be lost.
+- This removes the requirement for simultaneous coexistence and therefore removes the duplicate XAL URL-scheme registration between two installed apps from the intended install model. It does **not** prove the XAL callback path itself: the BeMod package must preserve the original `ms-xal-000000004c17c01a` scheme, and a launch/sign-in validation is still required after an authorized signed IPA exists.
+- Do not uninstall or overwrite the current app before a complete output IPA is built, signed through the user's authorized SideStore path, structurally verified, and ready to install. This is a sequencing safeguard, not a requirement to preserve official app data.
+
+### Parallel lane findings
+
+1. **Minecraft connection (Tick/Render):** no evidence-backed 1.26.71.01 adapter is registered. `getMinecraftGame` is a borrowed pointer accessor; `shutdownApp` clears its owner field; the `startApp` +0xf8 virtual dispatch remains unidentified. The `mMainQueue` consumer/thread relationship and a reversible game-thread callback contract remain unproven. Do not add guessed hooks.
+2. **MOD/WASM runtime:** source contains serial/coalesced event delivery, generation invalidation, permission revocation and stop barriers, and interrupted-process recovery. The related regression tests are present but unexecuted. Source presence is not runtime validation.
+3. **IPA/framework integration:** `Package.swift` links the WASM XCFramework only when the artifact exists and can fail closed with `BEMOD_REQUIRE_WASM_RUNTIME=1`; the repository does not contain the generated XCFramework. The one-shot IPA workflow builds a diagnostic Bootstrap app with an ad-hoc signature; it is not a Minecraft release workflow. The dual-framework packager accepts Bootstrap and ModMenu framework archives, but a complete release still needs the real Rust XCFramework, correct linked framework products, post-sign checks, and authorized SideStore signing.
+4. **Fingerprint/signing:** canonical executable fingerprinting is implemented in Python and Swift, including strict load-command validation and the exact Bootstrap dependency/RPATH check. The required real patched-pre-sign versus SideStore-signed executable pair has not been produced or compared. Keep game-adapter admission fail-closed until this comparison and the unexecuted synthetic tests pass.
+5. **XAL:** the packager guards the original client-specific redirect scheme. The prior side-by-side collision concern no longer defines the user's chosen replacement workflow, but the actual callback behavior and successful Xbox sign-in remain unverified. Do not substitute a fabricated client ID or redirect URI.
+
+### Phase 4 exit decision
+
+**Phase 4 remains OPEN.** Exit is not permitted until all of the following are true:
+
+- Exact-build Tick/Render integration is either implemented from verified call-path, ABI, thread, lifetime and reversible-unregistration evidence, or explicitly excluded from the initial release with all game-dependent MOD APIs visibly unavailable.
+- The MOD runtime source audit has no known lifecycle, permission, crash-recovery or data-integrity blockers, and the queued-event/stop/revoke/start regression suite is compiler-checked and executed after the freeze is lifted.
+- The final IPA path includes the actual WASM XCFramework and the required Bootstrap/ModMenu dependencies; a release workflow—not the diagnostic workflow—produces the complete Minecraft IPA.
+- A real SideStore-signed executable pair validates the canonical fingerprint profile, and post-signature framework/load-command/fingerprint checks pass.
+- The same-Bundle-ID replacement path preserves the original XAL scheme and passes launch plus Xbox sign-in validation on the target iPhone. The old official app is not removed before the replacement is ready.
+- The full static source audit has no unresolved source-side blocker, and the Phase 4 exit decision is explicitly recorded before any build/test/CI/Cargo/XCFramework/package/sign/install/device-validation operation.
+
+No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signing, installation, or device validation was performed in this pass. The user's freeze remains active. No final usable BeMod IPA exists yet.
