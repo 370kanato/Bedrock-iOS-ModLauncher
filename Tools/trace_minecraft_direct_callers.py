@@ -232,6 +232,14 @@ def main():
                         print("TARGETS")
                         for item in report["requested_targets"]:
                             print(item["target_va"], "matches=" + str(item["match_count"]))
+                            groups = {}
+                            for call in item["callsites"]:
+                                owner = call["caller_function_start"]
+                                groups[owner] = groups.get(owner, 0) + 1
+                            ranked = sorted(groups.items(), key=lambda pair: (-pair[1], int(pair[0], 16)))
+                            print("CALLER_GROUPS", item["target_va"], "unique_functions=" + str(len(groups)))
+                            for owner, count in ranked[:24]:
+                                print("CALLER", owner, "calls=" + str(count))
                         text_va, text_off, text_size = text_section(mach)
                         text_end = text_va + text_size
                         starts_info = macho_function_starts(mach)
