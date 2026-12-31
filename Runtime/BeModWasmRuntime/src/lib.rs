@@ -456,7 +456,7 @@ pub extern "C" fn bemod_instance_call(
                 map.get(&handle).map(Arc::clone)
             };
             if let Some(runtime) = runtime {
-                runtime.cancelled.store(true, Ordering::Release);
+                lock_unpoisoned(&runtime).cancelled.store(true, Ordering::Release);
             }
             STATUS_INTERNAL
         }
