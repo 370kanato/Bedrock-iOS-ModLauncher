@@ -713,7 +713,7 @@ private final class ModMenuOverlayController: NSObject {
                             code: 2,
                             userInfo: [
                                 NSLocalizedDescriptionKey:
-                                    "Package import failed: \\(error.localizedDescription). Recovery also failed: \\(recoveryError.localizedDescription). Runtime startup remains blocked."
+                                    "Package import failed: \(error.localizedDescription). Recovery also failed: \(recoveryError.localizedDescription). Runtime startup remains blocked."
                             ]
                         )
                     }
@@ -1061,7 +1061,7 @@ private final class ModMenuOverlayController: NSObject {
                     do {
                         try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
                     } catch {
-                        cleanupMessage = "Runtime identity cleanup failed: \\(error.localizedDescription)"
+                        cleanupMessage = "Runtime identity cleanup failed: \(error.localizedDescription)"
                     }
                     do {
                         let recoveryJournalStore = InstallableModPackageUpdateJournalStore(
@@ -1074,7 +1074,7 @@ private final class ModMenuOverlayController: NSObject {
                             permissionStore: runtimeComposition.permissionStore
                         )
                     } catch {
-                        return "Package recovery failed: \\(error.localizedDescription)"
+                        return "Package recovery failed: \(error.localizedDescription)"
                     }
                     if let cleanupMessage { return cleanupMessage }
                     _ = try? runtimeComposition.startEnabledPackages()
@@ -1086,7 +1086,7 @@ private final class ModMenuOverlayController: NSObject {
                         code: 1,
                         userInfo: [
                             NSLocalizedDescriptionKey:
-                                "MOD update failed: \\(updateError.localizedDescription). \\(recoveryMessage)"
+                                "MOD update failed: \(updateError.localizedDescription). \(recoveryMessage)"
                         ]
                     )
                 }
