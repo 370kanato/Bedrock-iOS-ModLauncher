@@ -928,9 +928,8 @@ private final class ModMenuOverlayController: NSObject {
             return "\(availability): \(manifest.componentID) v\(manifest.version) (\(manifest.channel), sequence \(manifest.sequence)). \(compatibility). Artifact: \(manifest.artifact.format), \(manifest.artifact.size) bytes. MOD releases can be applied here; host IPA releases require SideStore."
         }
 
-        let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self, weak presenter] channel in
-            guard let self, let presenter,
-                  let runtimeComposition = self.runtimeComposition else {
+        let onApplyMODUpdate: ((String) async throws -> String)? = { [weak self] channel in
+            guard let self, let runtimeComposition = self.runtimeComposition else {
                 throw NSError(
                     domain: "BeModUpdate",
                     code: 10,
@@ -961,103 +960,97 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 pinnedKeys[keyID] = data
             }
-            let trustStore = try BeModReleaseTrustStore(
-                fileURL: BeModReleaseTrustStore.defaultFileURL(),
-                pinnedPublicKeys: pinnedKeys
-            )
-            let preview = try await BeModReleaseFeedClient().fetchLatest(
-                from: endpoint,
-                trustStore: trustStore,
-                allowedChannels: [channel],
-                commitSequence: false
-            )
-            guard preview.artifact.format == "bemod" else {
-                return "The latest signed release is not a MOD package. Host/Bootstrap/ModMenu updates require a new signed IPA installed through SideStore."
-            }
-            guard preview.componentID.hasPrefix("mod.") else {
-                throw NSError(domain: "BeModUpdate", code: 14, userInfo: [NSLocalizedDescriptionKey: "The signed MOD release component ID must use the mod.<id> namespace."])
-            }
-            let modID = String(preview.componentID.dropFirst(4))
-            guard !modID.isEmpty else {
-                throw NSError(domain: "BeModUpdate", code: 13, userInfo: [NSLocalizedDescriptionKey: "The signed release component ID is invalid."])
-            }
-
-            let installedPackages = try await Task.detached(priority: .utility) {
-                try runtimeComposition.packageStore.installedPackages()
-            }.value
-            if let installed = installedPackages.first(where: { $0.manifest.id == modID }),
-               let latest = BeModVersion(preview.version),
-               let current = BeModVersion(installed.manifest.version),
-               latest <= current {
-                return "MOD \(modID) is already up to date at v\(installed.manifest.version)."
-            }
-            let packageStore = runtimeComposition.packageStore
-            let activationStore = runtimeComposition.activationStore
-            let permissionStore = runtimeComposition.permissionStore
-            let journalStore = InstallableModPackageUpdateJournalStore(
-                fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
-            )
-            let healthStore = BeModUpdateHealthStore(
-                fileURL: try BeModUpdateHealthStore.defaultFileURL()
-            )
-            let healthCoordinator = BeModUpdateHealthCoordinator(store: healthStore)
             let wasHostActive = UIApplication.shared.applicationState == .active
             let wasMenuReady = self.button?.window != nil
-            // Clear the old identity even if background suspension already
-            // stopped its live handle; preserve the package's activation selection.
-            try await Task.detached(priority: .userInitiated) {
-                try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
-            }.value
 
-            do {
-                let result = try await BeModReleaseUpdateCoordinator().updateMOD(
+            // Feed verification, package scanning, archive installation, health
+            // checks and rollback are all file/network work; keep them off the UI actor.
+            return try await Task.detached(priority: .userInitiated) {
+                let trustStore = try BeModReleaseTrustStore(
+                    fileURL: BeModReleaseTrustStore.defaultFileURL(),
+                    pinnedPublicKeys: pinnedKeys
+                )
+                let preview = try await BeModReleaseFeedClient().fetchLatest(
                     from: endpoint,
                     trustStore: trustStore,
                     allowedChannels: [channel],
-                    currentHostVersion: hostVersion,
-                    currentHostAPIVersion: hostAPIVersion,
-                    currentMinecraftBuild: minecraftBuild,
-                    stagingDirectory: FileManager.default.temporaryDirectory
-                        .appendingPathComponent("BeModUpdate-\(UUID().uuidString)", isDirectory: true),
-                    packageStore: packageStore,
-                    activationStore: activationStore,
-                    journalStore: journalStore,
-                    healthCoordinator: healthCoordinator,
-                    permissionStore: permissionStore,
-                    runHealthCheck: { check in
-                        switch check {
-                        case .hostStarted:
-                            guard wasHostActive else { throw NSError(domain: "BeModUpdateHealth", code: 1) }
-                        case .settingsStoreReadable:
-                            _ = UserDefaults.standard.dictionaryRepresentation()
-                        case .packageStoreReadable:
-                            guard try packageStore.containsInstalledPackage(
-                                modID: modID,
-                                version: preview.version
-                            ) else { throw NSError(domain: "BeModUpdateHealth", code: 2) }
-                        case .modMenuReady:
-                            guard wasMenuReady else { throw NSError(domain: "BeModUpdateHealth", code: 3) }
-                        case .runtimeBridgeReady:
-                            guard case .linked(let abi) = BeModWasmRuntimeBridgeFactory.availability,
-                                  abi == BeModWasmRuntimeSession.supportedABIVersion else {
-                                throw NSError(domain: "BeModUpdateHealth", code: 4)
-                            }
-                            let failures = try runtimeComposition.wasmCoordinator.startEnabledPackages()
-                            guard failures[modID] == nil,
-                                  runtimeComposition.runtimeManager.activeMODIDs.contains(modID) else {
-                                throw NSError(domain: "BeModUpdateHealth", code: 5)
-                            }
-                        case .releaseTrustReady:
-                            guard !(try trustStore.currentKeyIDs()).isEmpty else {
-                                throw NSError(domain: "BeModUpdateHealth", code: 6)
+                    commitSequence: false
+                )
+                guard preview.artifact.format == "bemod" else {
+                    return "The latest signed release is not a MOD package. Host/Bootstrap/ModMenu updates require a new signed IPA installed through SideStore."
+                }
+                guard preview.componentID.hasPrefix("mod.") else {
+                    throw NSError(domain: "BeModUpdate", code: 14, userInfo: [NSLocalizedDescriptionKey: "The signed MOD release component ID must use the mod.<id> namespace."])
+                }
+                let modID = String(preview.componentID.dropFirst(4))
+                guard !modID.isEmpty else {
+                    throw NSError(domain: "BeModUpdate", code: 13, userInfo: [NSLocalizedDescriptionKey: "The signed release component ID is invalid."])
+                }
+
+                let installedPackages = try runtimeComposition.packageStore.installedPackages()
+                if let installed = installedPackages.first(where: { $0.manifest.id == modID }),
+                   let latest = BeModVersion(preview.version),
+                   let current = BeModVersion(installed.manifest.version),
+                   latest <= current {
+                    return "MOD \(modID) is already up to date at v\(installed.manifest.version)."
+                }
+
+                let journalStore = InstallableModPackageUpdateJournalStore(
+                    fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
+                )
+                let healthCoordinator = BeModUpdateHealthCoordinator(
+                    store: BeModUpdateHealthStore(fileURL: try BeModUpdateHealthStore.defaultFileURL())
+                )
+                try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+
+                do {
+                    let result = try await BeModReleaseUpdateCoordinator().updateMOD(
+                        from: endpoint,
+                        trustStore: trustStore,
+                        allowedChannels: [channel],
+                        currentHostVersion: hostVersion,
+                        currentHostAPIVersion: hostAPIVersion,
+                        currentMinecraftBuild: minecraftBuild,
+                        stagingDirectory: FileManager.default.temporaryDirectory
+                            .appendingPathComponent("BeModUpdate-\(UUID().uuidString)", isDirectory: true),
+                        packageStore: runtimeComposition.packageStore,
+                        activationStore: runtimeComposition.activationStore,
+                        journalStore: journalStore,
+                        healthCoordinator: healthCoordinator,
+                        permissionStore: runtimeComposition.permissionStore,
+                        runHealthCheck: { check in
+                            switch check {
+                            case .hostStarted:
+                                guard wasHostActive else { throw NSError(domain: "BeModUpdateHealth", code: 1) }
+                            case .settingsStoreReadable:
+                                _ = UserDefaults.standard.dictionaryRepresentation()
+                            case .packageStoreReadable:
+                                guard try runtimeComposition.packageStore.containsInstalledPackage(
+                                    modID: modID,
+                                    version: preview.version
+                                ) else { throw NSError(domain: "BeModUpdateHealth", code: 2) }
+                            case .modMenuReady:
+                                guard wasMenuReady else { throw NSError(domain: "BeModUpdateHealth", code: 3) }
+                            case .runtimeBridgeReady:
+                                guard case .linked(let abi) = BeModWasmRuntimeBridgeFactory.availability,
+                                      abi == BeModWasmRuntimeSession.supportedABIVersion else {
+                                    throw NSError(domain: "BeModUpdateHealth", code: 4)
+                                }
+                                let failures = try runtimeComposition.wasmCoordinator.startEnabledPackages()
+                                guard failures[modID] == nil,
+                                      runtimeComposition.runtimeManager.activeMODIDs.contains(modID) else {
+                                    throw NSError(domain: "BeModUpdateHealth", code: 5)
+                                }
+                            case .releaseTrustReady:
+                                guard !(try trustStore.currentKeyIDs()).isEmpty else {
+                                    throw NSError(domain: "BeModUpdateHealth", code: 6)
+                                }
                             }
                         }
-                    }
-                )
-                return "Installed and health-checked MOD update: \(result.packageUpdate.installed.modID) v\(result.packageUpdate.installed.version). It is now active."
-            } catch {
-                let updateError = error
-                let recoveryMessage = await Task.detached(priority: .userInitiated) {
+                    )
+                    return "Installed and health-checked MOD update: \(result.packageUpdate.installed.modID) v\(result.packageUpdate.installed.version). It is now active."
+                } catch {
+                    let updateError = error
                     var cleanupMessage: String?
                     do {
                         try runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
@@ -1065,34 +1058,36 @@ private final class ModMenuOverlayController: NSObject {
                         cleanupMessage = "Runtime identity cleanup failed: \(error.localizedDescription)"
                     }
                     do {
-                        let recoveryJournalStore = InstallableModPackageUpdateJournalStore(
-                            fileURL: try InstallableModPackageUpdateJournalStore.defaultFileURL()
-                        )
                         _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
-                            journalStore: recoveryJournalStore,
+                            journalStore: journalStore,
                             packageStore: runtimeComposition.packageStore,
                             activationStore: runtimeComposition.activationStore,
                             permissionStore: runtimeComposition.permissionStore
                         )
                     } catch {
-                        return "Package recovery failed: \(error.localizedDescription)"
+                        throw NSError(
+                            domain: "BeModUpdateRecovery",
+                            code: 1,
+                            userInfo: [
+                                NSLocalizedDescriptionKey:
+                                    "MOD update failed: \(updateError.localizedDescription). Package recovery failed: \(error.localizedDescription)"
+                            ]
+                        )
                     }
-                    if let cleanupMessage { return cleanupMessage }
+                    if let cleanupMessage {
+                        throw NSError(
+                            domain: "BeModUpdateRecovery",
+                            code: 2,
+                            userInfo: [
+                                NSLocalizedDescriptionKey:
+                                    "MOD update failed: \(updateError.localizedDescription). \(cleanupMessage)"
+                            ]
+                        )
+                    }
                     _ = try? runtimeComposition.startEnabledPackages()
-                    return nil
-                }.value
-                if let recoveryMessage {
-                    throw NSError(
-                        domain: "BeModUpdateRecovery",
-                        code: 1,
-                        userInfo: [
-                            NSLocalizedDescriptionKey:
-                                "MOD update failed: \(updateError.localizedDescription). \(recoveryMessage)"
-                        ]
-                    )
+                    throw updateError
                 }
-                throw updateError
-            }
+            }.value
         }
 
         let onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])? = {
