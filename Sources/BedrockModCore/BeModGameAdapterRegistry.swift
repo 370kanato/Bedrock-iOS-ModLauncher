@@ -375,7 +375,7 @@ public final class BeModGameAdapterRegistry: @unchecked Sendable {
             guard adapter.capabilities.contains(capability) else {
                 throw BeModGameAdapterRegistryError.capabilityUnavailable(capability)
             }
-            try operation(adapter)
+            return try operation(adapter)
         }
     }
 
