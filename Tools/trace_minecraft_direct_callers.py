@@ -269,7 +269,10 @@ def main():
                             target_groups[item["target_va"]] = {
                                 call["caller_function_start"] for call in item["callsites"]
                             }
-                        shared = set.intersection(*target_groups.values()) if len(target_groups) >= 2 else set()
+                        producer_targets = ("0x100022418", "0x100023a7c")
+                        producer_groups = [target_groups[key] for key in producer_targets
+                                           if key in target_groups]
+                        shared = set.intersection(*producer_groups) if len(producer_groups) == 2 else set()
                         shared_ranked = sorted(
                             shared,
                             key=lambda owner: (
