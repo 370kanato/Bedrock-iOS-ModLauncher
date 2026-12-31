@@ -20,12 +20,12 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     private let lock = NSLock()
     private var storedSnapshot = Data()
     private var storedExports: [String] = []
-    private let tickExpectation: XCTestExpectation
+    private let tickExpectation: XCTestExpectation?
     var blockTickCall = false
     let tickCallEntered = DispatchSemaphore(value: 0)
     let releaseTickCall = DispatchSemaphore(value: 0)
 
-    init(tickExpectation: XCTestExpectation) { self.tickExpectation = tickExpectation }
+    init(tickExpectation: XCTestExpectation? = nil) { self.tickExpectation = tickExpectation }
     var snapshot: Data { lock.lock(); defer { lock.unlock() }; return storedSnapshot }
     var exports: [String] { lock.lock(); defer { lock.unlock() }; return storedExports }
 
@@ -40,7 +40,7 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
                 tickCallEntered.signal()
                 _ = releaseTickCall.wait(timeout: .now() + 5)
             }
-            tickExpectation.fulfill()
+            tickExpectation?.fulfill()
         }
         return (0, 0)
     }
@@ -162,7 +162,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             let recovery = BeModHostStartupRecoveryGate(
                 coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
             )
-            let bridge = EventDispatcherFakeBridge(tickExpectation: expectation(description: "unused tick"))
+            let bridge = EventDispatcherFakeBridge()
             let manager = BeModWasmModRuntimeManager(
                 bridge: bridge, isolationStore: isolation, permissionStore: permissions,
                 startupRecoveryGate: recovery
@@ -256,8 +256,6 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
         let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
-        let packageStore = InstallableModPackageStore(rootURL: root.appendingPathComponent("Packages", isDirectory: true))
-        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
         let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
         let recovery = BeModHostStartupRecoveryGate(
             coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
