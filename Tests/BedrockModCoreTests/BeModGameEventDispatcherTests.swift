@@ -42,7 +42,9 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
         if exportName == "bemod_on_tick" {
             if blockTickCall {
                 tickCallEntered.signal()
-                _ = releaseTickCall.wait(timeout: .now() + 5)
+                // Keep the fake guest call blocked throughout slow CI/AddressSanitizer startup.
+                // The test explicitly releases it after observing revocation admission closure.
+                _ = releaseTickCall.wait(timeout: .now() + 30)
             }
             if shouldFulfillTickExpectation { tickExpectation?.fulfill() }
         }
