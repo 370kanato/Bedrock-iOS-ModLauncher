@@ -9,6 +9,11 @@ import ipa_xal_callback_report as report
 
 
 class XALCallbackStringReportTests(unittest.TestCase):
+    def test_extracts_complete_printable_strings_between_binary_bytes(self):
+        data = b"\\x00ASWebAuthenticationSession\\x00"
+        matches = report.matching_strings(data)
+        self.assertEqual(matches["items"][0]["string"], "ASWebAuthenticationSession")
+
     def test_finds_authentication_session_and_xal_redirect_strings(self):
         data = (
             b"prefix ASWebAuthenticationSession "
