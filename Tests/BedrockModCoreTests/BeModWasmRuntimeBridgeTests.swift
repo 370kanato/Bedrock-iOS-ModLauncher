@@ -157,7 +157,12 @@ final class BeModWasmRuntimeBridgeTests: XCTestCase {
 
         let invocationFinished = expectation(description: "concurrent invocation returned")
         DispatchQueue.global(qos: .userInitiated).async {
-            XCTAssertThrowsError(try session.invoke("on_tick"))
+            do {
+                _ = try session.invoke("on_tick")
+                XCTFail("Invocation must be rejected while stop owns the lifecycle lock.")
+            } catch {
+                // Expected: the session is stopping or has been destroyed.
+            }
             invocationFinished.fulfill()
         }
         // The invocation must remain outside the bridge while stop owns the
