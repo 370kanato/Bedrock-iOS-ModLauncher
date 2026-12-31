@@ -321,6 +321,8 @@ final class BeModGameEventDispatcherTests: XCTestCase {
 
         let isolation = BeModRuntimeIsolationStore(fileURL: root.appendingPathComponent("runtime.json"))
         let permissions = ModPermissionStore(fileURL: root.appendingPathComponent("permissions.json"))
+        let packageStore = InstallableModPackageStore(rootURL: root.appendingPathComponent("Packages", isDirectory: true))
+        let activationStore = InstallableModPackageActivationStore(fileURL: root.appendingPathComponent("activation.json"))
         let health = BeModUpdateHealthStore(fileURL: root.appendingPathComponent("health.json"))
         let recovery = BeModHostStartupRecoveryGate(
             coordinator: BeModUpdateHealthCoordinator(store: health), restorePrevious: { _ in }
