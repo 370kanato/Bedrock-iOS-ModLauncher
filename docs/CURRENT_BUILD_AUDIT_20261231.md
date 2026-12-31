@@ -5,7 +5,7 @@ This file supersedes older freeze/status statements in historical notes. It reco
 ## Exact repository state
 
 - Branch: `feature/bemod-foundation-integration-20261230`
-- Audited head: `72a8dbb0ba08a1750a9a694e535b0bc161b3b010`
+- Audited head: `d485af87d64c01647ff28772ed05c40502e7634f`
 - Repository tree at the audited base contained 274 files: 83 under `Sources/`, 57 XCTest files, 3 GitHub Actions workflows, 31 Python files, and the remaining project, Rust, C, SDK, schema, and documentation assets.
 - No GitHub Actions run was triggered by the audit commits. The latest run remains #201 on commit `5b4d94ce5372642ac9610a64715c9030ecb20c85`.
 
@@ -37,3 +37,10 @@ Run #201 failed during `swift test`.
 ## Action policy
 
 Do not rerun Actions for individual edits. Finish the source/configuration/documentation audit, group any remaining corrections, then use one deliberate validation run. The `build-hello-mod.yml` workflow produces framework and IPA-packaging inputs; it does not itself produce the final Minecraft IPA. The final IPA is assembled from the user's original IPA and same-run framework artifacts, then signed through the user's authorized SideStore workflow and checked on-device.
+
+## Additional audit corrections after the initial report
+
+- The SDK starter's `bemod.project.json` disagreed with the actual WASM runtime ABI: the standalone SDK template declared ABI v1 and no imports, while the CLI-bundled copy declared ABI v2; the Rust runtime and SDK documentation specify ABI v3, and the C starter imports `bemod.log`. Both project templates now declare ABI v3 and `bemod.log`.
+- The SDK template and CLI-bundled template copies were compared after correction; README, project manifest, build script, mod manifest, C source, and Mock Host are now byte-identical.
+- The packager's final warning was corrected: same-Bundle-ID replacement is the user's approved single-install model, while the output remains unsigned and must be signed before installation.
+- SDK and runtime READMEs were updated to distinguish the successful Rust/XCFramework build inside run #201 from the failed overall workflow and missing uploaded artifact.
