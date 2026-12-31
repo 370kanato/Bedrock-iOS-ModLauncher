@@ -291,7 +291,11 @@ public enum InstallableModPackageInspector {
                 throw InstallableModPackageError.tooManyPackageEntries
             }
             let values = try child.resourceValues(forKeys: [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey])
-            let relative = String(child.path.dropFirst(root.path.count + 1))
+            // Directory URLs may retain a trailing slash in path. Normalize
+            // the root prefix before slicing, otherwise the first character of
+            // every child name (including the m in mod.json) is discarded.
+            let rootPath = root.path.hasSuffix("/") ? String(root.path.dropLast()) : root.path
+            let relative = String(child.path.dropFirst(rootPath.count + 1))
             guard values.isSymbolicLink != true else {
                 throw InstallableModPackageError.symbolicLinkNotAllowed(relative)
             }
