@@ -78,6 +78,11 @@ final class BeModInstallableWasmRuntimeCoordinatorTests: XCTestCase {
             "Persisted identity must be disabled even when no live session remains."
         )
         XCTAssertEqual(
+            try isolationStore.record(for: identity)?.observedState,
+            .discovered,
+            "A stale running marker must be normalized after the manager confirms no live session remains."
+        )
+        XCTAssertEqual(
             try activationStore.load().enabledPackages.map(\.modID),
             [identity.id],
             "The user's package activation selection must be preserved."
