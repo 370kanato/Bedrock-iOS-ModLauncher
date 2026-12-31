@@ -110,12 +110,17 @@ final class BeModDataPackageInspectorTests: XCTestCase {
 
         let package = try makePackage(under: base)
         let manifestURL = package.appendingPathComponent("bedatapack.json")
-        let original = try String(contentsOf: manifestURL, encoding: .utf8)
-        let conflicting = original.replacingOccurrences(
-            of: "          ]\n        }",
-            with: "            , { \"path\": \"Resources/texts\", \"sha256\": \"\(String(repeating: "0", count: 64))\", \"size\": 1 }\n          ]\n        }"
-        )
-        try conflicting.write(to: manifestURL, atomically: true, encoding: .utf8)
+        let originalData = try Data(contentsOf: manifestURL)
+        var manifest = try XCTUnwrap(JSONSerialization.jsonObject(with: originalData) as? [String: Any])
+        var files = try XCTUnwrap(manifest["files"] as? [[String: Any]])
+        files.append([
+            "path": "Resources/texts",
+            "sha256": String(repeating: "0", count: 64),
+            "size": 1
+        ])
+        manifest["files"] = files
+        let conflicting = try JSONSerialization.data(withJSONObject: manifest, options: [.prettyPrinted, .sortedKeys])
+        try conflicting.write(to: manifestURL, options: .atomic)
         XCTAssertThrowsError(try BeModDataPackageInspector.inspect(extractedPackageAt: package)) { error in
             XCTAssertEqual(error as? BeModDataPackageError, .pathCollision("Resources/texts"))
         }
@@ -128,7 +133,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
 
         let package = try makePackage(under: base)
-        let archive = base.appendingPathComponent("Example.bedatapack")
+        let archive = base.appendingPathComponent("Example-archive.zip")
         try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
         let destination = base.appendingPathComponent("Extracted", isDirectory: true)
         let inspected = try BeModDataPackageArchiveInspector.inspect(
