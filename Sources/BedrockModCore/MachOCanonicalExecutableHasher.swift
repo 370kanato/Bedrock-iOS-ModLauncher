@@ -22,6 +22,7 @@ public enum MachOCanonicalExecutableHashError: Error, Equatable {
 /// binary pair before any game adapter is admitted. It is an identity
 /// consistency check, not a replacement for iOS code-signature validation.
 public enum MachOCanonicalExecutableHasher {
+    public static let fingerprintVersion = 1
     private static let magic: [UInt8] = [0xcf, 0xfa, 0xed, 0xfe]
     private static let cpuARM64: UInt32 = 0x0100000c
     private static let fileTypeExecute: UInt32 = 2
