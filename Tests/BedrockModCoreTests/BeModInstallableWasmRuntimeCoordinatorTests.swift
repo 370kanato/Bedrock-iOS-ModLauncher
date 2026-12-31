@@ -70,7 +70,7 @@ final class BeModInstallableWasmRuntimeCoordinatorTests: XCTestCase {
             minecraftVersion: "1.26.71"
         )
 
-        coordinator.stopLiveSessionPreservingActivation(modID: identity.id)
+        try coordinator.stopLiveSessionPreservingActivation(modID: identity.id)
 
         XCTAssertEqual(
             try isolationStore.record(for: identity)?.desiredEnabled,
