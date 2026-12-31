@@ -381,8 +381,23 @@ final class BeModGameEventDispatcherTests: XCTestCase {
             }
             revokeFinished.signal()
         }
+        // Synchronize on the durable permission denial, which is written only
+        // after the coordinator closes session admission. A fixed sleep here is
+        // insufficient: the revocation worker may simply not have been scheduled.
+        let permissionRevocationDeadline = Date().addingTimeInterval(2)
+        var permissionWasRevoked = false
+        while Date() < permissionRevocationDeadline {
+            do {
+                try permissions.authorize([ModPermissionID.gameSnapshotRead], for: identity.id)
+            } catch {
+                permissionWasRevoked = true
+                break
+            }
+            Thread.sleep(forTimeInterval: 0.005)
+        }
+        XCTAssertTrue(permissionWasRevoked, "Revocation must persist permission denial before the in-flight guest call is released.")
         XCTAssertEqual(
-            revokeFinished.wait(timeout: .now() + .milliseconds(100)),
+            revokeFinished.wait(timeout: .now()),
             .timedOut,
             "Revocation must not report completion while a previously accepted guest event is still running."
         )
