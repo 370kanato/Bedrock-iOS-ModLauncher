@@ -467,3 +467,9 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - `stopLiveSessionPreservingActivation` now throws when isolation-store reconciliation fails instead of silently ignoring per-record errors. Import/update paths abort replacement when stale identity cleanup cannot be persisted; update rollback best-effort cleanup preserves the original update error. Coordinator regression test updated to use the throwing API. Commits: 403c0c9f0431fdf54ff58f78b97c2901d59b28b6, a6fc5a8488f5157037667c2ffbd0ba7d86ee8807, dd5eba5d1e70bb0fc8ddff25982619ff62158339.
 - No compiler/test run.
+
+
+## 2026-12-31 09:16 JST — package journal recovery before rollback restart
+
+- Corrected the import/update failure path: `BeModHostRuntimeComposition.startEnabledPackages()` only gates host health recovery; it does not itself recover the installable-package transaction journal. Failure handlers now explicitly call `InstallableModPackageUpdateCoordinator.recoverIfNeeded(...)` with the permission store before restarting the restored package selection. Update recovery reconstructs file-backed stores on a detached worker; failed cleanup/recovery suppresses restart and surfaces a combined error. Commits: 4a00bd287a3b9abbf76f3b29a20e8ba92c9d6c81, a94e0c7a23edd71a868661311e9aa78c345a4093, 84fa8b82050900cf53db0328c5647a5a0b2e399b.
+- No tests/build run; failure-injection verification remains post-freeze.
