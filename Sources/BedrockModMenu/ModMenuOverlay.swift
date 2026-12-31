@@ -686,14 +686,25 @@ private final class ModMenuOverlayController: NSObject {
                         try isolationStore.setDesiredEnabled(false, for: record.identity)
                     }
                 }
-                let outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
-                    archiveAt: archiveURL,
-                    packageStore: store,
-                    activationStore: activationStore,
-                    journalStore: journalStore,
-                    permissionStore: permissionStore,
-                    consentedPermissions: consentedPermissions
-                )
+                let outcome: InstallableModPackageUpdateCoordinator.ConsentInstallOutcome
+                do {
+                    outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
+                        archiveAt: archiveURL,
+                        packageStore: store,
+                        activationStore: activationStore,
+                        journalStore: journalStore,
+                        permissionStore: permissionStore,
+                        consentedPermissions: consentedPermissions
+                    )
+                } catch {
+                    // If the transaction rolled back cleanly, restore the previous
+                    // package session. The runtime startup gate still blocks this
+                    // if journal recovery remains incomplete.
+                    if let currentComposition = runtimeCompositionReference.get() {
+                        _ = try? currentComposition.wasmCoordinator.startEnabledPackages()
+                    }
+                    throw error
+                }
                 return InstallableModMenuEntry(
                     modID: outcome.manifest.id,
                     displayName: outcome.manifest.name,
