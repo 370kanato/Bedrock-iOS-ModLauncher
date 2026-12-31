@@ -479,3 +479,16 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - Added explicit canonical fingerprint schema version 1. The packager writes `BeModCanonicalExecutableFingerprintVersion=1` alongside the canonical SHA-256; the runtime provider rejects missing/unknown versions before trusting the digest. The packager removes stale version metadata before regenerating it. Python and Swift tests assert the versioned metadata/constant. Commits: b748dd47b8d5afdd6f04dcbaad162fb5a7bed30f, da965471c4f50f8768b1922986587afe87b0b44a, a6bfeb2a727c7155884b4b7887eaecd11db3717e, 4d80dbbdd65f2c683e2410ae9759a841c343d485, 8ab143823595e2880b8d90ad5cf1eef2b64c1482.
 - Tests not run; exact SideStore-signed pair still required to prove canonical stability after signing.
+
+
+## 2026-12-31 noon closeout plan (JST, checkpoint 09:18)
+
+| Window | Workstream | Noon exit evidence |
+|---|---|---|
+| 09:18–09:45 | Permission/event/stop races and lifecycle lock-order audit | Source-reviewed regression coverage for in-flight and queued events, stop/start, revoke, idempotent teardown; remaining tests listed explicitly |
+| 09:45–10:25 | Signed fingerprint and tamper detection | Python/Swift canonicalization parity review, versioned metadata, malformed-command rejection and adversarial test vectors; exact SideStore pair status recorded |
+| 10:25–10:55 | XAL and app coexistence | Analyze user-provided static report if available; distinguish ASWebAuthenticationSession session callback from app-level URL routing; no bundle-ID change without evidence |
+| 10:55–11:35 | UI, package management, crash recovery | Final pass over all SwiftUI callbacks, package transaction journal, stale identity cleanup, native selection marker, WASM interrupted-session recovery |
+| 11:35–12:00 | Phase 4 gate and handoff | Close or enumerate every source-side blocker, update roadmap/memo, define exactly what may enter Phase 5 |
+
+**Forecast:** Source-side audit closure and a prepared regression suite are achievable by noon if no new source blocker appears. A verified, installable final IPA is not a responsible noon commitment: all tests/builds remain frozen until Phase 4 exits, and exact SideStore-signed fingerprint and XAL callback evidence are still external gates. No diagnostic or intermediate IPA will be presented as the final deliverable.
