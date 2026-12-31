@@ -68,7 +68,7 @@ public enum InstallableModPackageUpdateCoordinator {
         packageStore: InstallableModPackageStore,
         activationStore: InstallableModPackageActivationStore,
         journalStore: InstallableModPackageUpdateJournalStore,
-        permissionStore: ModPermissionStore
+        permissionStore: ModPermissionStore? = nil
     ) throws -> InstallableModPackageUpdateResult {
         transactionLock.lock()
         defer { transactionLock.unlock() }
@@ -95,16 +95,16 @@ public enum InstallableModPackageUpdateCoordinator {
         // Persist the recovery intent before touching the package store. This closes
         // the crash window where extraction succeeded but no journal existed yet.
         let preview = try packageStore.inspectArchive(at: archiveURL)
-        let requestedPermissions = preview.manifest.permissions.map(\.id)
+        let requestedPermissions = preview.permissions.map(\.id)
         if !requestedPermissions.isEmpty {
             guard let permissionStore else {
                 throw InstallableModPackageUpdateError.permissionDenied(
-                    modID: preview.manifest.id,
+                    modID: preview.id,
                     permissions: requestedPermissions.sorted()
                 )
             }
             do {
-                try permissionStore.authorize(requestedPermissions, for: preview.manifest.id)
+                try permissionStore.authorize(requestedPermissions, for: preview.id)
             } catch let error as ModPermissionError {
                 if case .denied(_, let permissions) = error {
                     throw InstallableModPackageUpdateError.permissionDenied(
