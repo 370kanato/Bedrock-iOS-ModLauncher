@@ -546,3 +546,8 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 - Existing packager `tools/prepare_minecraft_ipa_dual.py` already validates the exact XAL scheme and preserves the source URL types; no fabricated client ID, redirect scheme, or new XAL callback implementation should be added. Do not install or remove the current Minecraft app until a complete signed replacement IPA and its integrity/install checks are ready.
 - Remaining XAL release evidence: inspect the actual Xal.framework callback implementation or obtain a controlled exact-build sign-in trace; inspect post-SideStore entitlements/Keychain access-group availability; verify Xbox sign-in after the replacement install. This remains an external validation gate and does not justify hooking/swizzling UIApplication URL delivery without evidence.
 - No build, test, CI, packaging, signing, install, or device validation was performed.
+
+
+## 2026-12-31 09:35 JST — Xal.framework version surfaced
+
+- Extended the XAL report to include embedded `Xal.framework/Info.plist` identity/version fields when present, with malformed/missing metadata handled explicitly. Added a synthetic IPA regression test for framework version extraction. Commits: 3c8e337332fb847ba92501763388225c25b0e9c4, 31f28c2c00ae72f52d76e088b27fea49ae889160. Unexecuted.
