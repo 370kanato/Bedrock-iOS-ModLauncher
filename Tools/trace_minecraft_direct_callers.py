@@ -190,11 +190,15 @@ def inspect(mach, targets, maximum_instructions, maximum_callers):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("ipa")
-    parser.add_argument("--target-va", action="append", type=parse_address, required=True,
+    parser.add_argument("--target-va", action="append", type=parse_address,
                         help="target VA; repeat for multiple functions/stubs")
+    parser.add_argument("--summary-only", action="store_true",
+                        help="print compact target/caller summary instead of full JSON")
     parser.add_argument("--max-instructions", type=int, default=1024)
     parser.add_argument("--max-callers", type=int, default=128)
     args = parser.parse_args()
+    if not args.target_va:
+        args.target_va = [0x10001d05c, 0x10001e628, 0x100022418, 0x100023a7c]
     if not 1 <= args.max_instructions <= 16384:
         raise ValueError("--max-instructions must be 1..16384")
     if not 1 <= args.max_callers <= 4096:
@@ -224,7 +228,17 @@ def main():
                         args.max_instructions, args.max_callers
                     )
                     report["executable"] = info["CFBundleExecutable"]
-                    print(json.dumps(report, indent=2))
+                    if args.summary_only:
+                        print("TARGETS")
+                        for item in report["requested_targets"]:
+                            print(item["target_va"], "matches=" + str(item["match_count"]))
+                            for call in item["callsites"]:
+                                print(" ", call["callsite_va"], "caller=" + call["caller_function_start"])
+                        print("CALLER_FUNCTIONS", report["caller_function_count"],
+                              "EMITTED", report["emitted_caller_function_count"],
+                              "DECODER", report["decoder_backend"])
+                    else:
+                        print(json.dumps(report, indent=2))
                 finally:
                     if isinstance(mach, memoryview):
                         mach.release()
