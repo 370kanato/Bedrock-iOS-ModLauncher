@@ -697,6 +697,7 @@ private final class ModMenuOverlayController: NSObject {
                         consentedPermissions: consentedPermissions
                     )
                 } catch {
+                    let importError = error
                     do {
                         _ = try InstallableModPackageUpdateCoordinator.recoverIfNeeded(
                             journalStore: journalStore,
@@ -713,11 +714,11 @@ private final class ModMenuOverlayController: NSObject {
                             code: 2,
                             userInfo: [
                                 NSLocalizedDescriptionKey:
-                                    "Package import failed: \(error.localizedDescription). Recovery also failed: \(recoveryError.localizedDescription). Runtime startup remains blocked."
+                                    "Package import failed: \(importError.localizedDescription). Recovery also failed: \(recoveryError.localizedDescription). Runtime startup remains blocked."
                             ]
                         )
                     }
-                    throw error
+                    throw importError
                 }
                 return InstallableModMenuEntry(
                     modID: outcome.manifest.id,
