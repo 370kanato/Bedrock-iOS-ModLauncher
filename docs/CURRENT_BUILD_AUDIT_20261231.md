@@ -58,3 +58,5 @@ The complete run #201 compiler log was re-read rather than stopping at its first
 - `BeModInstallableWasmRuntimeCoordinator` and `ModActivationStore`: explicitly discard the return values of side-effect/validation calls where the result is intentionally unused.
 
 These are targeted fixes derived from compiler diagnostics. They have not yet passed a new Swift build. The Cargo build script still regenerates Cargo.lock before locked tests/builds; reproducible lockfile pinning remains a separate unresolved audit item.
+
+- A final source re-read caught one remaining `preview.manifest.id` reference in the permission-denial branch; it was corrected to `preview.id` on both the feature and validation branches before accepting the next CI result.
