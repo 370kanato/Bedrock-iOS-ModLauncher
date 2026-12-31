@@ -618,6 +618,34 @@ mod tests {
     }
 
     #[test]
+    fn cancellation_between_calls_prevents_later_guest_calls() {
+        // (module (func (export "on_start")))
+        let wasm: [u8; 38] = [
+            0, 97, 115, 109, 1, 0, 0, 0,
+            1, 4, 1, 96, 0, 0,
+            3, 2, 1, 0,
+            7, 12, 1, 8, 111, 110, 95, 115, 116, 97, 114, 116, 0, 0,
+            10, 4, 1, 2, 0, 11,
+        ];
+        let mut handle = 0;
+        assert_eq!(
+            bemod_instance_create(wasm.as_ptr(), wasm.len(), DEFAULT_FUEL, 0,
+                                  64 * 1024 * 1024, &mut handle),
+            STATUS_OK
+        );
+        assert_ne!(handle, 0);
+        assert_eq!(bemod_instance_cancel_between_calls(handle), STATUS_OK);
+        let export = b"on_start";
+        let mut trap = 0;
+        assert_eq!(
+            bemod_instance_call(handle, export.as_ptr(), export.len(), &mut trap),
+            STATUS_CANCELLED
+        );
+        assert_eq!(bemod_instance_destroy(handle), STATUS_OK);
+        assert_eq!(bemod_instance_destroy(handle), STATUS_INVALID_HANDLE);
+    }
+
+    #[test]
     fn aggregate_reservation_rejects_cap_and_integer_overflow() {
         let counter = AtomicUsize::new(0);
         assert!(reserve(&counter, 100, 150));
