@@ -15,6 +15,31 @@ final class BeModRuntimeIsolationStoreTests: XCTestCase {
                                  packageDigest: digest, runtimeABI: 1)
     }
 
+    func testRecoversInterruptedRunningAndStoppingRecordsAfterProcessRestart() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let enabled = try identity(digest: String(repeating: "a", count: 64))
+        let disabled = try identity(digest: String(repeating: "b", count: 64))
+        let quarantined = try identity(digest: String(repeating: "c", count: 64))
+
+        try store.setDesiredEnabled(true, for: enabled)
+        try store.markRunning(enabled)
+        try store.setDesiredEnabled(true, for: disabled)
+        try store.markRunning(disabled)
+        try store.setDesiredEnabled(false, for: disabled)
+        try store.setDesiredEnabled(true, for: quarantined)
+        _ = try store.recordFailure(
+            BeModRuntimeFailure(failureClass: .resourceLimit, stableCode: "memory.limit"),
+            for: quarantined
+        )
+
+        XCTAssertEqual(try store.recoverInterruptedSessions(), 2)
+        XCTAssertEqual(try store.record(for: enabled)?.observedState, .ready)
+        XCTAssertEqual(try store.record(for: disabled)?.observedState, .discovered)
+        XCTAssertEqual(try store.record(for: quarantined)?.observedState, .quarantined)
+        XCTAssertEqual(try store.recoverInterruptedSessions(), 0, "Recovery must be idempotent.")
+    }
+
     func testThreeAttributableFailuresQuarantineOnlyExactPackageIdentity() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
