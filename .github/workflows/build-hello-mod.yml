@@ -1,6 +1,7 @@
 name: Build and validate iOS MOD components
 
 # PR updates and audit-branch pushes validate source changes; manual dispatch is available for an explicit batch run.
+# Re-run full CI after cross-platform SwiftUI and concurrency fixes.
 on:
   workflow_dispatch:
   push:
