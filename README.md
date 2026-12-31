@@ -4,7 +4,7 @@
 
 このプロジェクトは、技術的にネイティブMODを動かすことだけが目的ではありません。拡張性や遊び方の選択肢が限られがちなMinecraft統合版プレイヤーの不自由を減らし、統合版でもより自由に遊べる環境を作ることを目指します。プレイヤーを置き去りにせず、安全性・互換性・導入のしやすさも含めて「統合版勢を救う」ための基盤を作ります。
 
-## 現状（2026-12-30）
+## 現状（2026-12-31 更新）
 
 - BootstrapとModMenuを組み込んだ別テストIPAをiPhone 16e / iOS 27.2.1で起動し、Minecraft内のModsボタンとModMenu表示を確認済み。
 - HelloMod / Bootstrap / ModMenuのarm64 FrameworkはCIでビルド済み。実機ではHelloModのregistration取得とload/enable callbackログを確認済み（ログ上で各callbackが複数回記録された理由は未確定）。disable/unloadや一般的なゲームAPIは未検証。
@@ -24,8 +24,8 @@ BeMod本体、Bootstrap ABI、ModMenu、Minecraft Adapter、SDK、各MODは独�
 - ModMenuからの直接Importと、保存済みパッケージの削除にも対応する。
 - 左側ナビゲーションとSettings内にMOD Store画面を追加。署名済みcatalogueのGitHub MOD一覧、GitHubリポジトリリンク、互換性表示、SHA-256検証付きダウンロード、通常のpermission review/importへ接続するソースを実装。GitHub ReleasesからFilesへダウンロードしてMods → Importする経路も同じpackage storeを利用する。
 - MOD Storeを実際に表示するには、catalogue HTTPS URLとEd25519公開鍵を埋め込んだ新しい署名済みhost IPAが必要。現時点ではcatalogue URL/keyを未設定のため、Storeの実データはまだ表示されない。
-- **WASM runtime manager / package coordinator / Tick・Render event dispatcher / snapshot APIのソースは接続済みだが、Cargo.lockのCargo検証とiOS XCFramework生成・リンクは未完了。** Minecraft 1.26.71.01の実Tick/Render hookとGame Adapterも未実装のため、MODの実ゲーム実行やF3/HUDの実データ供給はまだできない。ネイティブFramework MODは引き続き署名済みIPAへの同梱が必要。
-- 過去のPR head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）ではGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程が成功し、Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これは過去のCI検証であり、現在のfeature branchや今回の追加変更を検証したものではない。最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功も意味しない。今回のビルド凍結中は新たなCI・build・testを実行していない。
+- **最新feature branchのActions run #201では、iOS WASM XCFrameworkの生成とRustテスト10件が成功。** その後のSwift package testは `BeModGameAdapterRegistry.swift` の戻り値不足で失敗し、Bootstrap / ModMenu / HelloModの当該runでのFramework生成とIPA packaging inputs uploadには到達していない。失敗箇所は次のcommit `b832a319ffc77f72077dc1fcb4fb107746e7b98e` で修正済みだが、修正後のCIは未実行。Minecraft 1.26.71.01の実Tick/Render hookとGame Adapterは未実装のため、MODの実ゲーム実行やF3/HUDの実データ供給はまだできない。ネイティブFramework MODは署名済みIPAへの同梱が必要。
+- 過去のPR head（commit `9ded73070f53e8be864a9cd4407e44f09f025439`）ではGitHub Actions run [52482339164](https://github.com/370kanato/Bedrock-iOS-ModLauncher/actions/runs/52482339164) の全17工程が成功し、Swift全テスト、IPA packager構文検査、Bootstrap / ModMenu / HelloMod arm64 Framework build、archive / provenance / SHA-256検査、成果物uploadを確認済み。これは過去のCI検証であり、現在のfeature branchや今回の追加変更を検証したものではない。最新IPAの再パッケージ・署名・インストールやFilesアプリからの実機取り込み成功も意味しない。最新run #201（commit `5b4d94c`）はSwift compile errorで失敗。修正commit `b832a319` はpush済みだが、再実行は全ファイル監査と修正をまとめてから行う。
 
 iOS向けの既存例 HynisLoader は確認しましたが、RenderDragonリソース読み込みを変更する特定用途のtweakであり、汎用C/C++ MODローダーではありません。
 
