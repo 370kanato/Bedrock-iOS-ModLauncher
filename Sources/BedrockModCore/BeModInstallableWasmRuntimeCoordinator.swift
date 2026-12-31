@@ -168,6 +168,11 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                 if firstError == nil { firstError = error }
             }
             _ = runtimeManager.stopIfRunning(modID: modID)
+            do {
+                _ = try isolationStore.markAllStoppedAndDisabled(forMODID: modID)
+            } catch {
+                if firstError == nil { firstError = error }
+            }
             if let firstError { throw firstError }
         }
     }
@@ -209,14 +214,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
             // when the permission store itself is unavailable.
             _ = runtimeManager.stopIfRunning(modID: modID, invokeStopExport: false)
             do {
-                for record in try isolationStore.allRecords()
-                    where record.identity.id == modID && record.desiredEnabled {
-                    do {
-                        try isolationStore.setDesiredEnabled(false, for: record.identity)
-                    } catch {
-                        if firstError == nil { firstError = error }
-                    }
-                }
+                _ = try isolationStore.markAllStoppedAndDisabled(forMODID: modID)
             } catch {
                 if firstError == nil { firstError = error }
             }
@@ -229,12 +227,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     public func stopLiveSessionPreservingActivation(modID: String) throws {
         try InstallableModPackageUpdateCoordinator.withActivationTransaction {
             _ = runtimeManager.stopIfRunning(modID: modID)
-            let records = try isolationStore.allRecords().filter {
-                $0.identity.id == modID && $0.desiredEnabled
-            }
-            for record in records {
-                try isolationStore.setDesiredEnabled(false, for: record.identity)
-            }
+            _ = try isolationStore.markAllStoppedAndDisabled(forMODID: modID)
         }
     }
 
