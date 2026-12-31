@@ -512,3 +512,11 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 - Moved signed release-feed checks (including trust-store reads and package scans), community catalogue signature verification/sequence persistence, community artifact download, and host IPA download/verification into detached utility tasks. Pinned key dictionaries are frozen as immutable values before handoff; UIKit/Bundle metadata is sampled before background work.
 - Commits: 05e479adf5e0c0e0ace20293efc1b49e7af43b9c, 17fe2ff7daf53360be3c45ba3500dd599d6c70ce, 65be10708470bc2363f72624c9047d6b8929238f, 607ffab37b075f7c9df494b90767752bcd06bda0.
 - No tests/build run; Swift concurrency and main-thread responsiveness still require post-freeze validation.
+
+
+## 2026-12-31 09:28 JST — atomic stopped-identity normalization
+
+- Hardened the inactive/stale identity cleanup: after the manager synchronously confirms teardown, `BeModRuntimeIsolationStore.markAllStoppedAndDisabled(forMODID:)` atomically disables every exact identity for that MOD ID and normalizes non-quarantined stale `.running`/`.stopping`/`.ready` states to `.discovered`. `.failed` and `.quarantined` states remain preserved. This avoids leaving `.stopping` records that could block a same-process restart after a previous teardown write failure, and avoids partial per-record updates.
+- Wired this into coordinator stop, permission revoke, update-preserving stop, and UI fallback paths when no composition exists. Added store and coordinator regression tests for idempotence, stale-state normalization, quarantine preservation and activation preservation.
+- Commits: 1947283813b7d4f11a46ef1e2b53c9f13e112682, ce93fb3ada28efa80e1e306f46dac452324f091c, 11f15acbaaef86c46aa07c079ce13bc7c47584fe, baab64117eefc4b36b7d4beb44a54b399944262d, 5d8b1975a2b1c69e1b3a5bb61c50765b791c8e8a.
+- No tests run.
