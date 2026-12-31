@@ -550,7 +550,7 @@ pub extern "C" fn bemod_instance_cancel_between_calls(handle: u64) -> i32 {
                 None => return STATUS_INVALID_HANDLE,
             }
         };
-        runtime.cancelled.store(true, Ordering::Release);
+        lock_unpoisoned(&runtime).cancelled.store(true, Ordering::Release);
         STATUS_OK
     })).unwrap_or(STATUS_INTERNAL)
 }
@@ -562,7 +562,7 @@ pub extern "C" fn bemod_instance_destroy(handle: u64) -> i32 {
         if handle == 0 { return STATUS_INVALID_ARGUMENT; }
         let removed = lock_unpoisoned(instances()).remove(&handle);
         if let Some(runtime) = removed {
-            runtime.cancelled.store(true, Ordering::Release);
+            lock_unpoisoned(&runtime).cancelled.store(true, Ordering::Release);
             STATUS_OK
         } else {
             STATUS_INVALID_HANDLE
