@@ -64,10 +64,10 @@ public struct BeModHUDTelemetry: Equatable, Sendable {
             worldTime: snapshot.world?.gameTime,
             entitySnapshotCount: snapshot.entitySnapshotCount,
             entitySnapshotTickIndex: snapshot.entitySnapshotTickIndex,
+            memoryFootprintBytes: snapshot.memoryFootprintBytes,
             gameVersion: snapshot.gameVersion,
             executableFingerprint: snapshot.executableFingerprint,
             activeMODCount: snapshot.activeMODCount,
-            memoryFootprintBytes: snapshot.memoryFootprintBytes,
             adapterStatus: snapshot.adapterStatus
         )
     }
