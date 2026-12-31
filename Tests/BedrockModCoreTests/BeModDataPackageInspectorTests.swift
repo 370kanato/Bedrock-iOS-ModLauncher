@@ -154,7 +154,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
 
         let package = try makePackage(under: base)
-        let archive = base.appendingPathComponent("Example.bedatapack")
+        let archive = base.appendingPathComponent("Example-archive.zip")
         try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
         let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
 
@@ -171,7 +171,7 @@ final class BeModDataPackageInspectorTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: base) }
 
         let package = try makePackage(under: base)
-        let archive = base.appendingPathComponent("Example.bedatapack")
+        let archive = base.appendingPathComponent("Example-archive.zip")
         try FileManager.default.zipItem(at: package, to: archive, shouldKeepParent: false)
         let store = BeModDataPackageStore(rootURL: base.appendingPathComponent("DataPackages", isDirectory: true))
         _ = try store.install(archiveAt: archive)
