@@ -24,9 +24,8 @@ case "$(rustc --version)" in
 esac
 cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" >/dev/null
 
-# Resolve dependencies once for this build using the pinned Rust toolchain. The tests and both
-# Apple targets then consume this same generated lockfile via --locked.
-cargo generate-lockfile --manifest-path "$ROOT/Cargo.toml"
+# Use the checked-in dependency graph. Never regenerate Cargo.lock during a release build;
+# tests and both Apple targets must consume the same reviewed versions and checksums.
 cargo test --locked --manifest-path "$ROOT/Cargo.toml" -- --test-threads=1
 
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
