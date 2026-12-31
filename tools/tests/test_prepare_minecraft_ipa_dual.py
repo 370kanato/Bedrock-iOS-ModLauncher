@@ -90,6 +90,13 @@ class CanonicalExecutableFingerprintTests(unittest.TestCase):
             packager.canonical_executable_sha256(tampered)
         )
 
+    def test_rejects_extended_code_signature_command(self):
+        image = bytearray(self.make_signed_executable())
+        struct.pack_into("<I", image, 20, 96)
+        struct.pack_into("<I", image, 108, 24)
+        with self.assertRaisesRegex(packager.PrepareError, "duplicate/malformed LC_CODE_SIGNATURE"):
+            packager.canonical_executable_sha256(bytes(image))
+
     def test_rejects_duplicate_code_signature_command(self):
         image = bytearray(self.make_signed_executable())
         struct.pack_into("<I", image, 16, 3)
