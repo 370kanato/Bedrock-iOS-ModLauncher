@@ -243,7 +243,7 @@ def main():
                                 continue
                             begin, end = owner
                             body = disassemble_function(mach, text_va, text_off, text_end,
-                                                        begin, end, disassembler, 1024)
+                                                        begin, end, None, 1024)
                             print("FUNCTION", hex(begin), "TARGET", hex(target),
                                   "END", body["function_end_exclusive"])
                             rows = body["instructions"]
