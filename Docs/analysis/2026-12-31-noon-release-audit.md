@@ -383,3 +383,8 @@ A source-audit and documentation closeout by noon is achievable if the remaining
 
 - Corrected the report script to import the shared Mach-O parser from the repository's lowercase tools/ directory while the report itself lives in Tools/. The test module import exercises this path when run from the repository root. Commit: f3fbba4362721c673f80764f3ef61e92a8d5688c.
 - Test remains unexecuted; no Python test was run.
+
+
+## 2026-12-31 09:01 JST — XAL report test import path
+
+- Corrected the test module to import the report from the repository's uppercase Tools/ directory, distinct from lowercase tools/. Commit: 9483776fa3e08634c5ae637e64c6428928fa5547. No tests run.
