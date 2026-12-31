@@ -183,6 +183,8 @@ public final class BeModInstallableWasmRuntimeCoordinator {
     /// snapshot and destroys the handle before this method reports completion.
     public func revokePermission(_ permissionID: String, from modID: String) throws {
         try InstallableModPackageUpdateCoordinator.withActivationTransaction {
+            // Reject queued/new guest calls before persisting the permission change.
+            runtimeManager.preventNewCalls(modID: modID)
             var firstError: Error?
             do {
                 try InstallableModPackageUpdateCoordinator.revokePermissionAndDeactivate(
