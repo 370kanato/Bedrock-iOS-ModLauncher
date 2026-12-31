@@ -15,6 +15,32 @@ final class BeModRuntimeIsolationStoreTests: XCTestCase {
                                  packageDigest: digest, runtimeABI: 1)
     }
 
+    func testMarkAllStoppedAndDisabledNormalizesEveryIdentityAndPreservesQuarantine() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let running = try identity(digest: String(repeating: "a", count: 64))
+        let ready = try identity(digest: String(repeating: "b", count: 64))
+        let quarantined = try identity(digest: String(repeating: "c", count: 64))
+
+        try store.setDesiredEnabled(true, for: running)
+        try store.markRunning(running)
+        try store.setDesiredEnabled(true, for: ready)
+        try store.setDesiredEnabled(true, for: quarantined)
+        _ = try store.recordFailure(
+            BeModRuntimeFailure(failureClass: .resourceLimit, stableCode: "memory.limit"),
+            for: quarantined
+        )
+
+        XCTAssertEqual(try store.markAllStoppedAndDisabled(forMODID: running.id), 3)
+        for identity in [running, ready, quarantined] {
+            XCTAssertEqual(try store.record(for: identity)?.desiredEnabled, false)
+        }
+        XCTAssertEqual(try store.record(for: running)?.observedState, .discovered)
+        XCTAssertEqual(try store.record(for: ready)?.observedState, .discovered)
+        XCTAssertEqual(try store.record(for: quarantined)?.observedState, .quarantined)
+        XCTAssertEqual(try store.markAllStoppedAndDisabled(forMODID: running.id), 0)
+    }
+
     func testRecoversInterruptedRunningAndStoppingRecordsAfterProcessRestart() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
