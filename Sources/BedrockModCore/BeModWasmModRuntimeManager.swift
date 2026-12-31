@@ -118,6 +118,13 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         return logs
     }
 
+    public func preventNewCalls(modID: String) {
+        lock.lock()
+        let session = sessions[modID]
+        lock.unlock()
+        session?.preventNewCalls()
+    }
+
     public func stop(modID: String) throws {
         guard stopIfRunning(modID: modID) else {
             throw BeModWasmModRuntimeManagerError.notRunning(modID)
@@ -139,6 +146,7 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         }
         lock.unlock()
 
+        session.preventNewCalls()
         if invokeStopExport {
             session.stop()
         } else {
