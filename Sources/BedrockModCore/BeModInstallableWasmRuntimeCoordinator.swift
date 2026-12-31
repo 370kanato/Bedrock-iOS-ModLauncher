@@ -104,7 +104,7 @@ public final class BeModInstallableWasmRuntimeCoordinator {
                     guard let package = byReference[reference] else {
                         throw CoordinatorError.packageNotInstalled(reference.modID, reference.version)
                     }
-                    try start(package: package)
+                    _ = try start(package: package)
                 } catch {
                     failures[reference.modID] = String(describing: error)
                 }
