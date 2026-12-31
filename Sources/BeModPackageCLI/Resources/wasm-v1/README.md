@@ -27,6 +27,6 @@ The Mock Host simulates declared imports, per-call permission checks (including 
 
 - ABI v3 admits bounded bemod.log and a read-only bemod.game_snapshot(ptr, capacity) -> i32 import. The latter requires bemod.game.snapshot@1.0.0 and permission.game.snapshot.read.
 - No raw engine pointers or mutation APIs are exposed.
-- The Swift host composition and package activation foundations exist. Cargo.lock still needs Cargo --locked verification; the iOS/simulator XCFramework is not generated or linked.
+- CI run #201 generated the iOS/simulator WASM XCFramework and passed 10 Rust tests, but then failed during Swift package compilation before framework artifacts were uploaded. The checked-in Cargo.lock still needs to be reconciled with the lockfile regenerated during CI; no current downloadable XCFramework artifact is available.
 - No concrete Minecraft adapter is registered. Snapshot values remain unavailable until exact-build Tick/Render and player/world/entity hooks are implemented and evidence-verified.
 - .bedatapack files remain data-only and are not applied to Minecraft.
