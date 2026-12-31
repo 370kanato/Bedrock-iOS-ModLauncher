@@ -611,6 +611,20 @@ private final class ModMenuOverlayController: NSObject {
                             } catch {
                                 if firstError == nil { firstError = error }
                             }
+                        } else {
+                            do {
+                                let isolationStore = BeModRuntimeIsolationStore(
+                                    fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
+                                )
+                                let records = try isolationStore.allRecords().filter {
+                                    $0.identity.id == modID && $0.desiredEnabled
+                                }
+                                for record in records {
+                                    try isolationStore.setDesiredEnabled(false, for: record.identity)
+                                }
+                            } catch {
+                                if firstError == nil { firstError = error }
+                            }
                         }
                         if firstError != nil {
                             do {
@@ -656,6 +670,22 @@ private final class ModMenuOverlayController: NSObject {
                 let journalStore = InstallableModPackageUpdateJournalStore(
                     fileURL: stateRoot.appendingPathComponent("package-update-journal.json")
                 )
+                let incomingManifest = try store.inspectArchive(at: archiveURL)
+                if let currentComposition = runtimeCompositionReference.get() {
+                    currentComposition.wasmCoordinator.stopLiveSessionPreservingActivation(
+                        modID: incomingManifest.id
+                    )
+                } else {
+                    let isolationStore = BeModRuntimeIsolationStore(
+                        fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
+                    )
+                    let records = try isolationStore.allRecords().filter {
+                        $0.identity.id == incomingManifest.id && $0.desiredEnabled
+                    }
+                    for record in records {
+                        try isolationStore.setDesiredEnabled(false, for: record.identity)
+                    }
+                }
                 let outcome = try InstallableModPackageUpdateCoordinator.installAndActivateWithConsent(
                     archiveAt: archiveURL,
                     packageStore: store,
@@ -663,9 +693,6 @@ private final class ModMenuOverlayController: NSObject {
                     journalStore: journalStore,
                     permissionStore: permissionStore,
                     consentedPermissions: consentedPermissions
-                )
-                runtimeCompositionReference.get()?.stopLiveSessionPreservingActivation(
-                    modID: outcome.update.installed.modID
                 )
                 return InstallableModMenuEntry(
                     modID: outcome.manifest.id,
@@ -738,9 +765,20 @@ private final class ModMenuOverlayController: NSObject {
                     return
                 }
                 try InstallableModPackageUpdateCoordinator.withActivationTransaction {
-                    if let currentComposition = runtimeCompositionReference.get(),
-                       currentComposition.activeMODIDs.contains(package.modID) {
+                    if let currentComposition = runtimeCompositionReference.get() {
+                        // Also clear desired-enabled records for sessions stopped by
+                        // suspension; an inactive removal must not leak identity slots.
                         try currentComposition.stop(modID: package.modID)
+                    } else {
+                        let isolationStore = BeModRuntimeIsolationStore(
+                            fileURL: try BeModRuntimeIsolationStore.defaultFileURL()
+                        )
+                        let records = try isolationStore.allRecords().filter {
+                            $0.identity.id == package.modID && $0.desiredEnabled
+                        }
+                        for record in records {
+                            try isolationStore.setDesiredEnabled(false, for: record.identity)
+                        }
                     }
                     let store = InstallableModPackageStore(rootURL: packageRootURL)
                     let stateRoot = packageRootURL.deletingLastPathComponent()
@@ -939,13 +977,11 @@ private final class ModMenuOverlayController: NSObject {
             let healthCoordinator = BeModUpdateHealthCoordinator(store: healthStore)
             let wasHostActive = UIApplication.shared.applicationState == .active
             let wasMenuReady = self.button?.window != nil
-            if runtimeComposition.runtimeManager.activeMODIDs.contains(modID) {
-                // Guest lifecycle exports and native-handle teardown can take a
-                // bounded but non-trivial time; never perform them on the UI actor.
-                await Task.detached(priority: .userInitiated) {
-                    try? runtimeComposition.runtimeManager.stop(modID: modID)
-                }.value
-            }
+            // Clear the old identity even if background suspension already
+            // stopped its live handle; preserve the package's activation selection.
+            await Task.detached(priority: .userInitiated) {
+                runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
+            }.value
 
             do {
                 let result = try await BeModReleaseUpdateCoordinator().updateMOD(
@@ -997,7 +1033,7 @@ private final class ModMenuOverlayController: NSObject {
                 // Health rollback restores the previous activation set. Stop any
                 // candidate session and restart the restored version off the UI actor.
                 await Task.detached(priority: .userInitiated) {
-                    try? runtimeComposition.runtimeManager.stop(modID: modID)
+                    runtimeComposition.wasmCoordinator.stopLiveSessionPreservingActivation(modID: modID)
                     _ = try? runtimeComposition.wasmCoordinator.startEnabledPackages()
                 }.value
                 throw error
