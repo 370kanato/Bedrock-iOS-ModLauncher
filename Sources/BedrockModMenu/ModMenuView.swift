@@ -341,7 +341,9 @@ public struct ModMenuView: View {
                         .padding(.vertical, 10)
                 }
             }
+            #if os(iOS)
             .navigationBarHidden(true)
+            #endif
             .fileImporter(
                 isPresented: $isImporterPresented,
                 allowedContentTypes: [UTType(filenameExtension: "bemod") ?? .data, UTType(filenameExtension: "bedatapack") ?? .data, .zip],
@@ -389,7 +391,9 @@ public struct ModMenuView: View {
                 Task { await loadInstalledPackages() }
             }
         }
+        #if os(iOS)
         .navigationViewStyle(StackNavigationViewStyle())
+        #endif
         .sheet(isPresented: $isDebugPresented) {
             BeModDebugScreenView(state: BeModHUDState.shared)
         }
@@ -1020,7 +1024,9 @@ public struct ModMenuView: View {
                 .padding()
             }
             .navigationTitle("Review permissions")
+            #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
+            #endif
         }
         .navigationViewStyle(StackNavigationViewStyle())
     }
@@ -1093,7 +1099,9 @@ public struct ModMenuView: View {
         .padding(compactModRows ? 9 : 13)
         .background(Color.primary.opacity(0.035))
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        #if os(iOS)
         .listRowSeparator(.hidden)
+        #endif
         .listRowBackground(Color.clear)
         .padding(.vertical, compactModRows ? 1 : 3)
     }
@@ -1252,7 +1260,7 @@ public struct ModMenuView: View {
               let prompt = pendingPermissionPrompt else { return }
         pendingPermissionArchiveURL = nil
         pendingPermissionPrompt = nil
-        importPackage(url, consentedPermissions: Set(prompt.permissions.map(\\.permissionID)))
+        importPackage(url, consentedPermissions: Set(prompt.permissions.map(\.permissionID)))
     }
 
     private func importPackage(_ url: URL, consentedPermissions: Set<String>) {
