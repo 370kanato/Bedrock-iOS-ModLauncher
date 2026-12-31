@@ -30,6 +30,7 @@ BOOTSTRAP = ("BedrockBootstrap.framework", "BedrockBootstrap", "org.bedrockios.B
 MODMENU = ("BedrockModMenu.framework", "BedrockModMenu", "org.bedrockios.BedrockModMenu")
 BOOTSTRAP_INSTALL_NAME = "@rpath/BedrockBootstrap.framework/BedrockBootstrap"
 MINECRAFT_XAL_REDIRECT_SCHEME = "ms-xal-000000004c17c01a"
+CANONICAL_EXECUTABLE_FINGERPRINT_VERSION = 1
 MODMENU_BOOTSTRAP_RPATH = "@loader_path/.."
 LC_LOAD_DYLIB = 0x0C
 LC_ID_DYLIB = 0x0D
@@ -44,6 +45,14 @@ LC_SEGMENT_64 = 0x19
 
 class PrepareError(Exception):
     pass
+
+
+def canonical_executable_fingerprint_metadata(executable):
+    """Return versioned canonical identity metadata for a patched Mach-O."""
+    return {
+        "BeModCanonicalExecutableFingerprintVersion": CANONICAL_EXECUTABLE_FINGERPRINT_VERSION,
+        "BeModCanonicalExecutableSHA256": canonical_executable_sha256(executable),
+    }
 
 
 def validate_minecraft_xal_redirect(plist):
@@ -621,6 +630,7 @@ def main():
             plist.pop("BeModHostReleaseFeedURL", None)
             plist.pop("BeModHostReleasePublicKeys", None)
             plist.pop("BeModCanonicalExecutableSHA256", None)
+            plist.pop("BeModCanonicalExecutableFingerprintVersion", None)
             if args.release_feed_url:
                 plist["BeModReleaseFeedURL"] = args.release_feed_url
                 plist["BeModReleasePublicKeys"] = pinned_release_keys
@@ -641,7 +651,7 @@ def main():
                 raise PrepareError("unsafe CFBundleExecutable")
             executable_path = app_root + executable
             patched_executable, inserted = patch_main_executable(read_member(zin, executable_path))
-            plist["BeModCanonicalExecutableSHA256"] = canonical_executable_sha256(patched_executable)
+            plist.update(canonical_executable_fingerprint_metadata(patched_executable))
             patched_info_plist = plistlib.dumps(plist, fmt=plistlib.FMT_BINARY, sort_keys=False)
             framework_destinations = [(bootstrap, BOOTSTRAP[0]), (modmenu, MODMENU[0])]
             framework_destinations += [(item, item.name) for item in mod_frameworks]
