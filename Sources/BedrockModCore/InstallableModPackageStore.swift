@@ -230,7 +230,7 @@ public final class InstallableModPackageStore {
                 let preview = try inspectArchive(at: archiveURL)
                 if !preview.permissions.isEmpty {
                     if try containsInstalledPackage(modID: preview.id, version: preview.version) {
-                        try moveImportedArchive(archiveURL, importedDirectory: imported)
+                        try moveImportedArchive(archiveURL, into: imported)
                         continue
                     }
                     issues.append(IncomingModArchiveIssue(
