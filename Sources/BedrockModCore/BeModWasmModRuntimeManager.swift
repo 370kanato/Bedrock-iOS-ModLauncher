@@ -132,7 +132,11 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         guard let session = sessions[modID] else { return false }
-        session.stop(invokeStopExport: invokeStopExport)
+        if invokeStopExport {
+            session.stop()
+        } else {
+            session.destroy()
+        }
         sessions.removeValue(forKey: modID)
         return true
     }
