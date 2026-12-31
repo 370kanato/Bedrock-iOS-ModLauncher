@@ -15,6 +15,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from prepare_minecraft_ipa_dual import macho_info
+from summarize_ipa_identity import inspect_ipa as inspect_identity
 
 TOKENS = (
     "ASWebAuthenticationSession",
@@ -153,6 +154,21 @@ def build_report(ipa_path):
             if parse_error:
                 binary_report["machoParseError"] = parse_error
             report["binaries"][label] = binary_report
+        try:
+            identity = inspect_identity(ipa_path)
+            signing = identity.get("machO", {}).get("embeddedSignature")
+            report["signing"] = signing
+            report["embeddedProvisioningProfilePresent"] = identity.get(
+                "infoPlist", {}
+            ).get("embeddedProvisioningProfilePresent")
+            entitlements = signing.get("selectedEntitlements") if isinstance(signing, dict) else None
+            report["keychainAccessGroups"] = (
+                entitlements.get("keychain-access-groups")
+                if isinstance(entitlements, dict)
+                else None
+            )
+        except Exception as error:
+            report["signingParseError"] = str(error)
         return report
 
 
