@@ -36,6 +36,7 @@ cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" >
 # The checked-in lockfile was stale relative to Cargo.toml. Resolve once with the pinned toolchain,
 # then build both slices with --locked so the two targets use the identical dependency graph.
 cargo generate-lockfile --manifest-path "$ROOT/Cargo.toml"
+cargo test --locked --manifest-path "$ROOT/Cargo.toml"
 
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
   rustup target list --installed | grep -Fx "$target" >/dev/null || {
