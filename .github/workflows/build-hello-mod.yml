@@ -60,8 +60,9 @@ jobs:
         run: |
           set -euo pipefail
           FILTER='BeModGameEventDispatcherTests.testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning'
-          echo "Running the previously crashing test alone before the full suite."
-          swift test --filter "$FILTER"
+          echo "Run the crashing test under AddressSanitizer to capture the invalid access."
+          swift test --sanitize=address --filter "$FILTER"
+          echo "AddressSanitizer run passed; repeat the isolated test three times without instrumentation."
           for attempt in 1 2 3; do
             echo "Isolated repeat $attempt/3"
             swift test --skip-build --filter "$FILTER"
