@@ -121,7 +121,7 @@ public final class ModActivationStore {
 
     private func saveUnlocked(_ configuration: ModActivationConfiguration) throws -> ModActivationConfiguration {
         try Self.validate(configuration)
-        try validateParentDirectory(createIfMissing: true)
+        _ = try validateParentDirectory(createIfMissing: true)
         try rejectConfigurationFileSymlink()
         if fileManager.fileExists(atPath: fileURL.path) {
             let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
