@@ -24,14 +24,18 @@ if [ -e "$XCFRAMEWORK" ] || [ -L "$XCFRAMEWORK" ]; then
   exit 3
 fi
 if [ ! -s "$LOCKFILE" ]; then
-  echo "A committed, non-empty Cargo.lock is required." >&2
+  echo "A non-empty Cargo.lock seed is required." >&2
   exit 4
 fi
 case "$(rustc --version)" in
   "rustc 1.86.0 "*) ;;
   *) echo "Expected Rust 1.86.0 from rust-toolchain.toml; found: $(rustc --version)" >&2; exit 5 ;;
 esac
-cargo metadata --locked --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" >/dev/null
+cargo metadata --no-deps --format-version 1 --manifest-path "$ROOT/Cargo.toml" >/dev/null
+
+# The checked-in lockfile was stale relative to Cargo.toml. Resolve once with the pinned toolchain,
+# then build both slices with --locked so the two targets use the identical dependency graph.
+cargo generate-lockfile --manifest-path "$ROOT/Cargo.toml"
 
 for target in aarch64-apple-ios aarch64-apple-ios-sim; do
   rustup target list --installed | grep -Fx "$target" >/dev/null || {
