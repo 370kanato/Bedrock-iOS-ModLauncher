@@ -252,7 +252,7 @@ def canonical_executable_sha256(data):
         if command_size < 8 or command_size % 8 or cursor + command_size > command_end:
             raise PrepareError("invalid canonical fingerprint load-command size")
         if command == LC_CODE_SIGNATURE:
-            if command_size < 16 or signature_command is not None:
+            if command_size != 16 or signature_command is not None:
                 raise PrepareError("missing or duplicate/malformed LC_CODE_SIGNATURE")
             signature_command = cursor
             signature_offset = le32(data, cursor + 8)
