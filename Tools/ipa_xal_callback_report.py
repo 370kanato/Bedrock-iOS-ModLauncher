@@ -10,8 +10,10 @@ import plistlib
 import re
 import sys
 import zipfile
-from pathlib import PurePosixPath
+from pathlib import Path, PurePosixPath
 
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
 from prepare_minecraft_ipa_dual import macho_info
 
 TOKENS = (
