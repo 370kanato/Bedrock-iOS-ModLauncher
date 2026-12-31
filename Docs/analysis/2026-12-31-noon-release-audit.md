@@ -557,3 +557,15 @@ No build, compile, tests, CI, Cargo, XCFramework generation, IPA packaging/signi
 
 - Integrated the existing read-only IPA identity parser into the XAL report. It now reports CodeDirectory Team ID, selected XML entitlements (including `keychain-access-groups`), DER-entitlement presence, and embedded provisioning-profile presence alongside Xal.framework browser/callback probes. Added a synthetic signed-Mach-O IPA regression test proving `com.microsoft.xal` keychain-group extraction.
 - Commits: 74636b8ebea2a2f9fa833627184abd9fdd155433, 5375f294652efee30f4b760fbb5d4317b7d24727. Unexecuted. DER-only entitlements are flagged but not decoded by the current parser.
+
+
+## 2026-12-31 — exact-build direct-caller report
+
+The user's a-Shell report from the exact Minecraft 1.26.71.01 IPA found:
+- Direct ARM64 BL-immediate callers to `0x10001d05c` (`drawFrame` entry): 0.
+- Direct BL-immediate callers to `0x10001e628` (`enqueueForMainThread:` entry): 0.
+- Direct BL-immediate calls to `0x100022418`: 109.
+- Direct BL-immediate calls to `0x100023a7c`: 85.
+- The call at `0x10001e644`, inside the function beginning at `0x10001e628`, targets `0x100022418`.
+
+Interpretation is deliberately limited: the zero counts do not mean the methods are unused; virtual/indirect calls, Objective-C dispatch, and tail calls are outside this scanner. The `0x10001e644` edge confirms an internal call from the enqueue method to the `0x100022418` routine, but does not identify that routine's semantics. The large caller counts for the latter two addresses require caller-family clustering rather than dumping every callsite. A compact summary mode was added to show branch contexts inside the two relevant function bodies. No runtime/thread/lifetime or safe-hook claim follows from this static report.
