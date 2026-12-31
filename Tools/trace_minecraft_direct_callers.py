@@ -198,7 +198,7 @@ def main():
     parser.add_argument("--max-callers", type=int, default=128)
     args = parser.parse_args()
     if not args.target_va:
-        args.target_va = [0x10001d05c, 0x10001e628, 0x100022418, 0x100023a7c]
+        args.target_va = [0x10001ce54, 0x10001e628, 0x100022418, 0x100023a7c]
     if not 1 <= args.max_instructions <= 16384:
         raise ValueError("--max-instructions must be 1..16384")
     if not 1 <= args.max_callers <= 4096:
@@ -236,7 +236,7 @@ def main():
                         text_end = text_va + text_size
                         starts_info = macho_function_starts(mach)
                         starts = sorted(set(starts_info.get("starts", [])))
-                        for target in (0x10001d05c, 0x10001e628):
+                        for target in (0x10001ce54, 0x10001e628):
                             owner = containing_function(target, starts, text_end)
                             if owner is None:
                                 print("FUNCTION", hex(target), "NOT_FOUND")
