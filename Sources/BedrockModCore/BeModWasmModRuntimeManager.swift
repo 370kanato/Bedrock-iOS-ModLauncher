@@ -16,6 +16,7 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
     private let policy: BeModWasmExecutionPolicy
     private let lock = NSRecursiveLock()
     private var sessions: [String: BeModWasmRuntimeSession] = [:]
+    private var didRecoverInterruptedSessions = false
 
     public init(
         bridge: any BeModWasmRuntimeBridge,
@@ -40,6 +41,12 @@ public final class BeModWasmModRuntimeManager: @unchecked Sendable {
         try startupRecoveryGate.ensureRecovered()
         lock.lock()
         defer { lock.unlock() }
+        if !didRecoverInterruptedSessions {
+            // A fresh manager has no live handles. Convert process-local running
+            // states left by a prior crash back to a startable durable state.
+            _ = try isolationStore.recoverInterruptedSessions()
+            didRecoverInterruptedSessions = true
+        }
         let destroyedIDs = sessions.compactMap { $0.value.isDestroyed ? $0.key : nil }
         for modID in destroyedIDs {
             sessions.removeValue(forKey: modID)
