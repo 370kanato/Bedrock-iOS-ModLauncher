@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare a separate unsigned Minecraft IPA with Bootstrap, built-in ModMenu,
+"""Prepare a new unsigned Minecraft IPA with Bootstrap, built-in ModMenu,
 and optional native MOD frameworks embedded.
 
 Structural packaging only: this does not decrypt, bypass DRM, sign, install,
@@ -768,7 +768,7 @@ def main():
     print("SIGNING=REQUIRED (use authorized SideStore signing; output is not install-ready)")
     print("SOURCE_IPA=UNCHANGED")
     print("BUNDLE_ID=com.mojang.minecraftpe (same identity as original Minecraft)")
-    print("INSTALL_WARNING=Do not install: this output cannot coexist with the original app and may replace/update it.")
+    print("INSTALL_WARNING=This is a single-install replacement for com.mojang.minecraftpe; installing it replaces/updates the official Minecraft app. Back up worlds first if they must be kept.")
 
 
 if __name__ == "__main__":
