@@ -3,6 +3,10 @@ import XCTest
 @testable import BedrockModCore
 
 final class MachOCanonicalExecutableHasherTests: XCTestCase {
+    func testCanonicalFingerprintSchemaVersionIsExplicit() {
+        XCTAssertEqual(MachOCanonicalExecutableHasher.fingerprintVersion, 1)
+    }
+
     func testSignaturePayloadAndSigningSizeFieldsDoNotChangeIdentity() throws {
         let original = makeExecutable(signatureSize: 32)
         let resigned = makeExecutable(signatureSize: 96)
