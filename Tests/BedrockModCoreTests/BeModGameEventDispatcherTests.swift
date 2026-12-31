@@ -21,6 +21,7 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     private var storedSnapshot = Data()
     private var storedExports: [String] = []
     private let tickExpectation: XCTestExpectation?
+    private var didFulfillTickExpectation = false
     var blockTickCall = false
     let tickCallEntered = DispatchSemaphore(value: 0)
     let releaseTickCall = DispatchSemaphore(value: 0)
@@ -34,13 +35,16 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     func call(handle: UInt64, exportName: String) -> (status: Int32, trapCode: UInt32) {
         lock.lock()
         storedExports.append(exportName)
+        let shouldFulfillTickExpectation =
+            exportName == "bemod_on_tick" && tickExpectation != nil && !didFulfillTickExpectation
+        if shouldFulfillTickExpectation { didFulfillTickExpectation = true }
         lock.unlock()
         if exportName == "bemod_on_tick" {
             if blockTickCall {
                 tickCallEntered.signal()
                 _ = releaseTickCall.wait(timeout: .now() + 5)
             }
-            tickExpectation?.fulfill()
+            if shouldFulfillTickExpectation { tickExpectation?.fulfill() }
         }
         return (0, 0)
     }
