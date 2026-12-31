@@ -422,7 +422,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         // A later host tick must not rediscover or deliver to the revoked session.
         adapter.emitTick()
         let drained = DispatchSemaphore(value: 0)
-        dispatcher.stopAllAfterPendingEvents { drained.signal() }
+        dispatcher.stopAllAfterPendingEvents(completion: { drained.signal() })
         XCTAssertEqual(drained.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(bridge.exports.filter { $0 == "bemod_on_tick" }.count, 1)
 
