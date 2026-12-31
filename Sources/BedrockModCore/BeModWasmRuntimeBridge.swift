@@ -56,7 +56,22 @@ public final class BeModWasmRuntimeSession {
     // Recursive because stop() holds the lifecycle lock while invoking the
     // stop export through invoke(); this makes stop atomic against new calls.
     private let lock = NSRecursiveLock()
+    private let admissionLock = NSLock()
+    private var acceptingCalls = true
     private var destroyed = false
+
+    public func preventNewCalls() {
+        admissionLock.lock()
+        acceptingCalls = false
+        admissionLock.unlock()
+    }
+
+    private func ensureCallsAccepted() throws {
+        admissionLock.lock()
+        let accepted = acceptingCalls
+        admissionLock.unlock()
+        guard accepted else { throw BeModWasmRuntimeSessionError.destroyed }
+    }
 
     /// Internal construction keeps the manager as the single owner of the global instance cap.
     init(
@@ -141,6 +156,7 @@ public final class BeModWasmRuntimeSession {
     public func invoke(_ exportName: String) throws -> UInt32 {
         lock.lock()
         defer { lock.unlock() }
+        try ensureCallsAccepted()
         guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
         guard Self.isValidExportName(exportName) else {
             throw BeModWasmRuntimeSessionError.invalidExportName
@@ -223,6 +239,7 @@ public final class BeModWasmRuntimeSession {
     public func updateGameSnapshot(_ data: Data) throws -> Bool {
         lock.lock()
         defer { lock.unlock() }
+        try ensureCallsAccepted()
         guard !destroyed else { throw BeModWasmRuntimeSessionError.destroyed }
         guard data.count <= Self.maximumGameSnapshotBytes else {
             throw BeModWasmRuntimeSessionError.runtime(status: BeModWasmRuntimeStatus.resourceLimit.rawValue)
@@ -295,6 +312,7 @@ public final class BeModWasmRuntimeSession {
     /// boundary while excluding concurrent calls between snapshot clearing and
     /// destruction.
     public func stop() {
+        preventNewCalls()
         lock.lock()
         defer { lock.unlock() }
         guard !destroyed else { return }
@@ -302,16 +320,28 @@ public final class BeModWasmRuntimeSession {
         let snapshotWasCleared = !requiresGameSnapshotAPI ||
             clearStatus == BeModWasmRuntimeStatus.success.rawValue
         if snapshotWasCleared {
-            _ = try? invoke("bemod_on_stop")
+            _ = try? invokeStopHookLocked()
         }
         destroyHandleLocked()
     }
 
     public func destroy() {
+        preventNewCalls()
         lock.lock()
         defer { lock.unlock() }
         guard !destroyed else { return }
         destroyHandleLocked()
+    }
+
+    private func invokeStopHookLocked() throws {
+        try isolationStore.invoke(identity, callback: "bemod_on_stop") {
+            let result = bridge.call(handle: handle, exportName: "bemod_on_stop")
+            if result.status == BeModWasmRuntimeStatus.exportNotFound.rawValue { return () }
+            guard result.status == BeModWasmRuntimeStatus.success.rawValue else {
+                let failure = Self.failure(for: result.status)
+                throw BeModRuntimeInvocationFailure(failureClass: failure.failureClass, stableCode: failure.stableCode, transient: failure.transient)
+            }
+        }
     }
 
     private func destroyHandleLocked() {
