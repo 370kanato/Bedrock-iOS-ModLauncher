@@ -352,6 +352,29 @@ final class BeModWasmModRuntimeManagerTests: XCTestCase {
         XCTAssertTrue(manager.activeMODIDs.isEmpty)
     }
 
+    func testManagerRecoversInterruptedRunningRecordBeforeFirstStart() throws {
+        let (store, root) = try makeStore()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let identity = try BeModRuntimeIdentity(
+            id: "org.example.interrupted-start", packageVersion: "1.0.0",
+            packageDigest: String(repeating: "8", count: 64), runtimeABI: 3
+        )
+        try store.setDesiredEnabled(true, for: identity)
+        try store.markRunning(identity) // persisted by the previous process before it crashed
+
+        let bridge = ManagerFakeBridge()
+        let manager = BeModWasmModRuntimeManager(
+            bridge: bridge, isolationStore: store,
+            startupRecoveryGate: makeGate(in: root)
+        )
+        _ = try manager.start(module: Data([0, 97, 115, 109]), identity: identity)
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .running)
+        XCTAssertEqual(manager.activeMODIDs, [identity.id])
+
+        XCTAssertTrue(manager.stopIfRunning(modID: identity.id))
+        XCTAssertEqual(try store.record(for: identity)?.observedState, .ready)
+    }
+
     func testManagerEnforcesConfiguredInstanceLimitAndReleasesSlotOnStop() throws {
         let (store, root) = try makeStore()
         defer { try? FileManager.default.removeItem(at: root) }
