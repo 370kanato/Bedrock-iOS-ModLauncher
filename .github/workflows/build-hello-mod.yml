@@ -55,6 +55,18 @@ jobs:
           test -s "$XCFRAMEWORK/ios-arm64/Headers/bemod_wasm_runtime.h"
           test -s "$XCFRAMEWORK/ios-arm64-simulator/Headers/bemod_wasm_runtime.h"
 
+      - name: Isolate permission-revocation dispatcher crash
+        shell: bash
+        run: |
+          set -euo pipefail
+          FILTER='BeModGameEventDispatcherTests.testPermissionRevocationStopsInFlightEventDeliveryBeforeReturning'
+          echo "Running the previously crashing test alone before the full suite."
+          swift test --filter "$FILTER"
+          for attempt in 1 2 3; do
+            echo "Isolated repeat $attempt/3"
+            swift test --skip-build --filter "$FILTER"
+          done
+
       - name: Run full Swift package tests
         run: |
           set -euo pipefail
