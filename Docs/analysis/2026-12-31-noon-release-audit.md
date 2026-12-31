@@ -569,3 +569,15 @@ The user's a-Shell report from the exact Minecraft 1.26.71.01 IPA found:
 - The call at `0x10001e644`, inside the function beginning at `0x10001e628`, targets `0x100022418`.
 
 Interpretation is deliberately limited: the zero counts do not mean the methods are unused; virtual/indirect calls, Objective-C dispatch, and tail calls are outside this scanner. The `0x10001e644` edge confirms an internal call from the enqueue method to the `0x100022418` routine, but does not identify that routine's semantics. The large caller counts for the latter two addresses require caller-family clustering rather than dumping every callsite. A compact summary mode was added to show branch contexts inside the two relevant function bodies. No runtime/thread/lifetime or safe-hook claim follows from this static report.
+
+
+## 2026-12-31 — direct-caller summary and function-boundary correction
+
+The user's compact a-Shell run established that the address previously labelled as the `drawFrame` entry, `0x10001d05c`, is **not** an `LC_FUNCTION_STARTS` function boundary. It is an instruction inside the function beginning at `0x10001ce54`; at `0x10001d05c` the decoded instruction is `mov x0, x19`, followed by `bl 0x107c21ebc` at `0x10001d060`. The earlier label “drawFrame entry” is withdrawn. The containing function's identity still requires corroboration; do not assume the entire function is definitively drawFrame solely from this boundary report.
+
+The compact report also confirms:
+- The function beginning at `0x10001e628` is a function boundary and contains `bl 0x100022418` at `0x10001e644`.
+- `0x100022418` has 109 direct BL callsites and `0x100023a7c` has 85 callsites; these should be clustered by caller-function family before selecting further inspection targets.
+- The summary emitted 67 distinct caller functions across the requested targets. Decoder backend was `project_partial_decoder`; register dataflow was unavailable.
+
+The scanner's default lifecycle target/context was corrected from the interior address `0x10001d05c` to the containing function start `0x10001ce54`. This is a source-analysis correction only. It does not establish runtime reachability, queue-consumer thread identity, Tick/Render semantics, object lifetime, or hook safety. No build, test, CI, packaging, signing, install, or device validation was run.
