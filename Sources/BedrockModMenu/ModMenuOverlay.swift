@@ -1096,7 +1096,7 @@ private final class ModMenuOverlayController: NSObject {
             }.value
         }
 
-        let onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])? = {
+        let onLoadCommunityStore: ((String) async throws -> [ModMenuStoreEntry])? = { channel in
             guard let endpointText = Bundle.main.object(forInfoDictionaryKey: "BeModCommunityStoreCatalogURL") as? String,
                   let endpoint = URL(string: endpointText),
                   let encodedKeys = Bundle.main.object(forInfoDictionaryKey: "BeModCommunityStorePublicKeys") as? [String: String],
@@ -1112,24 +1112,28 @@ private final class ModMenuOverlayController: NSObject {
                 }
                 keys[keyID] = key
             }
-            let client = try BeModCommunityStoreClient(trustedPublicKeys: keys)
-            let sequenceKey = "org.bedrockios.bemod.communityStore.sequence.\(channel)"
-            let previous = UInt64(UserDefaults.standard.string(forKey: sequenceKey) ?? "0") ?? 0
-            let catalog = try await client.fetchCatalog(from: endpoint, minimumSequence: previous)
-            guard catalog.channel == channel else {
-                throw NSError(domain: "BeModCommunityStoreConfiguration", code: 5,
-                    userInfo: [NSLocalizedDescriptionKey: "The signed catalogue channel is \(catalog.channel), but \(channel) is selected."])
-            }
-            if catalog.sequence > previous {
-                UserDefaults.standard.set(String(catalog.sequence), forKey: sequenceKey)
-            }
+            let pinnedKeys = keys
             let minecraftBuild = Bundle.main.object(forInfoDictionaryKey: "BeModMinecraftVersion") as? String ?? ""
             let hostAPIVersion = Bundle.main.object(forInfoDictionaryKey: "BeModHostAPIVersion") as? String
-            return catalog.entries.map { entry in
-                let gameCompatible = entry.minecraftVersions.contains(minecraftBuild)
-                let apiCompatible = entry.requiredAPIVersion == nil || entry.requiredAPIVersion == hostAPIVersion
-                return ModMenuStoreEntry(entry, isCompatibleWithHost: gameCompatible && apiCompatible)
-            }
+
+            return try await Task.detached(priority: .utility) {
+                let sequenceKey = "org.bedrockios.bemod.communityStore.sequence.\(channel)"
+                let previous = UInt64(UserDefaults.standard.string(forKey: sequenceKey) ?? "0") ?? 0
+                let client = try BeModCommunityStoreClient(trustedPublicKeys: pinnedKeys)
+                let catalog = try await client.fetchCatalog(from: endpoint, minimumSequence: previous)
+                guard catalog.channel == channel else {
+                    throw NSError(domain: "BeModCommunityStoreConfiguration", code: 5,
+                        userInfo: [NSLocalizedDescriptionKey: "The signed catalogue channel is \(catalog.channel), but \(channel) is selected."])
+                }
+                if catalog.sequence > previous {
+                    UserDefaults.standard.set(String(catalog.sequence), forKey: sequenceKey)
+                }
+                return catalog.entries.map { entry in
+                    let gameCompatible = entry.minecraftVersions.contains(minecraftBuild)
+                    let apiCompatible = entry.requiredAPIVersion == nil || entry.requiredAPIVersion == hostAPIVersion
+                    return ModMenuStoreEntry(entry, isCompatibleWithHost: gameCompatible && apiCompatible)
+                }
+            }.value
         }
 
         let onDownloadCommunityMOD: ((ModMenuStoreEntry) async throws -> URL)? = { entry in
