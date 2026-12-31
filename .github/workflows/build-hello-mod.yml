@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - 'audit/**'
+      - 'feature/bemod-foundation-integration-20261230'
   pull_request:
     branches:
       - 'audit/**'
@@ -377,18 +378,18 @@ jobs:
           cat > "$RUNNER_TEMP/bemod-ipa-inputs/README.txt" <<'EOF'
           BeMod IPA packaging inputs
           --------------------------
-          SAFETY BLOCKER: the current packager preserves CFBundleIdentifier
-          com.mojang.minecraftpe. iOS treats that bundle ID as the same app as the
-          original Minecraft; installing this output can replace/update the original.
-          Do NOT sign or install this output while the original-preservation requirement
-          is in force. A separate BeMod bundle-ID and authentication/data migration
-          path is not implemented or verified yet.
+          REPLACEMENT NOTICE: the current packager preserves CFBundleIdentifier
+          com.mojang.minecraftpe. This is intentionally a replacement build, not a
+          side-by-side app. Installing it can replace the official Minecraft app and
+          its local app data. The user has explicitly accepted single-install
+          replacement; back up worlds/data first if they still need them.
           These framework archives and provenance files were produced by the same
           GitHub Actions run. Verify SHA256SUMS.txt before packaging.
           On iPhone, extract the three framework ZIPs and run:
           python3 prepare_minecraft_ipa_dual.py --ipa Minecraft.ipa --bootstrap-framework-zip BedrockBootstrap-framework.zip --modmenu-framework-zip BedrockModMenu-framework.zip --mod-framework-zip HelloMod-framework.zip --minecraft-version 1.26.71 --output Minecraft_BeMod.ipa
           The original IPA is not modified. The output is unsigned and must be
-          signed through the user's authorized SideStore workflow.
+          signed through the user's authorized SideStore workflow. This workflow
+          produces packaging inputs only; it does not produce the final Minecraft IPA.
           EOF
           ditto -c -k --sequesterRsrc "$RUNNER_TEMP/bemod-ipa-inputs" "$GITHUB_WORKSPACE/BeMod-IPA-Packaging-Inputs.zip"
           unzip -t "$GITHUB_WORKSPACE/BeMod-IPA-Packaging-Inputs.zip"
