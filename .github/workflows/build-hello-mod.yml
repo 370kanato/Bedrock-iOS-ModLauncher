@@ -58,6 +58,7 @@ jobs:
           test "$(xcrun --sdk iphoneos lipo -archs "$BOOTSTRAP/BedrockBootstrap")" = "arm64"
           xcrun --sdk iphoneos otool -L "$BOOTSTRAP/BedrockBootstrap"
           echo "BOOTSTRAP_PRODUCTS=$PRODUCTS" >> "$GITHUB_ENV"
+          ditto -c -k --sequesterRsrc --keepParent "$BOOTSTRAP" "$GITHUB_WORKSPACE/BedrockBootstrap-framework.zip"
 
       - name: Build IPA-embeddable BedrockModMenu framework
         shell: bash
@@ -179,6 +180,14 @@ jobs:
           xcrun --sdk iphoneos nm -gU "$ROOT/HelloMod" | grep -F '_BIModGetRegistration'
           xcrun --sdk iphoneos otool -L "$ROOT/HelloMod"
           ditto -c -k --sequesterRsrc --keepParent "$ROOT" "$GITHUB_WORKSPACE/HelloMod-framework.zip"
+
+      - name: Upload Bootstrap framework artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockBootstrap-framework
+          path: BedrockBootstrap-framework.zip
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Upload ModMenu framework artifact
         uses: actions/upload-artifact@v4
