@@ -97,10 +97,22 @@ def build_report(ipa_path):
         executable = plist.get("CFBundleExecutable")
         if not isinstance(executable, str) or not executable or "/" in executable:
             raise ValueError("invalid CFBundleExecutable in Info.plist")
+        xal_framework_root = app_root + "Frameworks/Xal.framework/"
         targets = {
             "minecraftpe": app_root + executable,
-            "Xal.framework": app_root + "Frameworks/Xal.framework/Xal",
+            "Xal.framework": xal_framework_root + "Xal",
         }
+        try:
+            xal_framework_plist = plistlib.loads(archive.read(xal_framework_root + "Info.plist"))
+            xal_framework_info = {
+                key: xal_framework_plist.get(key)
+                for key in ("CFBundleIdentifier", "CFBundleShortVersionString", "CFBundleVersion", "MinimumOSVersion")
+                if xal_framework_plist.get(key) is not None
+            }
+        except KeyError:
+            xal_framework_info = None
+        except plistlib.InvalidFileException as error:
+            xal_framework_info = {"parseError": str(error)}
         schemes = []
         for entry in plist.get("CFBundleURLTypes", []):
             if isinstance(entry, dict) and isinstance(entry.get("CFBundleURLSchemes"), list):
@@ -111,6 +123,7 @@ def build_report(ipa_path):
             "shortVersion": plist.get("CFBundleShortVersionString"),
             "buildVersion": plist.get("CFBundleVersion"),
             "urlSchemes": sorted(set(schemes)),
+            "xalFrameworkInfo": xal_framework_info,
             "binaries": {},
             "limitations": [
                 "Static string/dependency presence is not proof that a code path executes.",
