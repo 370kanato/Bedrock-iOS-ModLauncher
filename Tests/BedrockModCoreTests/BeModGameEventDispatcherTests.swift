@@ -48,9 +48,11 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
         if exportName == "bemod_on_tick" {
             if shouldBlockTickCall {
                 tickCallEntered.signal()
-                // Keep the fake bounded even if an assertion fails before the
-                // test reaches its explicit release point.
-                _ = releaseTickCall.wait(timeout: .now() + 5)
+                // The test owns this gate and releases it with defer. Do not
+                // use a wall-clock timeout: sanitizer instrumentation can delay
+                // the permission-store assertions long enough to release the
+                // guest call before the test verifies revocation is still waiting.
+                releaseTickCall.wait()
             }
             if shouldFulfillTickExpectation { tickExpectation?.fulfill() }
         }
