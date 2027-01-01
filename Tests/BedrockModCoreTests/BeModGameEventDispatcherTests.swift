@@ -22,6 +22,7 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     private var storedExports: [String] = []
     private let tickExpectation: XCTestExpectation?
     private var didFulfillTickExpectation = false
+    private var didBlockTickCall = false
     var blockTickCall = false
     let tickCallEntered = DispatchSemaphore(value: 0)
     let releaseTickCall = DispatchSemaphore(value: 0)
@@ -38,14 +39,18 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
         let shouldFulfillTickExpectation =
             exportName == "bemod_on_tick" && tickExpectation != nil && !didFulfillTickExpectation
         if shouldFulfillTickExpectation { didFulfillTickExpectation = true }
+        // Block exactly one guest tick. A later queued tick must never consume
+        // the test's single release signal and strand the serial dispatcher.
+        let shouldBlockTickCall =
+            exportName == "bemod_on_tick" && blockTickCall && !didBlockTickCall
+        if shouldBlockTickCall { didBlockTickCall = true }
         lock.unlock()
         if exportName == "bemod_on_tick" {
-            if blockTickCall {
+            if shouldBlockTickCall {
                 tickCallEntered.signal()
-                // This fake call is released only by the test after it observes
-                // revocation admission closure. A wall-clock timeout makes the
-                // synchronization nondeterministic under slow CI instrumentation.
-                releaseTickCall.wait()
+                // Keep the fake bounded even if an assertion fails before the
+                // test reaches its explicit release point.
+                _ = releaseTickCall.wait(timeout: .now() + 5)
             }
             if shouldFulfillTickExpectation { tickExpectation?.fulfill() }
         }
@@ -341,6 +346,8 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         let callbackExpectation = expectation(description: "in-flight guest tick completes")
         let bridge = EventDispatcherFakeBridge(tickExpectation: callbackExpectation)
         bridge.blockTickCall = true
+        // Ensure early assertion failures cannot leave the worker queue blocked.
+        defer { bridge.releaseTickCall.signal() }
         let manager = BeModWasmModRuntimeManager(
             bridge: bridge, isolationStore: isolation, permissionStore: permissions,
             startupRecoveryGate: recovery
