@@ -22,6 +22,7 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
     private var storedExports: [String] = []
     private let tickExpectation: XCTestExpectation?
     private var didFulfillTickExpectation = false
+    private var didBlockTickCall = false
     var blockTickCall = false
     let tickCallEntered = DispatchSemaphore(value: 0)
     let releaseTickCall = DispatchSemaphore(value: 0)
@@ -38,13 +39,20 @@ private final class EventDispatcherFakeBridge: BeModWasmRuntimeBridge, @unchecke
         let shouldFulfillTickExpectation =
             exportName == "bemod_on_tick" && tickExpectation != nil && !didFulfillTickExpectation
         if shouldFulfillTickExpectation { didFulfillTickExpectation = true }
+        // Block exactly one guest tick. A later queued tick must never consume
+        // the test's single release signal and strand the serial dispatcher.
+        let shouldBlockTickCall =
+            exportName == "bemod_on_tick" && blockTickCall && !didBlockTickCall
+        if shouldBlockTickCall { didBlockTickCall = true }
         lock.unlock()
         if exportName == "bemod_on_tick" {
-            if blockTickCall {
+            if shouldBlockTickCall {
                 tickCallEntered.signal()
-                // Keep the fake guest call blocked throughout slow CI/AddressSanitizer startup.
-                // The test explicitly releases it after observing revocation admission closure.
-                _ = releaseTickCall.wait(timeout: .now() + 30)
+                // The test owns this gate and releases it with defer. Do not
+                // use a wall-clock timeout: sanitizer instrumentation can delay
+                // the permission-store assertions long enough to release the
+                // guest call before the test verifies revocation is still waiting.
+                releaseTickCall.wait()
             }
             if shouldFulfillTickExpectation { tickExpectation?.fulfill() }
         }
@@ -340,6 +348,8 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         let callbackExpectation = expectation(description: "in-flight guest tick completes")
         let bridge = EventDispatcherFakeBridge(tickExpectation: callbackExpectation)
         bridge.blockTickCall = true
+        // Ensure early assertion failures cannot leave the worker queue blocked.
+        defer { bridge.releaseTickCall.signal() }
         let manager = BeModWasmModRuntimeManager(
             bridge: bridge, isolationStore: isolation, permissionStore: permissions,
             startupRecoveryGate: recovery
@@ -421,7 +431,7 @@ final class BeModGameEventDispatcherTests: XCTestCase {
         // A later host tick must not rediscover or deliver to the revoked session.
         adapter.emitTick()
         let drained = DispatchSemaphore(value: 0)
-        dispatcher.stopAllAfterPendingEvents { drained.signal() }
+        dispatcher.stopAllAfterPendingEvents(completion: { drained.signal() })
         XCTAssertEqual(drained.wait(timeout: .now() + 2), .success)
         XCTAssertEqual(bridge.exports.filter { $0 == "bemod_on_tick" }.count, 1)
 
