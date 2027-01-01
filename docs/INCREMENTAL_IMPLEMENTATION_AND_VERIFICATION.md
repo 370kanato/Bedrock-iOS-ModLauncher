@@ -81,3 +81,34 @@ For each completed or attempted slice, append:
 - The repository already contains substantial earlier native-loader, package-inspection, IPA-inspection, and UI source work. Those checkboxes/source files are not proof that they build, integrate, launch, or execute in Minecraft; re-audit the current branch and run focused verification slice by slice.
 - The user's Minecraft IPA is available on the user's side; its bytes have not been supplied to this repository session.
 - Simple Voice Chat is a deferred compatibility research item, not a current implementation commitment or a claim of compatibility.
+
+## Baseline audit — first implementation gate (2027-01-01)
+
+### Confirmed from current v3 source
+
+- `Package.swift` already declares ZIPFoundation 0.9.21 and includes the `BedrockModCore`, `BedrockBootstrap`, and `BedrockModMenu` targets.
+- `ModArchiveInstaller.install(archiveAt:to:progress:)` already snapshots a selected ZIP, runs central-directory preflight, rejects unsafe entry metadata, extracts to a staging directory, invokes `ModPackageInspector`, and moves the inspected package into its destination.
+- `ModPackageInspector` is specifically an inspector for an **already-extracted native .iosmod package**. It requires a Framework binary, `BIModGetRegistration`, iOS/arm64 target metadata, and checksums. It does not implement a general BeMod package contract.
+- `ModArchiveInstaller` is likewise specifically an installer for the current native .iosmod layout. It cannot be described as support for datapacks, resource packs, WASM packages, or Java compatibility packages.
+- Existing installer and preflight XCTest source files are present, but their presence does not establish that they compile or pass. No test execution has been performed in this audit.
+- The current repository contains ZIP safety work that should be reused rather than replaced wholesale.
+
+### First implementation slice — scope locked
+
+Before adding UI or game hooks, define the versioned, type-discriminated BeMod package contract and its manifest validation. The first contract must distinguish payload kinds instead of routing every package through the native Framework inspector. Initial kind identifiers to evaluate and document:
+
+- `datapack`
+- `resource-pack`
+- `wasm`
+- `native-framework`
+- `java-bridge` (a compatibility adapter declaration, not Java bytecode execution)
+
+This slice is limited to the manifest/data model, validation rules, and focused tests. It does **not** claim to import or execute each payload type. Archive extraction and Files integration remain a subsequent slice, and each payload kind will get its own validator/adapter as its actual runtime support is implemented.
+
+### Verification status
+
+- Source inspection: completed for the files listed above.
+- Swift build / XCTest: not run; this session does not currently have the repository checked out in a Swift toolchain environment.
+- IPA integration / iPhone launch: not run.
+- In-game behavior: not run.
+- Acceptance: **not accepted**. Do not start the UI or runtime implementation slice until the package contract slice has a focused test result and its remaining platform verification is explicitly recorded.
